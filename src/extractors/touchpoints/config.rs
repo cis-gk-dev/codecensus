@@ -15,7 +15,7 @@ use crate::report::{ProtocolKind, ScheduleKind, WebServiceKind};
 
 use super::names::{
     config_key, driver_hit, is_connection_strings_section, name_hits, provider_hit, value_hits,
-    Hit, Reads,
+    Hit, Lang, Reads,
 };
 use super::{yaml, Seen};
 
@@ -77,10 +77,15 @@ pub(super) fn read(kind: Kind, text: &str, seen: &mut Seen) {
 fn pair(key: &str, value: &str, seen: &mut Seen) {
     if let Some((allowed, reads)) = config_key(key) {
         seen.key(allowed);
-        if reads == Reads::Driver {
-            if let Some(hit) = driver_hit(value) {
-                seen.use_of(hit);
+        let hit = match reads {
+            Reads::Driver => driver_hit(value),
+            Reads::Activemq if value.trim().to_ascii_lowercase().starts_with("tcp://") => {
+                Some(Hit::Queue(crate::report::QueueKind::Activemq))
             }
+            _ => None,
+        };
+        if let Some(hit) = hit {
+            seen.use_of(hit);
         }
     }
     for hit in value_hits(value) {
@@ -238,7 +243,7 @@ fn element(node: Node<'_, '_>, seen: &mut Seen) {
     }
     for attr in node.attributes() {
         if attr.name().eq_ignore_ascii_case("class") {
-            for hit in name_hits(attr.value()) {
+            for hit in name_hits(Lang::Java, attr.value()) {
                 seen.import_of(hit);
             }
         }

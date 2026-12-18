@@ -22,7 +22,7 @@ pub(super) enum Hit {
     FileIo,
 }
 
-/// Which language a type or function table applies to.
+/// Which language a name, type or function table applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Lang {
     Java,
@@ -215,7 +215,6 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("java.io.filereader", Hit::FileIo),
     ("java.io.filewriter", Hit::FileIo),
     ("java.io.randomaccessfile", Hit::FileIo),
-    ("fs", Hit::FileIo),
     ("fs-extra", Hit::FileIo),
     ("graceful-fs", Hit::FileIo),
     // Schedules.
@@ -255,9 +254,10 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("firebase-admin", Hit::Cloud(C::Gcp)),
 ];
 
-/// Names matched whole only: short or common words that a prefix would catch
-/// in an unrelated name.
-const EXACT: &[(&str, Hit)] = &[
+/// JavaScript module names matched whole.
+const JS_MODULES: &[(&str, Hit)] = &[
+    ("fs", Hit::FileIo),
+    ("fs/promises", Hit::FileIo),
     ("mysql2", Hit::Db(D::Mysql)),
     ("pg-promise", Hit::Db(D::Postgresql)),
     ("cron", Hit::Sched(S::JsScheduler)),
@@ -276,7 +276,7 @@ fn boundary(c: char) -> bool {
 
 /// The hits for a module, package, namespace or composer or npm package name.
 /// `\` and a leading `node:` are normalized first.
-pub(super) fn name_hits(name: &str) -> Vec<Hit> {
+pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
     let lower = name.trim().replace('\\', ".").to_ascii_lowercase();
     let lower = lower.strip_prefix("node:").unwrap_or(&lower);
     let lower = lower.trim_matches('.');
@@ -291,9 +291,11 @@ pub(super) fn name_hits(name: &str) -> Vec<Hit> {
             hits.push(*hit);
         }
     }
-    for (row, hit) in EXACT {
-        if lower == *row && !hits.contains(hit) {
-            hits.push(*hit);
+    if lang == Lang::Js {
+        for (row, hit) in JS_MODULES {
+            if lower == *row && !hits.contains(hit) {
+                hits.push(*hit);
+            }
         }
     }
     hits
@@ -654,6 +656,8 @@ pub(super) enum Reads {
     Value,
     /// A bare driver name too ([`driver_hit`]).
     Driver,
+    /// A TCP broker URL identifies ActiveMQ when the key names it.
+    Activemq,
 }
 
 /// Configuration keys, normalized (lowercase, no `.`, `-`, `_` or `:`).
@@ -759,7 +763,7 @@ const CONFIG_KEYS: &[(&str, ConfigKey, Reads)] = &[
     (
         "springactivemqbrokerurl",
         ConfigKey::BrokerUrl,
-        Reads::Value,
+        Reads::Activemq,
     ),
     ("brokerurl", ConfigKey::BrokerUrl, Reads::Value),
     (
@@ -847,7 +851,7 @@ pub(super) fn is_connection_strings_section(key: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{config_key, name_hits, value_hits, Hit};
+    use super::{config_key, name_hits, value_hits, Hit, Lang};
     use crate::report::{
         CloudKind as C, ConfigKey, DatabaseKind as D, HttpClientKind as H, ProtocolKind as P,
         QueueKind as Q,
@@ -855,20 +859,26 @@ mod tests {
 
     #[test]
     fn a_prefix_needs_a_boundary() {
-        assert_eq!(name_hits("org.h2.Driver"), vec![Hit::Db(D::H2)]);
-        assert!(name_hits("org.h2o.Thing").is_empty());
-        assert!(name_hits("pgx").is_empty());
-        assert_eq!(name_hits("pg-promise"), vec![Hit::Db(D::Postgresql)]);
-        assert!(name_hits("got-it").is_empty());
-        assert_eq!(name_hits("got"), vec![Hit::Http(H::OtherJs)]);
+        assert_eq!(name_hits(Lang::Java, "org.h2.Driver"), vec![Hit::Db(D::H2)]);
+        assert!(name_hits(Lang::Java, "org.h2o.Thing").is_empty());
+        assert!(name_hits(Lang::Js, "pgx").is_empty());
+        assert_eq!(
+            name_hits(Lang::Js, "pg-promise"),
+            vec![Hit::Db(D::Postgresql)]
+        );
+        assert!(name_hits(Lang::Js, "got-it").is_empty());
+        assert_eq!(name_hits(Lang::Js, "got"), vec![Hit::Http(H::OtherJs)]);
     }
 
     #[test]
     fn one_name_can_be_a_queue_and_a_cloud_family() {
-        let hits = name_hits("com.azure.messaging.servicebus.ServiceBusClient");
+        let hits = name_hits(
+            Lang::Java,
+            "com.azure.messaging.servicebus.ServiceBusClient",
+        );
         assert!(hits.contains(&Hit::Queue(Q::AzureServiceBus)));
         assert!(hits.contains(&Hit::Cloud(C::Azure)));
-        let php = name_hits("Aws\\Sqs\\SqsClient");
+        let php = name_hits(Lang::Php, "Aws\\Sqs\\SqsClient");
         assert!(php.contains(&Hit::Queue(Q::Sqs)) && php.contains(&Hit::Cloud(C::Aws)));
     }
 

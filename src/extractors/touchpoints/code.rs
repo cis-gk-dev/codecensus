@@ -11,7 +11,7 @@ use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
 use crate::extractors::parse::parse;
-use crate::report::{DatabaseKind, ScheduleKind};
+use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
 
 use super::names::{
     driver_hit, function_hits, member_hit, name_hits, type_hits, value_hits, Hit, Lang,
@@ -59,7 +59,7 @@ struct Signals {
     /// `object.method(...)` with a plain identifier object.
     members: Vec<(String, String)>,
     strings: Vec<String>,
-    /// Functions the file declares, which are not calls of the library one.
+    /// Names bound in the file. Calls to them are excluded from global calls.
     declared: BTreeSet<String>,
     /// String values under a PHP config key that names a driver.
     driver_values: Vec<String>,
@@ -204,8 +204,17 @@ fn csharp_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         }
         "member_access_expression" => {
             if let Some(object) = node.child_by_field_name("expression") {
+                let name = text(object, source);
                 if object.kind() == "identifier" {
-                    sig.types.push(text(object, source).to_string());
+                    sig.types.push(name.to_string());
+                } else if matches!(
+                    object.kind(),
+                    "member_access_expression" | "alias_qualified_name"
+                ) {
+                    let path = name.replace(char::is_whitespace, "");
+                    if matches!(path.as_str(), "System.IO.File" | "global::System.IO.File") {
+                        sig.direct.push(Hit::FileIo);
+                    }
                 }
             }
             false
@@ -218,11 +227,32 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
     match node.kind() {
         "import_statement" | "export_statement" => {
             if let Some(from) = node.child_by_field_name("source") {
-                sig.imports.push(unquote(text(from, source)));
+                let module = unquote(text(from, source));
+                if node.kind() == "import_statement"
+                    && !has_type_keyword(node)
+                    && !is_fetch_module(&module)
+                    && js_binds_fetch(node, source)
+                {
+                    sig.declared.insert("fetch".into());
+                }
+                sig.imports.push(module);
             }
             false
         }
-        "function_declaration" => {
+        "variable_declarator" => {
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| js_binds_fetch(name, source))
+                && !node
+                    .child_by_field_name("value")
+                    .and_then(|value| js_required_module(value, source))
+                    .is_some_and(|module| is_fetch_module(&module))
+            {
+                sig.declared.insert("fetch".into());
+            }
+            false
+        }
+        "function_declaration" | "generator_function_declaration" => {
             if let Some(name) = node.child_by_field_name("name") {
                 sig.declared.insert(text(name, source).to_string());
             }
@@ -234,10 +264,8 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     "identifier" => {
                         let name = text(function, source);
                         if name == "require" {
-                            if let Some(arg) = first_argument(node) {
-                                if matches!(arg.kind(), "string" | "template_string") {
-                                    sig.imports.push(unquote(text(arg, source)));
-                                }
+                            if let Some(module) = js_required_module(node, source) {
+                                sig.imports.push(module);
                             }
                         } else {
                             sig.calls.push(name.to_string());
@@ -272,6 +300,57 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         }
         _ => false,
     }
+}
+
+/// Only visit names introduced by a binding. A destructured property name,
+/// a default expression and the original name of an aliased import do not bind.
+fn js_binds_fetch(node: Node<'_>, source: &[u8]) -> bool {
+    let field = match node.kind() {
+        "identifier" | "shorthand_property_identifier_pattern" => {
+            return text(node, source) == "fetch";
+        }
+        "pair_pattern" => "value",
+        "assignment_pattern" | "object_assignment_pattern" => "left",
+        "import_specifier" => {
+            return !has_type_keyword(node)
+                && node
+                    .child_by_field_name("alias")
+                    .or_else(|| node.child_by_field_name("name"))
+                    .is_some_and(|name| js_binds_fetch(name, source));
+        }
+        "array_pattern" | "object_pattern" | "rest_pattern" | "import_statement"
+        | "import_clause" | "named_imports" | "namespace_import" => {
+            let mut cursor = node.walk();
+            let found = node
+                .named_children(&mut cursor)
+                .any(|child| js_binds_fetch(child, source));
+            return found;
+        }
+        _ => return false,
+    };
+    node.child_by_field_name(field)
+        .is_some_and(|name| js_binds_fetch(name, source))
+}
+
+fn has_type_keyword(node: Node<'_>) -> bool {
+    let mut cursor = node.walk();
+    let found = node
+        .children(&mut cursor)
+        .any(|child| child.kind() == "type");
+    found
+}
+
+fn is_fetch_module(module: &str) -> bool {
+    name_hits(Lang::Js, module).contains(&Hit::Http(HttpClientKind::Fetch))
+}
+
+fn js_required_module(call: Node<'_>, source: &[u8]) -> Option<String> {
+    let function = call.child_by_field_name("function")?;
+    if call.kind() != "call_expression" || text(function, source) != "require" {
+        return None;
+    }
+    let arg = first_argument(call)?;
+    matches!(arg.kind(), "string" | "template_string").then(|| unquote(text(arg, source)))
 }
 
 fn first_argument(call: Node<'_>) -> Option<Node<'_>> {
@@ -430,7 +509,7 @@ fn use_roots(declaration: &str) -> Vec<String> {
 /// The one place raw signals become hits.
 fn decide(lang: Lang, sig: &Signals, seen: &mut Seen) {
     for import in &sig.imports {
-        for hit in name_hits(import) {
+        for hit in name_hits(lang, import) {
             seen.import_of(hit);
         }
     }

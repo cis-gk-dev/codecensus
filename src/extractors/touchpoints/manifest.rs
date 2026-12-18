@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::extract::FileInput;
 use crate::extractors::manifests::xml;
 
-use super::names::name_hits;
+use super::names::{name_hits, Lang};
 use super::Seen;
 
 pub(super) fn wants(file: &FileInput) -> bool {
@@ -21,23 +21,28 @@ pub(super) fn wants(file: &FileInput) -> bool {
 }
 
 pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
-    let names = if file.has_name("package.json") {
-        json_keys(
-            text,
-            &[
-                "dependencies",
-                "devDependencies",
-                "peerDependencies",
-                "optionalDependencies",
-            ],
+    let (lang, names) = if file.has_name("package.json") {
+        (
+            Lang::Js,
+            json_keys(
+                text,
+                &[
+                    "dependencies",
+                    "devDependencies",
+                    "peerDependencies",
+                    "optionalDependencies",
+                ],
+            ),
         )
     } else if file.has_name("composer.json") {
-        json_keys(text, &["require", "require-dev"])
+        (Lang::Php, json_keys(text, &["require", "require-dev"]))
+    } else if file.has_name("pom.xml") {
+        (Lang::Java, xml_names(text))
     } else {
-        xml_names(text)
+        (Lang::Csharp, xml_names(text))
     };
     for name in names {
-        for hit in name_hits(&name) {
+        for hit in name_hits(lang, &name) {
             seen.import_of(hit);
         }
     }
