@@ -751,3 +751,103 @@ fn a_groupless_jar_is_a_public_artifact_only_when_the_jar_name_is_exact() {
         4
     );
 }
+
+/// A hand-built npm tree: popular names under catalog keys whose spec points
+/// somewhere other than the public registry, plus one real public control and
+/// one in-scan workspace package. Every planted client string contains `qzx`.
+fn foreign_source_tree() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |rel: &str, text: &str| {
+        let path = dir.path().join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(
+        "package.json",
+        r#"{"name":"qzxroot","private":true,"workspaces":["packages/*"],"dependencies":{
+  "react":"npm:qzxfork@^1",
+  "lodash":"npm:@qzxcorp/lodash@^4",
+  "express":"git+https://git.qzxcorp.example/x/express.git#main",
+  "axios":"github:qzxcorp/axios",
+  "chalk":"qzxcorp/chalk",
+  "dayjs":"https://qzxcorp.example/dayjs-1.0.0.tgz",
+  "uuid":"file:../qzx-uuid",
+  "debug":"link:../qzx-debug",
+  "commander":"workspace:*",
+  "@qzxcorp/ws":"workspace:*",
+  "typescript":"^5.4.0"
+}}"#,
+    );
+    write(
+        "packages/ws/package.json",
+        r#"{"name":"@qzxcorp/ws","version":"1.0.0"}"#,
+    );
+    dir
+}
+
+fn scan_tree(dir: &Path, privacy: &[&str]) -> (String, Value) {
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(dir)
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-clock", "2026-01-01T00:00:00Z"])
+        .args(["--fixed-salt", "test-salt"])
+        .args(privacy)
+        .assert()
+        .success();
+    let text = fs::read_to_string(out.path().join("codecensus-report.json")).unwrap();
+    let json = serde_json::from_str(&text).unwrap();
+    (text, json)
+}
+
+#[test]
+fn npm_alias_git_tarball_and_file_sources_under_catalog_keys_are_not_public() {
+    let tree = foreign_source_tree();
+    let (_, report) = scan_tree(tree.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let deps = report["dependencies"]["dependencies"].as_array().unwrap();
+    let get = |name: &str| {
+        deps.iter()
+            .find(|d| d["coordinate"]["name"] == name)
+            .unwrap_or_else(|| panic!("no {name}"))
+    };
+    let expect = [
+        ("react", "external"),
+        ("lodash", "external"),
+        ("express", "external"),
+        ("axios", "external"),
+        ("chalk", "external"),
+        ("dayjs", "external"),
+        ("uuid", "local"),
+        ("debug", "local"),
+        ("commander", "local"),
+    ];
+    for (name, status) in expect {
+        let d = get(name);
+        assert_eq!(d["coordinate"]["visibility"], "not_public", "{name}");
+        assert_eq!(d["version"]["status"], status, "{name}");
+    }
+    let ws = get("ws");
+    assert_eq!(ws["coordinate"]["visibility"], "declared_in_scan");
+    assert_eq!(get("typescript")["coordinate"]["visibility"], "public");
+
+    let summary = &report["dependencies"]["summary"];
+    let indicators = &summary["private_dependency_indicators"];
+    assert_eq!(indicators["not_public_dependencies"], expect.len());
+    assert_eq!(indicators["declared_in_scan_dependencies"], 1);
+    assert_eq!(summary["by_visibility"]["public"], 1);
+}
+
+#[test]
+fn foreign_source_text_never_reaches_hashed_or_aggregate() {
+    let tree = foreign_source_tree();
+    for level in ["hashed", "aggregate"] {
+        let (text, _) = scan_tree(tree.path(), &["--privacy", level]);
+        assert!(
+            !text.to_ascii_lowercase().contains("qzx"),
+            "{level} leaks planted client text"
+        );
+    }
+}
