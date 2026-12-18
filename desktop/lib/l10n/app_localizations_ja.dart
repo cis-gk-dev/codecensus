@@ -34,6 +34,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localOnlyNotice => '分析はこのパソコン内で行います。結果は自動送信されません。';
 
   @override
+  String get cancelScan => '分析を中止';
+
+  @override
+  String get cancelling => '中止しています';
+
+  @override
+  String get scanCancelled => '分析を中止しました。もう一度分析を開始できます。';
+
+  @override
+  String scanProgress(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$doneString / $totalString ファイル';
+  }
+
+  @override
   String get scanFailed => '分析できませんでした。もう一度お試しください。';
 
   @override

@@ -38,7 +38,7 @@ void main() {
   testWidgets('idle: Japanese labels, start disabled', (tester) async {
     await pumpApp(
       tester,
-      controller(runScan: (_) async => const ScanFailed(1)),
+      controller(runScan: (_, _) async => const ScanFailed(1)),
     );
     expect(find.text('分析するフォルダーを選択'), findsOneWidget);
     expect(find.text('分析を開始'), findsOneWidget);
@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('idle -> folderChosen -> scanning -> succeeded', (tester) async {
     final scan = Completer<ScanOutcome>();
-    final c = controller(runScan: (_) => scan.future);
+    final c = controller(runScan: (_, _) => scan.future);
     await pumpApp(tester, c);
     expect(c.state, isA<Idle>());
 
@@ -77,7 +77,7 @@ void main() {
   testWidgets('a non-zero exit shows one generic failure message', (
     tester,
   ) async {
-    final c = controller(runScan: (_) async => const ScanFailed(3));
+    final c = controller(runScan: (_, _) async => const ScanFailed(3));
     await pumpApp(tester, c);
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
@@ -91,7 +91,8 @@ void main() {
     tester,
   ) async {
     final c = controller(
-      runScan: (_) async => const ScanSucceeded('/out/codecensus-report.json'),
+      runScan: (_, _) async =>
+          const ScanSucceeded('/out/codecensus-report.json'),
       readReport: (_) async => throw const FormatException('bad'),
     );
     await pumpApp(tester, c);
@@ -104,7 +105,7 @@ void main() {
   });
 
   testWidgets('cancelling the picker keeps the state', (tester) async {
-    final c = controller(runScan: (_) async => const ScanFailed(1));
+    final c = controller(runScan: (_, _) async => const ScanFailed(1));
     await pumpApp(tester, c, picked: null);
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
