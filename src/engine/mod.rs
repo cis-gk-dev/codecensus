@@ -189,7 +189,7 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
     let foreign = entries.flatten().any(|entry| {
         let path = entry.path();
         match fs::symlink_metadata(&path).map(|m| m.file_type()) {
-            Ok(t) if t.is_dir() => !holds_only_reports(&path),
+            Ok(t) if t.is_dir() => !holds_only_report_output(&path),
             Ok(t) if t.is_file() => !is_report_output(&entry.file_name()),
             _ => true,
         }
@@ -234,7 +234,7 @@ fn is_report_output(name: &std::ffi::OsStr) -> bool {
         })
 }
 
-fn holds_only_reports(dir: &Path) -> bool {
+fn holds_only_report_output(dir: &Path) -> bool {
     fs::read_dir(dir)
         .map(|entries| {
             entries.flatten().all(|e| {

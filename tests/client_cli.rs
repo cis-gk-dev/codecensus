@@ -574,7 +574,10 @@ fn a_read_only_report_leaves_both_previous_reports_intact() {
     fs::set_permissions(&html, read_only).unwrap();
 
     let result = scan_cmd(&[&a], &out, &[]).assert();
+    let remained_read_only = fs::metadata(&html).unwrap().permissions().readonly();
     fs::set_permissions(&html, writable).unwrap();
+
+    assert!(remained_read_only);
 
     let result = result.code(1);
     let stderr = String::from_utf8_lossy(&result.get_output().stderr);
