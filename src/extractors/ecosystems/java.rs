@@ -98,8 +98,8 @@ fn import_path(node: Node<'_>, source: &[u8]) -> Option<String> {
     )
 }
 
-/// Names that move from `javax` to `jakarta`.
-const JAVAX_EE: &[&str] = &[
+/// `javax.*` packages (whole subtrees) that Jakarta EE renamed to `jakarta.*`.
+const JAVAX_EE_PACKAGES: &[&str] = &[
     "servlet",
     "persistence",
     "ejb",
@@ -108,7 +108,7 @@ const JAVAX_EE: &[&str] = &[
     "jws",
     "xml.ws",
     "xml.bind",
-    "annotation",
+    "xml.soap",
     "inject",
     "enterprise",
     "validation",
@@ -122,9 +122,40 @@ const JAVAX_EE: &[&str] = &[
     "resource",
     "activation",
     "security.auth.message",
+    "security.enterprise",
+    "security.jacc",
     "interceptor",
     "decorator",
+    "annotation.security",
+    "annotation.sql",
 ];
+
+/// Classes of `javax.annotation` that moved. The rest of that package is
+/// JSR-305 (`Nullable`, `meta`, `concurrent`, ...) and `processing` is the JDK.
+const JAVAX_EE_ANNOTATIONS: &[&str] = &[
+    "PostConstruct",
+    "PreDestroy",
+    "Resource",
+    "Resources",
+    "Generated",
+    "Priority",
+    "ManagedBean",
+];
+
+/// Subtrees of a moved package that stayed in the JDK.
+const JAVAX_SE_PACKAGES: &[&str] = &["transaction.xa"];
+
+/// Whether `rest` (an import path after `javax.`) names something that moved
+/// to `jakarta.*`.
+fn is_javax_ee(rest: &str) -> bool {
+    if JAVAX_SE_PACKAGES.iter().any(|p| has_prefix(rest, p)) {
+        return false;
+    }
+    JAVAX_EE_PACKAGES.iter().any(|p| has_prefix(rest, p))
+        || JAVAX_EE_ANNOTATIONS
+            .iter()
+            .any(|c| rest.strip_prefix("annotation.") == Some(c))
+}
 
 fn has_prefix(path: &str, prefix: &str) -> bool {
     path.strip_prefix(prefix)
@@ -134,7 +165,7 @@ fn has_prefix(path: &str, prefix: &str) -> bool {
 fn import(path: &str, found: &mut Found) {
     if let Some(rest) = path.strip_prefix("javax.") {
         found.namespace(JavaNamespace::Javax);
-        if JAVAX_EE.iter().any(|p| has_prefix(rest, p)) {
+        if is_javax_ee(rest) {
             found.namespace(JavaNamespace::JavaxEe);
         }
     } else if path.starts_with("jakarta.") {
@@ -285,11 +316,21 @@ fn indicator_by_name(name: &str, in_meta_inf: bool) -> Option<JavaIndicator> {
 }
 
 /// What a config file's root element says.
-fn indicator_by_root(xml: &Xml<'_>) -> Option<JavaIndicator> {
+fn is_cdi_namespace(namespace: &str) -> bool {
+    ["javaee", "jakarta", "jcp.org"]
+        .iter()
+        .any(|n| namespace.contains(n))
+}
+
+fn indicator_by_root(xml: &Xml<'_>, name: &str) -> Option<JavaIndicator> {
     use JavaIndicator as I;
     Some(match xml.root() {
-        "beans" if xml.root_namespace().contains("springframework") => I::SpringXml,
-        "beans" => I::Cdi,
+        // CDI's descriptor is found by its name (`beans.xml`). Any other
+        // `<beans>` file, DTD-style Spring 1.x/2.0 without a namespace
+        // included, is Spring XML unless it declares a Java EE namespace.
+        "beans" if name == "beans.xml" => return None,
+        "beans" if is_cdi_namespace(xml.root_namespace()) => I::Cdi,
+        "beans" => I::SpringXml,
         "mapper" => I::MyBatis,
         "hibernate-mapping" | "hibernate-configuration" => I::Hibernate,
         "persistence" | "entity-mappings" => I::Jpa,
@@ -310,7 +351,7 @@ fn read_xml(file: &FileInput, text: &str, found: &mut Found) {
     let name = file.name_lowercase();
     let in_meta_inf = file.in_dir("META-INF");
     let xml = Xml::parse(text);
-    let by_root = xml.as_ref().and_then(indicator_by_root);
+    let by_root = xml.as_ref().and_then(|x| indicator_by_root(x, &name));
     let by_name = indicator_by_name(&name, in_meta_inf);
     let application = name == "application.xml"
         && in_meta_inf

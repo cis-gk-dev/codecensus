@@ -100,7 +100,8 @@ pub enum JavaIndicator {
     MyBatis,
     /// `lombok` imports.
     Lombok,
-    /// `enterprise` and `inject` imports, CDI `beans.xml`.
+    /// `enterprise` and `inject` imports, CDI `beans.xml` (or a `<beans>` file
+    /// in a Java EE namespace). A namespace-less `<beans>` is Spring XML.
     Cdi,
     /// `javax.ws.rs` or `jakarta.ws.rs` imports.
     JaxRs,
@@ -200,7 +201,9 @@ pub enum JavaAnnotation {
 pub enum JavaNamespace {
     /// Every `javax.*` import, the JDK's own packages included.
     Javax,
-    /// `javax.*` imports of Java EE packages that moved to `jakarta.*`.
+    /// `javax.*` imports of the exact Java EE packages and classes that moved to
+    /// `jakarta.*`. JSR-305 `javax.annotation.*`, `javax.annotation.processing`
+    /// and `javax.transaction.xa` do not count.
     JavaxEe,
     Jakarta,
 }
@@ -212,7 +215,7 @@ pub enum JavaCount {
     JspFiles,
     /// `<% ... %>` blocks in JSP files.
     JspScriptlets,
-    /// `<%= ... %>` blocks.
+    /// `<%= ... %>` and `<%: ... %>` (HTML-encoded) blocks.
     JspExpressions,
     /// `<%! ... %>` blocks.
     JspDeclarations,
@@ -238,7 +241,8 @@ pub enum CsharpIndicator {
     /// `Microsoft.AspNetCore` imports.
     #[serde(rename = "aspnet_core")]
     AspNetCore,
-    /// `WebApplication.CreateBuilder`, `Host.CreateDefaultBuilder`, `UseStartup`.
+    /// `WebApplication.CreateBuilder`, `UseStartup`, `ConfigureWebHostDefaults`. A
+    /// bare `Host.CreateDefaultBuilder` (a worker service) does not count.
     #[serde(rename = "aspnet_core_startup")]
     AspNetCoreStartup,
     /// `System.ServiceModel` imports, `[ServiceContract]`, `.svc`, a
@@ -248,7 +252,8 @@ pub enum CsharpIndicator {
     Asmx,
     #[serde(rename = "winforms")]
     WinForms,
-    /// `System.Windows` imports (not Forms) and `.xaml` files.
+    /// `System.Windows` imports (not Forms) and `.xaml` files. Every `.xaml`
+    /// file counts, so MAUI, Xamarin and UWP XAML also set it.
     Wpf,
     /// `[ComImport]`, `Interop.*` and `Microsoft.Office.Interop` imports.
     ComInterop,
@@ -328,15 +333,17 @@ pub enum CsharpCount {
     /// `.cs` files that sit behind a `.aspx`, `.ascx`, `.master`, `.asmx`,
     /// `.svc` or `.asax` file (`Page.aspx.cs`, `Global.asax.cs`).
     CodeBehindFiles,
-    /// `<% ... %>` code blocks in `.aspx`, `.ascx` and `.master` files.
+    /// `<% ... %>` code blocks in `.aspx`, `.ascx`, `.master`, `.asmx` and `.svc`
+    /// files.
     InlineCodeBlocks,
-    /// `<%= ... %>` blocks.
+    /// `<%= ... %>` and `<%: ... %>` (HTML-encoded) blocks.
     InlineExpressions,
-    /// `<%# ... %>` data-binding blocks.
+    /// `<%# ... %>` data-binding and `<%$ ... %>` expression-builder blocks.
     DataBindings,
     /// `<%@ ... %>` directives.
     Directives,
     /// Methods, local functions and lambdas marked `async`.
     AsyncFunctions,
+    /// `await` expressions, `await foreach` and `await using`.
     AwaitExpressions,
 }

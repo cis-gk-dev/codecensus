@@ -9,11 +9,11 @@ use crate::extractors::manifests::xml;
 pub(super) struct Blocks {
     /// `<% ... %>`.
     pub code: u64,
-    /// `<%= ... %>`.
+    /// `<%= ... %>` and `<%: ... %>` (an HTML-encoded expression).
     pub expressions: u64,
     /// `<%! ... %>`.
     pub declarations: u64,
-    /// `<%# ... %>`.
+    /// `<%# ... %>` and `<%$ ... %>` (an expression builder).
     pub bindings: u64,
     /// `<%@ ... %>`.
     pub directives: u64,
@@ -29,9 +29,9 @@ pub(super) fn blocks(text: &str) -> Blocks {
         let (counter, end): (Option<&mut u64>, &str) = match after.as_bytes().first() {
             Some(b'-') if after.starts_with("--") => (None, "--%>"),
             Some(b'@') => (Some(&mut found.directives), "%>"),
-            Some(b'=') => (Some(&mut found.expressions), "%>"),
+            Some(b'=' | b':') => (Some(&mut found.expressions), "%>"),
             Some(b'!') => (Some(&mut found.declarations), "%>"),
-            Some(b'#') => (Some(&mut found.bindings), "%>"),
+            Some(b'#' | b'$') => (Some(&mut found.bindings), "%>"),
             _ => (Some(&mut found.code), "%>"),
         };
         if let Some(counter) = counter {
@@ -78,15 +78,15 @@ mod tests {
     #[test]
     fn counts_each_kind_of_block_and_skips_comments() {
         let b = blocks(
-            "<%@ page %><% a(); %><%= x %><%! int y; %><%# Eval() %><%-- <% hidden %> --%><% b(); %>",
+            "<%@ page %><% a(); %><%= x %><%! int y; %><%# Eval() %><%: e %><%$ r %><%-- <% hidden %> --%><% b(); %>",
         );
         assert_eq!(
             b,
             Blocks {
                 code: 2,
-                expressions: 1,
+                expressions: 2,
                 declarations: 1,
-                bindings: 1,
+                bindings: 2,
                 directives: 1
             }
         );

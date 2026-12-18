@@ -133,6 +133,15 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
             }
         }
         "await_expression" => found.count(CsharpCount::AwaitExpressions, 1),
+        // `await foreach (...)` and `await using (...)` / `await using var`.
+        "foreach_statement"
+        | "for_each_statement"
+        | "using_statement"
+        | "local_declaration_statement"
+            if has_await_keyword(node) =>
+        {
+            found.count(CsharpCount::AwaitExpressions, 1)
+        }
         "modifier" if node.utf8_text(source) == Ok("async") => {
             found.count(CsharpCount::AsyncFunctions, 1)
         }
@@ -151,15 +160,24 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
     }
 }
 
-/// `WebApplication.CreateBuilder`, `Host.CreateDefaultBuilder` and
-/// `...UseStartup<T>`.
+/// `WebApplication.CreateBuilder`, `...UseStartup<T>` and
+/// `...ConfigureWebHostDefaults`. A bare `Host.CreateDefaultBuilder` is a
+/// generic host (a worker service) and does not count.
 fn is_host_builder(function: &str) -> bool {
     let compact: String = function.chars().filter(|c| !c.is_whitespace()).collect();
     let without_generics = compact.split('<').next().unwrap_or("");
     matches!(
         without_generics,
-        "WebApplication.CreateBuilder" | "Host.CreateDefaultBuilder" | "UseStartup"
+        "WebApplication.CreateBuilder" | "WebApplication.CreateSlimBuilder" | "UseStartup"
     ) || without_generics.ends_with(".UseStartup")
+        || without_generics.ends_with(".ConfigureWebHostDefaults")
+        || without_generics.ends_with(".ConfigureWebHost")
+}
+
+fn has_await_keyword(node: Node<'_>) -> bool {
+    let mut cursor = node.walk();
+    let found = node.children(&mut cursor).any(|c| c.kind() == "await");
+    found
 }
 
 /// `A.B` from `using A.B;`, `using static A.B;` and `using X = A.B;`.

@@ -165,3 +165,65 @@ fn csharp_markup_and_config_files() {
         1
     );
 }
+
+#[test]
+fn namespace_less_beans_is_spring_not_cdi() {
+    let dtd = "<?xml version=\"1.0\"?>\n<!DOCTYPE beans PUBLIC \"-//SPRING//DTD BEAN//EN\" \
+               \"http://www.springframework.org/dtd/spring-beans.dtd\">\n<beans></beans>";
+    for path in [
+        "WEB-INF/applicationContext.xml",
+        "WEB-INF/dispatcher-servlet.xml",
+        "WEB-INF/action-servlet.xml",
+    ] {
+        let f = java::read_for_test(path, dtd);
+        assert_eq!(f.indicators.get(&JI::SpringXml), Some(&1), "{path}");
+        assert!(!f.indicators.contains_key(&JI::Cdi), "{path}");
+    }
+    for text in [
+        "<beans/>",
+        "<beans xmlns='http://xmlns.jcp.org/xml/ns/javaee'/>",
+    ] {
+        let f = java::read_for_test("WEB-INF/beans.xml", text);
+        assert_eq!(f.indicators.get(&JI::Cdi), Some(&1));
+        assert!(!f.indicators.contains_key(&JI::SpringXml));
+    }
+}
+
+#[test]
+fn javax_ee_counts_only_packages_that_moved() {
+    let moved = "import javax.servlet.http.HttpServlet;\nimport javax.annotation.PostConstruct;\n\
+                 import javax.annotation.security.RolesAllowed;\nimport javax.transaction.Transactional;\n\
+                 import javax.xml.bind.JAXBContext;\nimport javax.ws.rs.GET;\nclass A {}\n";
+    assert_eq!(
+        java::read_for_test("A.java", moved).namespaces[&JN::JavaxEe],
+        6
+    );
+    let stayed = "import javax.annotation.Nullable;\nimport javax.annotation.meta.When;\n\
+                  import javax.annotation.concurrent.GuardedBy;\nimport javax.annotation.Nonnull;\n\
+                  import javax.annotation.processing.Processor;\nimport javax.transaction.xa.XAResource;\n\
+                  import javax.swing.JFrame;\nimport javax.net.ssl.SSLContext;\nclass A {}\n";
+    let f = java::read_for_test("A.java", stayed);
+    assert_eq!(f.namespaces[&JN::Javax], 8);
+    assert!(!f.namespaces.contains_key(&JN::JavaxEe));
+}
+
+#[test]
+fn csharp_counts_await_foreach_and_using_and_web_hosting_only() {
+    let f = csharp::read_for_test(
+        "A.cs",
+        "class A { async Task M() { await foreach (var x in s) { } await using (var d = o) { } \
+         await using var e = o; await Q(); } }\n",
+    );
+    assert_eq!(f.counts[&CC::AwaitExpressions], 4);
+    let worker =
+        csharp::read_for_test("P.cs", "var h = Host.CreateDefaultBuilder(args).Build();\n");
+    assert!(!worker.indicators.contains_key(&CI::AspNetCoreStartup));
+    let web = csharp::read_for_test(
+        "P.cs",
+        "Host.CreateDefaultBuilder(args).ConfigureWebHostDefaults(w => w.UseStartup<S>());\n",
+    );
+    assert_eq!(web.indicators[&CI::AspNetCoreStartup], 2);
+    let page = csharp::read_for_test("D.aspx", "<%: a %><%$ b %>");
+    assert_eq!(page.counts[&CC::InlineExpressions], 1);
+    assert_eq!(page.counts[&CC::DataBindings], 1);
+}
