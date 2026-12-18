@@ -466,3 +466,27 @@ fn a_symlink_at_a_report_path_is_never_followed_windows() {
     scan_cmd(&[&root], &out, &[]).assert().code(1);
     assert_eq!(fs::read_to_string(&victim).unwrap(), "keep me");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_per_root_output_symlink_is_refused_before_any_write() {
+    let work = tempfile::tempdir().unwrap();
+    let out = work.path().join("out");
+    let victim = work.path().join("other");
+    fs::create_dir(&out).unwrap();
+    fs::create_dir(&victim).unwrap();
+    let sentinel = victim.join("codecensus-report.json");
+    fs::write(&sentinel, "keep this").unwrap();
+    std::os::unix::fs::symlink(&victim, out.join("root-2")).unwrap();
+
+    scan_cmd(
+        &[&fixture("mixed-small"), &fixture("js-app")],
+        &out,
+        &["--per-root"],
+    )
+    .assert()
+    .code(1);
+    assert!(!out.join("root-1").exists());
+    assert_eq!(fs::read_to_string(sentinel).unwrap(), "keep this");
+    assert!(!victim.join("codecensus-report.html").exists());
+}
