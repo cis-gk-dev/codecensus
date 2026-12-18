@@ -963,11 +963,29 @@
       "type": "object"
     },
     "FunctionKind": {
-      "enum": [
-        "method",
-        "constructor"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "constructor"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "method",
+          "description": "A function declared in a type, operators and destructors included.",
+          "type": "string"
+        },
+        {
+          "const": "function",
+          "description": "A function that belongs to no type: a JS/TS function or bound arrow\nfunction, or a C# local function.",
+          "type": "string"
+        },
+        {
+          "const": "accessor",
+          "description": "A C# property, indexer or event accessor with a body, or a JS/TS\n`get` or `set` method.",
+          "type": "string"
+        }
+      ]
     },
     "FunctionRecord": {
       "properties": {
@@ -4909,7 +4927,8 @@
         "interface",
         "enum",
         "record",
-        "annotation"
+        "annotation",
+        "struct"
       ],
       "type": "string"
     },
@@ -4977,7 +4996,7 @@
       "type": "object"
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.5.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.6.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

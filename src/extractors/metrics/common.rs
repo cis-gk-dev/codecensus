@@ -97,8 +97,8 @@ pub(super) fn boolean_operator(node: Node<'_>, source: &[u8]) -> Effects {
 }
 
 /// Halstead classification for a tree-sitter leaf. Nodes of a `whole` kind are
-/// one operand and are not walked. Other named leaves are operands, other
-/// unnamed leaves are operators except `skipped` punctuation. Opening brackets
+/// one operand and are not walked. `skipped` kinds count for nothing. Other
+/// named leaves are operands and other unnamed leaves are operators. Opening brackets
 /// stay in: each pair counts once, as its opener.
 pub(super) fn leaf_token(node: Node<'_>, whole: &[&str], skipped: &[&str]) -> Token {
     if node.is_extra() || node.is_error() || node.is_missing() {
@@ -111,10 +111,10 @@ pub(super) fn leaf_token(node: Node<'_>, whole: &[&str], skipped: &[&str]) -> To
     if node.child_count() != 0 {
         return Token::None;
     }
-    if node.is_named() {
-        Token::Operand
-    } else if skipped.contains(&kind) {
+    if skipped.contains(&kind) {
         Token::None
+    } else if node.is_named() {
+        Token::Operand
     } else {
         Token::Operator
     }

@@ -26,6 +26,8 @@ use crate::report::{
 };
 
 mod common;
+mod csharp;
+mod ecma;
 mod java;
 mod measure;
 
@@ -33,10 +35,18 @@ use measure::{FunctionMeasure, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
 
+const JAVASCRIPT: ecma::Ecma = ecma::Ecma(ecma::Dialect::JavaScript);
+const TYPESCRIPT: ecma::Ecma = ecma::Ecma(ecma::Dialect::TypeScript);
+const TSX: ecma::Ecma = ecma::Ecma(ecma::Dialect::Tsx);
+
 /// The syntax for a language, if we measure it.
 fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
     match language {
         LanguageType::Java => Some(&java::Java),
+        LanguageType::CSharp => Some(&csharp::CSharp),
+        LanguageType::JavaScript | LanguageType::Jsx => Some(&JAVASCRIPT),
+        LanguageType::TypeScript => Some(&TYPESCRIPT),
+        LanguageType::Tsx => Some(&TSX),
         _ => None,
     }
 }
@@ -198,5 +208,9 @@ impl Values {
     }
 }
 
+#[cfg(test)]
+mod csharp_tests;
+#[cfg(test)]
+mod ecma_tests;
 #[cfg(test)]
 mod tests;

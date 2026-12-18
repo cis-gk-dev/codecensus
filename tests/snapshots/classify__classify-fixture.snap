@@ -4,7 +4,7 @@ expression: report
 ---
 {
   "coverage": {
-    "counted_only": 13,
+    "counted_only": 9,
     "failed": {},
     "files": [
       {
@@ -22,7 +22,7 @@ expression: report
       },
       {
         "id": "849e43b1e51b3288",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "af32cdfd33e41375",
@@ -46,7 +46,7 @@ expression: report
       },
       {
         "id": "5dfd71d18e78e1b7",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "46d031862199c042",
@@ -58,11 +58,11 @@ expression: report
       },
       {
         "id": "efb4331ee92651f5",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "dc378d369ef2caed",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "79f278588c1860e5",
@@ -94,7 +94,7 @@ expression: report
     "files_total": 20,
     "files_with_syntax_errors": 0,
     "incomplete_first_party": 0,
-    "parsed": 4,
+    "parsed": 8,
     "skipped": {
       "binary": 1,
       "minified": 2
@@ -442,11 +442,130 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.5.0"
+    "schema_version": "0.6.0"
   },
   "metrics": {
     "functions": [],
     "languages": {
+      "C#": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 0,
+          "cyclomatic": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "distinct_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            }
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_nesting": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "methods": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
       "Java": {
         "files": 4,
         "functions": {
@@ -565,6 +684,125 @@ expression: report
             "sum": 0
           }
         }
+      },
+      "JavaScript": {
+        "files": 3,
+        "functions": {
+          "cognitive": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 0,
+          "cyclomatic": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "distinct_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            }
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_nesting": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
       }
     },
     "types": [
@@ -572,6 +810,22 @@ expression: report
         "fields": 0,
         "file": "19b5914d0b41ede8",
         "id": "ee98389787e3ea95",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "5dfd71d18e78e1b7",
+        "id": "a0938c284da21479",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "5dfd71d18e78e1b7",
+        "id": "1de52d3166f3a69c",
         "kind": "class",
         "length_lines": 1,
         "methods": 0
