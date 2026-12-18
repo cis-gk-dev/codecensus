@@ -11,7 +11,7 @@ use super::model::{Links, Project, RawDep, RawRepo, RawRuntime};
 
 /// Parses XML. DTDs are allowed (Ant files use them for entities); the parser
 /// bounds entity expansion itself.
-pub(super) fn parse(text: &str) -> Option<Document<'_>> {
+pub(in crate::extractors) fn parse(text: &str) -> Option<Document<'_>> {
     Document::parse_with_options(
         text,
         ParsingOptions {
