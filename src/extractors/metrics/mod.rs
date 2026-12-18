@@ -6,10 +6,11 @@
 //! own file, listed in [`syntax_for`]. Output is raw numbers: no thresholds,
 //! scores or labels.
 //!
-//! Languages: Java (`java.rs`), C# (`csharp.rs`) and JavaScript, JSX,
-//! TypeScript and TSX (`ecma.rs`). Each file documents its own counting
-//! policy. The one policy that spans them: an anonymous callback (a Java or C#
-//! lambda, a JS/TS anonymous arrow or function expression inside a function)
+//! Languages: Java (`java.rs`), C# (`csharp.rs`), JavaScript, JSX, TypeScript
+//! and TSX (`ecma.rs`) and PHP (`php.rs`). Each file documents its own
+//! counting policy. The one policy that spans them: an anonymous callback (a
+//! Java or C# lambda, a JS/TS anonymous arrow or function expression, a PHP
+//! closure or `fn` inside a function)
 //! is not a function. Its body counts toward the function around it and adds
 //! one cognitive nesting level. A named function (a C# local function, a JS/TS
 //! declaration or a function bound to a name, which covers React function
@@ -39,6 +40,7 @@ mod csharp;
 mod ecma;
 mod java;
 mod measure;
+mod php;
 
 use measure::{FunctionMeasure, Syntax, TypeMeasure};
 
@@ -56,6 +58,7 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::JavaScript | LanguageType::Jsx => Some(&JAVASCRIPT),
         LanguageType::TypeScript => Some(&TYPESCRIPT),
         LanguageType::Tsx => Some(&TSX),
+        LanguageType::Php => Some(&php::Php),
         _ => None,
     }
 }
@@ -221,5 +224,7 @@ impl Values {
 mod csharp_tests;
 #[cfg(test)]
 mod ecma_tests;
+#[cfg(test)]
+mod php_tests;
 #[cfg(test)]
 mod tests;

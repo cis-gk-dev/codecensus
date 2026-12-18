@@ -1,4 +1,4 @@
-//! C#, JavaScript, JSX, TypeScript and TSX metrics at the CLI seam. The
+//! C#, JavaScript, JSX, TypeScript, TSX and PHP metrics at the CLI seam. The
 //! expected numbers were computed by hand from the SonarSource rules and the
 //! definitions in `src/extractors/metrics/`, not copied from the output.
 
@@ -257,8 +257,141 @@ fn typescript_and_tsx_metrics_match_hand_computed_values() {
 }
 
 #[test]
+fn php5_procedural_metrics_match_hand_computed_values() {
+    let report = plain("php-legacy");
+    let db = "includes/db.php";
+    // if 1.
+    check(&report, db, "db_connect", (2, 1, 1, 3, "function"));
+    // while 1, if 2, `&&` 1, `||` 1, elseif 1, else 1.
+    check(&report, db, "db_fetch_all", (6, 7, 2, 1, "function"));
+    assert_eq!(
+        entity(&report, "functions", db, "function", "db_fetch_all")["length_lines"],
+        14
+    );
+    // The page code outside a function is not measured. The function holding
+    // the template: foreach 1, ternary 1 + 1. The HTML adds nothing.
+    let page = "orders.php";
+    check(&report, page, "order_rows_html", (3, 3, 1, 1, "function"));
+    assert_eq!(
+        entity(&report, "functions", page, "function", "order_rows_html")["length_lines"],
+        9
+    );
+    // The PHP 4 constructor is a constructor.
+    let mailer = "legacy/Mailer.php";
+    check(
+        &report,
+        mailer,
+        "Mailer.Mailer",
+        (1, 0, 0, 1, "constructor"),
+    );
+    check(&report, mailer, "Mailer.send", (2, 1, 1, 3, "method"));
+    // foreach 1, if 2, `or` 1.
+    check(&report, mailer, "Mailer.flush_all", (4, 4, 2, 0, "method"));
+    assert_eq!(members(&report, mailer, "Mailer"), (2, 2));
+    assert_eq!(report["metrics"]["functions"].as_array().unwrap().len(), 6);
+
+    // The HTML-only page and the template are parsed without error; the
+    // unfinished file is parsed with errors and still listed.
+    let coverage = &report["coverage"];
+    assert_eq!(coverage["files_total"], 5);
+    assert_eq!(coverage["parsed"], 5);
+    assert_eq!(coverage["files_with_syntax_errors"], 1);
+    assert_eq!(report["metrics"]["languages"]["PHP"]["files"], 5);
+    assert_eq!(
+        report["metrics"]["languages"]["PHP"]["functions"]["count"],
+        6
+    );
+}
+
+#[test]
+fn modern_php_metrics_match_hand_computed_values() {
+    let report = plain("php-app");
+    let controller = "app/Http/Controllers/OrderController.php";
+    // `??` adds nothing. if 1, `&&` 1, the arrow function nests its ternary 1 + 1.
+    check(
+        &report,
+        controller,
+        "OrderController.index",
+        (4, 4, 1, 1, "method"),
+    );
+    // match 1 with two non-default arms, catch 1; `?->` adds nothing.
+    check(
+        &report,
+        controller,
+        "OrderController.update",
+        (4, 2, 2, 2, "method"),
+    );
+    // foreach 1, if 2, else 1.
+    check(
+        &report,
+        controller,
+        "OrderController.flush",
+        (3, 4, 2, 0, "method"),
+    );
+    // Ternary 1 and the recursive call 1.
+    check(
+        &report,
+        controller,
+        "OrderController.depth",
+        (2, 2, 0, 1, "method"),
+    );
+    check(
+        &report,
+        controller,
+        "OrderController.__construct",
+        (1, 0, 0, 2, "constructor"),
+    );
+    // One constant, one property and two promoted constructor parameters;
+    // `use HasAudit` is not a field.
+    assert_eq!(members(&report, controller, "OrderController"), (4, 4));
+
+    let status = "app/Enums/OrderStatus.php";
+    // One match with three arms: cyclomatic 1 + 3.
+    check(&report, status, "OrderStatus.label", (4, 1, 1, 0, "method"));
+    check(
+        &report,
+        status,
+        "OrderStatus.isFinal",
+        (2, 1, 0, 0, "method"),
+    );
+    check(
+        &report,
+        status,
+        "OrderStatus.fromLabel",
+        (3, 3, 2, 1, "method"),
+    );
+    assert_eq!(
+        entity(&report, "types", status, "type", "OrderStatus")["kind"],
+        "enum"
+    );
+    assert_eq!(members(&report, status, "OrderStatus"), (3, 1));
+
+    let audit = "app/Models/Concerns/HasAudit.php";
+    check(&report, audit, "HasAudit.audit", (2, 1, 1, 2, "method"));
+    check(&report, audit, "HasAudit.trail", (1, 0, 0, 0, "method"));
+    assert_eq!(
+        entity(&report, "types", audit, "type", "HasAudit")["kind"],
+        "trait"
+    );
+    assert_eq!(members(&report, audit, "HasAudit"), (2, 1));
+
+    // Route callbacks at the top of a script are anonymous functions.
+    let routes = "routes/web.php";
+    check(&report, routes, "<anonymous>", (2, 1, 1, 1, "function"));
+    check(&report, routes, "<anonymous>#2", (1, 0, 0, 0, "function"));
+
+    // Blade is a template language of its own and is counted only.
+    let coverage = &report["coverage"];
+    assert_eq!(coverage["files_total"], 5);
+    assert_eq!(coverage["parsed"], 4);
+    assert_eq!(coverage["counted_only"], 1);
+    assert_eq!(coverage["files_with_syntax_errors"], 0);
+    assert_eq!(report["metrics"]["languages"]["PHP"]["files"], 4);
+}
+
+#[test]
 fn hashed_and_aggregate_reports_leak_no_name() {
-    let names: [(&str, &[&str]); 3] = [
+    let names: [(&str, &[&str]); 5] = [
         (
             "csharp-service",
             &[
@@ -324,6 +457,42 @@ fn hashed_and_aggregate_reports_leak_no_name() {
                 ".ts",
             ],
         ),
+        (
+            "php-legacy",
+            &[
+                "db_connect",
+                "db_fetch_all",
+                "order_rows_html",
+                "Mailer",
+                "flush_all",
+                "mysql_connect",
+                "draft_report",
+                "includes",
+                "legacy",
+                "static",
+                "orders",
+                ".php",
+            ],
+        ),
+        (
+            "php-app",
+            &[
+                "OrderController",
+                "OrderStatus",
+                "HasAudit",
+                "fromLabel",
+                "isFinal",
+                "Shipped",
+                "Cancelled",
+                "Illuminate",
+                "Controllers",
+                "Concerns",
+                "Enums",
+                "routes",
+                "blade",
+                ".php",
+            ],
+        ),
     ];
     for (name, leaks) in names {
         for level in ["hashed", "aggregate"] {
@@ -350,7 +519,13 @@ fn collect_keys(value: &Value, keys: &mut Vec<String>) {
 
 #[test]
 fn entity_ids_are_opaque_and_unique_and_aggregate_keeps_only_distributions() {
-    for name in ["csharp-service", "js-app", "ts-app"] {
+    for name in [
+        "csharp-service",
+        "js-app",
+        "ts-app",
+        "php-legacy",
+        "php-app",
+    ] {
         let hashed = json(&scan(name, &[]));
         let plain = plain(name);
         let aggregate = json(&scan(name, &["--privacy", "aggregate"]));
