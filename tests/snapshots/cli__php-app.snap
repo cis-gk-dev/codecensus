@@ -1,0 +1,581 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 1,
+    "failed": {},
+    "files": [
+      {
+        "id": "d0d1c2cadc3e6dd9",
+        "status": "parsed"
+      },
+      {
+        "id": "f5abe79a8957e4db",
+        "status": "parsed"
+      },
+      {
+        "id": "ede787d3f15537ed",
+        "status": "parsed"
+      },
+      {
+        "id": "7dc02ed94c5a9e2f",
+        "status": "counted_only"
+      },
+      {
+        "id": "7678892f5f233952",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 5,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 4,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d0d1c2cadc3e6dd9",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 6,
+          "code": 30,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 758
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f5abe79a8957e4db",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 14,
+          "code": 58,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 1910
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ede787d3f15537ed",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 17,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 392
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7dc02ed94c5a9e2f",
+        "language": "Blade",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 138
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7678892f5f233952",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 235
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "Blade": {
+        "blanks": 0,
+        "code": 8,
+        "comments": 0,
+        "files": 1
+      },
+      "PHP": {
+        "blanks": 27,
+        "code": 114,
+        "comments": 0,
+        "files": 4
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 5
+    },
+    "roots": [
+      "7d416b522086274b"
+    ],
+    "totals": {
+      "blanks": 27,
+      "code": 122,
+      "comments": 0,
+      "files": 5
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.7.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 1,
+        "cyclomatic": 4,
+        "file": "d0d1c2cadc3e6dd9",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 10,
+          "total_operands": 9,
+          "total_operators": 18
+        },
+        "id": "2aa42b78194b818f",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 1,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "d0d1c2cadc3e6dd9",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 11,
+          "total_operands": 5,
+          "total_operators": 14
+        },
+        "id": "34108b7c94ac5142",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 3,
+        "cyclomatic": 3,
+        "file": "d0d1c2cadc3e6dd9",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 17,
+          "total_operands": 12,
+          "total_operators": 24
+        },
+        "id": "bbb8b4631f53a143",
+        "kind": "method",
+        "length_lines": 9,
+        "max_nesting": 2,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f5abe79a8957e4db",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 9,
+          "total_operands": 6,
+          "total_operators": 9
+        },
+        "id": "ca4fdb8206e59a2e",
+        "kind": "constructor",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 4,
+        "cyclomatic": 4,
+        "file": "f5abe79a8957e4db",
+        "halstead": {
+          "distinct_operands": 25,
+          "distinct_operators": 16,
+          "total_operands": 33,
+          "total_operators": 41
+        },
+        "id": "f6ca1ed512f57feb",
+        "kind": "method",
+        "length_lines": 13,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 2,
+        "cyclomatic": 4,
+        "file": "f5abe79a8957e4db",
+        "halstead": {
+          "distinct_operands": 29,
+          "distinct_operators": 20,
+          "total_operands": 38,
+          "total_operators": 44
+        },
+        "id": "6ba0b0cc452bc705",
+        "kind": "method",
+        "length_lines": 18,
+        "max_nesting": 2,
+        "parameters": 2
+      },
+      {
+        "cognitive": 4,
+        "cyclomatic": 3,
+        "file": "f5abe79a8957e4db",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 15,
+          "total_operands": 13,
+          "total_operators": 23
+        },
+        "id": "94588223badafd1a",
+        "kind": "method",
+        "length_lines": 10,
+        "max_nesting": 2,
+        "parameters": 0
+      },
+      {
+        "cognitive": 2,
+        "cyclomatic": 2,
+        "file": "f5abe79a8957e4db",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 11,
+          "total_operands": 12,
+          "total_operators": 15
+        },
+        "id": "91d42dad70168177",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "ede787d3f15537ed",
+        "halstead": {
+          "distinct_operands": 11,
+          "distinct_operators": 11,
+          "total_operands": 17,
+          "total_operators": 19
+        },
+        "id": "d2e6037c403da965",
+        "kind": "method",
+        "length_lines": 7,
+        "max_nesting": 1,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "ede787d3f15537ed",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 8,
+          "total_operands": 3,
+          "total_operators": 8
+        },
+        "id": "de7377be82d26e3a",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "7678892f5f233952",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 8,
+          "total_operands": 9,
+          "total_operators": 13
+        },
+        "id": "6de5764e37389862",
+        "kind": "function",
+        "length_lines": 6,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "7678892f5f233952",
+        "halstead": {
+          "distinct_operands": 1,
+          "distinct_operators": 3,
+          "total_operands": 1,
+          "total_operators": 3
+        },
+        "id": "a1dca26477371dc9",
+        "kind": "function",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "files": 4,
+        "functions": {
+          "cognitive": {
+            "count": 12,
+            "max": 4,
+            "min": 0,
+            "p50": 1,
+            "p90": 4,
+            "p99": 4,
+            "sum": 19
+          },
+          "count": 12,
+          "cyclomatic": {
+            "count": 12,
+            "max": 4,
+            "min": 1,
+            "p50": 2,
+            "p90": 4,
+            "p99": 4,
+            "sum": 29
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 12,
+              "max": 29,
+              "min": 1,
+              "p50": 7,
+              "p90": 25,
+              "p99": 29,
+              "sum": 117
+            },
+            "distinct_operators": {
+              "count": 12,
+              "max": 20,
+              "min": 3,
+              "p50": 11,
+              "p90": 17,
+              "p99": 20,
+              "sum": 139
+            },
+            "total_operands": {
+              "count": 12,
+              "max": 38,
+              "min": 1,
+              "p50": 9,
+              "p90": 33,
+              "p99": 38,
+              "sum": 158
+            },
+            "total_operators": {
+              "count": 12,
+              "max": 44,
+              "min": 3,
+              "p50": 15,
+              "p90": 41,
+              "p99": 44,
+              "sum": 231
+            }
+          },
+          "length_lines": {
+            "count": 12,
+            "max": 18,
+            "min": 1,
+            "p50": 6,
+            "p90": 13,
+            "p99": 18,
+            "sum": 89
+          },
+          "max_nesting": {
+            "count": 12,
+            "max": 2,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 10
+          },
+          "parameters": {
+            "count": 12,
+            "max": 2,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 10
+          }
+        },
+        "types": {
+          "count": 3,
+          "fields": {
+            "count": 3,
+            "max": 4,
+            "min": 1,
+            "p50": 1,
+            "p90": 4,
+            "p99": 4,
+            "sum": 6
+          },
+          "length_lines": {
+            "count": 3,
+            "max": 63,
+            "min": 17,
+            "p50": 32,
+            "p90": 63,
+            "p99": 63,
+            "sum": 112
+          },
+          "methods": {
+            "count": 3,
+            "max": 4,
+            "min": 2,
+            "p50": 3,
+            "p90": 4,
+            "p99": 4,
+            "sum": 9
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 1,
+        "file": "d0d1c2cadc3e6dd9",
+        "id": "97282b30de0875ff",
+        "kind": "enum",
+        "length_lines": 32,
+        "methods": 3
+      },
+      {
+        "fields": 4,
+        "file": "f5abe79a8957e4db",
+        "id": "a62f0fefc90eb0be",
+        "kind": "class",
+        "length_lines": 63,
+        "methods": 4
+      },
+      {
+        "fields": 1,
+        "file": "ede787d3f15537ed",
+        "id": "d73c4110a92f47c8",
+        "kind": "trait",
+        "length_lines": 17,
+        "methods": 2
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 758,
+        "chars": 758,
+        "id": "d0d1c2cadc3e6dd9",
+        "tokens": 182
+      },
+      {
+        "bytes": 1910,
+        "chars": 1910,
+        "id": "f5abe79a8957e4db",
+        "tokens": 435
+      },
+      {
+        "bytes": 392,
+        "chars": 392,
+        "id": "ede787d3f15537ed",
+        "tokens": 99
+      },
+      {
+        "bytes": 138,
+        "chars": 138,
+        "id": "7dc02ed94c5a9e2f",
+        "tokens": 38
+      },
+      {
+        "bytes": 235,
+        "chars": 235,
+        "id": "7678892f5f233952",
+        "tokens": 65
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Blade": {
+        "bytes": 138,
+        "chars": 138,
+        "files": 1,
+        "tokens": 38
+      },
+      "PHP": {
+        "bytes": 3295,
+        "chars": 3295,
+        "files": 4,
+        "tokens": 781
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 3433,
+      "chars": 3433,
+      "files": 5,
+      "tokens": 819
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}
