@@ -14,7 +14,11 @@
 //! # What an extractor cannot do
 //!
 //! - It gets no path, no file handle and no `Privacy`. `FileInput` has no
-//!   public constructor and exposes only an [`Ident`] and name predicates.
+//!   public constructor and exposes only an [`Ident`], name predicates, the
+//!   file stem (to read data a name encodes, such as `log4j-1.2.17`) and
+//!   [`FileInput::resolve_relative`], which answers with an opaque [`FileKey`]
+//!   for a file that exists, never a path. Reading a name is not emitting it:
+//!   the Report types still cannot hold it.
 //! - It cannot mint an `Ident` directly: the minting type is private to the
 //!   engine. The one way to get an identifier for a type or function inside a
 //!   file is [`FileInput::entity_id`], which the engine salts like every other
@@ -23,6 +27,11 @@
 //! - It cannot reach `Report::meta`, the only free-text fields. `finish` gets
 //!   [`Sections`], a borrow of the section fields alone, and an extractor cannot
 //!   build one. The only path-derived value it can see is [`PathOrder`], a rank.
+//! - A package coordinate is a [`Coordinate`], built only by
+//!   [`Scan::coordinate`]: named in clear only when the exact (group, artifact)
+//!   pair is a row of the engine's catalog (or in `plain`), and then with the
+//!   catalog's own text, never the caller's; else an [`Ident`]. A [`Version`] passes a strict
+//!   grammar and a repository URL reduces to a [`RegistryKind`].
 //! - Every type reachable from `Sections` is built from numbers, field-less
 //!   enums, an [`Ident`], or a vocabulary type whose payload sits in a private
 //!   field (`LanguageKey` wraps a tokei `LanguageType`; `ExtensionToken` holds an
@@ -61,7 +70,7 @@
 //!
 //! ```compile_fail
 //! // `Sections` has a private field: no struct literal outside `Report::sections`.
-//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!() };
+//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!(), dependencies: todo!(), runtimes: todo!() };
 //! ```
 //!
 //! ```compile_fail
@@ -79,7 +88,8 @@
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-pub use crate::engine::input::{FileInput, PathOrder, ScanMinter};
+pub use crate::engine::coords::{Coordinate, PackageSystem, RegistryKind, Version, Visibility};
+pub use crate::engine::input::{FileInput, FileKey, PathOrder, ScanMinter};
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
 pub use crate::engine::vocab::{EntityKind, ScanEntityKind};
 use crate::report::{FailureKind, Origin, Sections};
@@ -138,6 +148,23 @@ impl Scan {
     /// appears in the Report. Extractors cannot mint any other way.
     pub fn entity_id(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
         self.minter.entity_id(kind, name)
+    }
+
+    /// Mints the [`Coordinate`] of a dependency, plugin or artifact. The
+    /// engine decides how it is written: in clear when the coordinate is in its
+    /// catalog of public ones (an exact row, not a prefix; or in `plain`), else as a salted identifier
+    /// (`hashed`) or not at all (`aggregate`). `declared_in_scan` says the
+    /// namespace belongs to a project in the scan, which only ever hides the
+    /// name. Extractors cannot build a `Coordinate` any other way.
+    pub fn coordinate(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+    ) -> Coordinate {
+        self.minter
+            .coordinate(system, namespace, name, declared_in_scan)
     }
 }
 

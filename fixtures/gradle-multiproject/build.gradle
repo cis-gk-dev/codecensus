@@ -1,0 +1,23 @@
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath "org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}"
+    }
+}
+
+allprojects {
+    repositories {
+        mavenCentral()
+        jcenter()
+        maven {
+            url 'https://artifacts.ledger.internal/repository/releases'
+            credentials {
+                username = System.getenv('REPO_USER')
+                password = System.getenv('REPO_PASS')
+            }
+        }
+        flatDir { dirs 'libs' }
+    }
+}

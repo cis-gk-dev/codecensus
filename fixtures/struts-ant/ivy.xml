@@ -1,0 +1,8 @@
+<ivy-module version="2.0">
+  <info organisation="com.legacyportal" module="portal"/>
+  <dependencies>
+    <dependency org="org.apache.struts" name="struts-core" rev="1.3.10" conf="compile->default"/>
+    <dependency org="com.legacyportal.common" name="portal-common" rev="3.2" conf="compile->default"/>
+    <dependency org="junit" name="junit" rev="4.4" conf="test->default"/>
+  </dependencies>
+</ivy-module>

@@ -43,7 +43,7 @@ pub enum PrivacyLevel {
 }
 
 /// An identifier as it appears in the Report. Only this module can create one.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(transparent)]
 #[schemars(
     transparent,

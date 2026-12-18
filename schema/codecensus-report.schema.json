@@ -1,5 +1,114 @@
 {
   "$defs": {
+    "Artifact": {
+      "description": "A jar in the tree. The name and version are read from the file name.",
+      "properties": {
+        "coordinate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Coordinate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` when the name gave no version."
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "BuildSystem": {
+      "description": "A build or dependency-management system, told apart by the file it reads.",
+      "oneOf": [
+        {
+          "enum": [
+            "maven",
+            "ant",
+            "ivy"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "gradle_groovy",
+          "description": "`build.gradle`.",
+          "type": "string"
+        },
+        {
+          "const": "gradle_kotlin",
+          "description": "`build.gradle.kts`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Coordinate": {
+      "description": "A dependency, plugin or artifact coordinate as the Report shows it. Built\nonly by the engine (`Scan::coordinate`), so an extractor cannot give it a\nname to print.\n\n```compile_fail\n// The fields are private; an extractor cannot build a `Coordinate`.\nlet _ = codecensus::report::Coordinate { system: todo!(), visibility: todo!(), namespace: None, name: None, id: None };\n```",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Salted identifier of the coordinate, for a coordinate not named in\nclear. `None` in `aggregate` and in `plain` (the names are there)."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The artifact (Maven) or plugin id. Present for a public coordinate and\nfor every coordinate in `plain`."
+        },
+        "namespace": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The group (Maven). Present for a public coordinate that has one, and\nfor every coordinate in `plain`."
+        },
+        "system": {
+          "$ref": "#/$defs/PackageSystem"
+        },
+        "visibility": {
+          "$ref": "#/$defs/Visibility"
+        }
+      },
+      "required": [
+        "system",
+        "visibility"
+      ],
+      "type": "object"
+    },
     "Coverage": {
       "description": "What the collector saw, parsed, skipped or failed on. Every file the\ncollector could list is counted exactly once, so `files_total` equals\n`parsed` + `counted_only` + the sum of `skipped` + the sum of `failed`, and\n(outside `aggregate`) equals `files.len()`. Directories the collector could\nnot read are not files: they are counted apart in `unreadable_directories`\nand are in neither `files_total` nor `failed`.",
       "properties": {
@@ -734,6 +843,220 @@
         "cyclic_components",
         "nodes_in_cycles",
         "cyclic_sizes"
+      ],
+      "type": "object"
+    },
+    "DeclaredVersion": {
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/VersionStatus"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The version, when `status` is `literal`, `from_property` or `managed`\nand it is a plain version."
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "Dependencies": {
+      "properties": {
+        "artifacts": {
+          "description": "Committed binary artifacts (jars).",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "type": "array"
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "type": "array"
+        },
+        "manifests": {
+          "description": "One record per project manifest. Empty in `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/Manifest"
+          },
+          "type": "array"
+        },
+        "registries": {
+          "description": "Every repository declared in a build or settings file.",
+          "items": {
+            "$ref": "#/$defs/Registry"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/DependencySummary"
+        }
+      },
+      "required": [
+        "summary",
+        "manifests",
+        "dependencies",
+        "registries",
+        "artifacts"
+      ],
+      "type": "object"
+    },
+    "Dependency": {
+      "properties": {
+        "build_system": {
+          "$ref": "#/$defs/BuildSystem"
+        },
+        "coordinate": {
+          "$ref": "#/$defs/Coordinate"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The manifest that declares it. `None` in `aggregate`."
+        },
+        "role": {
+          "$ref": "#/$defs/DependencyRole"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "version": {
+          "$ref": "#/$defs/DeclaredVersion"
+        }
+      },
+      "required": [
+        "build_system",
+        "role",
+        "scope",
+        "coordinate",
+        "version"
+      ],
+      "type": "object"
+    },
+    "DependencyRole": {
+      "description": "What a dependency declaration is for.",
+      "oneOf": [
+        {
+          "const": "dependency",
+          "description": "A library the project uses.",
+          "type": "string"
+        },
+        {
+          "const": "managed",
+          "description": "A version constraint under `dependencyManagement`.",
+          "type": "string"
+        },
+        {
+          "const": "bom",
+          "description": "A bill of materials imported by `scope import` or `platform(...)`.",
+          "type": "string"
+        },
+        {
+          "const": "plugin",
+          "description": "A build plugin.",
+          "type": "string"
+        },
+        {
+          "const": "parent",
+          "description": "The parent project (Maven `parent`).",
+          "type": "string"
+        },
+        {
+          "const": "build_script",
+          "description": "A dependency of the build script itself (`buildscript` classpath).",
+          "type": "string"
+        }
+      ]
+    },
+    "DependencySummary": {
+      "properties": {
+        "by_role": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "by_scope": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Declarations with role `dependency`, by scope.",
+          "type": "object"
+        },
+        "by_version_status": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "by_visibility": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Declarations of every role, by how the coordinate may be written.",
+          "type": "object"
+        },
+        "manifests": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Project manifests by build system.",
+          "type": "object"
+        },
+        "modules": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ModuleStats"
+          },
+          "description": "Module structure by build system: how projects relate to each other.",
+          "type": "object"
+        },
+        "private_dependency_indicators": {
+          "$ref": "#/$defs/PrivateIndicators"
+        },
+        "registries": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Repository declarations by kind.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "manifests",
+        "modules",
+        "by_role",
+        "by_scope",
+        "by_visibility",
+        "by_version_status",
+        "registries",
+        "private_dependency_indicators"
       ],
       "type": "object"
     },
@@ -3925,6 +4248,45 @@
       ],
       "type": "object"
     },
+    "Manifest": {
+      "properties": {
+        "build_system": {
+          "$ref": "#/$defs/BuildSystem"
+        },
+        "children": {
+          "description": "Direct child projects.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "depth": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parent or aggregating manifest, when it is in the scan."
+        }
+      },
+      "required": [
+        "id",
+        "build_system",
+        "depth",
+        "children"
+      ],
+      "type": "object"
+    },
     "Meta": {
       "description": "Provenance of the Report: which tool, when, where and how it ran.",
       "properties": {
@@ -4998,6 +5360,45 @@
       ],
       "type": "object"
     },
+    "ModuleStats": {
+      "description": "Structure of the projects of one build system.",
+      "properties": {
+        "children": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Direct child projects over every project."
+        },
+        "depth": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Depth over every project."
+        },
+        "max_depth": {
+          "description": "Longest chain of parents in the scan; a project with none is depth 0.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "projects": {
+          "description": "Project manifests of this system.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "with_parent": {
+          "description": "Projects whose parent or aggregator is a project in the scan.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "projects",
+        "with_parent",
+        "max_depth",
+        "depth",
+        "children"
+      ],
+      "type": "object"
+    },
     "NodeKind": {
       "oneOf": [
         {
@@ -5061,6 +5462,28 @@
         }
       ]
     },
+    "PackageSystem": {
+      "description": "Which package ecosystem a coordinate belongs to. One variant per naming\nscheme; a new ecosystem adds a variant and a catalog arm in [`catalog_entry`].",
+      "oneOf": [
+        {
+          "const": "maven",
+          "description": "`groupId:artifactId` coordinates: Maven, Gradle, Ivy and jar names.",
+          "type": "string"
+        },
+        {
+          "const": "gradle_plugin",
+          "description": "A Gradle plugin id.",
+          "type": "string"
+        }
+      ]
+    },
+    "Platform": {
+      "description": "A language platform a runtime target is for.",
+      "enum": [
+        "java"
+      ],
+      "type": "string"
+    },
     "PrivacyLevel": {
       "oneOf": [
         {
@@ -5080,6 +5503,161 @@
         }
       ]
     },
+    "PrivateIndicators": {
+      "description": "Counts that show where a build may need something that is not public.",
+      "properties": {
+        "committed_jars": {
+          "description": "Jars committed in the tree.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "committed_jars_with_version": {
+          "description": "Committed jars whose name gave an artifact and a version.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "custom_registries": {
+          "description": "Repository declarations that are not a well-known public repository.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "declared_in_scan_dependencies": {
+          "description": "Declarations on a namespace that a project of the scan declares.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "local_file_dependencies": {
+          "description": "`files(...)` and `fileTree(...)` dependencies in Gradle.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_public_dependencies": {
+          "description": "Declarations that are neither public nor declared in the scan.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_public_namespaces": {
+          "description": "Distinct namespaces among `not_public_dependencies`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "custom_registries",
+        "committed_jars",
+        "committed_jars_with_version",
+        "declared_in_scan_dependencies",
+        "not_public_dependencies",
+        "not_public_namespaces",
+        "local_file_dependencies"
+      ],
+      "type": "object"
+    },
+    "PublicName": {
+      "description": "A public coordinate part (group or artifact name), or any name in plain privacy.",
+      "type": "string"
+    },
+    "Registry": {
+      "properties": {
+        "build_system": {
+          "$ref": "#/$defs/BuildSystem"
+        },
+        "kind": {
+          "$ref": "#/$defs/RegistryKind"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/RegistrySource"
+        }
+      },
+      "required": [
+        "build_system",
+        "source",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "RegistryKind": {
+      "description": "What kind of repository a URL points at. The host is never kept.",
+      "oneOf": [
+        {
+          "enum": [
+            "maven_central",
+            "jcenter",
+            "google_maven",
+            "jitpack",
+            "gradle_plugin_portal"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sonatype",
+          "description": "Sonatype OSS and Central Portal.",
+          "type": "string"
+        },
+        {
+          "const": "spring",
+          "description": "Spring's public repositories.",
+          "type": "string"
+        },
+        {
+          "const": "jboss",
+          "description": "JBoss and Red Hat public repositories.",
+          "type": "string"
+        },
+        {
+          "const": "apache",
+          "description": "The Apache Software Foundation's repository.",
+          "type": "string"
+        },
+        {
+          "const": "maven_local",
+          "description": "The machine's local Maven repository (`mavenLocal()`).",
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A directory or `file:` URL in or beside the tree.",
+          "type": "string"
+        },
+        {
+          "const": "custom",
+          "description": "Any other repository: a company or third-party server.",
+          "type": "string"
+        }
+      ]
+    },
+    "RegistrySource": {
+      "description": "Where a repository was declared.",
+      "oneOf": [
+        {
+          "const": "project",
+          "description": "A `pom.xml`, `build.gradle`, `build.xml` or `ivy.xml`.",
+          "type": "string"
+        },
+        {
+          "const": "settings",
+          "description": "A `settings.xml`, `settings.gradle` or `ivysettings.xml`.",
+          "type": "string"
+        }
+      ]
+    },
     "ResolutionStatus": {
       "oneOf": [
         {
@@ -5095,6 +5673,123 @@
         {
           "const": "unresolved",
           "description": "The target is not found: a simple name no import, package or\nbuilt-in explains, or a type missing from a package the scan declares.",
+          "type": "string"
+        }
+      ]
+    },
+    "RuntimeKind": {
+      "oneOf": [
+        {
+          "const": "source",
+          "description": "Language level the source is written for (`maven.compiler.source`,\n`sourceCompatibility`, `javac source`).",
+          "type": "string"
+        },
+        {
+          "const": "target",
+          "description": "Class file level (`maven.compiler.target`, `targetCompatibility`).",
+          "type": "string"
+        },
+        {
+          "const": "release",
+          "description": "The `--release` level (`maven.compiler.release`, `options.release`).",
+          "type": "string"
+        },
+        {
+          "const": "toolchain",
+          "description": "A toolchain request (`java.toolchain`, `languageVersion`).",
+          "type": "string"
+        },
+        {
+          "const": "java_version_property",
+          "description": "The `java.version` property, as Spring Boot parents read it.",
+          "type": "string"
+        }
+      ]
+    },
+    "RuntimeTarget": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/RuntimeKind"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "platform": {
+          "$ref": "#/$defs/Platform"
+        },
+        "version": {
+          "$ref": "#/$defs/Version"
+        }
+      },
+      "required": [
+        "platform",
+        "kind",
+        "version"
+      ],
+      "type": "object"
+    },
+    "Runtimes": {
+      "description": "Runtime and language targets the build files declare.",
+      "properties": {
+        "summary": {
+          "additionalProperties": false,
+          "description": "Declarations by platform, kind and version.",
+          "properties": {
+            "java": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/RuntimeTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "summary",
+        "targets"
+      ],
+      "type": "object"
+    },
+    "Scope": {
+      "oneOf": [
+        {
+          "enum": [
+            "compile",
+            "provided",
+            "runtime",
+            "test",
+            "system",
+            "import"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "annotation_processor",
+          "description": "A Gradle annotation processor configuration.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "No scope stated, or a configuration not listed above.",
           "type": "string"
         }
       ]
@@ -6304,14 +6999,76 @@
         "fields"
       ],
       "type": "object"
+    },
+    "Version": {
+      "description": "A version: numbers and a closed list of qualifiers (SNAPSHOT, RELEASE, rc, ...), separated by . - _ or +.",
+      "type": "string"
+    },
+    "VersionStatus": {
+      "description": "How a version was stated, and whether it could be read.",
+      "oneOf": [
+        {
+          "const": "literal",
+          "description": "Written in the declaration.",
+          "type": "string"
+        },
+        {
+          "const": "from_property",
+          "description": "A property reference, resolved from a property defined in the same file\nor in a parent or properties file of the scan. Static only.",
+          "type": "string"
+        },
+        {
+          "const": "managed",
+          "description": "No version on the declaration; a `dependencyManagement` entry in the\nscan supplies it.",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "A range or dynamic version (`[1.0,2.0)`, `1.+`, `latest.release`).",
+          "type": "string"
+        },
+        {
+          "const": "unresolved",
+          "description": "A property reference or expression that the scan could not resolve.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "No version, and none in the scan supplies one (a bill of materials or\nparent outside the scan, or a plugin without one).",
+          "type": "string"
+        }
+      ]
+    },
+    "Visibility": {
+      "description": "Whether a coordinate may be named in the Report, and why not.",
+      "oneOf": [
+        {
+          "const": "public",
+          "description": "An exact row of the collector's catalog of public coordinates. Named in\nclear at every privacy level.",
+          "type": "string"
+        },
+        {
+          "const": "declared_in_scan",
+          "description": "The namespace is declared by a project in the scan: the client's own\nmodule. An identifier, never named outside `plain`.",
+          "type": "string"
+        },
+        {
+          "const": "not_public",
+          "description": "Neither in the catalog nor declared in the scan: an internal library\nfrom another repository, or a public one the catalog does not list. An\nidentifier, never named outside `plain`.",
+          "type": "string"
+        }
+      ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.8.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.9.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
     "coverage": {
       "$ref": "#/$defs/Coverage"
+    },
+    "dependencies": {
+      "$ref": "#/$defs/Dependencies"
     },
     "graph": {
       "$ref": "#/$defs/Graph"
@@ -6325,6 +7082,9 @@
     "metrics": {
       "$ref": "#/$defs/Metrics"
     },
+    "runtimes": {
+      "$ref": "#/$defs/Runtimes"
+    },
     "tokens": {
       "$ref": "#/$defs/Tokens"
     }
@@ -6335,7 +7095,9 @@
     "inventory",
     "tokens",
     "metrics",
-    "graph"
+    "graph",
+    "dependencies",
+    "runtimes"
   ],
   "title": "Report",
   "type": "object"

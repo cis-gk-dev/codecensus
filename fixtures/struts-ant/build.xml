@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!DOCTYPE project [
+  <!ENTITY common SYSTEM "common.xml">
+]>
+<project name="legacy-portal" default="build" basedir=".">
+  <property name="src.dir" value="src"/>
+  <property name="java.level" value="1.6"/>
+  <target name="compile">
+    <javac srcdir="${src.dir}" destdir="classes" source="${java.level}" target="1.6" debug="true">
+      <classpath>
+        <fileset dir="WEB-INF/lib" includes="*.jar"/>
+      </classpath>
+    </javac>
+  </target>
+  <target name="build" depends="compile"/>
+</project>

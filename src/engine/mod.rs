@@ -17,7 +17,9 @@
 //! and `ExtensionToken` can be built only from inside it. That is the privacy
 //! boundary: extractors live outside it.
 
+mod catalog;
 mod classify;
+pub mod coords;
 mod decode;
 pub mod input;
 pub mod privacy;
@@ -36,7 +38,7 @@ use tokei::{Config, LanguageType};
 use crate::extract::{Depth, Registry, Scan};
 use crate::report::{FailureKind, FileCoverage, FileStatus, Report, SkipReason};
 use decode::Decoded;
-use input::{Content, FileInput, ScanMinter};
+use input::{Content, FileInput, FileKey, FileTable, ScanMinter};
 use privacy::{Identifiers, Privacy};
 use vocab::{ExtensionToken, Origin};
 use walk::{Entry, Kind, Root};
@@ -81,10 +83,20 @@ pub(crate) fn run(
     rels.sort_unstable();
     rels.dedup();
 
+    let mut table = FileTable::default();
+    for (index, entry) in walked.entries.iter().enumerate() {
+        table.insert(entry.root_index, entry.rel(), FileKey::new(index));
+    }
+    let table = Arc::new(table);
+
     let mut processed: Vec<Processed> = walked
         .entries
         .par_iter()
-        .map(|entry| process(entry, settings, &ids, registry, &rels))
+        .enumerate()
+        .map(|(index, entry)| {
+            let key = FileKey::new(index);
+            process(entry, key, settings, &ids, registry, &rels, &table)
+        })
         .collect();
 
     account(report, &processed, walked.unreadable);
@@ -198,10 +210,12 @@ fn read(entry: &Entry, max_file_size: u64) -> Fetched {
 
 fn process(
     entry: &Entry,
+    key: FileKey,
     settings: &Settings,
     ids: &Arc<Identifiers>,
     registry: &Registry,
     rels: &[String],
+    table: &Arc<FileTable>,
 ) -> Processed {
     let rel = entry.rel();
     let order = input::PathOrder::new(rels.binary_search(&rel).unwrap_or_default());
@@ -214,6 +228,8 @@ fn process(
         .then(|| ExtensionToken::from_file_name(&entry.name));
 
     let mut input = FileInput {
+        table: Arc::clone(table),
+        key,
         minter: input::Minter {
             ids: Arc::clone(ids),
             root_index: entry.root_index,

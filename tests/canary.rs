@@ -17,7 +17,7 @@ use assert_cmd::Command;
 use serde_json::Value;
 
 const FIXED_CLOCK: &str = "2026-01-01T00:00:00Z";
-const TOKEN_COUNT: usize = 48;
+const TOKEN_COUNT: usize = 58;
 const ROOT_TOKEN: usize = 46;
 
 /// The token for the `n`th name. Distinct, and not a prefix of another.
@@ -62,6 +62,45 @@ const TREE: &[(&str, &str)] = &[
     ("{c37}/{c41}.{c42}", "no known extension here\n"),
     ("{c43}/{c44}/Makefile", "all:\n\techo hi\n"),
     ("{c45}.md", "# notes\n"),
+    // Manifests. Tokens 48-57 are the client's own groupIds, artifactIds,
+    // property names and repository hosts: none may reach the report. The
+    // public coordinates and the plain version numbers may, and are checked
+    // in `manifests_report_public_facts_and_hide_internal_names`.
+    (
+        "{c48}/pom.xml",
+        "<project>\n<parent><groupId>org.springframework.boot</groupId>\
+         <artifactId>spring-boot-starter-parent</artifactId><version>3.2.1</version>\
+         <relativePath/></parent>\n<groupId>com.{c49}</groupId><artifactId>{c50}</artifactId>\n\
+         <properties><{c54}.version>1.2.3</{c54}.version></properties>\n<dependencies>\n\
+         <dependency><groupId>com.{c49}.shared</groupId><artifactId>{c51}</artifactId>\
+         <version>${{c54}.version}</version></dependency>\n\
+         <dependency><groupId>com.{c55}</groupId><artifactId>{c56}</artifactId>\
+         <version>2.0-{c57}</version></dependency>\n\
+         <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId>\
+         <version>42.6.0</version></dependency>\n</dependencies>\n\
+         <repositories><repository><url>https://{c52}.corp.example/maven</url></repository>\
+         </repositories>\n</project>\n",
+    ),
+    (
+        "{c48}/.mvn/settings.xml",
+        "<settings><mirrors><mirror><url>https://{c53}.corp.example:8443/m</url></mirror>\
+         </mirrors></settings>\n",
+    ),
+    (
+        "{c48}/gradle/build.gradle",
+        "group = 'com.{c49}.gradle'\nrepositories {\n  mavenCentral()\n  \
+         maven { url 'https://{c52}.corp.example/gradle' }\n}\ndependencies {\n  \
+         implementation 'com.{c55}:{c56}:1.0'\n  \
+         implementation 'org.apache.commons:commons-lang3:3.13.0'\n}\n",
+    ),
+    (
+        "{c48}/lib/{c56}-client-1.0.jar",
+        "PK\u{3}\u{4}\0\0not text\0\0",
+    ),
+    (
+        "{c48}/lib/commons-lang-2.6.jar",
+        "PK\u{3}\u{4}\0\0not text\0\0",
+    ),
 ];
 
 fn fill(template: &str, tokens: &[String]) -> String {
@@ -142,6 +181,71 @@ fn the_canary_check_can_fail() {
 }
 
 #[test]
+fn manifests_report_public_facts_and_hide_internal_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = build(tmp.path(), &tokens());
+    for privacy in [
+        &["--privacy", "hashed"][..],
+        &["--privacy", "aggregate"][..],
+    ] {
+        let (_, report) = scan(&root, privacy);
+        let deps = &report["dependencies"];
+        let named: Vec<&str> = deps["dependencies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|d| d["coordinate"]["name"].as_str())
+            .collect();
+        for public in ["spring-boot-starter-parent", "postgresql", "commons-lang3"] {
+            assert!(named.contains(&public), "{privacy:?}: {public} is public");
+        }
+        let hidden = deps["dependencies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["coordinate"]["name"].is_null())
+            .count();
+        let indicators = &deps["summary"]["private_dependency_indicators"];
+        // Counted in the summary even when not listed (aggregate).
+        assert_eq!(indicators["not_public_dependencies"], 2, "{privacy:?}");
+        assert_eq!(
+            indicators["declared_in_scan_dependencies"], 1,
+            "{privacy:?}"
+        );
+        assert_eq!(indicators["custom_registries"], 3, "{privacy:?}");
+        assert_eq!(indicators["committed_jars"], 2, "{privacy:?}");
+        if privacy == ["--privacy", "aggregate"] {
+            assert_eq!(hidden, 0, "aggregate lists public coordinates only");
+        } else {
+            assert_eq!(hidden, 3, "hashed lists hidden ones by identifier");
+        }
+        let runtime_text = report["runtimes"].to_string();
+        assert!(!runtime_text.contains("CNRY"));
+    }
+}
+
+#[test]
+fn plain_shows_the_internal_coordinates_so_the_check_can_fail() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tokens = tokens();
+    let root = build(tmp.path(), &tokens);
+    let (bytes, _) = plain(&root);
+    for n in [49, 51, 55, 56] {
+        assert!(
+            contains(&bytes, tokens[n].as_bytes()),
+            "plain shows token {n}"
+        );
+    }
+    // A repository host is never kept, even in plain.
+    for n in [52, 53] {
+        assert!(
+            !contains(&bytes, tokens[n].as_bytes()),
+            "no host, token {n}"
+        );
+    }
+}
+
+#[test]
 fn every_language_is_in_the_tree() {
     let tmp = tempfile::tempdir().unwrap();
     let root = build(tmp.path(), &tokens());
@@ -160,4 +264,140 @@ fn every_language_is_in_the_tree() {
             .is_some_and(|m| !m.is_empty()),
         "no unknown file"
     );
+}
+
+/// The three ways a client-internal name hides behind a public one. Each token
+/// is planted in every manifest format; none may reach `hashed` or `aggregate`,
+/// and all must show in `plain`, so the check can fail.
+///
+/// - internal group under a public prefix (`org.apache.<z>`)
+/// - internal artifact under a real public group (`org.springframework.boot:<z>`)
+/// - internal plugin id under a public prefix (`org.apache.<z>.conventions`)
+mod public_prefix {
+    use super::*;
+
+    const LEAKS: usize = 24;
+
+    fn leak(n: usize) -> String {
+        format!("zebraleak{n:02}zqx")
+    }
+
+    const TREE: &[(&str, &str)] = &[
+        (
+            "mvn/pom.xml",
+            "<project><modelVersion>4.0.0</modelVersion><groupId>g</groupId><artifactId>a</artifactId>\
+             <version>1</version><dependencies>\n\
+             <dependency><groupId>org.apache.{z0}</groupId><artifactId>{z1}-core</artifactId><version>1.0</version></dependency>\n\
+             <dependency><groupId>com.google.{z0}</groupId><artifactId>{z2}</artifactId><version>2.0</version></dependency>\n\
+             <dependency><groupId>org.springframework.boot</groupId><artifactId>{z3}-starter</artifactId><version>1.0</version></dependency>\n\
+             <dependency><groupId>org.apache.struts</groupId><artifactId>struts-core-{z4}</artifactId><version>1.0</version></dependency>\n\
+             <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.9</version></dependency>\n\
+             </dependencies><build><plugins>\
+             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>{z5}-plugin</artifactId><version>1.0</version></plugin>\n\
+             <plugin><groupId>org.apache.{z0}</groupId><artifactId>{z6}-maven-plugin</artifactId><version>1.0</version></plugin>\n\
+             </plugins></build></project>\n",
+        ),
+        (
+            "groovy/build.gradle",
+            "buildscript {\n  dependencies {\n    classpath 'org.apache.{z0}:{z7}:1.0'\n    \
+             classpath group: 'org.springframework.boot', name: '{z8}', version: '1.0'\n  }\n}\n\
+             plugins {\n  id 'org.apache.{z0}.conventions{z9}' version '1.0'\n  \
+             id 'org.springframework.boot.{z10}'\n  id 'java'\n}\n\
+             dependencies {\n  implementation 'com.google.{z0}:{z11}:1.0'\n  \
+             implementation 'org.springframework.boot:{z12}:1.0'\n  \
+             implementation 'org.slf4j:slf4j-api:2.0.9'\n}\n",
+        ),
+        (
+            "kts/build.gradle.kts",
+            "buildscript {\n  dependencies {\n    classpath(\"org.apache.{z0}:{z13}:1.0\")\n    \
+             classpath(\"org.springframework.boot:{z14}:1.0\")\n  }\n}\n\
+             plugins {\n  id(\"org.apache.{z0}.kconv{z15}\") version \"1.0\"\n  \
+             id(\"org.springframework.boot.{z16}\")\n  java\n}\n\
+             dependencies {\n  api(\"org.apache.{z0}:{z17}:1.0\")\n  \
+             implementation(\"com.google.{z0}:{z18}:1.0\")\n  \
+             implementation(\"org.springframework.boot:{z19}:1.0\")\n  \
+             implementation(\"org.slf4j:slf4j-api:2.0.9\")\n}\n",
+        ),
+        (
+            "ivy/ivy.xml",
+            "<ivy-module version=\"2.0\"><info organisation=\"o\" module=\"m\"/><dependencies>\
+             <dependency org=\"org.apache.{z0}\" name=\"{z20}\" rev=\"1.0\"/>\
+             <dependency org=\"org.springframework.boot\" name=\"{z21}\" rev=\"1.0\"/>\
+             <dependency org=\"com.google.{z0}\" name=\"{z22}\" rev=\"1.0\"/>\
+             <dependency org=\"org.slf4j\" name=\"slf4j-api\" rev=\"2.0.9\"/>\
+             </dependencies></ivy-module>\n",
+        ),
+        ("jars/lib/{z23}-1.0.jar", "PK\u{3}\u{4}\0\0not text\0\0"),
+    ];
+
+    fn fill(template: &str) -> String {
+        let mut out = template.to_string();
+        for n in (0..LEAKS).rev() {
+            out = out.replace(&format!("{{z{n}}}"), &leak(n));
+        }
+        out
+    }
+
+    fn build(parent: &Path) -> PathBuf {
+        let root = parent.join("public-prefix-root");
+        for (path, source) in TREE {
+            let path = root.join(fill(path));
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, fill(source)).unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn internal_names_behind_a_public_prefix_stay_out_of_hashed_and_aggregate() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = build(tmp.path());
+        for privacy in ["hashed", "aggregate"] {
+            let (bytes, report) = scan(&root, &["--privacy", privacy]);
+            for n in 0..LEAKS {
+                assert!(
+                    !contains(&bytes, leak(n).as_bytes()),
+                    "{privacy}: the report leaks {}",
+                    leak(n)
+                );
+            }
+            assert!(!contains(&bytes, b"zebraleak"), "{privacy}");
+            let named: Vec<&str> = report["dependencies"]["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|d| d["coordinate"]["name"].as_str())
+                .collect();
+            assert!(
+                named.contains(&"slf4j-api"),
+                "{privacy}: exact catalog rows stay named, got {named:?}"
+            );
+            let not_public = report["dependencies"]["summary"]["private_dependency_indicators"]
+                ["not_public_dependencies"]
+                .as_u64()
+                .unwrap();
+            assert!(
+                not_public >= 18,
+                "{privacy}: counted in aggregate: {not_public}"
+            );
+        }
+    }
+
+    #[test]
+    fn plain_shows_them_so_the_check_can_fail() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = build(tmp.path());
+        let (bytes, _) = plain(&root);
+        for n in 0..LEAKS {
+            assert!(
+                contains(&bytes, leak(n).as_bytes()),
+                "plain shows {} in {}",
+                leak(n),
+                String::from_utf8_lossy(&bytes)
+                    .chars()
+                    .take(6000)
+                    .collect::<String>()
+            );
+        }
+    }
 }
