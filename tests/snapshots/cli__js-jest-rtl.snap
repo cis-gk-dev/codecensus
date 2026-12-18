@@ -3,6 +3,80 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "b97a00bc4294291f",
+        "tokens": 14
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "fc555aaf174cb4b4",
+        "tokens": 36
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f45be401f0925f8b",
+        "tokens": 58
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "d8b2a179a9748e3f",
+        "tokens": 203
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "c11463a3b242f879",
+        "tokens": 16
+      }
+    ],
+    "languages": {
+      "JSX": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 2,
+        "tokens": 261
+      },
+      "JavaScript": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 3,
+        "tokens": 66
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 5,
+      "tokens": 327
+    }
+  },
   "coverage": {
     "counted_only": 0,
     "failed": {},
@@ -590,7 +664,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.13.0"
+    "schema_version": "0.14.0"
   },
   "metrics": {
     "functions": [
