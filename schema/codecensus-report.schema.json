@@ -29,6 +29,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "files_with_syntax_errors": {
+          "description": "Files among `parsed` whose syntax tree holds error nodes. Their\nmeasurements cover the parts that did parse. A subset of `parsed`, not\na gap: it does not make a scan partial.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "incomplete_first_party": {
           "description": "First-party files, not matched by a `.gitignore`, that failed or were\nskipped as `oversized`. A subset of `failed` and `skipped.oversized`.\nNon-zero (or non-zero `unreadable_directories`) means partial coverage.",
           "format": "uint64",
@@ -686,6 +692,7 @@
       "required": [
         "files_total",
         "parsed",
+        "files_with_syntax_errors",
         "counted_only",
         "skipped",
         "failed",
@@ -693,6 +700,56 @@
         "incomplete_first_party",
         "unknown_extensions",
         "files"
+      ],
+      "type": "object"
+    },
+    "Distribution": {
+      "description": "Summary of a list of non-negative integers. Percentiles use the\nnearest-rank method, so each is a value that occurs in the list. All zero\nwhen `count` is zero.",
+      "properties": {
+        "count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "p50": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "p90": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "p99": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sum": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "sum",
+        "min",
+        "max",
+        "p50",
+        "p90",
+        "p99"
       ],
       "type": "object"
     },
@@ -799,6 +856,10 @@
       "properties": {
         "id": {
           "$ref": "#/$defs/Ident"
+        },
+        "syntax_errors": {
+          "description": "Present and true when the file parsed but with error nodes in its\nsyntax tree. Left out otherwise.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -869,6 +930,194 @@
         "origin",
         "gitignored",
         "size_bytes"
+      ],
+      "type": "object"
+    },
+    "FileTokens": {
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chars": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "tokens": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "tokens",
+        "chars",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "FunctionKind": {
+      "enum": [
+        "method",
+        "constructor"
+      ],
+      "type": "string"
+    },
+    "FunctionRecord": {
+      "properties": {
+        "cognitive": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cyclomatic": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "$ref": "#/$defs/Ident",
+          "description": "The file holding the function."
+        },
+        "halstead": {
+          "$ref": "#/$defs/Halstead"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "kind": {
+          "$ref": "#/$defs/FunctionKind"
+        },
+        "length_lines": {
+          "description": "Lines from the first line of the declaration to its last.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_nesting": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parameters": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "kind",
+        "length_lines",
+        "parameters",
+        "cyclomatic",
+        "cognitive",
+        "max_nesting",
+        "halstead"
+      ],
+      "type": "object"
+    },
+    "FunctionStats": {
+      "description": "Distributions over every function of one language.",
+      "properties": {
+        "cognitive": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cyclomatic": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "halstead": {
+          "$ref": "#/$defs/HalsteadStats"
+        },
+        "length_lines": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "max_nesting": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "parameters": {
+          "$ref": "#/$defs/Distribution"
+        }
+      },
+      "required": [
+        "count",
+        "length_lines",
+        "parameters",
+        "cyclomatic",
+        "cognitive",
+        "max_nesting",
+        "halstead"
+      ],
+      "type": "object"
+    },
+    "Halstead": {
+      "description": "Halstead base counts for one function. Volume, difficulty and effort follow\nfrom these four numbers; they are not computed here.",
+      "properties": {
+        "distinct_operands": {
+          "description": "n2: distinct operands.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "distinct_operators": {
+          "description": "n1: distinct operators.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_operands": {
+          "description": "N2: total operands.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_operators": {
+          "description": "N1: total operators.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "distinct_operators",
+        "distinct_operands",
+        "total_operators",
+        "total_operands"
+      ],
+      "type": "object"
+    },
+    "HalsteadStats": {
+      "properties": {
+        "distinct_operands": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "distinct_operators": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "total_operands": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "total_operators": {
+          "$ref": "#/$defs/Distribution"
+        }
+      },
+      "required": [
+        "distinct_operators",
+        "distinct_operands",
+        "total_operators",
+        "total_operands"
       ],
       "type": "object"
     },
@@ -2314,6 +2563,28 @@
       ],
       "type": "string"
     },
+    "LanguageMetrics": {
+      "properties": {
+        "files": {
+          "description": "Files parsed for this language.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "functions": {
+          "$ref": "#/$defs/FunctionStats"
+        },
+        "types": {
+          "$ref": "#/$defs/TypeStats"
+        }
+      },
+      "required": [
+        "files",
+        "functions",
+        "types"
+      ],
+      "type": "object"
+    },
     "LineCounts": {
       "properties": {
         "blanks": {
@@ -2438,6 +2709,1034 @@
       ],
       "type": "object"
     },
+    "Metrics": {
+      "description": "Per-function and per-type measurements from parsing source code. Raw\nvalues only: no thresholds, scores, grades or labels.\n\nCounts cover first-party files. `languages` holds distributions in every\nprivacy level; `functions` and `types` hold one record per entity and are\nempty in `aggregate`.",
+      "properties": {
+        "functions": {
+          "items": {
+            "$ref": "#/$defs/FunctionRecord"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "additionalProperties": false,
+          "properties": {
+            ".NET Resource": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "8th": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ABAP": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ABNF": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "APL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ASN.1": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ASP": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ASP.NET": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ATS": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "AWK": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "AXAML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ActionScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ada": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Agda": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Alex": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Alloy": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Apache Velocity": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Arduino C++": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ark TypeScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Arturo": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "AsciiDoc": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Assembly": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Astro": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "AutoHotKey": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Autoconf": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Autoit": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Automake": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "BASH": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "BQN": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ballerina": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Batch": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Bazel": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Bean": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Bicep": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Bitbake": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Blade": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "BrightScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C Header": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C Shell": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C#": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C++": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C++ Header": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C++ Module": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "C3": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CIL (SELinux)": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CMake": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "COBOL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CSS": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CUDA": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CUE": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Cabal": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Cairo": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Cangjie": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Cassius": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ceylon": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Chapel": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Circom": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Clojure": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ClojureC": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ClojureScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CodeQL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "CoffeeScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Cogent": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ColdFusion": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ColdFusion CFScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Common Lisp": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Coq": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Crystal": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Cython": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "D": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "D2": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "DAML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Dart": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Device Tree": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Dhall": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Djot": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Dockerfile": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Dream Maker": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Dust.js": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ebuild": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "EdgeDB Schema Definition": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "EdgeQL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Edn": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Elixir": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Elm": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Elvish": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Emacs Dev Env": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Emacs Lisp": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Emojicode": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Erlang": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "F#": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "F*": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "FEN": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "FORTRAN Legacy": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "FORTRAN Modern": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Factor": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Fennel": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Fish": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "FlatBuffers Schema": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Forge Config": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Forth": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "FreeMarker": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Futhark": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "GDB Script": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "GDScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "GDShader": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "GLSL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "GNU Style Assembly": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Gherkin (Cucumber)": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Gleam": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Glimmer JS": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Glimmer TS": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Gml": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Go": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Go HTML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Godot TextScene": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "GraphQL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Groovy": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Gwion": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "HCL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "HEX": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "HICAD": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "HLSL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "HTML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Haml": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Hamlet": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Handlebars": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Happy": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Haskell": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Haxe": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Headache": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Hex0": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Hex1": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Hex2": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "HolyC": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Hy": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "INI": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Idris": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Intel HEX": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Isabelle": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "JAI": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "JSLT": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "JSON": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "JSX": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Janet": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Java": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "JavaScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Jinja2": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Jsonnet": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Julia": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Julius": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Jupyter Notebooks": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Just": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "K": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "KV Language": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Kaem": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Kakoune script": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Koka": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Korn shell": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Kotlin": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "LALRPOP": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "LD Script": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "LESS": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "LLVM": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "LOLCODE": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Lauterbach PRACTICE Script": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Lean": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Lex": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Lingua Franca": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Liquid": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "LiveScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Logtalk": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Lua": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Lucius": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "M1 Assembly": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "M4": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "MDX": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "MSBuild": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Madlang": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Makefile": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Markdown": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Max": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Menhir": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Meson": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Metal Shading Language": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Mint": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Mlatu": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Modelica": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Module-Definition": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Mojo": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Monkey C": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "MoonBit": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "MoonScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Mustache": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Nextflow": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Nim": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Nix": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Not Quite Perl": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "NuGet Config": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Nushell": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "OCaml": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Objective-C": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Objective-C++": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Odin": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Open Policy Agent": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "OpenCL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "OpenQASM": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "OpenSCAD": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "OpenType Feature File": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Org": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Oz": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PHP": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PO File": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PRQL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PSL Assertion": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pacman's makepkg": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pan": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pascal": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Perl": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pest": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Phix": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Plain Text": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PlantUML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Poke": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Polly": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pony": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PostCSS": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PowerShell": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Processing": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Prolog": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Protocol Buffers": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pug": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Puppet": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "PureScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Pyret": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Python": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Q": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "QCL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "QML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "R": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "RPM Specfile": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Racket": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Rakefile": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Raku": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Razor": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ReScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ReStructuredText": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Redscript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ren'Py": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Roc": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ruby": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ruby HTML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Rust": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Rusty Object Notation": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SIL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SQF": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SQL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SRecode Template": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SVG": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SWIG": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Sass": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Scala": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Scheme": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Scons": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ShaderLab": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Shell": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Slang": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Slint": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Smalltalk": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Snakemake": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Solidity": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Specman e": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Spice Netlist": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Stan": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Standard ML (SML)": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Stata": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Stratego/XT": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Stylus": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Svelte": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Swift": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "SystemVerilog": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "TCL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "TOML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "TSX": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "TTCN-3": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Tact": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "TeX": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Templ": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Tera": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "The WenYan Programming Language": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Thrift": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Twig": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "TypeScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Typst": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "UMPL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Uiua": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unison": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unreal Markdown": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unreal Plugin": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unreal Project": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unreal Script": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unreal Shader": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Unreal Shader Header": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ur/Web": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Ur/Web Project": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "VB6/VBA": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "VBScript": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "VHDL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Vala": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Verilog": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Verilog Args File": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Vim Script": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Virgil": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Visual Basic": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Visual Studio Project": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Visual Studio Solution": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Vue": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "WebAssembly": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "WebGPU Shader Language": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Wolfram": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "XAML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "XML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "XSL": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Xcode Config": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Xtend": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "YAML": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ZenCode": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Zig": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "ZoKrates": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "Zsh": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "hledger": {
+              "$ref": "#/$defs/LanguageMetrics"
+            },
+            "jq": {
+              "$ref": "#/$defs/LanguageMetrics"
+            }
+          },
+          "type": "object"
+        },
+        "types": {
+          "items": {
+            "$ref": "#/$defs/TypeRecord"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "languages",
+        "functions",
+        "types"
+      ],
+      "type": "object"
+    },
     "Options": {
       "properties": {
         "max_file_size_bytes": {
@@ -2525,9 +3824,1160 @@
           "type": "string"
         }
       ]
+    },
+    "TokenCounts": {
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chars": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tokens": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "tokens",
+        "chars",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "Tokenizer": {
+      "oneOf": [
+        {
+          "const": "o200k_base",
+          "description": "OpenAI's `o200k_base` byte-pair encoding.",
+          "type": "string"
+        }
+      ]
+    },
+    "Tokens": {
+      "description": "Token, character and byte counts per readable text file.\n\nTokens are counted with the `o200k_base` byte-pair encoding, embedded in the\ncollector. That is an approximation of what any one model would count:\nother models tokenize differently. Use it to compare files with each other,\nnot as a billing figure. Characters are Unicode scalar values of the decoded\ntext; bytes are the file's size on disk. Counts cover first-party files in\n`totals` and `languages`; generated and vendored files have their own\nbuckets.",
+      "properties": {
+        "files": {
+          "description": "One record per readable text file. Empty in `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/FileTokens"
+          },
+          "type": "array"
+        },
+        "generated": {
+          "$ref": "#/$defs/TokenCounts"
+        },
+        "languages": {
+          "additionalProperties": false,
+          "properties": {
+            ".NET Resource": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "8th": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ABAP": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ABNF": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "APL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ASN.1": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ASP": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ASP.NET": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ATS": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "AWK": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "AXAML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ActionScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ada": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Agda": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Alex": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Alloy": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Apache Velocity": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Arduino C++": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ark TypeScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Arturo": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "AsciiDoc": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Assembly": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Astro": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "AutoHotKey": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Autoconf": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Autoit": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Automake": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "BASH": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "BQN": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ballerina": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Batch": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Bazel": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Bean": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Bicep": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Bitbake": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Blade": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "BrightScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C Header": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C Shell": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C#": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C++": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C++ Header": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C++ Module": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "C3": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CIL (SELinux)": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CMake": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "COBOL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CSS": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CUDA": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CUE": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Cabal": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Cairo": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Cangjie": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Cassius": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ceylon": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Chapel": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Circom": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Clojure": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ClojureC": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ClojureScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CodeQL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "CoffeeScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Cogent": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ColdFusion": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ColdFusion CFScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Common Lisp": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Coq": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Crystal": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Cython": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "D": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "D2": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "DAML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Dart": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Device Tree": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Dhall": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Djot": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Dockerfile": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Dream Maker": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Dust.js": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ebuild": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "EdgeDB Schema Definition": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "EdgeQL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Edn": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Elixir": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Elm": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Elvish": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Emacs Dev Env": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Emacs Lisp": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Emojicode": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Erlang": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "F#": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "F*": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "FEN": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "FORTRAN Legacy": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "FORTRAN Modern": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Factor": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Fennel": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Fish": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "FlatBuffers Schema": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Forge Config": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Forth": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "FreeMarker": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Futhark": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "GDB Script": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "GDScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "GDShader": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "GLSL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "GNU Style Assembly": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Gherkin (Cucumber)": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Gleam": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Glimmer JS": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Glimmer TS": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Gml": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Go": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Go HTML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Godot TextScene": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "GraphQL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Groovy": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Gwion": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "HCL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "HEX": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "HICAD": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "HLSL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "HTML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Haml": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Hamlet": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Handlebars": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Happy": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Haskell": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Haxe": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Headache": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Hex0": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Hex1": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Hex2": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "HolyC": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Hy": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "INI": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Idris": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Intel HEX": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Isabelle": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "JAI": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "JSLT": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "JSON": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "JSX": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Janet": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Java": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "JavaScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Jinja2": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Jsonnet": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Julia": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Julius": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Jupyter Notebooks": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Just": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "K": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "KV Language": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Kaem": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Kakoune script": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Koka": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Korn shell": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Kotlin": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "LALRPOP": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "LD Script": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "LESS": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "LLVM": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "LOLCODE": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Lauterbach PRACTICE Script": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Lean": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Lex": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Lingua Franca": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Liquid": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "LiveScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Logtalk": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Lua": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Lucius": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "M1 Assembly": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "M4": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "MDX": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "MSBuild": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Madlang": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Makefile": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Markdown": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Max": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Menhir": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Meson": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Metal Shading Language": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Mint": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Mlatu": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Modelica": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Module-Definition": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Mojo": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Monkey C": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "MoonBit": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "MoonScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Mustache": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Nextflow": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Nim": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Nix": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Not Quite Perl": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "NuGet Config": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Nushell": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "OCaml": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Objective-C": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Objective-C++": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Odin": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Open Policy Agent": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "OpenCL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "OpenQASM": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "OpenSCAD": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "OpenType Feature File": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Org": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Oz": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PHP": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PO File": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PRQL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PSL Assertion": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pacman's makepkg": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pan": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pascal": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Perl": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pest": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Phix": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Plain Text": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PlantUML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Poke": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Polly": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pony": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PostCSS": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PowerShell": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Processing": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Prolog": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Protocol Buffers": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pug": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Puppet": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "PureScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Pyret": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Python": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Q": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "QCL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "QML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "R": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "RPM Specfile": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Racket": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Rakefile": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Raku": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Razor": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ReScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ReStructuredText": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Redscript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ren'Py": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Roc": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ruby": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ruby HTML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Rust": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Rusty Object Notation": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SIL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SQF": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SQL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SRecode Template": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SVG": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SWIG": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Sass": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Scala": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Scheme": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Scons": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ShaderLab": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Shell": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Slang": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Slint": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Smalltalk": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Snakemake": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Solidity": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Specman e": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Spice Netlist": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Stan": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Standard ML (SML)": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Stata": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Stratego/XT": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Stylus": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Svelte": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Swift": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "SystemVerilog": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "TCL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "TOML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "TSX": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "TTCN-3": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Tact": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "TeX": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Templ": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Tera": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "The WenYan Programming Language": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Thrift": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Twig": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "TypeScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Typst": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "UMPL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Uiua": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unison": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unreal Markdown": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unreal Plugin": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unreal Project": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unreal Script": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unreal Shader": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Unreal Shader Header": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ur/Web": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Ur/Web Project": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "VB6/VBA": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "VBScript": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "VHDL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Vala": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Verilog": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Verilog Args File": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Vim Script": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Virgil": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Visual Basic": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Visual Studio Project": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Visual Studio Solution": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Vue": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "WebAssembly": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "WebGPU Shader Language": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Wolfram": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "XAML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "XML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "XSL": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Xcode Config": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Xtend": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "YAML": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ZenCode": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Zig": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "ZoKrates": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "Zsh": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "hledger": {
+              "$ref": "#/$defs/TokenCounts"
+            },
+            "jq": {
+              "$ref": "#/$defs/TokenCounts"
+            }
+          },
+          "type": "object"
+        },
+        "tokenizer": {
+          "$ref": "#/$defs/Tokenizer"
+        },
+        "totals": {
+          "$ref": "#/$defs/TokenCounts"
+        },
+        "vendored": {
+          "$ref": "#/$defs/TokenCounts"
+        }
+      },
+      "required": [
+        "tokenizer",
+        "totals",
+        "languages",
+        "generated",
+        "vendored",
+        "files"
+      ],
+      "type": "object"
+    },
+    "TypeKind": {
+      "enum": [
+        "class",
+        "interface",
+        "enum",
+        "record",
+        "annotation"
+      ],
+      "type": "string"
+    },
+    "TypeRecord": {
+      "properties": {
+        "fields": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "$ref": "#/$defs/Ident"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "kind": {
+          "$ref": "#/$defs/TypeKind"
+        },
+        "length_lines": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "methods": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "file",
+        "kind",
+        "length_lines",
+        "methods",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "TypeStats": {
+      "description": "Distributions over every type of one language.",
+      "properties": {
+        "count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "length_lines": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "methods": {
+          "$ref": "#/$defs/Distribution"
+        }
+      },
+      "required": [
+        "count",
+        "length_lines",
+        "methods",
+        "fields"
+      ],
+      "type": "object"
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.4.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.5.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
@@ -2539,12 +4989,20 @@
     },
     "meta": {
       "$ref": "#/$defs/Meta"
+    },
+    "metrics": {
+      "$ref": "#/$defs/Metrics"
+    },
+    "tokens": {
+      "$ref": "#/$defs/Tokens"
     }
   },
   "required": [
     "meta",
     "coverage",
-    "inventory"
+    "inventory",
+    "tokens",
+    "metrics"
   ],
   "title": "Report",
   "type": "object"

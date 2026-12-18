@@ -103,6 +103,14 @@ pub trait Extractor: Send + Sync + 'static {
     /// Fold the partials, in file order, into this extractor's section of
     /// `report`. Files whose `extract` failed are absent.
     fn finish(&self, partials: Vec<Self::Partial>, scan: &Scan, report: &mut Report);
+
+    /// True when the file parsed but its tree holds error nodes, so the partial
+    /// covers only what parsed. Recorded in coverage as a syntax error; the
+    /// file still counts as `parsed`. Return `Err(Failure::parse())` from
+    /// `extract` instead when nothing could be parsed.
+    fn has_syntax_errors(&self, _partial: &Self::Partial) -> bool {
+        false
+    }
 }
 
 /// Object-safe form of [`Extractor`], so one list can hold different `Partial`
@@ -110,7 +118,8 @@ pub trait Extractor: Send + Sync + 'static {
 pub(crate) trait Erased: Send + Sync {
     fn depth(&self) -> Depth;
     fn wants(&self, file: &FileInput) -> bool;
-    fn extract(&self, file: &FileInput) -> Result<Box<dyn Any + Send>, Failure>;
+    /// The partial, and whether it came from a file with syntax errors.
+    fn extract(&self, file: &FileInput) -> Result<(Box<dyn Any + Send>, bool), Failure>;
     fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Report);
 }
 
@@ -124,9 +133,12 @@ impl<E: Extractor> Erased for E {
     }
 
     /// A panic in an extractor fails that one file, not the scan.
-    fn extract(&self, file: &FileInput) -> Result<Box<dyn Any + Send>, Failure> {
+    fn extract(&self, file: &FileInput) -> Result<(Box<dyn Any + Send>, bool), Failure> {
         match catch_unwind(AssertUnwindSafe(|| Extractor::extract(self, file))) {
-            Ok(Ok(partial)) => Ok(Box::new(partial)),
+            Ok(Ok(partial)) => {
+                let errors = Extractor::has_syntax_errors(self, &partial);
+                Ok((Box::new(partial), errors))
+            }
             Ok(Err(failure)) => Err(failure),
             Err(_) => Err(Failure::internal()),
         }

@@ -174,7 +174,13 @@ fn encodings_and_line_endings_are_detected() {
         let record = file(&report, id);
         assert_eq!(record["encoding"], encoding, "{id}");
         assert_eq!(record["line_endings"], endings, "{id}");
-        assert_eq!(status(&report, id)["status"], "counted_only", "{id}");
+        // Java is parsed by the metrics extractor; the rest are only counted.
+        let expected = if id.ends_with(".java") {
+            "parsed"
+        } else {
+            "counted_only"
+        };
+        assert_eq!(status(&report, id)["status"], expected, "{id}");
     }
 }
 

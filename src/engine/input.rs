@@ -148,7 +148,7 @@ impl FileInput {
             id: None,
             dirs,
             name,
-            language: None,
+            language: LanguageType::from_path(path, &tokei::Config::default()),
             encoding: Some(Encoding::Utf8),
             line_endings: Some(super::classify::line_ending(text)),
             origin: Origin::FirstParty,

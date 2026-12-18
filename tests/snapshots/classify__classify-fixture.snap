@@ -4,7 +4,7 @@ expression: report
 ---
 {
   "coverage": {
-    "counted_only": 17,
+    "counted_only": 13,
     "failed": {},
     "files": [
       {
@@ -42,7 +42,7 @@ expression: report
       },
       {
         "id": "19b5914d0b41ede8",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "5dfd71d18e78e1b7",
@@ -66,15 +66,15 @@ expression: report
       },
       {
         "id": "79f278588c1860e5",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "bd6f8dcd3ed9d4a2",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "39acd388a1038fd2",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "47934a9ba53f833e",
@@ -92,8 +92,9 @@ expression: report
       }
     ],
     "files_total": 20,
+    "files_with_syntax_errors": 0,
     "incomplete_first_party": 0,
-    "parsed": 0,
+    "parsed": 4,
     "skipped": {
       "binary": 1,
       "minified": 2
@@ -441,6 +442,315 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.4.0"
+    "schema_version": "0.5.0"
+  },
+  "metrics": {
+    "functions": [],
+    "languages": {
+      "Java": {
+        "files": 4,
+        "functions": {
+          "cognitive": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 0,
+          "cyclomatic": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "distinct_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            }
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_nesting": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 4,
+          "fields": {
+            "count": 4,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 4,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 4
+          },
+          "methods": {
+            "count": 4,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "19b5914d0b41ede8",
+        "id": "ee98389787e3ea95",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "79f278588c1860e5",
+        "id": "359f1d721714e0cc",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "bd6f8dcd3ed9d4a2",
+        "id": "3001640089d79f88",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "39acd388a1038fd2",
+        "id": "12f6a469a5566a97",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 13,
+        "chars": 13,
+        "id": "69662d790e61a54b",
+        "tokens": 5
+      },
+      {
+        "bytes": 15,
+        "chars": 15,
+        "id": "c8e33201ded07c31",
+        "tokens": 3
+      },
+      {
+        "bytes": 15,
+        "chars": 15,
+        "id": "849e43b1e51b3288",
+        "tokens": 6
+      },
+      {
+        "bytes": 7,
+        "chars": 7,
+        "id": "af32cdfd33e41375",
+        "tokens": 2
+      },
+      {
+        "bytes": 8,
+        "chars": 8,
+        "id": "ec77e202490fe2c8",
+        "tokens": 2
+      },
+      {
+        "bytes": 20,
+        "chars": 20,
+        "id": "6fdff56a2e6f5b45",
+        "tokens": 6
+      },
+      {
+        "bytes": 23,
+        "chars": 23,
+        "id": "fcc1bb5e16605adb",
+        "tokens": 5
+      },
+      {
+        "bytes": 21,
+        "chars": 21,
+        "id": "19b5914d0b41ede8",
+        "tokens": 4
+      },
+      {
+        "bytes": 37,
+        "chars": 34,
+        "id": "5dfd71d18e78e1b7",
+        "tokens": 6
+      },
+      {
+        "bytes": 60,
+        "chars": 39,
+        "id": "46d031862199c042",
+        "tokens": 26
+      },
+      {
+        "bytes": 62,
+        "chars": 62,
+        "id": "55d29d28b927daeb",
+        "tokens": 15
+      },
+      {
+        "bytes": 34,
+        "chars": 34,
+        "id": "efb4331ee92651f5",
+        "tokens": 18
+      },
+      {
+        "bytes": 22,
+        "chars": 22,
+        "id": "dc378d369ef2caed",
+        "tokens": 14
+      },
+      {
+        "bytes": 70,
+        "chars": 49,
+        "id": "79f278588c1860e5",
+        "tokens": 23
+      },
+      {
+        "bytes": 98,
+        "chars": 48,
+        "id": "bd6f8dcd3ed9d4a2",
+        "tokens": 23
+      },
+      {
+        "bytes": 94,
+        "chars": 46,
+        "id": "39acd388a1038fd2",
+        "tokens": 23
+      },
+      {
+        "bytes": 14,
+        "chars": 14,
+        "id": "47934a9ba53f833e",
+        "tokens": 6
+      }
+    ],
+    "generated": {
+      "bytes": 85,
+      "chars": 85,
+      "files": 2,
+      "tokens": 20
+    },
+    "languages": {
+      "C#": {
+        "bytes": 37,
+        "chars": 34,
+        "files": 1,
+        "tokens": 6
+      },
+      "Java": {
+        "bytes": 283,
+        "chars": 164,
+        "files": 4,
+        "tokens": 73
+      },
+      "JavaScript": {
+        "bytes": 71,
+        "chars": 71,
+        "files": 3,
+        "tokens": 38
+      },
+      "PHP": {
+        "bytes": 60,
+        "chars": 39,
+        "files": 1,
+        "tokens": 26
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 494,
+      "chars": 351,
+      "files": 13,
+      "tokens": 155
+    },
+    "vendored": {
+      "bytes": 34,
+      "chars": 34,
+      "files": 2,
+      "tokens": 12
+    }
   }
 }

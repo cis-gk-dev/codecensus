@@ -10,10 +10,14 @@
 use crate::extract::Registry;
 
 pub mod inventory;
+pub mod metrics;
+pub mod tokens;
 
 /// All extractors, in finish order.
 pub fn registry() -> Registry {
     let mut registry = Registry::default();
     registry.register(inventory::InventoryExtractor);
+    registry.register(tokens::TokensExtractor);
+    registry.register(metrics::MetricsExtractor);
     registry
 }
