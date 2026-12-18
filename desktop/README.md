@@ -22,6 +22,12 @@ Where the scanner lands, and where the app looks for it (`bundledScannerPath`, r
 | macOS | `codecensus_desktop.app/Contents/Helpers/codecensus`, copied by the Xcode build phase `tool/bundle_scanner_macos.sh` |
 | Windows | `codecensus.exe` beside `codecensus_desktop.exe`, installed by `windows/CMakeLists.txt` |
 
+## macOS app
+
+The release workflow builds a universal `.dmg` with the app and the scanner from the same release, and tests it with outbound traffic blocked. Release builds run in the App Sandbox. See [docs/desktop-macos-bundle.md](../docs/desktop-macos-bundle.md) for install, how to open an unsigned app, the sandbox result, signing status (#28) and what a human still checks.
+
+`tool/bundle_scanner_macos.sh` signs the copied scanner with `macos/Runner/Scanner.entitlements` (sandbox and inherit) when the app's own entitlements turn the sandbox on, which only the Release build does. A scanner signed that way starts only as a child of the sandboxed app. `tool/package_macos_dmg.sh` and `tool/test_macos_bundle.sh` make and test the disk image.
+
 ## Windows installer
 
 `windows/installer/` builds a per-user Inno Setup installer that bundles the app, the scanner from the same release and the Visual C++ runtime. The release workflow builds and tests it; see [docs/desktop-windows-installer.md](../docs/desktop-windows-installer.md) for install, checksum, signing status (#28) and the offline test.
@@ -52,5 +58,5 @@ The cancel tests need a folder that keeps the scanner busy for several seconds. 
 - `lib/scan/report_summary.dart` parses the report with `Isolate.run`, off the UI isolate.
 - `lib/scan/scan_controller.dart` holds the screen state as a sealed type: idle, folderChosen, scanning, succeeded or failed.
 - Strings are in `lib/l10n/app_ja.arb`. `flutter gen-l10n` writes the Dart files next to it; they are committed.
-- The macOS App Sandbox is off. A sandboxed child process cannot read arbitrary user folders, and the app is distributed outside the App Store. Signing and notarization are tracked in #28.
+- The macOS App Sandbox is on in Release builds and off in Debug and Profile builds (so `flutter run` and the integration test read any folder). The app may read only folders the user picks (`files.user-selected.read-only`), has no network entitlement, and the scanner inherits the app's sandbox. Signing and notarization are tracked in #28.
 - Each scan writes to a new folder under the system temp directory. Choosing and showing the output location is a later ticket under #61.
