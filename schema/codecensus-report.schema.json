@@ -2618,6 +2618,31 @@
       ],
       "type": "object"
     },
+    "EmbeddedSql": {
+      "description": "SQL inside code of one language.",
+      "properties": {
+        "literals": {
+          "description": "String literals that look like SQL: after leading whitespace they start\n`SELECT` (with a `FROM`, a `*` or a comma), `INSERT INTO`, `UPDATE .. SET`,\n`DELETE FROM`, `MERGE INTO`, `CALL`, `{call`, or `EXEC`/`EXECUTE` of a\nqualified, bracketed or `sp_`-style name. Only the first fragment of a\nconcatenation is read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query_apis": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Uses of a query API or query annotation. A literal passed to one is\nalso in `literals`: the two measures overlap on purpose.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "literals",
+        "query_apis"
+      ],
+      "type": "object"
+    },
     "Encoding": {
       "description": "Text encoding detected for a file.",
       "oneOf": [
@@ -5498,6 +5523,118 @@
       ],
       "type": "object"
     },
+    "InvisibleLogic": {
+      "description": "The `invisible_logic` section.",
+      "properties": {
+        "dynamic_code": {
+          "additionalProperties": false,
+          "description": "Reflection, `eval` and other late-bound calls, per language.",
+          "properties": {
+            "csharp": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "java": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "js": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "php": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "embedded_sql": {
+          "additionalProperties": false,
+          "description": "SQL-looking string literals and query API calls, per language.",
+          "properties": {
+            "csharp": {
+              "$ref": "#/$defs/EmbeddedSql"
+            },
+            "java": {
+              "$ref": "#/$defs/EmbeddedSql"
+            },
+            "js": {
+              "$ref": "#/$defs/EmbeddedSql"
+            },
+            "php": {
+              "$ref": "#/$defs/EmbeddedSql"
+            }
+          },
+          "type": "object"
+        },
+        "generators": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Inputs and outputs of code generators.",
+          "type": "object"
+        },
+        "orm_mappings": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "ORM and data-mapping files.",
+          "type": "object"
+        },
+        "sql": {
+          "$ref": "#/$defs/SqlFacts"
+        },
+        "templates": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Template files and template code blocks.",
+          "type": "object"
+        },
+        "wiring": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Config-driven wiring: XML bean, mapping and container configuration.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "sql",
+        "embedded_sql",
+        "dynamic_code",
+        "wiring",
+        "templates",
+        "generators",
+        "orm_mappings"
+      ],
+      "type": "object"
+    },
     "JavaFacts": {
       "properties": {
         "annotations": {
@@ -8023,6 +8160,102 @@
         }
       ]
     },
+    "SqlFacts": {
+      "description": "`.sql` files and what they define.",
+      "properties": {
+        "ddl": {
+          "additionalProperties": false,
+          "description": "`CREATE` statements for objects that are not routines. Comments and\nstring literals are skipped, so a keyword inside one is not a hit.",
+          "properties": {
+            "create_index": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "create_sequence": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "create_synonym": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "create_table": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "create_view": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "files": {
+          "description": "Files with a SQL extension (`.sql`, `.ddl`, `.pks`, `.pkb`, `.prc`,\n`.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "routines": {
+          "additionalProperties": false,
+          "description": "Routine and trigger definitions, by the dialect their markers show.",
+          "properties": {
+            "mysql": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "other": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "pl_pgsql": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "pl_sql": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "tsql": {
+              "additionalProperties": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "files",
+        "ddl",
+        "routines"
+      ],
+      "type": "object"
+    },
     "StatusCounts": {
       "description": "Counts of edges by resolution status.",
       "properties": {
@@ -9294,7 +9527,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.15.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.16.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
@@ -9320,6 +9553,9 @@
     "inventory": {
       "$ref": "#/$defs/Inventory"
     },
+    "invisible_logic": {
+      "$ref": "#/$defs/InvisibleLogic"
+    },
     "meta": {
       "$ref": "#/$defs/Meta"
     },
@@ -9344,7 +9580,8 @@
     "runtimes",
     "ecosystems",
     "clones",
-    "git"
+    "git",
+    "invisible_logic"
   ],
   "title": "Report",
   "type": "object"
