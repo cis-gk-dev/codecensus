@@ -21,21 +21,34 @@
 //!
 //! To add a language: implement [`Language`] and list it in [`language_for`].
 //! Nothing else changes. Languages are kept apart: each gets its own index and
-//! its own summary, and unit identifiers carry the language name.
+//! its own summary, and unit identifiers carry the language name. JavaScript,
+//! JSX, TypeScript and TSX are one language here, because modules import each
+//! other across the four.
+//!
+//! Languages whose imports name files (JavaScript, and PHP `include`) cannot
+//! name a target by unit and type. They ask the engine for the file a literal
+//! path names (`FileInput::resolve_relative`) while reading, keep the opaque
+//! [`FileKey`] in the [`Reference`], and the index maps keys back to files.
+//! Path-alias configuration (`tsconfig.json`, `package.json`) is read by the
+//! same extractor as its own kind of partial and handed to the resolver.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use tokei::LanguageType;
 
 use crate::extract::{
-    Depth, EntityKind, Extractor, Failure, FileInput, Ident, PathOrder, Scan, ScanEntityKind,
+    Depth, EntityKind, Extractor, Failure, FileInput, FileKey, Ident, PathOrder, Scan,
+    ScanEntityKind,
 };
 use crate::report::{
     EdgeKind, EdgeSummary, GraphEdge, GraphNode, LanguageGraph, LanguageKey, NodeKind, Origin,
     ResolutionStatus, Sections,
 };
 
+mod csharp;
 mod java;
+mod js;
+mod php;
 mod stats;
 
 #[cfg(test)]
@@ -55,6 +68,26 @@ pub(super) enum Reference {
     Wildcard(String),
     /// A name in type position: simple (`Base`) or qualified (`Outer.Inner`).
     Name(String),
+    /// A namespace alias or type alias: `using A = X.Y;`, `use X\Y as A;`.
+    /// Resolves like the target; also makes `A` a name for it.
+    Alias(String, String),
+    /// A directive that applies to every file of the same root (`global using`).
+    Global(Box<Reference>),
+    /// A file the extractor already found by a literal path.
+    File(FileKey),
+    /// A specifier that names a package or an alias, not a path: JavaScript
+    /// `import 'react'`, `import '@app/x'`.
+    Specifier(String),
+    /// A path that is not a literal, or a literal that names no file of the
+    /// scan: never evaluated, always unresolved.
+    Opaque,
+    /// A member of a module: the type `name` it declares, or its default
+    /// export when `None`. Resolves to the module's file when it declares no
+    /// such type.
+    Member(Box<Reference>, Option<String>),
+    /// A type named in a position that injects it (a constructor parameter).
+    /// Counts only when it names an interface the scan declares.
+    Injected(String),
 }
 
 /// One reference from a file, or from a type in it, to a name.
@@ -76,6 +109,10 @@ pub(super) struct Facts {
     /// extractor's name for the type, so their identifiers agree.
     pub types: Vec<String>,
     pub uses: Vec<Use>,
+    /// Parallel to `types`: declared as an interface. May be shorter.
+    pub interfaces: Vec<bool>,
+    /// Configuration files that govern this file, nearest first.
+    pub configs: Vec<FileKey>,
     pub syntax_errors: bool,
 }
 
@@ -87,10 +124,16 @@ pub(super) enum Resolution {
     /// Outside the scan, in the named unit.
     External(String),
     Unresolved,
+    /// Not a dependency the graph records: an existing file that is not code
+    /// the scan reads (a stylesheet, a JSON file), or an injected type that is
+    /// not an interface of the scan.
+    Skip,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
+    /// A file, for languages whose imports name modules.
+    File(usize),
     /// `(file, type)` indexes into the language's files and their types.
     Type(usize, usize),
     /// A unit the scan declares.
@@ -100,7 +143,12 @@ pub(super) enum Target {
 /// A language's reader and resolver.
 pub(super) trait Language: Sync {
     /// `None` when the parser gives up on the file.
-    fn facts(&self, text: &str) -> Option<Facts>;
+    fn facts(&self, file: &FileInput, text: &str) -> Option<Facts>;
+    /// Whether files belong to a package or namespace node. JavaScript
+    /// modules do not.
+    fn declares_units(&self) -> bool {
+        true
+    }
     /// `from` is the index of the referencing file in the index's files.
     fn resolve(&self, index: &Index<'_>, from: usize, usage: &Use) -> Resolution;
 }
@@ -108,13 +156,37 @@ pub(super) trait Language: Sync {
 fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
     match language {
         LanguageType::Java => Some(&java::Java),
+        LanguageType::CSharp => Some(&csharp::CSharp),
+        LanguageType::JavaScript
+        | LanguageType::Jsx
+        | LanguageType::TypeScript
+        | LanguageType::Tsx => Some(&js::Js),
+        LanguageType::Php => Some(&php::Php),
         _ => None,
     }
+}
+
+/// The language a file's graph is kept under: the JavaScript family is one.
+fn graph_language(language: LanguageType) -> LanguageType {
+    match language {
+        LanguageType::Jsx | LanguageType::TypeScript | LanguageType::Tsx => {
+            LanguageType::JavaScript
+        }
+        other => other,
+    }
+}
+
+/// What one file contributes: code, or the configuration that resolves it.
+pub enum Part {
+    Source(FileGraph),
+    Config(js::PathConfig),
 }
 
 /// What one file contributes.
 pub struct FileGraph {
     file: Option<Ident>,
+    /// The engine's key for this file, for imports that name it.
+    key: FileKey,
     language: LanguageType,
     /// The index of the file's root among the scan roots.
     root: usize,
@@ -133,13 +205,27 @@ pub(super) struct Index<'a> {
     /// root, then root index.
     types: HashMap<(&'a str, &'a str), Vec<(usize, usize)>>,
     units: HashSet<&'a str>,
+    by_key: HashMap<FileKey, usize>,
+    /// The directives that apply to a whole root, by root index.
+    globals: HashMap<usize, Vec<&'a Reference>>,
+    configs: &'a HashMap<FileKey, js::PathConfig>,
+    /// Workspace packages by name, best first.
+    packages: HashMap<&'a str, Vec<&'a js::PathConfig>>,
 }
 
 impl<'a> Index<'a> {
-    fn new(files: &'a [FileGraph]) -> Self {
+    fn new(files: &'a [FileGraph], configs: &'a HashMap<FileKey, js::PathConfig>) -> Self {
         let mut types: HashMap<(&str, &str), Vec<(usize, usize)>> = HashMap::new();
         let mut units = HashSet::new();
+        let mut by_key = HashMap::new();
+        let mut globals: HashMap<usize, Vec<&Reference>> = HashMap::new();
         for (f, file) in files.iter().enumerate() {
+            by_key.insert(file.key, f);
+            for usage in &file.facts.uses {
+                if matches!(usage.reference, Reference::Global(_)) {
+                    globals.entry(file.root).or_default().push(&usage.reference);
+                }
+            }
             units.insert(file.facts.unit.as_str());
             for (t, name) in file.facts.types.iter().enumerate() {
                 types
@@ -148,6 +234,15 @@ impl<'a> Index<'a> {
                     .push((f, t));
             }
         }
+        let mut packages: HashMap<&str, Vec<&js::PathConfig>> = HashMap::new();
+        for config in configs.values() {
+            if let Some(name) = config.name() {
+                packages.entry(name).or_default().push(config);
+            }
+        }
+        for found in packages.values_mut() {
+            found.sort_by_key(|c| c.rank());
+        }
         for declarations in types.values_mut() {
             declarations.sort_by_key(|&(f, t)| (files[f].order, files[f].root, f, t));
         }
@@ -155,7 +250,52 @@ impl<'a> Index<'a> {
             files,
             types,
             units,
+            by_key,
+            globals,
+            configs,
+            packages,
         }
+    }
+
+    /// The file the engine's `key` names, when it is a file of this language.
+    pub(super) fn file_of(&self, key: FileKey) -> Option<usize> {
+        self.by_key.get(&key).copied()
+    }
+
+    /// The configuration file `key` names.
+    pub(super) fn config(&self, key: FileKey) -> Option<&'a js::PathConfig> {
+        self.configs.get(&key)
+    }
+
+    /// The workspace package called `name`, as file `from` sees it: the one in
+    /// its own root, else the first by path within its root and root index.
+    pub(super) fn package(&self, from: usize, name: &str) -> Option<&'a js::PathConfig> {
+        let all = self.packages.get(name)?;
+        let root = self.files[from].root;
+        all.iter()
+            .find(|c| c.root() == root)
+            .or_else(|| all.first())
+            .copied()
+    }
+
+    /// The `global` directives of every file under `root`.
+    pub(super) fn globals(&self, root: usize) -> &[&'a Reference] {
+        self.globals.get(&root).map_or(&[], Vec::as_slice)
+    }
+
+    /// The root the file is under.
+    pub(super) fn root_of(&self, file: usize) -> usize {
+        self.files[file].root
+    }
+
+    /// The type at `(file, ty)` is declared as an interface.
+    pub(super) fn is_interface(&self, file: usize, ty: usize) -> bool {
+        self.files[file]
+            .facts
+            .interfaces
+            .get(ty)
+            .copied()
+            .unwrap_or(false)
     }
 
     /// The type named `name` (path within its file) in `unit`, as file `from`
@@ -203,7 +343,7 @@ impl<'a> Index<'a> {
 }
 
 impl Extractor for GraphExtractor {
-    type Partial = FileGraph;
+    type Partial = Part;
 
     fn name(&self) -> &'static str {
         "graph"
@@ -216,44 +356,53 @@ impl Extractor for GraphExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && file.language().and_then(language_for).is_some()
+            && (file.language().and_then(language_for).is_some() || js::is_config(file))
     }
 
-    fn extract(&self, file: &FileInput) -> Result<FileGraph, Failure> {
-        let language = file.language().ok_or_else(Failure::internal)?;
-        let reader = language_for(language).ok_or_else(Failure::internal)?;
+    fn extract(&self, file: &FileInput) -> Result<Part, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
-        let facts = reader.facts(text).ok_or_else(Failure::parse)?;
+        let Some(language) = file.language().filter(|l| language_for(*l).is_some()) else {
+            return Ok(Part::Config(js::PathConfig::read(file, text)));
+        };
+        let reader = language_for(language).ok_or_else(Failure::internal)?;
+        let facts = reader.facts(file, text).ok_or_else(Failure::parse)?;
         let type_ids = facts
             .types
             .iter()
             .map(|name| file.entity_id(EntityKind::Type, name))
             .collect();
-        Ok(FileGraph {
+        Ok(Part::Source(FileGraph {
             file: file.id().cloned(),
-            language,
+            key: file.key(),
+            language: graph_language(language),
             root: file.root_index(),
             order: file.path_order(),
             facts,
             type_ids,
-        })
+        }))
     }
 
-    fn has_syntax_errors(&self, partial: &FileGraph) -> bool {
-        partial.facts.syntax_errors
+    fn has_syntax_errors(&self, partial: &Part) -> bool {
+        matches!(partial, Part::Source(f) if f.facts.syntax_errors)
     }
 
-    fn finish(&self, partials: Vec<FileGraph>, scan: &Scan, report: &mut Sections) {
+    fn finish(&self, partials: Vec<Part>, scan: &Scan, report: &mut Sections) {
         let mut by_language: BTreeMap<LanguageKey, Vec<FileGraph>> = BTreeMap::new();
+        let mut configs = HashMap::new();
         for partial in partials {
-            by_language
-                .entry(partial.language.into())
-                .or_default()
-                .push(partial);
+            match partial {
+                Part::Source(file) => by_language
+                    .entry(file.language.into())
+                    .or_default()
+                    .push(file),
+                Part::Config(config) => {
+                    configs.insert(config.key(), config);
+                }
+            }
         }
         for (key, files) in by_language {
             let reader = language_for(files[0].language).expect("partials are of read languages");
-            let built = Built::new(reader, key, &files, scan);
+            let built = Built::new(reader, key, &files, &configs, scan);
             report.graph.languages.insert(key, built.summary);
             report.graph.nodes.extend(built.nodes);
             report.graph.edges.extend(built.edges);
@@ -269,12 +418,23 @@ struct Built {
 }
 
 impl Built {
-    fn new(reader: &dyn Language, language: LanguageKey, files: &[FileGraph], scan: &Scan) -> Self {
-        let index = Index::new(files);
+    fn new(
+        reader: &dyn Language,
+        language: LanguageKey,
+        files: &[FileGraph],
+        configs: &HashMap<FileKey, js::PathConfig>,
+        scan: &Scan,
+    ) -> Self {
+        let index = Index::new(files, configs);
+        let has_units = reader.declares_units();
         let unit_id =
             |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));
 
-        let units: BTreeSet<&str> = files.iter().map(|f| f.facts.unit.as_str()).collect();
+        let units: BTreeSet<&str> = files
+            .iter()
+            .filter(|_| has_units)
+            .map(|f| f.facts.unit.as_str())
+            .collect();
         let unit_number: HashMap<&str, usize> =
             units.iter().enumerate().map(|(i, u)| (*u, i)).collect();
         let mut externals: BTreeSet<&str> = BTreeSet::new();
@@ -302,6 +462,7 @@ impl Built {
                     Resolution::Internal(_) => ResolutionStatus::Internal,
                     Resolution::External(_) => ResolutionStatus::External,
                     Resolution::Unresolved => ResolutionStatus::Unresolved,
+                    Resolution::Skip => continue,
                 };
                 edge_summary.total += 1;
                 edge_summary.by_status.add(status);
@@ -311,9 +472,9 @@ impl Built {
                     .or_default()
                     .add(status);
 
-                let source_unit = unit_number[file.facts.unit.as_str()];
+                let source_unit = unit_number.get(file.facts.unit.as_str()).copied();
                 let target_unit = match resolution {
-                    Resolution::Internal(Target::Type(tf, _)) => {
+                    Resolution::Internal(Target::Type(tf, _) | Target::File(tf)) => {
                         if *tf != f {
                             file_edges.insert((f, *tf));
                         }
@@ -324,11 +485,11 @@ impl Built {
                         externals.insert(unit);
                         None
                     }
-                    Resolution::Unresolved => None,
+                    Resolution::Unresolved | Resolution::Skip => None,
                 };
-                if let Some(&target) = target_unit {
-                    if target != source_unit {
-                        unit_edges.insert((source_unit, target));
+                if let (Some(source), Some(&target)) = (source_unit, target_unit) {
+                    if target != source {
+                        unit_edges.insert((source, target));
                     }
                 }
 
@@ -339,10 +500,11 @@ impl Built {
                 // `Some(None)` is an unresolved target; a missing identifier
                 // (`aggregate`) leaves no record at all.
                 let to = match resolution {
-                    Resolution::Unresolved => Some(None),
+                    Resolution::Unresolved | Resolution::Skip => Some(None),
                     Resolution::Internal(Target::Type(tf, tt)) => {
                         files[*tf].type_ids[*tt].clone().map(Some)
                     }
+                    Resolution::Internal(Target::File(tf)) => files[*tf].file.clone().map(Some),
                     Resolution::Internal(Target::Unit(unit)) => {
                         unit_id(ScanEntityKind::Package, unit).map(Some)
                     }
@@ -366,7 +528,9 @@ impl Built {
                     id,
                     kind: NodeKind::File,
                     language,
-                    parent: unit_id(ScanEntityKind::Package, &file.facts.unit),
+                    parent: has_units
+                        .then(|| unit_id(ScanEntityKind::Package, &file.facts.unit))
+                        .flatten(),
                 });
             }
         }

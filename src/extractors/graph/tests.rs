@@ -1,36 +1,72 @@
-//! Java facts and resolution, on small sources with no identifiers involved.
+//! Facts and resolution, on small sources with no identifiers involved.
 
-use tokei::LanguageType;
+use std::collections::HashMap;
 
-use super::{java, FileGraph, Index, Language, Resolution, Target};
-use crate::extract::PathOrder;
+use super::{csharp, java, js, php, FileGraph, Index, Language, Resolution, Target};
+use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
 use crate::report::EdgeKind::{Extends, Implements, Import, Injects};
 
-/// The edges of a scan of `sources`, as `(file index, kind, resolution)`.
-fn resolve_all(sources: &[&str]) -> Vec<(usize, EdgeKind, Resolution)> {
-    let files: Vec<FileGraph> = sources
-        .iter()
-        .map(|source| {
-            let facts = java::Java.facts(source).expect("parses");
-            FileGraph {
-                file: None,
-                language: LanguageType::Java,
-                root: 0,
-                order: PathOrder::for_test(0),
-                type_ids: vec![None; facts.types.len()],
-                facts,
-            }
-        })
-        .collect();
-    let index = Index::new(&files);
+fn graph_file(
+    reader: &dyn Language,
+    tree: &[&str],
+    path: &str,
+    source: &str,
+    root: usize,
+) -> FileGraph {
+    let input = FileInput::for_test_in(tree, path, source);
+    let facts = reader.facts(&input, source).expect("parses");
+    FileGraph {
+        file: None,
+        key: input.key(),
+        language: super::graph_language(input.language().expect("known language")),
+        root,
+        order: PathOrder::for_test(tree.iter().filter(|t| **t < path).count()),
+        type_ids: vec![None; facts.types.len()],
+        facts,
+    }
+}
+
+/// The edges of a scan of `sources` (`(path, text)`, plus any config files),
+/// as `(file index, kind, resolution)`, files in the order given.
+fn resolve_in(
+    reader: &dyn Language,
+    sources: &[(&str, &str)],
+) -> Vec<(usize, EdgeKind, Resolution)> {
+    let tree: Vec<&str> = sources.iter().map(|(path, _)| *path).collect();
+    let mut files = Vec::new();
+    let mut configs = HashMap::new();
+    for (path, source) in sources {
+        let input = FileInput::for_test_in(&tree, path, source);
+        if js::is_config(&input) {
+            let config = js::PathConfig::read(&input, source);
+            configs.insert(config.key(), config);
+        } else if input.language().and_then(super::language_for).is_some() {
+            files.push(graph_file(reader, &tree, path, source, 0));
+        }
+    }
+    let index = Index::new(&files, &configs);
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
-            out.push((f, usage.kind, java::Java.resolve(&index, f, usage)));
+            out.push((f, usage.kind, reader.resolve(&index, f, usage)));
         }
     }
     out
+}
+
+fn resolve_all(sources: &[&str]) -> Vec<(usize, EdgeKind, Resolution)> {
+    let named: Vec<(String, &str)> = sources
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (format!("f{i}.java"), *s))
+        .collect();
+    let named: Vec<(&str, &str)> = named.iter().map(|(p, s)| (p.as_str(), *s)).collect();
+    resolve_in(&java::Java, &named)
+}
+
+fn java_facts(source: &str) -> Option<super::Facts> {
+    java::Java.facts(&FileInput::for_test("A.java", source), source)
 }
 
 fn external(unit: &str) -> Resolution {
@@ -47,14 +83,13 @@ fn unit(name: &str) -> Resolution {
 
 #[test]
 fn reads_the_package_types_and_nested_types_of_a_file() {
-    let facts = java::Java
-        .facts(
-            "package a.b;\n\
+    let facts = java_facts(
+        "package a.b;\n\
              public class Outer { class Inner { interface Deep {} } enum Mode { X } }\n\
              record Pair(int x) {}\n\
              @interface Mark {}",
-        )
-        .unwrap();
+    )
+    .unwrap();
     assert_eq!(facts.unit, "a.b");
     assert_eq!(
         facts.types,
@@ -68,7 +103,7 @@ fn reads_the_package_types_and_nested_types_of_a_file() {
         ]
     );
     assert!(!facts.syntax_errors);
-    let default = java::Java.facts("class Loose {}").unwrap();
+    let default = java_facts("class Loose {}").unwrap();
     assert_eq!(default.unit, "");
 }
 
@@ -195,4 +230,520 @@ fn a_type_nested_in_a_package_name_resolves_through_its_outer_type() {
     assert_eq!(edges[0], (0, Import, ty(1, 1)));
     assert_eq!(edges[1], (0, Import, ty(1, 0)));
     assert_eq!(edges[2], (0, Extends, ty(1, 1)));
+}
+
+// ---------------------------------------------------------------- C#
+
+fn cs(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&csharp::CSharp, sources)
+}
+
+fn of(edges: &[(usize, EdgeKind, Resolution)], file: usize) -> Vec<(EdgeKind, &Resolution)> {
+    edges
+        .iter()
+        .filter(|(f, _, _)| *f == file)
+        .map(|(_, k, r)| (*k, r))
+        .collect()
+}
+
+fn not_imports(
+    edges: &[(usize, EdgeKind, Resolution)],
+    file: usize,
+) -> Vec<(EdgeKind, &Resolution)> {
+    of(edges, file)
+        .into_iter()
+        .filter(|(k, _)| *k != Import)
+        .collect()
+}
+
+#[test]
+fn csharp_reads_namespaces_types_and_partial_declarations() {
+    let facts = |source: &str| {
+        csharp::CSharp
+            .facts(&FileInput::for_test("A.cs", source), source)
+            .unwrap()
+    };
+    let scoped = facts("namespace A.B;\npublic class C { class In {} }\nenum E {}\ninterface I {}");
+    assert_eq!(scoped.unit, "A.B");
+    assert_eq!(scoped.types, ["C", "C.In", "E", "I"]);
+    assert_eq!(scoped.interfaces, [false, false, false, true]);
+    let nested = facts("namespace A { namespace B { class C {} } }");
+    assert_eq!(nested.unit, "A.B");
+    let global = facts("class C<T> {} class C {}");
+    assert_eq!(global.unit, "");
+    assert_eq!(global.types, ["C", "C#2"]);
+    let empty = facts("namespace Only.Here { }");
+    assert_eq!(empty.unit, "Only.Here");
+}
+
+#[test]
+fn csharp_usings_resolve_namespaces_aliases_statics_and_externals() {
+    let edges = cs(&[
+        (
+            "a.cs",
+            "using System;\nusing Lib;\nusing Lib.Nope;\nusing static Lib.Tools;\nusing Short = Lib.Tools;\nusing Gone = Lib.Missing;\nnamespace App;\nclass User {}",
+        ),
+        ("b.cs", "namespace Lib;\npublic static class Tools {}"),
+    ]);
+    assert_eq!(
+        of(&edges, 0),
+        [
+            (Import, &external("System")),
+            (Import, &unit("Lib")),
+            (Import, &Resolution::Unresolved),
+            (Import, &ty(1, 0)),
+            (Import, &ty(1, 0)),
+            (Import, &Resolution::Unresolved),
+        ]
+    );
+}
+
+#[test]
+fn csharp_names_resolve_through_enclosing_namespaces_and_usings() {
+    let edges = cs(&[
+        (
+            "a.cs",
+            "using Imported;\nnamespace Org.Team.App;\nclass User : Sibling, Outer.Leaf, Wide, Org.Far, Nowhere, Sub.Deep {}",
+        ),
+        ("b.cs", "namespace Org.Team.App;\npublic class Sibling {}"),
+        ("c.cs", "namespace Org;\npublic class Outer { public class Leaf {} }"),
+        ("d.cs", "namespace Imported;\npublic class Wide {}"),
+        ("e.cs", "namespace Org;\npublic class Far {}"),
+        ("f.cs", "namespace Org.Team.App.Sub;\npublic class Deep {}"),
+    ]);
+    let user: Vec<&Resolution> = not_imports(&edges, 0).into_iter().map(|(_, r)| r).collect();
+    assert_eq!(
+        user,
+        [
+            &ty(1, 0),
+            &ty(2, 1),
+            &ty(3, 0),
+            &ty(4, 0),
+            &Resolution::Unresolved,
+            &ty(5, 0),
+        ]
+    );
+}
+
+#[test]
+fn csharp_global_using_applies_to_the_whole_root() {
+    let edges = cs(&[
+        ("g.cs", "global using Lib;"),
+        ("a.cs", "namespace App;\nclass User : Tools {}"),
+        ("b.cs", "namespace Lib;\npublic class Tools {}"),
+    ]);
+    assert_eq!(of(&edges, 0), [(Import, &unit("Lib"))]);
+    assert_eq!(of(&edges, 1), [(Extends, &ty(2, 0))]);
+}
+
+#[test]
+fn csharp_base_lists_split_extends_from_implements_by_syntax() {
+    let edges = cs(&[(
+        "a.cs",
+        "namespace A;\nclass C : Base, IFoo, Other {}\nclass D : IFoo {}\nstruct S : Base {}\ninterface J : IFoo, Base {}\nrecord R(int X) : Base;",
+    )]);
+    let kinds: Vec<EdgeKind> = edges.iter().map(|(_, k, _)| *k).collect();
+    assert_eq!(
+        kinds,
+        [Extends, Implements, Implements, Implements, Implements, Extends, Extends, Extends]
+    );
+}
+
+#[test]
+fn csharp_injection_needs_an_interface_of_the_scan() {
+    let edges = cs(&[(
+        "a.cs",
+        "namespace A;\nusing Microsoft.Logging;\npublic interface IRepo {}\npublic interface IHandler {}\npublic class Plain {}\n\
+         public class Svc {\n  public Svc(IRepo r, ILogger<Svc> l, Plain p, IEnumerable<IHandler> h, int n, string s) {}\n}\n\
+         public class Wired(IRepo repo, Plain plain);",
+    )]);
+    let injected: Vec<&Resolution> = edges
+        .iter()
+        .filter(|(_, k, _)| *k == Injects)
+        .map(|(_, _, r)| r)
+        .collect();
+    let skip = Resolution::Skip;
+    assert_eq!(
+        injected,
+        [
+            &ty(0, 0),
+            &skip,
+            &skip,
+            &skip,
+            &skip,
+            &ty(0, 1),
+            &ty(0, 0),
+            &skip
+        ]
+    );
+}
+
+fn in_roots(
+    reader: &dyn Language,
+    files: &[(usize, &str, &str)],
+) -> Vec<(usize, EdgeKind, Resolution)> {
+    let tree: Vec<&str> = files.iter().map(|(_, path, _)| *path).collect();
+    let graph: Vec<FileGraph> = files
+        .iter()
+        .map(|(root, path, source)| graph_file(reader, &tree, path, source, *root))
+        .collect();
+    let configs = HashMap::new();
+    let index = Index::new(&graph, &configs);
+    let mut out = Vec::new();
+    for (f, file) in graph.iter().enumerate() {
+        for usage in &file.facts.uses {
+            out.push((f, usage.kind, reader.resolve(&index, f, usage)));
+        }
+    }
+    out
+}
+
+#[test]
+fn csharp_duplicate_names_resolve_in_the_same_file_then_root_then_path() {
+    let base = "namespace p;\npublic interface IBase {}\n";
+    let local = "namespace p;\npublic interface IBase {}\nclass Local : IBase {}\n";
+    let user = "namespace p;\nclass User : IBase {}\n";
+    // Same file wins over another root's declaration.
+    let edges = in_roots(
+        &csharp::CSharp,
+        &[(0, "a/IBase.cs", base), (1, "c/IBase.cs", local)],
+    );
+    assert_eq!(of(&edges, 1), [(Implements, &ty(1, 0))]);
+    // Otherwise the referencing file's own root, whichever root comes first.
+    for files in [
+        [
+            (0, "a/IBase.cs", base),
+            (1, "b/IBase.cs", base),
+            (1, "b/User.cs", user),
+        ],
+        [
+            (1, "b/IBase.cs", base),
+            (0, "a/IBase.cs", base),
+            (1, "b/User.cs", user),
+        ],
+    ] {
+        let edges = in_roots(&csharp::CSharp, &files);
+        let own = files.iter().position(|f| f.1 == "b/IBase.cs").unwrap();
+        assert_eq!(of(&edges, 2), [(Implements, &ty(own, 0))]);
+    }
+    // With no copy of its own, the smallest path wins in either order.
+    let first = in_roots(
+        &csharp::CSharp,
+        &[
+            (0, "z/IBase.cs", base),
+            (1, "a/IBase.cs", base),
+            (2, "m/User.cs", user),
+        ],
+    );
+    assert_eq!(of(&first, 2), [(Implements, &ty(1, 0))]);
+}
+
+// ---------------------------------------------------------------- JS
+
+fn script(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&js::Js, sources)
+}
+
+fn file(f: usize) -> Resolution {
+    Resolution::Internal(Target::File(f))
+}
+
+#[test]
+fn js_relative_specifiers_find_extensions_indexes_and_ts_for_js() {
+    let edges = script(&[
+        (
+            "src/a.ts",
+            "import './b';\nimport './c.js';\nimport './dir';\nimport './style.css';\nimport './gone';\nimport '../../outside';\nexport * from './b.mjs';",
+        ),
+        ("src/b.ts", ""),
+        ("src/c.ts", ""),
+        ("src/dir/index.tsx", ""),
+        ("src/style.css", "a {}"),
+        ("src/b.mjs", ""),
+    ]);
+    assert_eq!(
+        of(&edges, 0),
+        [
+            (Import, &file(1)),
+            (Import, &file(2)),
+            (Import, &file(3)),
+            (Import, &Resolution::Skip),
+            (Import, &Resolution::Unresolved),
+            (Import, &Resolution::Unresolved),
+            (Import, &file(4)),
+        ]
+    );
+}
+
+#[test]
+fn js_require_and_dynamic_import_read_literals_and_never_evaluate_the_rest() {
+    let edges = script(&[
+        (
+            "a.js",
+            "const x = require('./b');\nconst y = import(`./b`);\nconst z = require(name);\nimport(`./${lang}`);\nrequire(\"./b\" + suffix);\nrequire.resolve('./b');\nconst m = obj.require('./b');",
+        ),
+        ("b.js", ""),
+    ]);
+    let resolutions: Vec<&Resolution> = edges.iter().map(|(_, _, r)| r).collect();
+    assert_eq!(
+        resolutions,
+        [
+            &file(1),
+            &file(1),
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+        ]
+    );
+}
+
+#[test]
+fn js_bare_specifiers_are_external_by_package_name() {
+    let edges = script(&[(
+        "a.ts",
+        "import a from 'react';\nimport b from 'lodash/fp';\nimport c from '@acme/internal-kit/deep/x';\nimport d from 'node:fs';\nimport e from 'https://cdn.example/x.js';\nimport f from '/abs.js';",
+    )]);
+    let resolutions: Vec<&Resolution> = edges.iter().map(|(_, _, r)| r).collect();
+    assert_eq!(
+        resolutions,
+        [
+            &external("react"),
+            &external("lodash"),
+            &external("@acme/internal-kit"),
+            &external("node"),
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+        ]
+    );
+}
+
+#[test]
+fn js_paths_aliases_use_the_longest_pattern_base_url_and_extends() {
+    let tsconfig = r#"{
+        // comment
+        "extends": "./tsconfig.base.json",
+        "compilerOptions": { "paths": { "@app/*": ["src/app/*"], "@app/special/*": ["src/special/*"], "@one": ["src/one.ts"], "@miss/*": ["src/none/*"], }, /* trailing */ },
+    }"#;
+    let edges = script(&[
+        (
+            "src/main.ts",
+            "import '@app/x';\nimport '@app/special/y';\nimport '@one';\nimport '@miss/z';\nimport 'src/app/x';\nimport 'react';",
+        ),
+        ("tsconfig.json", tsconfig),
+        (
+            "tsconfig.base.json",
+            r#"{"compilerOptions":{"baseUrl":"."}}"#,
+        ),
+        ("src/app/x.ts", ""),
+        ("src/special/y.ts", ""),
+        ("src/one.ts", ""),
+    ]);
+    let resolutions: Vec<&Resolution> = edges.iter().map(|(_, _, r)| r).collect();
+    assert_eq!(
+        resolutions,
+        [
+            &file(1),
+            &file(2),
+            &file(3),
+            &Resolution::Unresolved,
+            &file(1),
+            &external("react"),
+        ]
+    );
+}
+
+#[test]
+fn js_package_imports_and_workspace_packages_resolve_inside_the_scan() {
+    let edges = script(&[
+        (
+            "app/src/main.ts",
+            "import '#util/a';\nimport '#nope';\nimport '@acme/ui';\nimport '@acme/ui/icon';\nimport '@acme/ui/ghost';\nimport '@acme/empty';",
+        ),
+        (
+            "app/package.json",
+            r##"{"name":"app","imports":{"#util/*":"./src/util/*.js"}}"##,
+        ),
+        ("app/src/util/a.js", ""),
+        (
+            "ui/package.json",
+            r#"{"name":"@acme/ui","main":"dist/index.js","source":"src/index.tsx"}"#,
+        ),
+        ("ui/src/index.tsx", ""),
+        ("ui/src/icon.tsx", ""),
+        ("empty/package.json", r#"{"name":"@acme/empty"}"#),
+    ]);
+    let resolutions: Vec<&Resolution> = edges.iter().map(|(_, _, r)| r).collect();
+    assert_eq!(
+        resolutions,
+        [
+            &file(1),
+            &Resolution::Unresolved,
+            &file(2),
+            &file(3),
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+        ]
+    );
+}
+
+#[test]
+fn js_bases_resolve_through_imports_to_types_or_modules() {
+    let edges = script(&[
+        (
+            "a.ts",
+            "import { Base as B, Face } from './b';\nimport * as ns from './b';\nimport Def from './c';\nimport React from 'react';\nconst { Plain } = require('./b');\n\
+             class One extends B implements Face, ns.Other {}\nclass Two extends Def {}\nclass Three extends React.Component {}\nclass Four extends Plain {}\nclass Five extends Error {}\nclass Six extends Unknown {}\nclass Seven extends One {}\ninterface Eight extends Face {}",
+        ),
+        (
+            "b.ts",
+            "export class Base {}\nexport interface Face {}\nexport class Plain {}",
+        ),
+        ("c.ts", "export default class Thing {}"),
+    ]);
+    assert_eq!(
+        not_imports(&edges, 0),
+        [
+            (Extends, &ty(1, 0)),
+            (Implements, &ty(1, 1)),
+            (Implements, &file(1)),
+            (Extends, &file(2)),
+            (Extends, &external("react")),
+            (Extends, &ty(1, 2)),
+            (Extends, &external("global")),
+            (Extends, &Resolution::Unresolved),
+            (Extends, &ty(0, 0)),
+            (Extends, &ty(1, 1)),
+        ]
+    );
+}
+
+// ---------------------------------------------------------------- PHP
+
+fn php_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&php::Php, sources)
+}
+
+#[test]
+fn php_use_statements_cover_classes_functions_constants_and_groups() {
+    let edges = php_files(&[
+        (
+            "a.php",
+            "<?php\nnamespace App;\nuse Lib\\Thing;\nuse Lib\\Thing as T;\nuse function Lib\\helper;\nuse const Lib\\K;\nuse Lib\\{Other, Thing as G, function more};\nuse Vendor\\Pkg\\Model;\nuse Lib\\Absent;\nclass User {}",
+        ),
+        (
+            "b.php",
+            "<?php\nnamespace Lib;\nclass Thing {}\nclass Other {}",
+        ),
+    ]);
+    assert_eq!(
+        of(&edges, 0),
+        [
+            (Import, &ty(1, 0)),
+            (Import, &ty(1, 0)),
+            (Import, &unit("Lib")),
+            (Import, &unit("Lib")),
+            (Import, &ty(1, 1)),
+            (Import, &ty(1, 0)),
+            (Import, &unit("Lib")),
+            (Import, &external("Vendor\\Pkg")),
+            (Import, &Resolution::Unresolved),
+        ]
+    );
+}
+
+#[test]
+fn php_inheritance_traits_and_names_resolve_by_namespace_and_use() {
+    let edges = php_files(&[
+        (
+            "a.php",
+            "<?php\nnamespace App\\Models;\nuse Lib\\Base as Root;\nuse Lib\\Face;\nclass User extends Root implements Face, \\Countable, Sibling, Sub\\Deep, Missing {\n  use Shared, \\Lib\\Mixin;\n}\ninterface I extends Face {}",
+        ),
+        (
+            "b.php",
+            "<?php\nnamespace Lib;\nclass Base {}\ninterface Face {}\ntrait Mixin {}",
+        ),
+        (
+            "c.php",
+            "<?php\nnamespace App\\Models;\nclass Sibling {}\ntrait Shared {}",
+        ),
+        ("d.php", "<?php\nnamespace App\\Models\\Sub;\nclass Deep {}"),
+        (
+            "e.php",
+            "<?php\nclass Plain extends Exception implements Countable, Stranger {}",
+        ),
+    ]);
+    assert_eq!(
+        not_imports(&edges, 0),
+        [
+            (Extends, &ty(1, 0)),
+            (Implements, &ty(1, 1)),
+            (Implements, &external("")),
+            (Implements, &ty(2, 0)),
+            (Implements, &ty(3, 0)),
+            (Implements, &Resolution::Unresolved),
+            (Extends, &ty(2, 1)),
+            (Extends, &ty(1, 2)),
+            (Extends, &ty(1, 1)),
+        ]
+    );
+    assert_eq!(
+        of(&edges, 4),
+        [
+            (Extends, &external("")),
+            (Implements, &external("")),
+            (Implements, &Resolution::Unresolved),
+        ]
+    );
+}
+
+#[test]
+fn php_includes_resolve_literal_paths_and_never_evaluate_the_rest() {
+    let edges = php_files(&[
+        (
+            "web/index.php",
+            "<?php\nrequire_once 'lib.php';\ninclude __DIR__ . '/../inc/x.php';\nrequire dirname(__FILE__) . '/lib.php';\ninclude $page;\nrequire \"p/{$a}.php\";\ninclude 'missing.php';\ninclude '/etc/abs.php';\ninclude 'a' . 'b';\nif ($x) { include('lib.php'); }",
+        ),
+        ("web/lib.php", "<?php"),
+        ("inc/x.php", "<?php"),
+    ]);
+    let resolutions: Vec<&Resolution> = of(&edges, 0).into_iter().map(|(_, r)| r).collect();
+    assert_eq!(
+        resolutions,
+        [
+            &file(1),
+            &file(2),
+            &file(1),
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+            &Resolution::Unresolved,
+            &file(1),
+        ]
+    );
+}
+
+#[test]
+fn php_duplicate_classes_resolve_in_the_same_file_then_root_then_path() {
+    let base = "<?php\nnamespace p;\ninterface BI {}\n";
+    let local = "<?php\nnamespace p;\ninterface BI {}\nclass Local implements BI {}\n";
+    let user = "<?php\nnamespace p;\nclass User implements BI {}\n";
+    let edges = in_roots(&php::Php, &[(0, "a/BI.php", base), (1, "c/BI.php", local)]);
+    assert_eq!(of(&edges, 1), [(Implements, &ty(1, 0))]);
+    for files in [
+        [
+            (0, "a/BI.php", base),
+            (1, "b/BI.php", base),
+            (1, "b/User.php", user),
+        ],
+        [
+            (1, "b/BI.php", base),
+            (0, "a/BI.php", base),
+            (1, "b/User.php", user),
+        ],
+    ] {
+        let edges = in_roots(&php::Php, &files);
+        let own = files.iter().position(|f| f.1 == "b/BI.php").unwrap();
+        assert_eq!(of(&edges, 2), [(Implements, &ty(own, 0))]);
+    }
 }

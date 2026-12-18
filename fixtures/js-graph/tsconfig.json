@@ -1,0 +1,10 @@
+{
+  // Aliases are resolved statically; nothing here is run.
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@app/*": ["src/app/*"],
+      "@lib": ["src/lib/index.ts"],
+    },
+  },
+}

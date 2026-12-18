@@ -53,7 +53,7 @@
 
 use tree_sitter::Node;
 
-use super::{Facts, Index, Language, Reference, Resolution, Target, Use};
+use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
 use crate::extractors::parse::parse;
 use crate::report::EdgeKind;
 
@@ -307,7 +307,7 @@ impl Java {
 }
 
 impl Language for Java {
-    fn facts(&self, text: &str) -> Option<Facts> {
+    fn facts(&self, _: &FileInput, text: &str) -> Option<Facts> {
         let tree = parse(&tree_sitter_java::LANGUAGE.into(), text)?;
         let root = tree.root_node();
         let source = text.as_bytes();
@@ -346,6 +346,7 @@ impl Language for Java {
             Reference::Wildcard(path) => resolve_on_demand(index, from, path),
             Reference::Name(name) if name.contains('.') => resolve_written(index, from, name),
             Reference::Name(name) => resolve_simple(index, from, name),
+            _ => Resolution::Unresolved,
         }
     }
 }
