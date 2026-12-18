@@ -13,7 +13,7 @@ use codecensus::schema::report_schema_pretty;
     name = "codecensus",
     about = "Offline collector of code and orchestration facts",
     disable_version_flag = true,
-    after_help = "Exit codes:\n  0  scan complete, full coverage\n  1  failure, no report written\n  2  usage error\n  3  report written, partial coverage (a file failed or was over --max-file-size)"
+    after_help = "Exit codes:\n  0  scan complete, full coverage\n  1  failure, no report written\n  2  usage error\n  3  report written, partial coverage (a first-party file failed or was over --max-file-size, or a directory was unreadable)"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -120,7 +120,7 @@ fn run(cli: Cli) -> Result<u8, String> {
                 target.display()
             );
             if outcome == Outcome::PartialCoverage {
-                eprintln!("partial coverage: some files failed or were over --max-file-size");
+                eprintln!("partial coverage: some first-party files failed or were over --max-file-size, or a directory was unreadable");
             }
             Ok(outcome.exit_code())
         }

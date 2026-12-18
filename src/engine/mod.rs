@@ -53,6 +53,8 @@ type Partial = Option<Box<dyn Any + Send>>;
 struct Processed {
     id: Option<privacy::Ident>,
     status: FileStatus,
+    /// First-party and not `.gitignore`d: the files whose gaps matter.
+    counts_toward_partial: bool,
     extension: Option<ExtensionToken>,
     /// One slot per extractor, in registry order.
     partials: Vec<Partial>,
@@ -67,6 +69,9 @@ pub(crate) fn run(
     let ids = Identifiers::new(privacy);
     let roots = canonical_roots(&settings.roots)?;
     let exclude = settings.out_dir.as_deref().map(resolve_lenient);
+    if let Some(out) = &exclude {
+        refuse_foreign_output_inside_roots(out, &roots)?;
+    }
     let walked = walk::walk(&roots, exclude.as_deref());
 
     let mut processed: Vec<Processed> = walked
@@ -105,6 +110,28 @@ fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
             Ok(Root { index, path })
         })
         .collect()
+}
+
+/// The walk leaves the `--out` directory out, so an existing directory of
+/// source files there would silently vanish from the scan. A directory holding
+/// at most a previous report is fine: that is a re-run.
+fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), String> {
+    if !roots.iter().any(|root| out.starts_with(&root.path)) {
+        return Ok(());
+    }
+    let Ok(entries) = fs::read_dir(out) else {
+        return Ok(());
+    };
+    let foreign = entries
+        .flatten()
+        .any(|entry| entry.file_name() != crate::report::REPORT_FILE_NAME);
+    if foreign {
+        return Err(format!(
+            "--out {} is inside a scan root and already holds other files, which the scan would skip; choose an empty or new directory",
+            out.display()
+        ));
+    }
+    Ok(())
 }
 
 fn root_name(path: &Path) -> String {
@@ -194,6 +221,7 @@ fn process(
                 status: FileStatus::Failed {
                     error: FailureKind::Io,
                 },
+                counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
                 extension,
                 partials: empty_slots(registry),
             };
@@ -217,6 +245,7 @@ fn process(
     Processed {
         id,
         status,
+        counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
         extension,
         partials,
     }
@@ -263,7 +292,7 @@ fn run_extractors(input: &FileInput, registry: &Registry) -> (FileStatus, Vec<Pa
 }
 
 /// Fills the `coverage` section: each file once, by status.
-fn account(report: &mut Report, processed: &[Processed], unreadable_entries: u64) {
+fn account(report: &mut Report, processed: &[Processed], unreadable_directories: u64) {
     let coverage = &mut report.coverage;
     for file in processed {
         coverage.files_total += 1;
@@ -272,6 +301,16 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_entries: u64
             FileStatus::CountedOnly => coverage.counted_only += 1,
             FileStatus::Skipped { reason } => *coverage.skipped.entry(reason).or_default() += 1,
             FileStatus::Failed { error } => *coverage.failed.entry(error).or_default() += 1,
+        }
+        let gap = matches!(
+            file.status,
+            FileStatus::Failed { .. }
+                | FileStatus::Skipped {
+                    reason: SkipReason::Oversized
+                }
+        );
+        if gap && file.counts_toward_partial {
+            coverage.incomplete_first_party += 1;
         }
         if let Some(extension) = file.extension {
             *coverage.unknown_extensions.entry(extension).or_default() += 1;
@@ -283,9 +322,6 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_entries: u64
             });
         }
     }
-    // Entries the walker could not even list still count, once each.
-    coverage.files_total += unreadable_entries;
-    if unreadable_entries > 0 {
-        *coverage.failed.entry(FailureKind::Io).or_default() += unreadable_entries;
-    }
+    // Directories the walker could not list are not files: counted apart.
+    coverage.unreadable_directories = unreadable_directories;
 }

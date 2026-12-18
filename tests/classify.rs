@@ -520,3 +520,128 @@ fn classified_fixture_report_matches_its_snapshot() {
     report["meta"]["host_os_family"] = Value::String("<host>".into());
     insta::assert_json_snapshot!("classify-fixture", report);
 }
+
+#[test]
+fn oversized_vendored_generated_and_ignored_files_do_not_make_a_scan_partial() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("tree");
+    write(&root, "src/Main.java", b"class Main {}\n");
+    write(&root, ".gitignore", b"build/\n");
+    let big = vec![b'x'; 5000];
+    write(&root, "node_modules/lib/big.js", &big);
+    write(&root, "src/generated-sources/Big.java", &big);
+    write(&root, "build/big.txt", &big);
+    let scanned = scan(
+        &root,
+        &[
+            "--privacy",
+            "plain",
+            "--confirm-plain",
+            "--max-file-size",
+            "4000",
+        ],
+    );
+    assert_eq!(scanned.code, Some(0));
+    let coverage = &scanned.report["coverage"];
+    assert_eq!(coverage["skipped"]["oversized"], 3, "still recorded");
+    assert_eq!(coverage["incomplete_first_party"], 0);
+}
+
+#[test]
+fn a_first_party_oversized_file_still_makes_a_scan_partial() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("tree");
+    write(&root, "src/Main.java", b"class Main {}\n");
+    write(&root, "src/big.txt", &vec![b'x'; 5000]);
+    let scanned = scan(
+        &root,
+        &[
+            "--privacy",
+            "plain",
+            "--confirm-plain",
+            "--max-file-size",
+            "4000",
+        ],
+    );
+    assert_eq!(scanned.code, Some(3));
+    assert_eq!(scanned.report["coverage"]["incomplete_first_party"], 1);
+}
+
+#[test]
+fn bomless_utf16_with_cjk_is_text_not_binary() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("tree");
+    // U+4E00 and U+3000 carry a zero low byte.
+    let source = "// 一覧\u{3000}顧客情報\nclass A {}\nint x = 1;\n";
+    let units: Vec<u16> = source.encode_utf16().collect();
+    let le: Vec<u8> = units.iter().flat_map(|u| u.to_le_bytes()).collect();
+    let be: Vec<u8> = units.iter().flat_map(|u| u.to_be_bytes()).collect();
+    write(&root, "Le.java", &le);
+    write(&root, "Be.java", &be);
+    let report = plain(&root).report;
+    assert_eq!(file(&report, "Le.java")["encoding"], "utf16_le");
+    assert_eq!(file(&report, "Be.java")["encoding"], "utf16_be");
+    assert_eq!(file(&report, "Le.java")["lines"]["code"], 2);
+    assert_eq!(report["coverage"]["skipped"]["binary"], Value::Null);
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_directories_are_counted_apart_so_totals_reconcile() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("tree");
+    write(&root, "src/Main.java", b"class Main {}\n");
+    write(&root, "locked/Hidden.java", b"class Hidden {}\n");
+    let locked = root.join("locked");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read_dir(&locked).is_ok() {
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: permissions are not enforced for this user");
+        return;
+    }
+    let scanned = plain(&root);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert_eq!(scanned.code, Some(3), "unlisted contents mean partial");
+    let coverage = &scanned.report["coverage"];
+    assert_eq!(coverage["unreadable_directories"], 1);
+    let records = coverage["files"].as_array().unwrap().len() as u64;
+    assert_eq!(coverage["files_total"], records);
+    assert_eq!(coverage["failed"].as_object().unwrap().len(), 0);
+}
+
+fn scan_with_out(root: &Path, out: &Path) -> std::process::Output {
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(root)
+        .arg("--out")
+        .arg(out)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn an_existing_non_empty_output_directory_inside_the_root_is_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("tree");
+    write(&root, "src/Main.java", b"class Main {}\n");
+    write(&root, "docs/Guide.java", b"class Guide {}\n");
+
+    let output = scan_with_out(&root, &root.join("docs"));
+    assert_eq!(output.status.code(), Some(1));
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(message.contains("inside a scan root"), "{message}");
+    assert!(!root.join("docs/codecensus-report.json").exists());
+
+    // New, empty and previous-report-only directories are fine.
+    assert!(scan_with_out(&root, &root.join("fresh")).status.success());
+    assert!(scan_with_out(&root, &root.join("fresh")).status.success());
+    fs::create_dir_all(root.join("empty")).unwrap();
+    assert!(scan_with_out(&root, &root.join("empty")).status.success());
+    // Outside the root, anything goes.
+    assert!(scan_with_out(&root, &tmp.path().join("docs"))
+        .status
+        .success());
+}

@@ -11,9 +11,7 @@ use time::OffsetDateTime;
 use crate::engine::{self, Settings};
 use crate::extractors::registry;
 use crate::privacy::Privacy;
-use crate::report::{
-    HostOsFamily, Meta, Options, Report, SkipReason, COLLECTOR_VERSION, SCHEMA_VERSION,
-};
+use crate::report::{HostOsFamily, Meta, Options, Report, COLLECTOR_VERSION, SCHEMA_VERSION};
 
 /// Default `--max-file-size`: 2 MiB. Source files above it are almost always
 /// data or generated output.
@@ -80,7 +78,8 @@ pub fn to_json(report: &Report) -> Result<String, serde_json::Error> {
 pub enum Outcome {
     /// Every file was read or deliberately skipped (binary, minified, links).
     Complete,
-    /// At least one file failed or was too large to read, so facts are missing.
+    /// A first-party file failed or was too large to read, or a directory
+    /// could not be listed, so facts are missing.
     PartialCoverage,
 }
 
@@ -90,15 +89,12 @@ impl Outcome {
     /// Code 2 is left to clap's usage errors.
     pub const EXIT_PARTIAL_COVERAGE: u8 = 3;
 
+    /// Oversized, vendored, generated and `.gitignore`d files are recorded
+    /// but do not make a scan partial: only first-party gaps and directories
+    /// that could not be listed do.
     pub fn of(report: &Report) -> Self {
         let coverage = &report.coverage;
-        let failed = coverage.failed.values().sum::<u64>();
-        let oversized = coverage
-            .skipped
-            .get(&SkipReason::Oversized)
-            .copied()
-            .unwrap_or(0);
-        if failed + oversized > 0 {
+        if coverage.incomplete_first_party + coverage.unreadable_directories > 0 {
             Self::PartialCoverage
         } else {
             Self::Complete

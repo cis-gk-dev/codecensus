@@ -47,7 +47,7 @@ impl Entry {
 
 pub(super) struct Walked {
     pub entries: Vec<Entry>,
-    /// Directory entries the walker could not read.
+    /// Directories the walker could not list.
     pub unreadable: u64,
 }
 

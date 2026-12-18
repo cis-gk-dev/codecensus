@@ -41,7 +41,10 @@ pub(super) fn decode(bytes: &[u8]) -> Decoded {
                 } else {
                     Encoding::Utf16Le
                 };
-                utf16(encoding, bytes, big_endian)
+                match utf16(encoding, bytes, big_endian) {
+                    Decoded::Text { text, .. } if !looks_like_text(&text) => Decoded::Binary,
+                    decoded => decoded,
+                }
             }
             None => Decoded::Binary,
         };
@@ -70,8 +73,10 @@ fn lossy(encoding: Encoding, codec: &'static encoding_rs::Encoding, bytes: &[u8]
     text_of(encoding, text.into_owned())
 }
 
-/// UTF-16 text without a mark is mostly ASCII, so one byte of each pair is NUL.
-/// Returns `Some(big_endian)` when the NULs sit on one side only.
+/// UTF-16 text without a mark that holds ASCII (code always does) has a NUL
+/// in one byte of most pairs. The side with the NULs says the byte order. The
+/// other side may hold a few NULs too: a CJK character whose low byte is 0
+/// (U+4E00, U+3000) puts one there. Returns `Some(big_endian)`.
 fn guess_bomless_utf16(probe: &[u8]) -> Option<bool> {
     let pairs = probe.len() / 2;
     if pairs < 2 {
@@ -83,13 +88,23 @@ fn guess_bomless_utf16(probe: &[u8]) -> Option<bool> {
         odd_nuls += usize::from(pair[1] == 0);
     }
     let dense = pairs * 3 / 10;
-    if odd_nuls >= dense && even_nuls == 0 {
-        Some(false)
-    } else if even_nuls >= dense && odd_nuls == 0 {
-        Some(true)
+    let (major, minor) = if odd_nuls >= even_nuls {
+        (odd_nuls, even_nuls)
     } else {
-        None
+        (even_nuls, odd_nuls)
+    };
+    if major < dense || minor * 10 > major {
+        return None;
     }
+    Some(even_nuls > odd_nuls)
+}
+
+/// Text that decodes from a guessed UTF-16 still has to look like text: a
+/// stray control character means the bytes were data.
+fn looks_like_text(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r' | '\x0C'))
 }
 
 /// Bytes that are not valid UTF-8: ask chardetng, accept only a clean decode.
@@ -192,6 +207,34 @@ mod tests {
             (encoding, text.as_str()),
             (Encoding::Utf16Be, "class A {}\n")
         );
+    }
+
+    #[test]
+    fn bomless_utf16_with_cjk_is_detected_even_when_a_low_byte_is_nul() {
+        // U+4E00 and U+3000 have a zero low byte, so a NUL lands on the
+        // "wrong" side of its pair.
+        let text = "// 一覧\u{3000}顧客情報を取得する\nclass A {}\nint x = 1;\n";
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let le: Vec<u8> = units.iter().flat_map(|u| u.to_le_bytes()).collect();
+        let be: Vec<u8> = units.iter().flat_map(|u| u.to_be_bytes()).collect();
+        let (encoding, decoded) = expect_text(decode(&le));
+        assert_eq!((encoding, decoded.as_str()), (Encoding::Utf16Le, text));
+        let (encoding, decoded) = expect_text(decode(&be));
+        assert_eq!((encoding, decoded.as_str()), (Encoding::Utf16Be, text));
+    }
+
+    #[test]
+    fn nul_riddled_data_is_not_mistaken_for_utf16() {
+        // Mostly zeros on both sides.
+        assert!(matches!(
+            decode(&[0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0]),
+            Decoded::Binary
+        ));
+        // NULs on one side only, but the decoded units are control characters.
+        assert!(matches!(
+            decode(&[1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]),
+            Decoded::Binary
+        ));
     }
 
     #[test]

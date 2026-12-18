@@ -17,7 +17,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.3.0";
+pub const SCHEMA_VERSION: &str = "0.4.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -92,9 +92,12 @@ pub struct Options {
     pub max_file_size_bytes: u64,
 }
 
-/// What the collector saw, parsed, skipped or failed on. Every file under the
-/// scan roots is counted exactly once, so `files_total` equals `parsed` +
-/// `counted_only` + the sum of `skipped` + the sum of `failed`.
+/// What the collector saw, parsed, skipped or failed on. Every file the
+/// collector could list is counted exactly once, so `files_total` equals
+/// `parsed` + `counted_only` + the sum of `skipped` + the sum of `failed`, and
+/// (outside `aggregate`) equals `files.len()`. Directories the collector could
+/// not read are not files: they are counted apart in `unreadable_directories`
+/// and are in neither `files_total` nor `failed`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Coverage {
     pub files_total: u64,
@@ -104,6 +107,13 @@ pub struct Coverage {
     pub counted_only: u64,
     pub skipped: BTreeMap<SkipReason, u64>,
     pub failed: BTreeMap<FailureKind, u64>,
+    /// Directories that could not be listed. Their contents are unknown, so
+    /// they are counted here and in no per-file field.
+    pub unreadable_directories: u64,
+    /// First-party files, not matched by a `.gitignore`, that failed or were
+    /// skipped as `oversized`. A subset of `failed` and `skipped.oversized`.
+    /// Non-zero (or non-zero `unreadable_directories`) means partial coverage.
+    pub incomplete_first_party: u64,
     /// Files with no recognized language, by extension. Only well-known
     /// extensions appear by name; see `ExtensionToken`.
     pub unknown_extensions: BTreeMap<ExtensionToken, u64>,

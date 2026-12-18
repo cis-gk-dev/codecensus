@@ -92,6 +92,7 @@ expression: report
       }
     ],
     "files_total": 20,
+    "incomplete_first_party": 0,
     "parsed": 0,
     "skipped": {
       "binary": 1,
@@ -102,7 +103,8 @@ expression: report
       "<other>": 1,
       "log": 1,
       "png": 1
-    }
+    },
+    "unreadable_directories": 0
   },
   "inventory": {
     "encodings": {
@@ -439,6 +441,6 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.3.0"
+    "schema_version": "0.4.0"
   }
 }
