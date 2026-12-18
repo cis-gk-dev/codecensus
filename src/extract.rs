@@ -1,62 +1,158 @@
 //! The Extractor seam.
 //!
-//! An extractor reads the scan roots and fills its own section(s) of the
-//! Report. The core knows nothing about ecosystems: to add one, implement
-//! [`Extractor`] and list it in [`registry`]. Nothing else changes.
+//! The engine walks the scan roots once, classifies each file and hands every
+//! extractor a privacy-safe [`FileInput`]. An extractor turns one file into a
+//! `Partial` (in parallel with other files, so it must be `Send + Sync`) and
+//! folds all partials into its section of the Report in [`Extractor::finish`].
+//! Partials arrive in a fixed file order, so the merged output is the same on
+//! every run however the threads interleave.
+//!
+//! The core knows nothing about ecosystems. To add one, implement
+//! [`Extractor`] and register it in `extractors::registry`. Nothing else
+//! changes.
+//!
+//! # What an extractor cannot do
+//!
+//! - It gets no path, no file handle and no `Privacy`. `FileInput` has no
+//!   public constructor and exposes only an [`Ident`] and name predicates.
+//! - It cannot mint an `Ident`: the minting type is private to the engine.
+//! - Report keys are closed vocabularies (`LanguageKey`, `Encoding`,
+//!   `ExtensionToken`, ...), not free strings.
+//!
+//! `tests/boundary.rs` also fails the build if extractor source imports
+//! `std::fs`, `std::path` or engine internals.
+//!
+//! ```compile_fail
+//! // The engine, and the minting `Identifiers` in it, are private.
+//! use codecensus::engine::privacy::Identifiers;
+//! ```
+//!
+//! ```compile_fail
+//! // `FileInput` has no public constructor and no public fields.
+//! let _ = codecensus::extract::FileInput { name: String::new() };
+//! ```
 
-use std::error::Error;
-use std::path::{Path, PathBuf};
+use std::any::Any;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::inventory::InventoryExtractor;
-use crate::privacy::{Ident, Identifiers, Privacy, PrivacyLevel};
-use crate::report::Report;
+pub use crate::engine::input::FileInput;
+pub use crate::engine::privacy::{Ident, PrivacyLevel};
+use crate::report::{FailureKind, Origin, Report};
 
-/// Everything an extractor may see. Extractors only read inside `roots`.
-///
-/// Identifiers come only from [`Context::ident`] and [`Context::root_ident`].
-/// `Ident` has no public constructor, so an extractor cannot put a raw path or
-/// name in the Report. Both return `None` in `aggregate`: emit distributions
-/// and totals there, and build per-entity records only from a `Some`.
-pub struct Context {
-    pub roots: Vec<PathBuf>,
-    identifiers: Identifiers,
+/// A file-level failure. Only the kind is recorded; a message could carry a
+/// path or source text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Failure(pub(crate) FailureKind);
+
+impl Failure {
+    pub fn io() -> Self {
+        Self(FailureKind::Io)
+    }
+
+    pub fn parse() -> Self {
+        Self(FailureKind::Parse)
+    }
+
+    pub fn internal() -> Self {
+        Self(FailureKind::Internal)
+    }
 }
 
-impl Context {
-    pub fn new(roots: Vec<PathBuf>, privacy: Privacy) -> Self {
-        Self {
-            roots,
-            identifiers: Identifiers::new(privacy),
+/// How far an extractor reads a file. Drives the `parsed` vs `counted_only`
+/// coverage status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Depth {
+    /// Counts and classification only.
+    Counts,
+    /// Parses the content into structure.
+    Parses,
+}
+
+/// Scan-wide facts available when an extractor folds its partials.
+pub struct Scan {
+    pub privacy: PrivacyLevel,
+    /// One identifier per scan root, in command-line order. Empty in `aggregate`.
+    pub roots: Vec<Ident>,
+}
+
+pub trait Extractor: Send + Sync + 'static {
+    /// What one file contributes. Kept until `finish`, so keep it small.
+    type Partial: Send + 'static;
+
+    /// Stable name, for diagnostics.
+    fn name(&self) -> &'static str;
+
+    fn depth(&self) -> Depth {
+        Depth::Counts
+    }
+
+    /// The files this extractor cares about. The default is readable
+    /// first-party files: generated and vendored code stays out of main
+    /// measurements unless an extractor opts in.
+    fn wants(&self, file: &FileInput) -> bool {
+        file.text().is_some() && file.origin() == Origin::FirstParty
+    }
+
+    /// Read one wanted file. Runs on any thread.
+    fn extract(&self, file: &FileInput) -> Result<Self::Partial, Failure>;
+
+    /// Fold the partials, in file order, into this extractor's section of
+    /// `report`. Files whose `extract` failed are absent.
+    fn finish(&self, partials: Vec<Self::Partial>, scan: &Scan, report: &mut Report);
+}
+
+/// Object-safe form of [`Extractor`], so one list can hold different `Partial`
+/// types. Implemented for every `Extractor`; not for outside use.
+pub(crate) trait Erased: Send + Sync {
+    fn depth(&self) -> Depth;
+    fn wants(&self, file: &FileInput) -> bool;
+    fn extract(&self, file: &FileInput) -> Result<Box<dyn Any + Send>, Failure>;
+    fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Report);
+}
+
+impl<E: Extractor> Erased for E {
+    fn depth(&self) -> Depth {
+        Extractor::depth(self)
+    }
+
+    fn wants(&self, file: &FileInput) -> bool {
+        Extractor::wants(self, file)
+    }
+
+    /// A panic in an extractor fails that one file, not the scan.
+    fn extract(&self, file: &FileInput) -> Result<Box<dyn Any + Send>, Failure> {
+        match catch_unwind(AssertUnwindSafe(|| Extractor::extract(self, file))) {
+            Ok(Ok(partial)) => Ok(Box::new(partial)),
+            Ok(Err(failure)) => Err(failure),
+            Err(_) => Err(Failure::internal()),
         }
     }
 
-    pub fn privacy_level(&self) -> PrivacyLevel {
-        self.identifiers.level()
-    }
-
-    /// Identifier for a path under one of the scan roots.
-    pub fn ident(&self, path: &Path) -> Option<Ident> {
-        self.identifiers.ident(&self.roots, path)
-    }
-
-    /// Identifier for the scan root at `index`.
-    pub fn root_ident(&self, index: usize) -> Option<Ident> {
-        self.identifiers.root_ident(&self.roots, index)
+    fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Report) {
+        let partials = partials
+            .into_iter()
+            .map(|boxed| {
+                *boxed
+                    .downcast::<E::Partial>()
+                    .expect("partial comes from the same extractor")
+            })
+            .collect();
+        Extractor::finish(self, partials, scan, report);
     }
 }
 
-pub type ExtractResult = Result<(), Box<dyn Error + Send + Sync>>;
-
-/// `Send + Sync` so later tickets can run extractors in parallel.
-pub trait Extractor: Send + Sync {
-    /// Stable name, used for diagnostics and later for coverage entries.
-    fn name(&self) -> &'static str;
-
-    /// Fill this extractor's section(s) of `report`.
-    fn extract(&self, ctx: &Context, report: &mut Report) -> ExtractResult;
+/// The extractors a scan runs, in finish order.
+#[derive(Default)]
+pub struct Registry {
+    extractors: Vec<Box<dyn Erased>>,
 }
 
-/// All extractors, in run order.
-pub fn registry() -> Vec<Box<dyn Extractor>> {
-    vec![Box::new(InventoryExtractor)]
+impl Registry {
+    pub fn register(&mut self, extractor: impl Extractor) {
+        self.extractors.push(Box::new(extractor));
+    }
+
+    pub(crate) fn extractors(&self) -> &[Box<dyn Erased>] {
+        &self.extractors
+    }
 }

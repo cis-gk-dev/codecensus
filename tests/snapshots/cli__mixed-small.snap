@@ -3,7 +3,83 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "coverage": {
+    "counted_only": 3,
+    "failed": {},
+    "files": [
+      {
+        "id": "ab0dabe6d5777754",
+        "status": "counted_only"
+      },
+      {
+        "id": "006ebff5e72545bc",
+        "status": "counted_only"
+      },
+      {
+        "id": "b4c9095343eda06a",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 3,
+    "parsed": 0,
+    "skipped": {},
+    "unknown_extensions": {}
+  },
   "inventory": {
+    "encodings": {
+      "utf8": 3
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ab0dabe6d5777754",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 6,
+          "comments": 2
+        },
+        "origin": "first_party",
+        "size_bytes": 157
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "006ebff5e72545bc",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 5,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 98
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b4c9095343eda06a",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 2
+        },
+        "origin": "first_party",
+        "size_bytes": 96
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
     "languages": {
       "Java": {
         "blanks": 1,
@@ -24,6 +100,12 @@ expression: report
         "files": 1
       }
     },
+    "line_endings": {
+      "lf": 3
+    },
+    "origins": {
+      "first_party": 3
+    },
     "roots": [
       "0dae896c4c2b1c8b"
     ],
@@ -32,6 +114,13 @@ expression: report
       "code": 15,
       "comments": 5,
       "files": 3
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
     }
   },
   "meta": {
@@ -40,9 +129,10 @@ expression: report
     "generated_at": "2026-01-01T00:00:00Z",
     "host_os_family": "<host>",
     "options": {
+      "max_file_size_bytes": 2097152,
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.2.0"
+    "schema_version": "0.3.0"
   }
 }

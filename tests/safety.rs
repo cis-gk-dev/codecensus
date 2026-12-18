@@ -14,8 +14,16 @@ use assert_cmd::Command;
 use serde_json::Value;
 
 fn scan(root: &Path, out: &Path) -> Value {
-    Command::cargo_bin("codecensus")
-        .expect("binary builds")
+    scan_from(None, root, out)
+}
+
+/// Runs the scan with `cwd` as the working directory when given.
+fn scan_from(cwd: Option<&Path>, root: &Path, out: &Path) -> Value {
+    let mut command = Command::cargo_bin("codecensus").expect("binary builds");
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
+    command
         .arg("scan")
         .arg(root)
         .arg("--out")
@@ -27,7 +35,8 @@ fn scan(root: &Path, out: &Path) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
-/// What a scan must not change: every entry's kind, content and mtime.
+/// What a scan must not change: every entry's kind, content and mtime, and
+/// the mtime of the directory itself (the empty path).
 #[derive(Debug, PartialEq)]
 enum Entry {
     Dir(SystemTime),
@@ -53,7 +62,16 @@ fn snapshot(root: &Path) -> BTreeMap<PathBuf, Entry> {
         }
     }
     let mut map = BTreeMap::new();
+    let own = fs::symlink_metadata(root).unwrap().modified().unwrap();
+    map.insert(PathBuf::new(), Entry::Dir(own));
     walk(root, root, &mut map);
+    map
+}
+
+/// The same listing without the directory's own entry, for a directory that
+/// is expected to gain a child (the parent of `--out`, or a root holding it).
+fn children_only(mut map: BTreeMap<PathBuf, Entry>) -> BTreeMap<PathBuf, Entry> {
+    map.remove(Path::new(""));
     map
 }
 
@@ -226,22 +244,32 @@ fn scan_writes_only_inside_the_output_directory() {
     let work = tempfile::tempdir().unwrap();
     let root = work.path().join("tree");
     let sibling = work.path().join("sibling");
+    let cwd = work.path().join("cwd");
     copy_dir(&fixtures_dir(), &root);
     write(&sibling.join("other.java"), "class Other {}\n");
+    write(&cwd.join("decoy.txt"), "the working directory\n");
+    write(&work.path().join("stray.txt"), "next to the tree\n");
     let out = work.path().join("out/nested");
 
-    let before_root = snapshot(&root);
-    let before_sibling = snapshot(&sibling);
-    scan(&root, &out);
+    // Everything under the temp parent: the tree, its sibling, the working
+    // directory, and the directory entries themselves (including the mtime of
+    // each directory the scan opens).
+    let before = children_only(snapshot(work.path()));
+    scan_from(Some(&cwd), &root, &out);
+    let after = children_only(snapshot(work.path()));
 
-    assert_eq!(before_root, snapshot(&root));
-    assert_eq!(before_sibling, snapshot(&sibling));
-    let written: Vec<_> = snapshot(&work.path().join("out")).into_keys().collect();
+    for (path, entry) in &before {
+        assert_eq!(after.get(path), Some(entry), "{} changed", path.display());
+    }
+    let added: Vec<_> = after.keys().filter(|p| !before.contains_key(*p)).collect();
     assert_eq!(
-        written,
+        added,
         [
-            Path::new("nested").to_path_buf(),
-            Path::new("nested").join("codecensus-report.json")
+            Path::new("out"),
+            &Path::new("out").join("nested"),
+            &Path::new("out")
+                .join("nested")
+                .join("codecensus-report.json"),
         ]
     );
 }
@@ -251,14 +279,14 @@ fn output_directory_inside_the_scan_root_changes_only_that_directory() {
     let work = tempfile::tempdir().unwrap();
     let root = work.path().join("tree");
     copy_dir(&fixtures_dir(), &root);
-    let before = snapshot(&root);
+    // The root's own mtime changes when `report-out` appears in it; children must not.
+    let before = children_only(snapshot(&root));
 
     let outside = scan(&root, &work.path().join("elsewhere"));
     let inside = scan(&root, &root.join("report-out"));
 
-    let after = snapshot(&root);
+    let after = children_only(snapshot(&root));
     for (path, entry) in &before {
-        // The root directory's own listing is not in the map; only children.
         assert_eq!(after.get(path), Some(entry), "{} changed", path.display());
     }
     let added: Vec<_> = after.keys().filter(|p| !before.contains_key(*p)).collect();
