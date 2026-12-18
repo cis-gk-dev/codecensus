@@ -8,6 +8,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 use crate::extract::{registry, Context};
+use crate::privacy::Privacy;
 use crate::report::{HostOsFamily, Meta, Options, Report, COLLECTOR_VERSION, SCHEMA_VERSION};
 
 /// Overrides for wall-clock values, so tests get byte-identical Reports.
@@ -18,6 +19,7 @@ pub struct FixedClock {
 pub struct ScanOptions {
     pub roots: Vec<PathBuf>,
     pub fixed_clock: Option<FixedClock>,
+    pub privacy: Privacy,
 }
 
 pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>> {
@@ -27,15 +29,14 @@ pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>
         None => OffsetDateTime::now_utc().format(&Rfc3339)?,
     };
 
-    let ctx = Context {
-        roots: options.roots,
-    };
+    let ctx = Context::new(options.roots, options.privacy);
     let meta = Meta {
         collector_version: COLLECTOR_VERSION.to_string(),
         schema_version: SCHEMA_VERSION.to_string(),
         generated_at,
         host_os_family: HostOsFamily::current(),
         duration_ms: 0,
+        privacy: ctx.privacy_level(),
         options: Options {
             root_count: ctx.roots.len() as u64,
         },

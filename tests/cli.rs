@@ -32,16 +32,64 @@ fn fixture_names() -> Vec<String> {
     names
 }
 
-/// Scan `root` and return the raw report text.
+/// Scan `root` with the default privacy level and a fixed salt.
 fn scan_text(root: &Path) -> String {
+    scan_with(root, &["--fixed-salt", "test-salt"])
+}
+
+/// Scan `root` with extra CLI args and return the raw report text.
+fn scan_with(root: &Path, args: &[&str]) -> String {
     let out = tempfile::tempdir().unwrap();
     let mut cmd = codecensus();
     cmd.arg("scan");
     cmd.arg(root);
     cmd.arg("--out").arg(out.path());
     cmd.args(["--fixed-clock", FIXED_CLOCK]);
+    cmd.args(args);
     cmd.assert().success();
     fs::read_to_string(out.path().join("codecensus-report.json")).expect("report written")
+}
+
+/// A scan root whose directory and file names are distinctive, so any leak
+/// of a path segment is unambiguous.
+fn leak_fixture() -> tempfile::TempDir {
+    let dir = tempfile::Builder::new()
+        .prefix("AcmeBillingSystem")
+        .tempdir()
+        .unwrap();
+    let nested = dir.path().join("PayrollModule").join("HrInternals");
+    fs::create_dir_all(&nested).unwrap();
+    fs::write(
+        nested.join("SalaryCalculator.java"),
+        "class SalaryCalculator {}\n",
+    )
+    .unwrap();
+    fs::write(dir.path().join("QuarterlyBonusJob.php"), "<?php echo 1;\n").unwrap();
+    dir
+}
+
+fn leak_segments(dir: &tempfile::TempDir) -> Vec<String> {
+    let root_name = dir
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let mut segments = vec![root_name];
+    segments.extend(
+        [
+            "PayrollModule",
+            "HrInternals",
+            "SalaryCalculator",
+            "QuarterlyBonusJob",
+        ]
+        .map(String::from),
+    );
+    segments
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
 }
 
 fn published_schema() -> Value {
@@ -74,7 +122,7 @@ fn version_prints_collector_and_schema_versions() {
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(
         text,
-        format!("codecensus {}\nschema 0.1.0\n", env!("CARGO_PKG_VERSION"))
+        format!("codecensus {}\nschema 0.2.0\n", env!("CARGO_PKG_VERSION"))
     );
 }
 
@@ -163,4 +211,153 @@ fn walk_files(dir: &Path) -> Vec<(PathBuf, String)> {
         }
     }
     files
+}
+
+#[test]
+fn default_privacy_is_hashed_and_recorded_in_meta() {
+    let root = fixtures_dir().join(fixture_names()[0].as_str());
+    let report = json(&scan_text(&root));
+    assert_eq!(report["meta"]["privacy"], "hashed");
+    let roots = report["inventory"]["roots"].as_array().unwrap();
+    assert_eq!(roots.len(), 1);
+    let id = roots[0].as_str().unwrap();
+    assert_eq!(id.len(), 16);
+    assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
+}
+
+#[test]
+fn meta_records_each_privacy_level() {
+    let root = fixtures_dir().join(fixture_names()[0].as_str());
+    for (level, extra) in [
+        ("aggregate", vec![]),
+        ("hashed", vec![]),
+        ("plain", vec!["--confirm-plain"]),
+    ] {
+        let mut args = vec!["--privacy", level];
+        args.extend(extra);
+        let report = json(&scan_with(&root, &args));
+        assert_eq!(report["meta"]["privacy"], level);
+    }
+}
+
+#[test]
+fn hashed_ids_are_consistent_within_a_report_and_differ_across_salts() {
+    let dir = leak_fixture();
+    let a = scan_with(dir.path(), &["--fixed-salt", "salt-a"]);
+    let b = scan_with(dir.path(), &["--fixed-salt", "salt-b"]);
+    assert_ne!(a, b, "different salts must give different ids");
+
+    // Two roots with the same directory name still get distinct ids in one report.
+    let twin = tempfile::tempdir().unwrap();
+    let twin_root = twin.path().join(dir.path().file_name().unwrap());
+    fs::create_dir(&twin_root).unwrap();
+    let out = tempfile::tempdir().unwrap();
+    codecensus()
+        .arg("scan")
+        .arg(dir.path())
+        .arg(&twin_root)
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-clock", FIXED_CLOCK, "--fixed-salt", "salt-a"])
+        .assert()
+        .success();
+    let report = json(&fs::read_to_string(out.path().join("codecensus-report.json")).unwrap());
+    let roots = report["inventory"]["roots"].as_array().unwrap();
+    assert_eq!(roots.len(), 2);
+    assert_ne!(roots[0], roots[1]);
+    assert_eq!(roots[0], json(&a)["inventory"]["roots"][0]);
+}
+
+#[test]
+fn random_salt_differs_between_scans() {
+    let dir = leak_fixture();
+    let scan = || scan_with(dir.path(), &[]);
+    assert_ne!(scan(), scan());
+}
+
+#[test]
+fn fixed_salt_gives_byte_identical_reports() {
+    let dir = leak_fixture();
+    let args = ["--fixed-salt", "same"];
+    assert_eq!(scan_with(dir.path(), &args), scan_with(dir.path(), &args));
+}
+
+#[test]
+fn salt_never_appears_in_output_or_logs() {
+    let dir = leak_fixture();
+    let out = tempfile::tempdir().unwrap();
+    let output = codecensus()
+        .arg("scan")
+        .arg(dir.path())
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-salt", "SuperSecretSalt42"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let report = fs::read_to_string(out.path().join("codecensus-report.json")).unwrap();
+    let logs = String::from_utf8_lossy(&output.stderr).into_owned()
+        + &String::from_utf8_lossy(&output.stdout);
+    assert!(!report.contains("SuperSecretSalt42"));
+    assert!(!logs.contains("SuperSecretSalt42"));
+}
+
+#[test]
+fn hashed_and_aggregate_reports_leak_no_path_segment() {
+    let dir = leak_fixture();
+    for level in ["hashed", "aggregate"] {
+        let text = scan_with(dir.path(), &["--privacy", level]);
+        for segment in leak_segments(&dir) {
+            assert!(!text.contains(&segment), "{level}: leaked {segment}");
+        }
+        for extension in ["Greeter.java", ".java", ".php"] {
+            assert!(!text.contains(extension), "{level}: leaked {extension}");
+        }
+    }
+}
+
+#[test]
+fn aggregate_drops_identifiers_but_keeps_totals() {
+    let root = fixtures_dir().join(fixture_names()[0].as_str());
+    let aggregate = json(&scan_with(&root, &["--privacy", "aggregate"]));
+    let hashed = json(&scan_text(&root));
+    assert_eq!(aggregate["inventory"]["roots"], serde_json::json!([]));
+    assert_eq!(
+        aggregate["inventory"]["totals"],
+        hashed["inventory"]["totals"]
+    );
+}
+
+#[test]
+fn plain_emits_the_root_name_and_needs_confirmation() {
+    let dir = leak_fixture();
+    let text = scan_with(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let root_name = dir
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    assert_eq!(json(&text)["inventory"]["roots"][0], root_name.as_str());
+}
+
+#[test]
+fn plain_without_confirmation_is_refused() {
+    let dir = leak_fixture();
+    let out = tempfile::tempdir().unwrap();
+    let report_dir = out.path().join("report");
+    let assert = codecensus()
+        .arg("scan")
+        .arg(dir.path())
+        .arg("--out")
+        .arg(&report_dir)
+        .args(["--privacy", "plain"])
+        .assert()
+        .failure();
+    let stderr = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
+    assert!(
+        stderr.contains("--confirm-plain"),
+        "unclear message: {stderr}"
+    );
+    assert!(!report_dir.exists());
 }

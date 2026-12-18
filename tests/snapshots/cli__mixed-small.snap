@@ -24,6 +24,9 @@ expression: report
         "files": 1
       }
     },
+    "roots": [
+      "0dae896c4c2b1c8b"
+    ],
     "totals": {
       "blanks": 3,
       "code": 15,
@@ -39,6 +42,7 @@ expression: report
     "options": {
       "root_count": 1
     },
-    "schema_version": "0.1.0"
+    "privacy": "hashed",
+    "schema_version": "0.2.0"
   }
 }

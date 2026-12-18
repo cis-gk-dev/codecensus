@@ -9,6 +9,10 @@
       ],
       "type": "string"
     },
+    "Ident": {
+      "description": "An identifier: a salted hash (hashed) or a path relative to the scan root (plain).",
+      "type": "string"
+    },
     "Inventory": {
       "description": "File and line counts per language.",
       "properties": {
@@ -19,11 +23,19 @@
           "description": "Counts keyed by language name, sorted by name.",
           "type": "object"
         },
+        "roots": {
+          "description": "One identifier per scan root, in command-line order. Empty in `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/Ident"
+          },
+          "type": "array"
+        },
         "totals": {
           "$ref": "#/$defs/LineCounts"
         }
       },
       "required": [
+        "roots",
         "totals",
         "languages"
       ],
@@ -85,6 +97,10 @@
           "$ref": "#/$defs/Options",
           "description": "Options the scan ran with. Never holds paths or other identifiers."
         },
+        "privacy": {
+          "$ref": "#/$defs/PrivacyLevel",
+          "description": "How identifiers appear in this Report."
+        },
         "schema_version": {
           "description": "Semver of the Report format.",
           "type": "string"
@@ -96,7 +112,8 @@
         "generated_at",
         "host_os_family",
         "duration_ms",
-        "options"
+        "options",
+        "privacy"
       ],
       "type": "object"
     },
@@ -113,9 +130,28 @@
         "root_count"
       ],
       "type": "object"
+    },
+    "PrivacyLevel": {
+      "oneOf": [
+        {
+          "const": "aggregate",
+          "description": "Distributions and totals only; no identifiers at all.",
+          "type": "string"
+        },
+        {
+          "const": "hashed",
+          "description": "Identifiers are salted HMAC-SHA256 hashes. The default.",
+          "type": "string"
+        },
+        {
+          "const": "plain",
+          "description": "Real paths relative to the scan root and real names.",
+          "type": "string"
+        }
+      ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.1.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.2.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

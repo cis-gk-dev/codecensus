@@ -28,7 +28,12 @@ impl Extractor for InventoryExtractor {
         let mut languages = Languages::new();
         languages.get_statistics(&ctx.roots, &[".git"], &config);
 
-        let mut inventory = Inventory::default();
+        let mut inventory = Inventory {
+            roots: (0..ctx.roots.len())
+                .filter_map(|i| ctx.root_ident(i))
+                .collect(),
+            ..Inventory::default()
+        };
         for (language_type, language) in &languages {
             let counts = LineCounts {
                 files: language.reports.len() as u64,
