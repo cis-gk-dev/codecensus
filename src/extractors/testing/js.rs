@@ -155,7 +155,7 @@ fn first_argument_is_title(call: Node<'_>) -> bool {
 }
 
 /// `it('...', fn)`, `test('...', fn)`, `it.only(...)`, `test.skip(...)`,
-/// `it.todo(...)`, `it.concurrent(...)` and `it.each(table)('...', fn)`.
+/// `it.concurrent(...)` and `it.each(table)('...', fn)`.
 fn is_test_call(call: Node<'_>, source: &str) -> bool {
     let Some(function) = call.child_by_field_name("function") else {
         return false;

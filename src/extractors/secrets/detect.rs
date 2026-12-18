@@ -137,13 +137,17 @@ fn tokens(line: &str, taken: &mut Vec<Range<usize>>, hits: &mut Hits) {
         for m in re.find_iter(line) {
             let range = m.range();
             let value = m.as_str();
-            let placeholder = distinct(value) < MIN_DISTINCT
-                || (*kind == SecretKind::AwsAccessKey && value.ends_with("EXAMPLE"));
-            if placeholder || !bounded(line, &range) || overlaps(taken, &range) {
+            if !bounded(line, &range) || overlaps(taken, &range) {
                 continue;
             }
-            taken.push(range);
-            hit(hits, *kind);
+            if *kind == SecretKind::AwsAccessKey && value.ends_with("EXAMPLE") {
+                taken.push(range);
+                continue;
+            }
+            if distinct(value) >= MIN_DISTINCT {
+                taken.push(range);
+                hit(hits, *kind);
+            }
         }
     }
 }
@@ -450,6 +454,7 @@ fn entropy(line: &str, taken: &[Range<usize>], hits: &mut Hits) {
         && !looks_like_uuid(value)
         && !(value.contains('.') && !value.chars().any(|c| c.is_ascii_uppercase()))
         && !is_placeholder(value)
+        && !value.contains("EXAMPLE")
         && entropy_bits(value) >= MIN_ENTROPY_BITS;
     if plausible && !already_counted(line, value, taken) {
         hit(hits, SecretKind::HighEntropyValue);
