@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>codecensus</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1d2433; --muted: #5b6577; --line: #d5dae3;
+  --head: #eef1f6; --bar: #7fa6e0; --accent: #1f5fbf;
+  --hashed-bg: #e8f3ec; --hashed-fg: #1b5e36;
+  --aggregate-bg: #e6eefb; --aggregate-fg: #1c4a8c;
+  --plain-bg: #fdecd8; --plain-fg: #8a4b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181f; --fg: #e3e7ee; --muted: #9aa4b5; --line: #343c4a;
+    --head: #1e2430; --bar: #3f6aa8; --accent: #8db6f2;
+    --hashed-bg: #173323; --hashed-fg: #8fd6aa;
+    --aggregate-bg: #172a47; --aggregate-fg: #9ec3f5;
+    --plain-bg: #4a2f10; --plain-fg: #ffc98a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 20px; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 18px; }
+.tools button { margin-left: 6px; }
+button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--head); color: var(--fg); cursor: pointer; }
+#banner { padding: 10px 20px; font-weight: 600; border-bottom: 1px solid var(--line); }
+#banner small { display: block; font-weight: 400; }
+#banner.hashed { background: var(--hashed-bg); color: var(--hashed-fg); }
+#banner.aggregate { background: var(--aggregate-bg); color: var(--aggregate-fg); }
+#banner.plain { background: var(--plain-bg); color: var(--plain-fg); }
+main { padding: 12px 20px 40px; max-width: 1200px; }
+details { margin: 6px 0; }
+details > summary { cursor: pointer; font-weight: 600; padding: 3px 0; }
+details > .body { margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
+details.top > summary { font-size: 16px; border-bottom: 1px solid var(--line); }
+table { border-collapse: collapse; margin: 6px 0 10px; font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 2px 8px; text-align: left; vertical-align: top;
+  overflow-wrap: anywhere; }
+th { background: var(--head); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.bar { min-width: 120px; padding: 2px 4px; }
+td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 2px; }
+.muted { color: var(--muted); }
+.more { margin: 2px 0 10px; }
+@media print {
+  header .tools, .more button { display: none; }
+  body { font-size: 11px; }
+  main { max-width: none; padding: 0; }
+  tr { break-inside: avoid; }
+  details > summary { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="tools">
+    <button id="expand" type="button"></button>
+    <button id="collapse" type="button"></button>
+    <button id="lang" type="button"></button>
+  </div>
+</header>
+<div id="banner" role="note"></div>
+<main id="root"></main>
+<script id="codecensus-data" type="application/json">__CODECENSUS_DATA__</script>
+<script>
+(function () {
+  "use strict";
+
+  /* Every string the page shows that is not data lives in this one table. */
+  var T = {
+    en: {
+      name: "English",
+      ui: {
+        title: "codecensus report",
+        expand: "Expand all",
+        collapse: "Collapse all",
+        privacy: "Privacy level",
+        hashed: "hashed",
+        aggregate: "aggregate",
+        plain: "plain",
+        hashed_note: "File paths and names are replaced by salted hashes. Counts and numbers are exact.",
+        aggregate_note: "No per-file records. Only totals and distributions are included.",
+        plain_note: "Real file paths and names are included in this report. Handle it as confidential.",
+        unknown_note: "Privacy level as recorded in the report.",
+        empty: "(none)",
+        showing: "Showing {0} of {1} rows",
+        show_all: "Show all {0} rows",
+        key: "Key",
+        value: "Value",
+        no_data: "The report data could not be read."
+      },
+      keys: {}
+    },
+    ja: {
+      name: "日本語",
+      ui: {
+        title: "codecensus レポート",
+        expand: "すべて展開",
+        collapse: "すべて折りたたむ",
+        privacy: "プライバシーレベル",
+        hashed: "ハッシュ化",
+        aggregate: "集計のみ",
+        plain: "平文",
+        hashed_note: "ファイルのパスと名前はソルト付きハッシュに置き換えられています。件数と数値は正確です。",
+        aggregate_note: "ファイル単位の記録はなく、合計と分布のみを含みます。",
+        plain_note: "実際のファイルパスと名前が含まれています。機密情報として取り扱ってください。",
+        unknown_note: "レポートに記録されたプライバシーレベルです。",
+        empty: "(なし)",
+        showing: "{1} 行中 {0} 行を表示",
+        show_all: "{0} 行すべてを表示",
+        key: "項目",
+        value: "値",
+        no_data: "レポートデータを読み込めませんでした。"
+      },
+      keys: {
+        meta: "メタ情報",
+        coverage: "カバレッジ",
+        inventory: "インベントリ",
+        tokens: "トークン",
+        metrics: "メトリクス",
+        graph: "依存グラフ",
+        dependencies: "依存関係",
+        runtimes: "ランタイム",
+        ecosystems: "エコシステム",
+        collector_version: "コレクターのバージョン",
+        schema_version: "スキーマのバージョン",
+        generated_at: "生成日時",
+        host_os_family: "ホストOS",
+        duration_ms: "所要時間 (ms)",
+        privacy: "プライバシーレベル",
+        options: "オプション",
+        root_count: "ルート数",
+        max_file_size_bytes: "最大ファイルサイズ (バイト)",
+        files_total: "ファイル総数",
+        parsed: "解析済み",
+        counted_only: "集計のみ",
+        skipped: "スキップ",
+        failed: "失敗",
+        files_with_syntax_errors: "構文エラーのあるファイル",
+        unreadable_directories: "読み取れないディレクトリ",
+        incomplete_first_party: "未完了の自社ファイル",
+        unknown_extensions: "不明な拡張子",
+        files: "ファイル",
+        totals: "合計",
+        languages: "言語",
+        language: "言語",
+        code: "コード行",
+        comments: "コメント行",
+        blanks: "空行",
+        lines: "行数",
+        bytes: "バイト数",
+        characters: "文字数",
+        tokens_o200k: "トークン数 (o200k_base)"
+      }
+    }
+  };
+
+  var data = null;
+  var lang = "en";
+  var pending = [];
+  var ROW_CAP = 500;
+
+  function ui(key) {
+    var table = T[lang].ui;
+    return table[key] !== undefined ? table[key] : T.en.ui[key] !== undefined ? T.en.ui[key] : key;
+  }
+  function fmt(text, args) {
+    return text.replace(/\{(\d)\}/g, function (_, i) { return args[+i]; });
+  }
+  function label(key) {
+    var mapped = T[lang].keys[key];
+    return mapped !== undefined ? mapped : key;
+  }
+  function detectLang() {
+    var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || "en"];
+    return String(list[0]).toLowerCase().indexOf("ja") === 0 ? "ja" : "en";
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function isObject(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function isScalar(v) { return v === null || typeof v !== "object"; }
+  function scalarText(v) {
+    if (v === null) return "-";
+    if (typeof v === "number") return Number.isInteger(v) ? v.toLocaleString(lang) : String(v);
+    return String(v);
+  }
+  function cellText(v) {
+    if (isScalar(v)) return scalarText(v);
+    if (Array.isArray(v) && v.every(isScalar)) return v.map(scalarText).join(", ");
+    var json = JSON.stringify(v);
+    return json.length > 240 ? json.slice(0, 240) + "..." : json;
+  }
+  function cell(row, v) {
+    var td = el("td", typeof v === "number" ? "num" : "", cellText(v));
+    row.appendChild(td);
+  }
+
+  /* A table over rows; renders ROW_CAP rows and offers the rest on demand. */
+  function rowsTable(columns, rows, build) {
+    var wrap = el("div");
+    var table = el("table");
+    var head = el("tr");
+    columns.forEach(function (c) { head.appendChild(el("th", "", c)); });
+    var thead = el("thead");
+    thead.appendChild(head);
+    table.appendChild(thead);
+    var tbody = el("tbody");
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    var shown = 0;
+    var note = el("div", "more muted");
+    function more(limit) {
+      var end = Math.min(rows.length, limit);
+      for (; shown < end; shown++) tbody.appendChild(build(rows[shown]));
+      note.textContent = "";
+      if (shown < rows.length) {
+        note.appendChild(document.createTextNode(fmt(ui("showing"), [shown, rows.length]) + " "));
+        var button = el("button", "", fmt(ui("show_all"), [rows.length]));
+        button.type = "button";
+        button.addEventListener("click", function () { more(rows.length); });
+        note.appendChild(button);
+      }
+    }
+    more(ROW_CAP);
+    wrap.appendChild(note);
+    return wrap;
+  }
+
+  function arrayOfRecords(rows) {
+    var columns = [];
+    rows.slice(0, 200).forEach(function (r) {
+      Object.keys(r).forEach(function (k) { if (columns.indexOf(k) < 0) columns.push(k); });
+    });
+    return rowsTable(columns.map(label), rows, function (r) {
+      var tr = el("tr");
+      columns.forEach(function (k) { cell(tr, r[k] === undefined ? null : r[k]); });
+      return tr;
+    });
+  }
+
+  function keyValueTable(entries, withBars) {
+    var max = 0;
+    if (withBars) entries.forEach(function (e) { if (e[1] > max) max = e[1]; });
+    var cols = [ui("key"), ui("value")];
+    if (withBars) cols.push("");
+    return rowsTable(cols, entries, function (e) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "", label(e[0])));
+      cell(tr, e[1]);
+      if (withBars) {
+        var td = el("td", "bar");
+        var bar = el("i");
+        bar.style.width = (max > 0 ? Math.max(1, Math.round(100 * e[1] / max)) : 0) + "%";
+        td.appendChild(bar);
+        tr.appendChild(td);
+      }
+      return tr;
+    });
+  }
+
+  /* An object whose values are all flat records becomes one table, keys first. */
+  function isRecordMap(obj, keys) {
+    return keys.length > 0 && keys.every(function (k) {
+      var v = obj[k];
+      return isObject(v) && Object.keys(v).length > 0 && Object.keys(v).every(function (f) { return isScalar(v[f]); });
+    });
+  }
+
+  function section(title, value, open, top) {
+    var details = el("details", top ? "top" : "");
+    var summary = el("summary", "", title);
+    details.appendChild(summary);
+    var body = el("div", "body");
+    details.appendChild(body);
+    var done = false;
+    function render() {
+      if (done) return;
+      done = true;
+      body.appendChild(renderValue(value));
+    }
+    details._render = render;
+    pending.push(details);
+    details.addEventListener("toggle", function () { if (details.open) render(); });
+    if (open) { details.open = true; render(); }
+    return details;
+  }
+
+  function renderValue(value) {
+    var box = el("div");
+    if (isScalar(value)) {
+      box.appendChild(el("span", "", scalarText(value)));
+      return box;
+    }
+    if (Array.isArray(value)) {
+      if (value.length === 0) { box.appendChild(el("span", "muted", ui("empty"))); return box; }
+      if (value.every(isObject)) { box.appendChild(arrayOfRecords(value)); return box; }
+      if (value.every(isScalar)) {
+        box.appendChild(rowsTable([ui("value")], value, function (v) {
+          var tr = el("tr");
+          cell(tr, v);
+          return tr;
+        }));
+        return box;
+      }
+      value.forEach(function (item, i) { box.appendChild(section(String(i + 1), item, false, false)); });
+      return box;
+    }
+    var keys = Object.keys(value);
+    if (keys.length === 0) { box.appendChild(el("span", "muted", ui("empty"))); return box; }
+    if (isRecordMap(value, keys)) {
+      var rows = keys.map(function (k) { return [k, value[k]]; });
+      var columns = [];
+      rows.forEach(function (r) {
+        Object.keys(r[1]).forEach(function (f) { if (columns.indexOf(f) < 0) columns.push(f); });
+      });
+      box.appendChild(rowsTable([""].concat(columns.map(label)), rows, function (r) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "", label(r[0])));
+        columns.forEach(function (f) { cell(tr, r[1][f] === undefined ? null : r[1][f]); });
+        return tr;
+      }));
+      return box;
+    }
+    var scalars = keys.filter(function (k) { return isScalar(value[k]); });
+    var nested = keys.filter(function (k) { return !isScalar(value[k]); });
+    if (scalars.length) {
+      var entries = scalars.map(function (k) { return [k, value[k]]; });
+      var numeric = entries.length > 1 && entries.every(function (e) { return typeof e[1] === "number" && e[1] >= 0; });
+      box.appendChild(keyValueTable(entries, numeric));
+    }
+    nested.forEach(function (k) { box.appendChild(section(label(k), value[k], false, false)); });
+    return box;
+  }
+
+  function renderBanner() {
+    var banner = document.getElementById("banner");
+    var level = data && data.meta && data.meta.privacy;
+    banner.textContent = "";
+    banner.className = "";
+    if (typeof level !== "string") { banner.style.display = "none"; return; }
+    banner.style.display = "";
+    var known = ["hashed", "aggregate", "plain"].indexOf(level) >= 0;
+    banner.className = known ? level : "";
+    banner.appendChild(document.createTextNode(ui("privacy") + ": " + (known ? ui(level) : level)));
+    banner.appendChild(el("small", "", ui(known ? level + "_note" : "unknown_note")));
+  }
+
+  function renderAll() {
+    var root = document.getElementById("root");
+    root.textContent = "";
+    pending = [];
+    if (!isObject(data)) { root.appendChild(el("p", "", ui("no_data"))); return; }
+    Object.keys(data).forEach(function (k) {
+      root.appendChild(section(label(k), data[k], k === "meta" || k === "coverage", true));
+    });
+  }
+
+  function setOpenAll(open) {
+    if (open) {
+      for (var i = 0; i < pending.length; i++) { pending[i]._render(); }
+    }
+    pending.forEach(function (d) { d.open = open; });
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = ui("title");
+    document.getElementById("title").textContent = ui("title");
+    document.getElementById("expand").textContent = ui("expand");
+    document.getElementById("collapse").textContent = ui("collapse");
+    document.getElementById("lang").textContent = T[lang === "ja" ? "en" : "ja"].name;
+    renderBanner();
+    renderAll();
+  }
+
+  try {
+    data = JSON.parse(document.getElementById("codecensus-data").textContent);
+  } catch (e) {
+    data = null;
+  }
+  lang = detectLang();
+  document.getElementById("lang").addEventListener("click", function () {
+    lang = lang === "ja" ? "en" : "ja";
+    applyLang();
+  });
+  document.getElementById("expand").addEventListener("click", function () { setOpenAll(true); });
+  document.getElementById("collapse").addEventListener("click", function () { setOpenAll(false); });
+  window.addEventListener("beforeprint", function () { setOpenAll(true); });
+  applyLang();
+}());
+</script>
+</body>
+</html>

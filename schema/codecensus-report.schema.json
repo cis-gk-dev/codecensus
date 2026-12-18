@@ -8015,6 +8015,11 @@
           "const": "special",
           "description": "A socket, device or other entry that is not a regular file.",
           "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "Left out by `--include` / `--exclude`. Not read at all.",
+          "type": "string"
         }
       ]
     },
@@ -9289,7 +9294,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.14.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.15.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

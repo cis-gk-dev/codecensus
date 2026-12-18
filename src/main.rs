@@ -1,12 +1,16 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
+use codecensus::html::render_html;
 use codecensus::privacy::{Privacy, PrivacyLevel};
-use codecensus::report::{COLLECTOR_VERSION, REPORT_FILE_NAME, SCHEMA_VERSION};
+use codecensus::report::{COLLECTOR_VERSION, HTML_FILE_NAME, REPORT_FILE_NAME, SCHEMA_VERSION};
 use codecensus::scan::{
-    scan, to_json, FixedClock, GitOptions, Outcome, ScanOptions, DEFAULT_MAX_FILE_SIZE,
+    scan, to_json, FixedClock, GitOptions, Outcome, Progress, ScanOptions, DEFAULT_MAX_FILE_SIZE,
 };
 use codecensus::schema::report_schema_pretty;
 
@@ -24,7 +28,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Scan one or more directories and write codecensus-report.json
+    /// Scan one or more directories and write codecensus-report.json and codecensus-report.html
     Scan {
         /// Directories to scan
         #[arg(required = true)]
@@ -53,6 +57,21 @@ enum Command {
         /// List files as changing together when they share at least this many commits
         #[arg(long, default_value_t = 3, value_name = "N")]
         git_min_support: u64,
+        /// Only scan files matching this glob (gitignore syntax, relative to
+        /// each root). Repeatable. Other files are recorded as skipped (excluded)
+        #[arg(long, value_name = "GLOB")]
+        include: Vec<String>,
+        /// Skip files matching this glob (gitignore syntax, relative to each
+        /// root). Repeatable. Recorded as skipped (excluded)
+        #[arg(long, value_name = "GLOB")]
+        exclude: Vec<String>,
+        /// Worker threads (default: one per core)
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..=1024))]
+        threads: Option<u64>,
+        /// With several roots, write one report per root in `<out>/root-N/`
+        /// instead of one combined report
+        #[arg(long)]
+        per_root: bool,
         /// Test-only: use this salt instead of a random one
         #[arg(long, hide = true, value_name = "SALT")]
         fixed_salt: Option<String>,
@@ -102,6 +121,10 @@ fn run(cli: Cli) -> Result<u8, String> {
             git_timeout,
             git_max_commits,
             git_min_support,
+            include,
+            exclude,
+            threads,
+            per_root,
             fixed_salt,
             fixed_clock,
         } => {
@@ -110,43 +133,236 @@ fn run(cli: Cli) -> Result<u8, String> {
                     return Err(format!("scan path does not exist: {}", path.display()));
                 }
             }
-            let privacy = Privacy::new(privacy, confirm_plain, fixed_salt.as_deref())
-                .map_err(|e| e.to_string())?;
-            eprintln!("scanning {} root(s)", paths.len());
-            let report = scan(ScanOptions {
-                roots: paths,
-                out_dir: Some(out.clone()),
-                max_file_size,
+            codecensus::scan::check_output_dir(&out, &paths)?;
+            let plan = Plan {
+                out: out.clone(),
                 privacy,
                 git: GitOptions {
                     enabled: !no_git,
-                    timeout: std::time::Duration::from_secs(git_timeout),
+                    timeout: Duration::from_secs(git_timeout),
                     max_commits: git_max_commits,
                     min_support: git_min_support,
                 },
-                fixed_clock: fixed_clock.map(|generated_at| FixedClock { generated_at }),
-            })
-            .map_err(|e| e.to_string())?;
-            let json = to_json(&report).map_err(|e| e.to_string())?;
-            fs::create_dir_all(&out)
-                .map_err(|e| format!("cannot create output directory {}: {e}", out.display()))?;
-            let target = out.join(REPORT_FILE_NAME);
-            fs::write(&target, json)
-                .map_err(|e| format!("cannot write {}: {e}", target.display()))?;
-            let outcome = Outcome::of(&report);
-            eprintln!(
-                "scanned {} files ({} counted, {} skipped, {} failed), {} lines of code; wrote {}",
-                report.coverage.files_total,
-                report.coverage.parsed + report.coverage.counted_only,
-                report.coverage.skipped.values().sum::<u64>(),
-                report.coverage.failed.values().sum::<u64>(),
-                report.inventory.totals.code,
-                target.display()
-            );
-            if outcome == Outcome::PartialCoverage {
+                confirm_plain,
+                max_file_size,
+                include,
+                exclude,
+                threads: threads.map(|n| n as usize),
+                fixed_salt,
+                fixed_clock,
+            };
+            let jobs: Vec<(Vec<PathBuf>, PathBuf)> = if per_root && paths.len() > 1 {
+                let names = per_root_dir_names(&paths, privacy);
+                paths
+                    .iter()
+                    .zip(names)
+                    .map(|(path, name)| (vec![path.clone()], out.join(name)))
+                    .collect()
+            } else {
+                vec![(paths, out)]
+            };
+            let count = jobs.len();
+            if count > 1 {
+                for (_, dir) in &jobs {
+                    match fs::symlink_metadata(dir) {
+                        Ok(meta) if meta.file_type().is_dir() => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Ok(_) => {
+                            return Err(format!(
+                                "per-root output is not a regular directory: {}",
+                                dir.display()
+                            ))
+                        }
+                        Err(error) => {
+                            return Err(format!(
+                                "cannot check per-root output {}: {error}",
+                                dir.display()
+                            ))
+                        }
+                    }
+                }
+            }
+            let mut worst = Outcome::Complete;
+            for (index, (roots, dir)) in jobs.into_iter().enumerate() {
+                let label = (count > 1).then(|| format!("root {}/{count}", index + 1));
+                if plan.run_one(roots, &dir, label.as_deref())? == Outcome::PartialCoverage {
+                    worst = Outcome::PartialCoverage;
+                }
+            }
+            if worst == Outcome::PartialCoverage {
                 eprintln!("partial coverage: some first-party files failed or were over --max-file-size, or a directory was unreadable");
             }
-            Ok(outcome.exit_code())
+            Ok(worst.exit_code())
         }
     }
+}
+
+/// Directory names for `--per-root`. Never the root's real name, which can
+/// identify the client, unless `--privacy plain` says names may be written.
+fn per_root_dir_names(paths: &[PathBuf], privacy: PrivacyLevel) -> Vec<String> {
+    let mut taken: Vec<String> = Vec::new();
+    paths
+        .iter()
+        .enumerate()
+        .map(|(index, path)| {
+            let mut name = format!("root-{}", index + 1);
+            if privacy == PrivacyLevel::Plain {
+                let real = path
+                    .canonicalize()
+                    .ok()
+                    .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    .map(|n| n.replace(['/', '\\', ':'], "_"))
+                    .filter(|n| !n.is_empty() && n != "." && n != "..");
+                if let Some(real) = real {
+                    name = real;
+                }
+            }
+            let base = name.clone();
+            let mut suffix = 1;
+            while taken.contains(&name) {
+                suffix += 1;
+                name = format!("{base}-{suffix}");
+            }
+            taken.push(name.clone());
+            name
+        })
+        .collect()
+}
+
+struct Plan {
+    out: PathBuf,
+    privacy: PrivacyLevel,
+    confirm_plain: bool,
+    max_file_size: u64,
+    git: GitOptions,
+    include: Vec<String>,
+    exclude: Vec<String>,
+    threads: Option<usize>,
+    fixed_salt: Option<String>,
+    fixed_clock: Option<String>,
+}
+
+impl Plan {
+    /// Scans `roots` as one Report and writes the JSON and HTML into `dir`.
+    fn run_one(
+        &self,
+        roots: Vec<PathBuf>,
+        dir: &Path,
+        label: Option<&str>,
+    ) -> Result<Outcome, String> {
+        let privacy = Privacy::new(self.privacy, self.confirm_plain, self.fixed_salt.as_deref())
+            .map_err(|e| e.to_string())?;
+        eprintln!(
+            "scanning {} root(s){}",
+            roots.len(),
+            label.map(|l| format!(" ({l})")).unwrap_or_default()
+        );
+        let progress = Arc::new(Progress::default());
+        let report = with_progress(&progress, label, || {
+            scan(ScanOptions {
+                roots,
+                // The whole --out: a per-root directory is inside it.
+                out_dir: Some(self.out.clone()),
+                max_file_size: self.max_file_size,
+                git: self.git,
+                privacy,
+                fixed_clock: self
+                    .fixed_clock
+                    .clone()
+                    .map(|generated_at| FixedClock { generated_at }),
+                include: self.include.clone(),
+                exclude: self.exclude.clone(),
+                threads: self.threads,
+                progress: Some(Arc::clone(&progress)),
+            })
+        })
+        .map_err(|e| e.to_string())?;
+        let json = to_json(&report).map_err(|e| e.to_string())?;
+        let html = render_html(&json);
+        fs::create_dir_all(dir)
+            .map_err(|e| format!("cannot create output directory {}: {e}", dir.display()))?;
+        let target = dir.join(REPORT_FILE_NAME);
+        write_report_file(&target, json.as_bytes())?;
+        let html_target = dir.join(HTML_FILE_NAME);
+        write_report_file(&html_target, html.as_bytes())?;
+        eprintln!(
+            "scanned {} files ({} counted, {} skipped, {} failed), {} lines of code; wrote {} and {}",
+            report.coverage.files_total,
+            report.coverage.parsed + report.coverage.counted_only,
+            report.coverage.skipped.values().sum::<u64>(),
+            report.coverage.failed.values().sum::<u64>(),
+            report.inventory.totals.code,
+            target.display(),
+            html_target.display()
+        );
+        Ok(Outcome::of(&report))
+    }
+}
+
+/// Writes `bytes` to `target` without ever following a link at `target`: it
+/// refuses anything that is not a regular file, writes a new temp file beside
+/// it (`create_new` does not follow links) and renames it into place.
+fn write_report_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let fail = |e: &dyn std::fmt::Display| format!("cannot write {}: {e}", target.display());
+    match fs::symlink_metadata(target) {
+        Ok(meta) if !meta.file_type().is_file() => {
+            return Err(fail(
+                &"destination exists and is not a regular file (symlink or directory)",
+            ));
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(fail(&e)),
+    }
+    let name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let temp = target.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    let result = (|| -> std::io::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, target)
+    })();
+    if let Err(e) = result {
+        let _ = fs::remove_file(&temp);
+        return Err(fail(&e));
+    }
+    Ok(())
+}
+
+/// Runs `work` while a thread prints `files scanned` to stderr about once a
+/// second. Counts only: no file name is ever printed.
+fn with_progress<T: Send>(
+    progress: &Progress,
+    label: Option<&str>,
+    work: impl FnOnce() -> T + Send,
+) -> T {
+    let finished = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut waited = 0;
+            while !finished.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(50));
+                waited += 50;
+                if waited >= 1000 {
+                    waited = 0;
+                    let (done, total) = progress.snapshot();
+                    if total > 0 && !finished.load(Ordering::Relaxed) {
+                        let prefix = label.map(|l| format!("{l}: ")).unwrap_or_default();
+                        eprintln!("progress: {prefix}{done}/{total} files scanned");
+                    }
+                }
+            }
+        });
+        let result = work();
+        finished.store(true, Ordering::Relaxed);
+        result
+    })
 }

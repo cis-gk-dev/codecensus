@@ -46,13 +46,16 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.14.0";
+pub const SCHEMA_VERSION: &str = "0.15.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// File name of the JSON report inside the output directory.
 pub const REPORT_FILE_NAME: &str = "codecensus-report.json";
+
+/// File name of the self-contained HTML report, written next to the JSON.
+pub const HTML_FILE_NAME: &str = "codecensus-report.html";
 
 /// A codecensus Report. New sections are added as fields; each section is
 /// filled by one or more extractors.

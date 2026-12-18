@@ -56,6 +56,13 @@ pub(crate) struct Settings {
     pub git: GitOptions,
     /// Unix time the scan counts ages from.
     pub now_unix: i64,
+    /// `--include` globs: when any is given, files matching none are excluded.
+    pub include: Vec<String>,
+    /// `--exclude` globs.
+    pub exclude: Vec<String>,
+    /// `--threads`: walker threads (the caller sizes the rayon pool).
+    pub threads: Option<usize>,
+    pub progress: Option<Arc<crate::scan::Progress>>,
 }
 
 type Partial = Option<Box<dyn Any + Send>>;
@@ -85,7 +92,18 @@ pub(crate) fn run(
     if let Some(out) = &exclude {
         refuse_foreign_output_inside_roots(out, &roots)?;
     }
-    let walked = walk::walk(&roots, exclude.as_deref());
+    let walked = walk::walk(
+        &roots,
+        &walk::WalkOptions {
+            exclude: exclude.as_deref(),
+            include: &settings.include,
+            exclude_globs: &settings.exclude,
+            threads: settings.threads,
+        },
+    )?;
+    if let Some(progress) = &settings.progress {
+        progress.set_total(walked.entries.len() as u64);
+    }
 
     let mut rels: Vec<String> = walked.entries.iter().map(|e| e.rel()).collect();
     rels.sort_unstable();
@@ -103,7 +121,11 @@ pub(crate) fn run(
         .enumerate()
         .map(|(index, entry)| {
             let key = FileKey::new(index);
-            process(entry, key, settings, &ids, registry, &rels, &table)
+            let done = process(entry, key, settings, &ids, registry, &rels, &table);
+            if let Some(progress) = &settings.progress {
+                progress.file_done();
+            }
+            done
         })
         .collect();
 
@@ -155,7 +177,8 @@ fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
 
 /// The walk leaves the `--out` directory out, so an existing directory of
 /// source files there would silently vanish from the scan. A directory holding
-/// at most a previous report is fine: that is a re-run.
+/// at most a previous report (JSON and HTML), plus subdirectories that hold
+/// only regular report files (`--per-root` output), is fine: that is a re-run.
 fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), String> {
     if !roots.iter().any(|root| out.starts_with(&root.path)) {
         return Ok(());
@@ -163,9 +186,14 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
     let Ok(entries) = fs::read_dir(out) else {
         return Ok(());
     };
-    let foreign = entries
-        .flatten()
-        .any(|entry| entry.file_name() != crate::report::REPORT_FILE_NAME);
+    let foreign = entries.flatten().any(|entry| {
+        let path = entry.path();
+        match fs::symlink_metadata(&path).map(|m| m.file_type()) {
+            Ok(t) if t.is_dir() => !holds_only_reports(&path),
+            Ok(t) if t.is_file() => !is_report_file(&entry.file_name()),
+            _ => true,
+        }
+    });
     if foreign {
         return Err(format!(
             "--out {} is inside a scan root and already holds other files, which the scan would skip; choose an empty or new directory",
@@ -173,6 +201,28 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
         ));
     }
     Ok(())
+}
+
+fn is_report_file(name: &std::ffi::OsStr) -> bool {
+    name == crate::report::REPORT_FILE_NAME || name == crate::report::HTML_FILE_NAME
+}
+
+fn holds_only_reports(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries.flatten().all(|e| {
+                is_report_file(&e.file_name())
+                    && fs::symlink_metadata(e.path()).is_ok_and(|m| m.file_type().is_file())
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Checks `out` against every root, once, so a run can refuse before it
+/// writes anything.
+pub(crate) fn check_output_dir(out: &Path, roots: &[PathBuf]) -> Result<(), String> {
+    let roots = canonical_roots(roots)?;
+    refuse_foreign_output_inside_roots(&resolve_lenient(out), &roots)
 }
 
 fn root_name(path: &Path) -> String {
@@ -216,6 +266,7 @@ enum Fetched {
 
 fn read(entry: &Entry, max_file_size: u64) -> Fetched {
     match entry.kind {
+        _ if entry.excluded => Fetched::Skipped(SkipReason::Excluded),
         Kind::Symlink => Fetched::Skipped(SkipReason::Symlink),
         Kind::Special => Fetched::Skipped(SkipReason::Special),
         Kind::File if entry.size > max_file_size => Fetched::Skipped(SkipReason::Oversized),

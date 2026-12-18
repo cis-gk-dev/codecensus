@@ -272,6 +272,9 @@ fn scan_writes_only_inside_the_output_directory() {
             &Path::new("out").join("nested"),
             &Path::new("out")
                 .join("nested")
+                .join("codecensus-report.html"),
+            &Path::new("out")
+                .join("nested")
                 .join("codecensus-report.json"),
         ]
     );

@@ -3,6 +3,8 @@
 
 use std::error::Error;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::Instant;
 
 use time::format_description::well_known::Rfc3339;
@@ -23,6 +25,32 @@ pub struct FixedClock {
     pub generated_at: String,
 }
 
+/// Files scanned so far. Counts only: nothing here can name a file, so it is
+/// safe to print at every privacy level.
+#[derive(Debug, Default)]
+pub struct Progress {
+    total: AtomicU64,
+    done: AtomicU64,
+}
+
+impl Progress {
+    pub(crate) fn set_total(&self, total: u64) {
+        self.total.store(total, Ordering::Relaxed);
+    }
+
+    pub(crate) fn file_done(&self) {
+        self.done.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// `(done, total)`. The total is 0 until the walk has finished.
+    pub fn snapshot(&self) -> (u64, u64) {
+        (
+            self.done.load(Ordering::Relaxed),
+            self.total.load(Ordering::Relaxed),
+        )
+    }
+}
+
 pub struct ScanOptions {
     pub roots: Vec<PathBuf>,
     /// The output directory. Excluded from the walk when it is inside a root.
@@ -31,6 +59,21 @@ pub struct ScanOptions {
     pub fixed_clock: Option<FixedClock>,
     pub privacy: Privacy,
     pub git: GitOptions,
+    /// Gitignore-style globs, relative to each root. When any is given, files
+    /// matching none are recorded as `skipped` (`excluded`).
+    pub include: Vec<String>,
+    /// Files matching any of these are recorded as `skipped` (`excluded`).
+    pub exclude: Vec<String>,
+    /// Worker threads. `None` uses one per core.
+    pub threads: Option<usize>,
+    pub progress: Option<Arc<Progress>>,
+}
+
+/// Refuses an output directory that is inside a root and holds files the scan
+/// would skip. Call once before a run that writes several reports; a previous
+/// report, or `--per-root` subdirectories holding only reports, are accepted.
+pub fn check_output_dir(out: &std::path::Path, roots: &[PathBuf]) -> Result<(), String> {
+    engine::check_output_dir(out, roots)
 }
 
 pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>> {
@@ -66,8 +109,18 @@ pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>
         max_file_size: options.max_file_size,
         git: options.git,
         now_unix: now.unix_timestamp(),
+        include: options.include,
+        exclude: options.exclude,
+        threads: options.threads,
+        progress: options.progress,
     };
-    engine::run(&settings, options.privacy, &registry(), &mut report)?;
+    match settings.threads {
+        None => engine::run(&settings, options.privacy, &registry(), &mut report)?,
+        Some(threads) => rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()?
+            .install(|| engine::run(&settings, options.privacy, &registry(), &mut report))?,
+    }
 
     if options.fixed_clock.is_none() {
         report.meta.duration_ms = started.elapsed().as_millis() as u64;
