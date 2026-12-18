@@ -18,11 +18,13 @@
 //! boundary: extractors live outside it.
 
 mod catalog;
+mod catalog_pkg;
 mod classify;
 pub mod coords;
 mod decode;
 pub mod input;
 pub mod privacy;
+pub mod ranges;
 pub mod vocab;
 mod walk;
 

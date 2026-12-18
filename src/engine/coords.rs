@@ -32,6 +32,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::catalog;
+use super::catalog_pkg;
 use super::privacy::{Ident, Identifiers, PrivacyLevel};
 use super::vocab::ScanEntityKind;
 
@@ -44,6 +45,13 @@ pub enum PackageSystem {
     Maven,
     /// A Gradle plugin id.
     GradlePlugin,
+    /// A NuGet package id (`Newtonsoft.Json`). Ids are case-insensitive.
+    Nuget,
+    /// An npm package name; a scoped one is `@scope/name`, kept as the
+    /// namespace `@scope` and the name.
+    Npm,
+    /// A Packagist package, `vendor/name`: the vendor is the namespace.
+    Packagist,
 }
 
 impl PackageSystem {
@@ -51,6 +59,9 @@ impl PackageSystem {
         match self {
             Self::Maven => "maven",
             Self::GradlePlugin => "gradle_plugin",
+            Self::Nuget => "nuget",
+            Self::Npm => "npm",
+            Self::Packagist => "packagist",
         }
     }
 }
@@ -188,24 +199,54 @@ fn catalog_entry(
             let at = artifacts.binary_search_by(|a| (*a).cmp(name)).ok()?;
             Some((Some(group), artifacts[at]))
         }
-        // A jar name has no group: only a well-known artifact id is public.
+        // A jar name has no group: only an id on the exact list is public. A
+        // generic artifact id (`core`, `api`, `utils`) is also a client's own
+        // jar name, so the groupless path never falls back to the grouped table.
         (PackageSystem::Maven, None) => {
             let lower = name.to_ascii_lowercase();
-            if let Ok(i) = catalog::JARS.binary_search_by(|j| (*j).cmp(lower.as_str())) {
-                return Some((None, catalog::JARS[i]));
-            }
-            catalog::MAVEN
-                .iter()
-                .flat_map(|(_, artifacts)| artifacts.iter())
-                .find(|a| a.eq_ignore_ascii_case(name))
-                .map(|a| (None, *a))
+            let at = catalog::JARS
+                .binary_search_by(|j| (*j).cmp(lower.as_str()))
+                .ok()?;
+            Some((None, catalog::JARS[at]))
         }
         (PackageSystem::GradlePlugin, None) => {
             let at = catalog::PLUGINS.binary_search_by(|p| (*p).cmp(name)).ok()?;
             Some((None, catalog::PLUGINS[at]))
         }
         (PackageSystem::GradlePlugin, Some(_)) => None,
+        (PackageSystem::Nuget, None) => {
+            let at = catalog_pkg::NUGET
+                .binary_search_by(|row| cmp_ignoring_case(row, name))
+                .ok()?;
+            Some((None, catalog_pkg::NUGET[at]))
+        }
+        (PackageSystem::Nuget, Some(_)) => None,
+        (PackageSystem::Npm, scope) => {
+            let full = match scope {
+                Some(scope) => format!("{scope}/{name}"),
+                None => name.to_string(),
+            };
+            let at = catalog_pkg::NPM
+                .binary_search_by(|row| (*row).cmp(full.as_str()))
+                .ok()?;
+            Some((None, catalog_pkg::NPM[at]))
+        }
+        (PackageSystem::Packagist, Some(vendor)) => {
+            let full = format!("{vendor}/{name}");
+            let at = catalog_pkg::PACKAGIST
+                .binary_search_by(|row| (*row).cmp(full.as_str()))
+                .ok()?;
+            Some((None, catalog_pkg::PACKAGIST[at]))
+        }
+        (PackageSystem::Packagist, None) => None,
     }
+}
+
+/// Orders two ids by their ASCII lower case form, the order `NUGET` is sorted in.
+fn cmp_ignoring_case(a: &str, b: &str) -> Ordering {
+    a.bytes()
+        .map(|c| c.to_ascii_lowercase())
+        .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
 }
 
 /// A version after it passed the grammar: dot, dash, underscore or plus
@@ -340,6 +381,18 @@ pub enum RegistryKind {
     MavenLocal,
     /// A directory or `file:` URL in or beside the tree.
     Local,
+    /// nuget.org.
+    Nuget,
+    /// The public npm registry (npmjs.org, and the Yarn mirror of it).
+    Npmjs,
+    /// GitHub Packages (Maven, npm, NuGet): a registry of an organization's
+    /// own packages.
+    GithubPackages,
+    /// packagist.org.
+    Packagist,
+    /// A composer repository of type `vcs`, `git`, `github`, `svn` and the
+    /// like: a dependency fetched from a source repository, not a registry.
+    Vcs,
     /// Any other repository: a company or third-party server.
     Custom,
 }
@@ -364,6 +417,17 @@ const PUBLIC_REGISTRY_HOSTS: &[(&str, RegistryKind)] = &[
     ("repository.jboss.org", RegistryKind::Jboss),
     ("maven.repository.redhat.com", RegistryKind::Jboss),
     ("repository.apache.org", RegistryKind::Apache),
+    ("api.nuget.org", RegistryKind::Nuget),
+    ("www.nuget.org", RegistryKind::Nuget),
+    ("nuget.org", RegistryKind::Nuget),
+    ("registry.npmjs.org", RegistryKind::Npmjs),
+    ("registry.npmjs.com", RegistryKind::Npmjs),
+    ("registry.yarnpkg.com", RegistryKind::Npmjs),
+    ("maven.pkg.github.com", RegistryKind::GithubPackages),
+    ("npm.pkg.github.com", RegistryKind::GithubPackages),
+    ("nuget.pkg.github.com", RegistryKind::GithubPackages),
+    ("packagist.org", RegistryKind::Packagist),
+    ("repo.packagist.org", RegistryKind::Packagist),
 ];
 
 impl RegistryKind {
@@ -394,10 +458,11 @@ impl RegistryKind {
             .map_or(Self::Custom, |(_, kind)| *kind)
     }
 
-    /// True for a repository that is not a well-known public one: the private
-    /// dependency indicator.
+    /// True for a repository that is not a well-known public registry: the
+    /// private dependency indicator. A company server, an organization's
+    /// GitHub Packages and a composer source repository all count.
     pub fn is_custom(self) -> bool {
-        matches!(self, Self::Custom)
+        matches!(self, Self::Custom | Self::GithubPackages | Self::Vcs)
     }
 }
 
@@ -474,6 +539,11 @@ mod tests {
         assert!(hit(None, "commons-lang").is_some());
         assert!(hit(None, "Commons-Lang").is_some());
         assert!(hit(None, "commons-zebra").is_none());
+        // A groupless jar is matched against the jar list only, never against
+        // the artifact id of a coordinate: `core-1.0.jar` is not `core`, and
+        // `slf4j-api` as a jar is not a row of the Maven table.
+        assert!(hit(None, "core").is_none());
+        assert!(hit(None, "api").is_none());
         let plugin = |id: &str| catalog_entry(PackageSystem::GradlePlugin, None, id);
         assert!(plugin("org.springframework.boot").is_some());
         assert!(plugin("java-library").is_some());
@@ -566,5 +636,101 @@ mod tests {
         );
         let pairs: usize = catalog::MAVEN.iter().map(|(_, a)| a.len()).sum();
         assert!(pairs >= 500, "the catalog stays generous: {pairs}");
+    }
+
+    #[test]
+    fn package_catalogs_are_sorted_without_duplicates_and_generous() {
+        fn strictly_sorted_by<T: ?Sized>(items: &[&T], cmp: impl Fn(&T, &T) -> Ordering) -> bool {
+            items.windows(2).all(|w| cmp(w[0], w[1]) == Ordering::Less)
+        }
+        assert!(
+            strictly_sorted_by(catalog_pkg::NUGET, |a: &str, b: &str| cmp_ignoring_case(
+                a, b
+            )),
+            "NUGET sorted by lower case id, no id twice"
+        );
+        assert!(
+            strictly_sorted_by(catalog_pkg::NPM, |a: &str, b: &str| a.cmp(b)),
+            "NPM"
+        );
+        assert!(
+            strictly_sorted_by(catalog_pkg::PACKAGIST, |a: &str, b: &str| a.cmp(b)),
+            "PACKAGIST"
+        );
+        assert!(catalog_pkg::NUGET.len() >= 1500);
+        assert!(catalog_pkg::NPM.len() >= 2500);
+        assert!(catalog_pkg::PACKAGIST.len() >= 1000);
+        assert!(
+            catalog_pkg::NPM
+                .iter()
+                .all(|n| *n == n.to_ascii_lowercase()),
+            "npm names are lower case"
+        );
+        assert!(
+            catalog_pkg::PACKAGIST
+                .iter()
+                .all(|n| *n == n.to_ascii_lowercase() && n.matches('/').count() == 1),
+            "packagist names are lower case vendor/name"
+        );
+        assert!(
+            catalog_pkg::NUGET
+                .iter()
+                .all(|n| !n.is_empty() && !n.contains(['/', ' '])),
+            "NuGet ids are plain"
+        );
+    }
+
+    #[test]
+    fn only_an_exact_nuget_npm_or_packagist_row_is_public() {
+        let nuget = |name: &str| catalog_entry(PackageSystem::Nuget, None, name);
+        assert_eq!(nuget("newtonsoft.json").unwrap().1, "Newtonsoft.Json");
+        assert!(nuget("Microsoft.Extensions.Logging").is_some());
+        assert!(nuget("Newtonsoft.Json.Zebra").is_none());
+        assert!(nuget("Zebra.Newtonsoft.Json").is_none());
+        assert!(nuget("Microsoft.Zebra").is_none());
+        assert!(catalog_entry(PackageSystem::Nuget, Some("Microsoft"), "Logging").is_none());
+
+        let npm = |scope: Option<&str>, name: &str| catalog_entry(PackageSystem::Npm, scope, name);
+        assert!(npm(None, "react").is_some());
+        assert!(npm(Some("@babel"), "core").is_some());
+        assert!(npm(Some("@types"), "node").is_some());
+        // The scope and the unscoped name vouch for nothing.
+        assert!(npm(Some("@babel"), "zebra-internal").is_none());
+        assert!(npm(Some("@zebra"), "core").is_none());
+        assert!(npm(None, "core").is_none());
+        assert!(npm(None, "react-zebra").is_none());
+        assert!(npm(None, "React").is_none(), "npm names are exact");
+
+        let packagist = |vendor: Option<&str>, name: &str| {
+            catalog_entry(PackageSystem::Packagist, vendor, name)
+        };
+        assert!(packagist(Some("laravel"), "framework").is_some());
+        assert!(packagist(Some("symfony"), "console").is_some());
+        assert!(packagist(Some("laravel"), "zebra-internal").is_none());
+        assert!(packagist(Some("zebra"), "framework").is_none());
+        assert!(packagist(None, "framework").is_none());
+    }
+
+    #[test]
+    fn registry_kind_reduces_npm_nuget_and_composer_hosts() {
+        use RegistryKind::*;
+        let cases = [
+            ("https://api.nuget.org/v3/index.json", Nuget),
+            ("https://registry.npmjs.org/", Npmjs),
+            ("https://registry.yarnpkg.com", Npmjs),
+            ("https://npm.pkg.github.com/", GithubPackages),
+            (
+                "https://nuget.pkg.github.com/acme/index.json",
+                GithubPackages,
+            ),
+            ("https://repo.packagist.org", Packagist),
+            ("https://packagist.org.evil.example/", Custom),
+            ("https://pkgs.acme.internal/nuget/v3/index.json", Custom),
+        ];
+        for (url, kind) in cases {
+            assert_eq!(RegistryKind::from_url(url), kind, "{url}");
+        }
+        assert!(GithubPackages.is_custom() && Vcs.is_custom() && Custom.is_custom());
+        assert!(!Nuget.is_custom() && !Npmjs.is_custom() && !Packagist.is_custom());
     }
 }
