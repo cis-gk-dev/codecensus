@@ -122,7 +122,7 @@ fn version_prints_collector_and_schema_versions() {
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(
         text,
-        format!("codecensus {}\nschema 0.3.0\n", env!("CARGO_PKG_VERSION"))
+        format!("codecensus {}\nschema 0.4.0\n", env!("CARGO_PKG_VERSION"))
     );
 }
 

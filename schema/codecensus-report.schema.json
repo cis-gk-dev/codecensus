@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Coverage": {
-      "description": "What the collector saw, parsed, skipped or failed on. Every file under the\nscan roots is counted exactly once, so `files_total` equals `parsed` +\n`counted_only` + the sum of `skipped` + the sum of `failed`.",
+      "description": "What the collector saw, parsed, skipped or failed on. Every file the\ncollector could list is counted exactly once, so `files_total` equals\n`parsed` + `counted_only` + the sum of `skipped` + the sum of `failed`, and\n(outside `aggregate`) equals `files.len()`. Directories the collector could\nnot read are not files: they are counted apart in `unreadable_directories`\nand are in neither `files_total` nor `failed`.",
       "properties": {
         "counted_only": {
           "description": "Read and counted (lines, encoding), but no extractor parsed it.",
@@ -25,6 +25,12 @@
           "type": "array"
         },
         "files_total": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "incomplete_first_party": {
+          "description": "First-party files, not matched by a `.gitignore`, that failed or were\nskipped as `oversized`. A subset of `failed` and `skipped.oversized`.\nNon-zero (or non-zero `unreadable_directories`) means partial coverage.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -669,6 +675,12 @@
             }
           },
           "type": "object"
+        },
+        "unreadable_directories": {
+          "description": "Directories that could not be listed. Their contents are unknown, so\nthey are counted here and in no per-file field.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -677,6 +689,8 @@
         "counted_only",
         "skipped",
         "failed",
+        "unreadable_directories",
+        "incomplete_first_party",
         "unknown_extensions",
         "files"
       ],
@@ -2513,7 +2527,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.3.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.4.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
