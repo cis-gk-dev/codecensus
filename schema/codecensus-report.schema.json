@@ -1,0 +1,135 @@
+{
+  "$defs": {
+    "HostOsFamily": {
+      "enum": [
+        "linux",
+        "macos",
+        "windows",
+        "other"
+      ],
+      "type": "string"
+    },
+    "Inventory": {
+      "description": "File and line counts per language.",
+      "properties": {
+        "languages": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LineCounts"
+          },
+          "description": "Counts keyed by language name, sorted by name.",
+          "type": "object"
+        },
+        "totals": {
+          "$ref": "#/$defs/LineCounts"
+        }
+      },
+      "required": [
+        "totals",
+        "languages"
+      ],
+      "type": "object"
+    },
+    "LineCounts": {
+      "properties": {
+        "blanks": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comments": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "code",
+        "comments",
+        "blanks"
+      ],
+      "type": "object"
+    },
+    "Meta": {
+      "description": "Provenance of the Report: which tool, when, where and how it ran.",
+      "properties": {
+        "collector_version": {
+          "description": "Version of the collector that produced this Report.",
+          "type": "string"
+        },
+        "duration_ms": {
+          "description": "Wall-clock scan duration in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "generated_at": {
+          "description": "Scan start time, RFC 3339 in UTC.",
+          "type": "string"
+        },
+        "host_os_family": {
+          "$ref": "#/$defs/HostOsFamily",
+          "description": "Operating system family of the host that ran the scan."
+        },
+        "options": {
+          "$ref": "#/$defs/Options",
+          "description": "Options the scan ran with. Never holds paths or other identifiers."
+        },
+        "schema_version": {
+          "description": "Semver of the Report format.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "collector_version",
+        "schema_version",
+        "generated_at",
+        "host_os_family",
+        "duration_ms",
+        "options"
+      ],
+      "type": "object"
+    },
+    "Options": {
+      "properties": {
+        "root_count": {
+          "description": "Number of scan roots. The roots themselves are identifiers and are not recorded.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "root_count"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.1.0/codecensus-report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
+  "properties": {
+    "inventory": {
+      "$ref": "#/$defs/Inventory"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    }
+  },
+  "required": [
+    "meta",
+    "inventory"
+  ],
+  "title": "Report",
+  "type": "object"
+}

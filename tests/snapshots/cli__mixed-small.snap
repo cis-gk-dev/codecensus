@@ -1,0 +1,44 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "inventory": {
+    "languages": {
+      "Java": {
+        "blanks": 1,
+        "code": 6,
+        "comments": 2,
+        "files": 1
+      },
+      "JavaScript": {
+        "blanks": 1,
+        "code": 4,
+        "comments": 2,
+        "files": 1
+      },
+      "PHP": {
+        "blanks": 1,
+        "code": 5,
+        "comments": 1,
+        "files": 1
+      }
+    },
+    "totals": {
+      "blanks": 3,
+      "code": 15,
+      "comments": 5,
+      "files": 3
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "root_count": 1
+    },
+    "schema_version": "0.1.0"
+  }
+}
