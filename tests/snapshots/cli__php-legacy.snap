@@ -435,6 +435,26 @@ expression: report
       "files": 0
     }
   },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {
+      "php": {
+        "literals": 1,
+        "query_apis": {
+          "php_db_function": 1
+        }
+      }
+    },
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
   "meta": {
     "collector_version": "0.1.0",
     "duration_ms": 0,

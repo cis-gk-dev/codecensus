@@ -493,6 +493,25 @@ expression: report
       "files": 0
     }
   },
+  "invisible_logic": {
+    "dynamic_code": {
+      "php": {
+        "variable_call": 1
+      }
+    },
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {
+      "laravel_view_files": 1
+    },
+    "wiring": {}
+  },
   "meta": {
     "collector_version": "0.1.0",
     "duration_ms": 0,

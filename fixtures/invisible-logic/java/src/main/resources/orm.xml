@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<entity-mappings xmlns="http://xmlns.jcp.org/xml/ns/persistence/orm">
+  <entity class="acme.SecretEntity"/>
+</entity-mappings>

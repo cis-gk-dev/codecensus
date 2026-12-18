@@ -13,6 +13,7 @@ pub mod clones;
 pub mod ecosystems;
 pub mod graph;
 pub mod inventory;
+pub mod invisible;
 pub mod manifests;
 pub mod metrics;
 mod parse;
@@ -28,5 +29,6 @@ pub fn registry() -> Registry {
     registry.register(manifests::ManifestsExtractor);
     registry.register(ecosystems::EcosystemsExtractor);
     registry.register(clones::ClonesExtractor::default());
+    registry.register(invisible::InvisibleLogicExtractor);
     registry
 }
