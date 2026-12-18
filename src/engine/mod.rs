@@ -17,6 +17,7 @@
 //! and `ExtensionToken` can be built only from inside it. That is the privacy
 //! boundary: extractors live outside it.
 
+mod catalog;
 mod classify;
 pub mod coords;
 mod decode;

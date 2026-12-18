@@ -71,6 +71,10 @@ Types and functions inside a file get their identifier from `FileInput::entity_i
 
 The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for tests only.
 
+### Public coordinates
+
+A dependency coordinate is named in clear only when the exact `(group, artifact)` pair is a row of the embedded catalog (`src/engine/catalog.rs`, a sorted data table covering the common public Maven artifacts); Gradle plugin ids and groupless jar names match an exact id list. A public-looking group does not vouch for anything: `org.apache.acmecorp:x`, `org.springframework.boot:acme-starter` and the plugin id `org.apache.acmecorp.conventions` are all treated as internal. The clear text is the catalog row's own string, never the extractor's input, so `Scan::coordinate` cannot be made to print arbitrary text. Everything else is a salted `Ident` in `hashed` and only counted in `aggregate`. To make a public artifact visible, add its row to the catalog in sorted position (a unit test checks order and duplicates).
+
 ### Threat model for extractor code
 
 The type system makes it impossible for extractor code to emit raw path or name text through the Report types, by accident or through any safe public constructor. Out of scope, and left to code review: deliberately encoding data into numeric fields, `unsafe` code (forbidden in extractors), and reflection-like tricks. See the module doc of `src/extract.rs`.

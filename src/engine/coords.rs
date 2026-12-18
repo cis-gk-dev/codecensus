@@ -7,11 +7,16 @@
 //! from an extractor into the Report as text:
 //!
 //! - [`Coordinate`] is built only by the engine, from a name the extractor
-//!   hands to `Scan::coordinate`. The engine decides by a closed catalog
-//!   ([`catalog`]) whether the coordinate is a public one and may be written in
-//!   clear. Anything else is an [`Ident`] (salted in `hashed`, absent in
-//!   `aggregate`). The text sits in a private [`PublicName`], so no extractor
-//!   can put a string of its choosing there.
+//!   hands to `Scan::coordinate`. The coordinate is named in clear only when
+//!   the exact `(group, artifact)` pair is a row of the embedded catalog
+//!   (`catalog.rs`; Gradle plugin ids and groupless jar names by exact match).
+//!   A group that merely sits under a public prefix vouches for nothing, and a
+//!   public group does not vouch for its artifact: `org.apache.zebracorp:x`
+//!   and `org.springframework.boot:zebra-starter` are both hashed. The clear
+//!   text is the `'static` string of the catalog row, never the caller's
+//!   input, so an extractor cannot write any text of its own choosing there.
+//!   Anything not a row is an [`Ident`] (salted in `hashed`, absent in
+//!   `aggregate`). The text sits in a private [`PublicName`].
 //! - [`Version`] holds a string only after it passes a strict grammar: numeric
 //!   runs and a closed list of qualifiers (`SNAPSHOT`, `RELEASE`, `rc`, ...).
 //!   A version with any other word is not a `Version`.
@@ -20,16 +25,18 @@
 //!
 //! `plain` privacy shows every name, as it does everywhere else.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use super::catalog;
 use super::privacy::{Ident, Identifiers, PrivacyLevel};
 use super::vocab::ScanEntityKind;
 
 /// Which package ecosystem a coordinate belongs to. One variant per naming
-/// scheme; a new ecosystem adds a variant and a catalog arm in [`is_public`].
+/// scheme; a new ecosystem adds a variant and a catalog arm in [`catalog_entry`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PackageSystem {
@@ -52,8 +59,8 @@ impl PackageSystem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
-    /// In the collector's catalog of public coordinates. Named in clear at
-    /// every privacy level.
+    /// An exact row of the collector's catalog of public coordinates. Named in
+    /// clear at every privacy level.
     Public,
     /// The namespace is declared by a project in the scan: the client's own
     /// module. An identifier, never named outside `plain`.
@@ -72,7 +79,7 @@ pub enum Visibility {
     transparent,
     description = "A public coordinate part (group or artifact name), or any name in plain privacy."
 )]
-pub struct PublicName(String);
+pub struct PublicName(Cow<'static, str>);
 
 /// A dependency, plugin or artifact coordinate as the Report shows it. Built
 /// only by the engine (`Scan::coordinate`), so an extractor cannot give it a
@@ -124,25 +131,30 @@ impl Coordinate {
         name: &str,
         declared_in_scan: bool,
     ) -> Self {
-        let well_formed = well_formed(name) && namespace.is_none_or(well_formed);
+        let entry = if declared_in_scan {
+            None
+        } else {
+            catalog_entry(system, namespace, name)
+        };
         let visibility = if declared_in_scan {
             Visibility::DeclaredInScan
-        } else if well_formed && is_public(system, namespace, name) {
+        } else if entry.is_some() {
             Visibility::Public
         } else {
             Visibility::NotPublic
         };
-        let level = ids.level();
-        let named = visibility == Visibility::Public || level == PrivacyLevel::Plain;
-        let (namespace_text, name_text) = if named {
-            (
-                namespace.map(|n| PublicName(n.to_string())),
-                Some(PublicName(name.to_string())),
-            )
-        } else {
-            (None, None)
+        let (namespace_text, name_text) = match entry {
+            Some((group, artifact)) => (
+                group.map(|g| PublicName(Cow::Borrowed(g))),
+                Some(PublicName(Cow::Borrowed(artifact))),
+            ),
+            None if ids.level() == PrivacyLevel::Plain => (
+                namespace.map(|n| PublicName(Cow::Owned(n.to_string()))),
+                Some(PublicName(Cow::Owned(name.to_string()))),
+            ),
+            None => (None, None),
         };
-        let id = if named {
+        let id = if name_text.is_some() {
             None
         } else {
             let key = format!("{}:{}:{name}", system.tag(), namespace.unwrap_or(""));
@@ -158,307 +170,43 @@ impl Coordinate {
     }
 }
 
-/// A name the catalog will consider: short, with only the characters a
-/// coordinate part has. Keeps text like `${x}` or a path out of clear.
-fn well_formed(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 100
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-}
-
-/// `name` starts with `prefix` at a segment boundary: equal, or followed by a dot.
-fn under_namespace(name: &str, prefix: &str) -> bool {
-    name == prefix
-        || name
-            .strip_prefix(prefix)
-            .is_some_and(|r| r.starts_with('.'))
-}
-
-fn is_public(system: PackageSystem, namespace: Option<&str>, name: &str) -> bool {
-    let lower_name = name.to_ascii_lowercase();
+/// The catalog row for a coordinate: the group and artifact (or plugin id) as
+/// the table stores them. Only an exact row matches; a group or prefix alone
+/// vouches for nothing. The returned strings are the table's own, so the
+/// caller's text never reaches the Report through this path.
+fn catalog_entry(
+    system: PackageSystem,
+    namespace: Option<&str>,
+    name: &str,
+) -> Option<(Option<&'static str>, &'static str)> {
     match (system, namespace) {
         (PackageSystem::Maven, Some(group)) => {
-            let group = group.to_ascii_lowercase();
-            PUBLIC_GROUPS.iter().any(|p| under_namespace(&group, p))
+            let (group, artifacts) = catalog::MAVEN
+                .binary_search_by(|(g, _)| (*g).cmp(group))
+                .ok()
+                .map(|i| catalog::MAVEN[i])?;
+            let at = artifacts.binary_search_by(|a| (*a).cmp(name)).ok()?;
+            Some((Some(group), artifacts[at]))
         }
-        // A jar name has no group: only a well-known artifact is public.
-        (PackageSystem::Maven, None) => PUBLIC_ARTIFACTS.contains(&lower_name.as_str()),
-        (PackageSystem::GradlePlugin, _) => {
-            PUBLIC_PLUGINS.contains(&lower_name.as_str())
-                || PUBLIC_GROUPS
-                    .iter()
-                    .any(|p| under_namespace(&lower_name, p))
+        // A jar name has no group: only a well-known artifact id is public.
+        (PackageSystem::Maven, None) => {
+            let lower = name.to_ascii_lowercase();
+            if let Ok(i) = catalog::JARS.binary_search_by(|j| (*j).cmp(lower.as_str())) {
+                return Some((None, catalog::JARS[i]));
+            }
+            catalog::MAVEN
+                .iter()
+                .flat_map(|(_, artifacts)| artifacts.iter())
+                .find(|a| a.eq_ignore_ascii_case(name))
+                .map(|a| (None, *a))
         }
+        (PackageSystem::GradlePlugin, None) => {
+            let at = catalog::PLUGINS.binary_search_by(|p| (*p).cmp(name)).ok()?;
+            Some((None, catalog::PLUGINS[at]))
+        }
+        (PackageSystem::GradlePlugin, Some(_)) => None,
     }
 }
-
-/// Reverse-DNS namespaces owned by public projects and vendors. A group at or
-/// under one of these is a published library. Lower case.
-const PUBLIC_GROUPS: &[&str] = &[
-    "antlr",
-    "aopalliance",
-    "asm",
-    "ch.qos.logback",
-    "ch.qos.reload4j",
-    "cglib",
-    "com.amazonaws",
-    "com.auth0",
-    "com.azure",
-    "com.fasterxml",
-    "com.github.ben-manes",
-    "com.github.spotbugs",
-    "com.google",
-    "com.h2database",
-    "com.jayway",
-    "com.mysql",
-    "com.oracle",
-    "com.rabbitmq",
-    "com.squareup",
-    "com.sun",
-    "com.thoughtworks.xstream",
-    "com.microsoft.sqlserver",
-    "com.zaxxer",
-    "commons-beanutils",
-    "commons-cli",
-    "commons-codec",
-    "commons-collections",
-    "commons-dbcp",
-    "commons-digester",
-    "commons-fileupload",
-    "commons-httpclient",
-    "commons-io",
-    "commons-lang",
-    "commons-logging",
-    "commons-net",
-    "commons-pool",
-    "commons-validator",
-    "dom4j",
-    "io.github.resilience4j",
-    "io.grpc",
-    "io.jsonwebtoken",
-    "io.lettuce",
-    "io.micrometer",
-    "io.netty",
-    "io.opentelemetry",
-    "io.projectreactor",
-    "io.prometheus",
-    "io.reactivex",
-    "io.rest-assured",
-    "io.spring",
-    "io.swagger",
-    "jakarta",
-    "javassist",
-    "javax",
-    "joda-time",
-    "junit",
-    "log4j",
-    "mysql",
-    "net.bytebuddy",
-    "net.sf.ehcache",
-    "net.sourceforge",
-    "org.antlr",
-    "org.apache",
-    "org.aspectj",
-    "org.assertj",
-    "org.bouncycastle",
-    "org.codehaus",
-    "org.ehcache",
-    "org.elasticsearch",
-    "org.eclipse",
-    "org.flywaydb",
-    "org.freemarker",
-    "org.glassfish",
-    "org.hamcrest",
-    "org.hibernate",
-    "org.javassist",
-    "org.jboss",
-    "org.jdom",
-    "org.jetbrains",
-    "org.joda",
-    "org.json",
-    "org.junit",
-    "org.keycloak",
-    "org.liquibase",
-    "org.mapstruct",
-    "org.mariadb",
-    "org.mockito",
-    "org.mongodb",
-    "org.mybatis",
-    "org.neo4j",
-    "org.opensaml",
-    "org.ow2",
-    "org.postgresql",
-    "org.projectlombok",
-    "org.quartz-scheduler",
-    "org.scala-lang",
-    "org.slf4j",
-    "org.springframework",
-    "org.testcontainers",
-    "org.thymeleaf",
-    "org.wildfly",
-    "org.yaml",
-    "redis.clients",
-    "software.amazon",
-    "struts",
-    "xalan",
-    "xerces",
-    "xml-apis",
-];
-
-/// Well-known artifact ids, for jars whose name has no group. Exact names, so
-/// `commons-lang` is public and `commons-acme` is not. Lower case.
-const PUBLIC_ARTIFACTS: &[&str] = &[
-    "activation",
-    "ant",
-    "ant-launcher",
-    "antlr",
-    "aopalliance",
-    "asm",
-    "aspectjrt",
-    "aspectjweaver",
-    "axis",
-    "axis-jaxrpc",
-    "axis-saaj",
-    "bcmail-jdk15",
-    "bcprov-jdk15",
-    "c3p0",
-    "castor",
-    "catalina",
-    "cglib",
-    "cglib-nodep",
-    "commons-beanutils",
-    "commons-cli",
-    "commons-codec",
-    "commons-collections",
-    "commons-collections4",
-    "commons-configuration",
-    "commons-dbcp",
-    "commons-digester",
-    "commons-discovery",
-    "commons-email",
-    "commons-fileupload",
-    "commons-httpclient",
-    "commons-io",
-    "commons-lang",
-    "commons-lang3",
-    "commons-logging",
-    "commons-math",
-    "commons-net",
-    "commons-pool",
-    "commons-text",
-    "commons-validator",
-    "derby",
-    "dom4j",
-    "ehcache",
-    "ehcache-core",
-    "freemarker",
-    "gson",
-    "guava",
-    "h2",
-    "hamcrest-core",
-    "hibernate",
-    "hibernate-core",
-    "hibernate-validator",
-    "hsqldb",
-    "httpclient",
-    "httpcore",
-    "itext",
-    "jackson-annotations",
-    "jackson-core",
-    "jackson-databind",
-    "jakarta.servlet-api",
-    "javassist",
-    "javax.servlet-api",
-    "jaxb-api",
-    "jaxen",
-    "jcifs",
-    "jdom",
-    "jsp-api",
-    "joda-time",
-    "jstl",
-    "jta",
-    "junit",
-    "log4j",
-    "log4j-api",
-    "log4j-core",
-    "logback-classic",
-    "logback-core",
-    "lucene-core",
-    "mail",
-    "mockito-core",
-    "mysql-connector-java",
-    "ognl",
-    "ojdbc14",
-    "ojdbc6",
-    "ojdbc7",
-    "ojdbc8",
-    "opencsv",
-    "persistence-api",
-    "poi",
-    "poi-ooxml",
-    "postgresql",
-    "quartz",
-    "saaj",
-    "servlet-api",
-    "slf4j-api",
-    "slf4j-log4j12",
-    "slf4j-simple",
-    "snakeyaml",
-    "spring",
-    "spring-aop",
-    "spring-beans",
-    "spring-context",
-    "spring-core",
-    "spring-jdbc",
-    "spring-orm",
-    "spring-tx",
-    "spring-web",
-    "spring-webmvc",
-    "standard",
-    "struts",
-    "struts-core",
-    "struts-el",
-    "struts-extras",
-    "struts-taglib",
-    "struts-tiles",
-    "struts2-core",
-    "tiles-core",
-    "velocity",
-    "wsdl4j",
-    "xalan",
-    "xercesimpl",
-    "xml-apis",
-    "xmlbeans",
-    "xstream",
-    "xwork",
-    "xwork-core",
-];
-
-/// Gradle plugin ids that ship with Gradle or a major public project.
-const PUBLIC_PLUGINS: &[&str] = &[
-    "application",
-    "base",
-    "checkstyle",
-    "distribution",
-    "ear",
-    "eclipse",
-    "groovy",
-    "idea",
-    "jacoco",
-    "java",
-    "java-gradle-plugin",
-    "java-library",
-    "java-platform",
-    "jvm-test-suite",
-    "maven",
-    "maven-publish",
-    "pmd",
-    "scala",
-    "signing",
-    "war",
-];
 
 /// A version after it passed the grammar: dot, dash, underscore or plus
 /// separated runs of digits (at most 12) and letters from a closed qualifier
@@ -710,19 +458,113 @@ mod tests {
     }
 
     #[test]
-    fn group_catalog_matches_at_a_boundary() {
-        assert!(is_public(
+    fn only_an_exact_catalog_row_is_public() {
+        let hit = |ns: Option<&str>, name: &str| catalog_entry(PackageSystem::Maven, ns, name);
+        assert!(hit(Some("org.springframework.boot"), "spring-boot-starter-web").is_some());
+        assert!(hit(Some("org.postgresql"), "postgresql").is_some());
+        // Public group, internal artifact.
+        assert!(hit(Some("org.springframework.boot"), "zebrainternal-starter").is_none());
+        assert!(hit(Some("org.apache.struts"), "struts-core-zebra").is_none());
+        // Internal group under a public prefix.
+        assert!(hit(Some("org.apache.zebracorp"), "zebrapayroll-core").is_none());
+        assert!(hit(Some("com.google.zebracorp"), "guava").is_none());
+        assert!(hit(Some("org.springframeworkx"), "spring-core").is_none());
+        assert!(hit(Some("com.zebra"), "x").is_none());
+        // Groupless jar names are exact.
+        assert!(hit(None, "commons-lang").is_some());
+        assert!(hit(None, "Commons-Lang").is_some());
+        assert!(hit(None, "commons-zebra").is_none());
+        let plugin = |id: &str| catalog_entry(PackageSystem::GradlePlugin, None, id);
+        assert!(plugin("org.springframework.boot").is_some());
+        assert!(plugin("java-library").is_some());
+        assert!(plugin("org.springframework.boot.zebra").is_none());
+        assert!(plugin("org.apache.zebracorp.conventions").is_none());
+    }
+
+    #[test]
+    fn the_clear_text_comes_from_the_table_not_the_caller() {
+        let (group, name) =
+            catalog_entry(PackageSystem::Maven, Some("org.slf4j"), "slf4j-api").unwrap();
+        let table_group = catalog::MAVEN
+            .iter()
+            .find(|(g, _)| *g == "org.slf4j")
+            .unwrap()
+            .0;
+        assert!(std::ptr::eq(group.unwrap(), table_group));
+        assert_eq!(name, "slf4j-api");
+    }
+
+    #[test]
+    fn a_caller_supplied_name_never_comes_out_in_clear_unless_it_is_a_row() {
+        use crate::engine::privacy::Privacy;
+        let mint = |level, system, ns: Option<&str>, name: &str| {
+            let ids = Identifiers::new(Privacy::new(level, true, Some("salt")).unwrap());
+            let c = Coordinate::mint(&ids, system, ns, name, false);
+            serde_json::to_string(&c).unwrap()
+        };
+        for level in [PrivacyLevel::Hashed, PrivacyLevel::Aggregate] {
+            for (system, ns, name) in [
+                (PackageSystem::Maven, Some("org.apache"), "zebra-file-stem"),
+                (
+                    PackageSystem::Maven,
+                    Some("org.apache.zebra"),
+                    "commons-lang3",
+                ),
+                (
+                    PackageSystem::Maven,
+                    Some("org.springframework.boot"),
+                    "zebra",
+                ),
+                (PackageSystem::Maven, None, "zebra"),
+                (
+                    PackageSystem::GradlePlugin,
+                    None,
+                    "org.springframework.boot.zebra",
+                ),
+                (PackageSystem::GradlePlugin, None, "zebra"),
+            ] {
+                let json = mint(level, system, ns, name);
+                assert!(!json.contains("zebra"), "{level:?} {name}: {json}");
+                assert!(json.contains("not_public"), "{json}");
+            }
+        }
+        let named = mint(
+            PrivacyLevel::Hashed,
             PackageSystem::Maven,
-            Some("org.springframework.boot"),
-            "x"
-        ));
-        assert!(!is_public(
+            Some("org.slf4j"),
+            "slf4j-api",
+        );
+        assert!(
+            named.contains("slf4j-api") && named.contains("\"public\""),
+            "{named}"
+        );
+        let plain = mint(
+            PrivacyLevel::Plain,
             PackageSystem::Maven,
-            Some("org.springframeworkx"),
-            "x"
-        ));
-        assert!(!is_public(PackageSystem::Maven, Some("com.acme"), "x"));
-        assert!(is_public(PackageSystem::Maven, None, "commons-lang"));
-        assert!(!is_public(PackageSystem::Maven, None, "commons-acme"));
+            Some("x.zebra"),
+            "zebra",
+        );
+        assert!(plain.contains("zebra"), "plain names everything: {plain}");
+    }
+
+    #[test]
+    fn catalog_tables_are_sorted_without_duplicates() {
+        fn strictly_sorted(items: &[&str]) -> bool {
+            items.windows(2).all(|w| w[0] < w[1])
+        }
+        let groups: Vec<&str> = catalog::MAVEN.iter().map(|(g, _)| *g).collect();
+        assert!(strictly_sorted(&groups), "MAVEN groups");
+        for (group, artifacts) in catalog::MAVEN {
+            assert!(!artifacts.is_empty(), "{group} has no artifacts");
+            assert!(strictly_sorted(artifacts), "artifacts of {group}");
+        }
+        assert!(strictly_sorted(catalog::PLUGINS), "PLUGINS");
+        assert!(strictly_sorted(catalog::JARS), "JARS");
+        assert!(
+            catalog::JARS.iter().all(|j| *j == j.to_ascii_lowercase()),
+            "JARS are lower case"
+        );
+        let pairs: usize = catalog::MAVEN.iter().map(|(_, a)| a.len()).sum();
+        assert!(pairs >= 500, "the catalog stays generous: {pairs}");
     }
 }

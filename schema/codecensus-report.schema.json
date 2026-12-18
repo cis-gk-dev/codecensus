@@ -5463,7 +5463,7 @@
       ]
     },
     "PackageSystem": {
-      "description": "Which package ecosystem a coordinate belongs to. One variant per naming\nscheme; a new ecosystem adds a variant and a catalog arm in [`is_public`].",
+      "description": "Which package ecosystem a coordinate belongs to. One variant per naming\nscheme; a new ecosystem adds a variant and a catalog arm in [`catalog_entry`].",
       "oneOf": [
         {
           "const": "maven",
@@ -7044,7 +7044,7 @@
       "oneOf": [
         {
           "const": "public",
-          "description": "In the collector's catalog of public coordinates. Named in clear at\nevery privacy level.",
+          "description": "An exact row of the collector's catalog of public coordinates. Named in\nclear at every privacy level.",
           "type": "string"
         },
         {

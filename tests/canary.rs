@@ -265,3 +265,139 @@ fn every_language_is_in_the_tree() {
         "no unknown file"
     );
 }
+
+/// The three ways a client-internal name hides behind a public one. Each token
+/// is planted in every manifest format; none may reach `hashed` or `aggregate`,
+/// and all must show in `plain`, so the check can fail.
+///
+/// - internal group under a public prefix (`org.apache.<z>`)
+/// - internal artifact under a real public group (`org.springframework.boot:<z>`)
+/// - internal plugin id under a public prefix (`org.apache.<z>.conventions`)
+mod public_prefix {
+    use super::*;
+
+    const LEAKS: usize = 24;
+
+    fn leak(n: usize) -> String {
+        format!("zebraleak{n:02}zqx")
+    }
+
+    const TREE: &[(&str, &str)] = &[
+        (
+            "mvn/pom.xml",
+            "<project><modelVersion>4.0.0</modelVersion><groupId>g</groupId><artifactId>a</artifactId>\
+             <version>1</version><dependencies>\n\
+             <dependency><groupId>org.apache.{z0}</groupId><artifactId>{z1}-core</artifactId><version>1.0</version></dependency>\n\
+             <dependency><groupId>com.google.{z0}</groupId><artifactId>{z2}</artifactId><version>2.0</version></dependency>\n\
+             <dependency><groupId>org.springframework.boot</groupId><artifactId>{z3}-starter</artifactId><version>1.0</version></dependency>\n\
+             <dependency><groupId>org.apache.struts</groupId><artifactId>struts-core-{z4}</artifactId><version>1.0</version></dependency>\n\
+             <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.9</version></dependency>\n\
+             </dependencies><build><plugins>\
+             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>{z5}-plugin</artifactId><version>1.0</version></plugin>\n\
+             <plugin><groupId>org.apache.{z0}</groupId><artifactId>{z6}-maven-plugin</artifactId><version>1.0</version></plugin>\n\
+             </plugins></build></project>\n",
+        ),
+        (
+            "groovy/build.gradle",
+            "buildscript {\n  dependencies {\n    classpath 'org.apache.{z0}:{z7}:1.0'\n    \
+             classpath group: 'org.springframework.boot', name: '{z8}', version: '1.0'\n  }\n}\n\
+             plugins {\n  id 'org.apache.{z0}.conventions{z9}' version '1.0'\n  \
+             id 'org.springframework.boot.{z10}'\n  id 'java'\n}\n\
+             dependencies {\n  implementation 'com.google.{z0}:{z11}:1.0'\n  \
+             implementation 'org.springframework.boot:{z12}:1.0'\n  \
+             implementation 'org.slf4j:slf4j-api:2.0.9'\n}\n",
+        ),
+        (
+            "kts/build.gradle.kts",
+            "buildscript {\n  dependencies {\n    classpath(\"org.apache.{z0}:{z13}:1.0\")\n    \
+             classpath(\"org.springframework.boot:{z14}:1.0\")\n  }\n}\n\
+             plugins {\n  id(\"org.apache.{z0}.kconv{z15}\") version \"1.0\"\n  \
+             id(\"org.springframework.boot.{z16}\")\n  java\n}\n\
+             dependencies {\n  api(\"org.apache.{z0}:{z17}:1.0\")\n  \
+             implementation(\"com.google.{z0}:{z18}:1.0\")\n  \
+             implementation(\"org.springframework.boot:{z19}:1.0\")\n  \
+             implementation(\"org.slf4j:slf4j-api:2.0.9\")\n}\n",
+        ),
+        (
+            "ivy/ivy.xml",
+            "<ivy-module version=\"2.0\"><info organisation=\"o\" module=\"m\"/><dependencies>\
+             <dependency org=\"org.apache.{z0}\" name=\"{z20}\" rev=\"1.0\"/>\
+             <dependency org=\"org.springframework.boot\" name=\"{z21}\" rev=\"1.0\"/>\
+             <dependency org=\"com.google.{z0}\" name=\"{z22}\" rev=\"1.0\"/>\
+             <dependency org=\"org.slf4j\" name=\"slf4j-api\" rev=\"2.0.9\"/>\
+             </dependencies></ivy-module>\n",
+        ),
+        ("jars/lib/{z23}-1.0.jar", "PK\u{3}\u{4}\0\0not text\0\0"),
+    ];
+
+    fn fill(template: &str) -> String {
+        let mut out = template.to_string();
+        for n in (0..LEAKS).rev() {
+            out = out.replace(&format!("{{z{n}}}"), &leak(n));
+        }
+        out
+    }
+
+    fn build(parent: &Path) -> PathBuf {
+        let root = parent.join("public-prefix-root");
+        for (path, source) in TREE {
+            let path = root.join(fill(path));
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, fill(source)).unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn internal_names_behind_a_public_prefix_stay_out_of_hashed_and_aggregate() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = build(tmp.path());
+        for privacy in ["hashed", "aggregate"] {
+            let (bytes, report) = scan(&root, &["--privacy", privacy]);
+            for n in 0..LEAKS {
+                assert!(
+                    !contains(&bytes, leak(n).as_bytes()),
+                    "{privacy}: the report leaks {}",
+                    leak(n)
+                );
+            }
+            assert!(!contains(&bytes, b"zebraleak"), "{privacy}");
+            let named: Vec<&str> = report["dependencies"]["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|d| d["coordinate"]["name"].as_str())
+                .collect();
+            assert!(
+                named.contains(&"slf4j-api"),
+                "{privacy}: exact catalog rows stay named, got {named:?}"
+            );
+            let not_public = report["dependencies"]["summary"]["private_dependency_indicators"]
+                ["not_public_dependencies"]
+                .as_u64()
+                .unwrap();
+            assert!(
+                not_public >= 18,
+                "{privacy}: counted in aggregate: {not_public}"
+            );
+        }
+    }
+
+    #[test]
+    fn plain_shows_them_so_the_check_can_fail() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = build(tmp.path());
+        let (bytes, _) = plain(&root);
+        for n in 0..LEAKS {
+            assert!(
+                contains(&bytes, leak(n).as_bytes()),
+                "plain shows {} in {}",
+                leak(n),
+                String::from_utf8_lossy(&bytes)
+                    .chars()
+                    .take(6000)
+                    .collect::<String>()
+            );
+        }
+    }
+}

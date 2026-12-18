@@ -28,8 +28,9 @@
 //!   [`Sections`], a borrow of the section fields alone, and an extractor cannot
 //!   build one. The only path-derived value it can see is [`PathOrder`], a rank.
 //! - A package coordinate is a [`Coordinate`], built only by
-//!   [`Scan::coordinate`]: named in clear when the engine's catalog says it is
-//!   public (or in `plain`), else an [`Ident`]. A [`Version`] passes a strict
+//!   [`Scan::coordinate`]: named in clear only when the exact (group, artifact)
+//!   pair is a row of the engine's catalog (or in `plain`), and then with the
+//!   catalog's own text, never the caller's; else an [`Ident`]. A [`Version`] passes a strict
 //!   grammar and a repository URL reduces to a [`RegistryKind`].
 //! - Every type reachable from `Sections` is built from numbers, field-less
 //!   enums, an [`Ident`], or a vocabulary type whose payload sits in a private
@@ -151,7 +152,7 @@ impl Scan {
 
     /// Mints the [`Coordinate`] of a dependency, plugin or artifact. The
     /// engine decides how it is written: in clear when the coordinate is in its
-    /// catalog of public ones (or in `plain`), else as a salted identifier
+    /// catalog of public ones (an exact row, not a prefix; or in `plain`), else as a salted identifier
     /// (`hashed`) or not at all (`aggregate`). `declared_in_scan` says the
     /// namespace belongs to a project in the scan, which only ever hides the
     /// name. Extractors cannot build a `Coordinate` any other way.
