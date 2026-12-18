@@ -401,3 +401,68 @@ fn per_root_foreign_file_in_a_subdirectory_is_refused_before_any_write() {
     assert!(!out.join("root-1").exists());
     assert!(!out.join("root-2/codecensus-report.json").exists());
 }
+
+#[test]
+fn a_directory_named_like_a_report_hiding_source_is_refused() {
+    let (_parent, a, b) = parent_with_two_roots();
+    let out = b.join("out");
+    let hidden = out.join("pkg/codecensus-report.json");
+    fs::create_dir_all(&hidden).unwrap();
+    fs::write(hidden.join("Hidden.java"), "class Hidden {}\n").unwrap();
+    scan_cmd(&[&a, &b], &out, &[]).assert().code(1);
+    assert!(hidden.join("Hidden.java").is_file());
+    assert!(!out.join("codecensus-report.json").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_at_a_report_path_is_never_followed() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("src");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("A.java"), "class A {}\n").unwrap();
+    let victim = parent.path().join("victim.txt");
+    fs::write(&victim, "keep me").unwrap();
+    let out = parent.path().join("out");
+    fs::create_dir_all(&out).unwrap();
+    for name in ["codecensus-report.json", "codecensus-report.html"] {
+        let link = out.join(name);
+        std::os::unix::fs::symlink(&victim, &link).unwrap();
+        scan_cmd(&[&root], &out, &[]).assert().code(1);
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "keep me");
+        fs::remove_file(&link).unwrap();
+    }
+    scan_cmd(&[&root], &out, &[]).assert().success();
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "keep me");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_at_a_report_path_inside_a_root_is_refused() {
+    let (_parent, a, b) = parent_with_two_roots();
+    let out = b.join("out");
+    fs::create_dir_all(&out).unwrap();
+    let victim = a.join("victim.txt");
+    fs::write(&victim, "keep me").unwrap();
+    std::os::unix::fs::symlink(&victim, out.join("codecensus-report.json")).unwrap();
+    scan_cmd(&[&a, &b], &out, &[]).assert().code(1);
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "keep me");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_symlink_at_a_report_path_is_never_followed_windows() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("src");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("A.java"), "class A {}\n").unwrap();
+    let victim = parent.path().join("victim.txt");
+    fs::write(&victim, "keep me").unwrap();
+    let out = parent.path().join("out");
+    fs::create_dir_all(&out).unwrap();
+    if std::os::windows::fs::symlink_file(&victim, out.join("codecensus-report.json")).is_err() {
+        return; // creating symlinks needs a privilege this runner lacks
+    }
+    scan_cmd(&[&root], &out, &[]).assert().code(1);
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "keep me");
+}

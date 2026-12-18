@@ -178,7 +178,7 @@ fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
 /// The walk leaves the `--out` directory out, so an existing directory of
 /// source files there would silently vanish from the scan. A directory holding
 /// at most a previous report (JSON and HTML), plus subdirectories that hold
-/// only report files (`--per-root` output), is fine: that is a re-run.
+/// only regular report files (`--per-root` output), is fine: that is a re-run.
 fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), String> {
     if !roots.iter().any(|root| out.starts_with(&root.path)) {
         return Ok(());
@@ -188,10 +188,11 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
     };
     let foreign = entries.flatten().any(|entry| {
         let path = entry.path();
-        if path.is_dir() && !path.is_symlink() {
-            return !holds_only_reports(&path);
+        match fs::symlink_metadata(&path).map(|m| m.file_type()) {
+            Ok(t) if t.is_dir() => !holds_only_reports(&path),
+            Ok(t) if t.is_file() => !is_report_file(&entry.file_name()),
+            _ => true,
         }
-        !is_report_file(&entry.file_name())
     });
     if foreign {
         return Err(format!(
@@ -208,7 +209,12 @@ fn is_report_file(name: &std::ffi::OsStr) -> bool {
 
 fn holds_only_reports(dir: &Path) -> bool {
     fs::read_dir(dir)
-        .map(|entries| entries.flatten().all(|e| is_report_file(&e.file_name())))
+        .map(|entries| {
+            entries.flatten().all(|e| {
+                is_report_file(&e.file_name())
+                    && fs::symlink_metadata(e.path()).is_ok_and(|m| m.file_type().is_file())
+            })
+        })
         .unwrap_or(false)
 }
 

@@ -262,10 +262,9 @@ impl Plan {
         fs::create_dir_all(dir)
             .map_err(|e| format!("cannot create output directory {}: {e}", dir.display()))?;
         let target = dir.join(REPORT_FILE_NAME);
-        fs::write(&target, json).map_err(|e| format!("cannot write {}: {e}", target.display()))?;
+        write_report_file(&target, json.as_bytes())?;
         let html_target = dir.join(HTML_FILE_NAME);
-        fs::write(&html_target, html)
-            .map_err(|e| format!("cannot write {}: {e}", html_target.display()))?;
+        write_report_file(&html_target, html.as_bytes())?;
         eprintln!(
             "scanned {} files ({} counted, {} skipped, {} failed), {} lines of code; wrote {} and {}",
             report.coverage.files_total,
@@ -278,6 +277,44 @@ impl Plan {
         );
         Ok(Outcome::of(&report))
     }
+}
+
+/// Writes `bytes` to `target` without ever following a link at `target`: it
+/// refuses anything that is not a regular file, writes a new temp file beside
+/// it (`create_new` does not follow links) and renames it into place.
+fn write_report_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let fail = |e: &dyn std::fmt::Display| format!("cannot write {}: {e}", target.display());
+    match fs::symlink_metadata(target) {
+        Ok(meta) if !meta.file_type().is_file() => {
+            return Err(fail(
+                &"destination exists and is not a regular file (symlink or directory)",
+            ));
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(fail(&e)),
+    }
+    let name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let temp = target.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    let result = (|| -> std::io::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, target)
+    })();
+    if let Err(e) = result {
+        let _ = fs::remove_file(&temp);
+        return Err(fail(&e));
+    }
+    Ok(())
 }
 
 /// Runs `work` while a thread prints `files scanned` to stderr about once a
