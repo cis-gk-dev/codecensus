@@ -1,0 +1,2498 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 27,
+    "failed": {},
+    "files": [
+      {
+        "id": "1ae784904e4ae050",
+        "status": "counted_only"
+      },
+      {
+        "id": "ecdd4ade980806c1",
+        "status": "counted_only"
+      },
+      {
+        "id": "c6bba8e6fa056730",
+        "status": "parsed"
+      },
+      {
+        "id": "fcfb9832b882ba17",
+        "status": "counted_only"
+      },
+      {
+        "id": "f932ed81f91ff163",
+        "status": "counted_only"
+      },
+      {
+        "id": "03b324b808dad6aa",
+        "status": "counted_only"
+      },
+      {
+        "id": "5f5be76f91607c2b",
+        "status": "counted_only"
+      },
+      {
+        "id": "5eaf2a3456564706",
+        "status": "counted_only"
+      },
+      {
+        "id": "e97cc973cdeb2b20",
+        "status": "counted_only"
+      },
+      {
+        "id": "c9ba12236c27d511",
+        "status": "counted_only"
+      },
+      {
+        "id": "178d1d54019c0f88",
+        "status": "counted_only"
+      },
+      {
+        "id": "db389f34383c4c05",
+        "status": "counted_only"
+      },
+      {
+        "id": "0e1d4753c6d53d4a",
+        "status": "counted_only"
+      },
+      {
+        "id": "0d992b557feccd9d",
+        "status": "counted_only"
+      },
+      {
+        "id": "c80973b3579f3bfd",
+        "status": "counted_only"
+      },
+      {
+        "id": "3e059ebc7dcb352f",
+        "status": "counted_only"
+      },
+      {
+        "id": "7a4cea2436ddf35d",
+        "status": "counted_only"
+      },
+      {
+        "id": "dd0649030be67827",
+        "status": "parsed"
+      },
+      {
+        "id": "7c101cce040ad6a7",
+        "status": "parsed"
+      },
+      {
+        "id": "047e7ae62a8364af",
+        "status": "counted_only"
+      },
+      {
+        "id": "0635b88af156fb23",
+        "status": "counted_only"
+      },
+      {
+        "id": "d411d636967003e8",
+        "status": "counted_only"
+      },
+      {
+        "id": "d36abefc25318c00",
+        "status": "counted_only"
+      },
+      {
+        "id": "8cf06f65fe4b5b3f",
+        "status": "counted_only"
+      },
+      {
+        "id": "8a9cc4c607d394b7",
+        "status": "counted_only"
+      },
+      {
+        "id": "e10adfa52d7f96e9",
+        "status": "parsed"
+      },
+      {
+        "id": "8889ee60d70d737a",
+        "status": "counted_only"
+      },
+      {
+        "id": "d1ac37f4d162351e",
+        "status": "counted_only"
+      },
+      {
+        "id": "2b89d56920ba2121",
+        "status": "parsed"
+      },
+      {
+        "id": "d29ea366c90ab451",
+        "status": "counted_only"
+      },
+      {
+        "id": "9f7b8538696bce60",
+        "status": "counted_only"
+      },
+      {
+        "id": "b6189f8771c2b15c",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 32,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 5,
+    "skipped": {},
+    "unknown_extensions": {
+      "<other>": 5,
+      "edmx": 1,
+      "phtml": 1,
+      "wsdl": 1,
+      "xsd": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [],
+    "manifests": [],
+    "registries": [],
+    "summary": {
+      "by_role": {},
+      "by_scope": {},
+      "by_version_status": {},
+      "by_visibility": {},
+      "lockfiles": {},
+      "manifests": {},
+      "modules": {},
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {
+        "razor_files": 1
+      },
+      "indicators": {
+        "ef_core": {
+          "evidence": 1,
+          "files": 1
+        },
+        "iis_config": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "namespaces": {
+        "microsoft": 1,
+        "system": 3
+      },
+      "source_files": 1
+    },
+    "java": {
+      "annotations": {
+        "bean": 1,
+        "other": 1,
+        "select": 1
+      },
+      "counts": {},
+      "indicators": {
+        "hibernate": {
+          "evidence": 1,
+          "files": 1
+        },
+        "jpa": {
+          "evidence": 1,
+          "files": 1
+        },
+        "mybatis": {
+          "evidence": 2,
+          "files": 2
+        },
+        "spring_framework": {
+          "evidence": 2,
+          "files": 1
+        },
+        "spring_xml": {
+          "evidence": 1,
+          "files": 1
+        },
+        "struts1": {
+          "evidence": 1,
+          "files": 1
+        },
+        "web_xml": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "namespaces": {
+        "javax": 1
+      },
+      "source_files": 2
+    },
+    "js": {
+      "counts": {
+        "js_files": 1
+      },
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 1
+    },
+    "php": {
+      "counts": {
+        "eval": 1,
+        "methods": 1,
+        "types": 1
+      },
+      "indicators": {},
+      "removed_apis": {
+        "create_function": 1
+      },
+      "source_files": 3,
+      "superglobals": {}
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "c6bba8e6fa056730",
+        "kind": "import",
+        "status": "external",
+        "to": "661ee66dfbbaf6f0"
+      },
+      {
+        "from": "c6bba8e6fa056730",
+        "kind": "import",
+        "status": "external",
+        "to": "2dd2ee401f630c1a"
+      },
+      {
+        "from": "c6bba8e6fa056730",
+        "kind": "import",
+        "status": "external",
+        "to": "931560fe28940f54"
+      },
+      {
+        "from": "c6bba8e6fa056730",
+        "kind": "import",
+        "status": "external",
+        "to": "99ca0fcec54fb5bf"
+      },
+      {
+        "from": "c6bba8e6fa056730",
+        "kind": "import",
+        "status": "external",
+        "to": "8f7f57f9744ac9d1"
+      },
+      {
+        "from": "dd0649030be67827",
+        "kind": "import",
+        "status": "external",
+        "to": "c31a18ecf36cc510"
+      },
+      {
+        "from": "dd0649030be67827",
+        "kind": "import",
+        "status": "external",
+        "to": "58b6e2b345888d46"
+      },
+      {
+        "from": "dd0649030be67827",
+        "kind": "import",
+        "status": "external",
+        "to": "58b6e2b345888d46"
+      },
+      {
+        "from": "dd0649030be67827",
+        "kind": "import",
+        "status": "external",
+        "to": "8e2f8a2e497fae78"
+      },
+      {
+        "from": "dd0649030be67827",
+        "kind": "import",
+        "status": "external",
+        "to": "f6737862f9f75814"
+      },
+      {
+        "from": "dd0649030be67827",
+        "kind": "import",
+        "status": "external",
+        "to": "25c411b311eea0f8"
+      },
+      {
+        "from": "7c101cce040ad6a7",
+        "kind": "import",
+        "status": "external",
+        "to": "ea98c6d22416dda3"
+      },
+      {
+        "from": "9fa51862e3d92ae5",
+        "kind": "extends",
+        "status": "external",
+        "to": "ea98c6d22416dda3"
+      }
+    ],
+    "languages": {
+      "C#": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 5,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 5,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 5
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "external": 5,
+          "file": 1,
+          "package": 1,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "Java": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 7,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 8,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 8
+        },
+        "file_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 2,
+        "nodes": {
+          "external": 6,
+          "file": 2,
+          "package": 1,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "JavaScript": {
+        "edges": {
+          "by_kind": {},
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 0
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "file": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "PHP": {
+        "edges": {
+          "by_kind": {},
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 0
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "file": 1,
+          "package": 1,
+          "type": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "c6bba8e6fa056730",
+        "kind": "file",
+        "language": "C#",
+        "parent": "913958afbdc3c55b"
+      },
+      {
+        "id": "e78172fe09b196d8",
+        "kind": "type",
+        "language": "C#",
+        "parent": "c6bba8e6fa056730"
+      },
+      {
+        "id": "ee349b23783a692d",
+        "kind": "type",
+        "language": "C#",
+        "parent": "c6bba8e6fa056730"
+      },
+      {
+        "id": "913958afbdc3c55b",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "2dd2ee401f630c1a",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "661ee66dfbbaf6f0",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "8f7f57f9744ac9d1",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "931560fe28940f54",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "99ca0fcec54fb5bf",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "dd0649030be67827",
+        "kind": "file",
+        "language": "Java",
+        "parent": "06cab22d11f5d91e"
+      },
+      {
+        "id": "7c101cce040ad6a7",
+        "kind": "file",
+        "language": "Java",
+        "parent": "06cab22d11f5d91e"
+      },
+      {
+        "id": "260a753a338d375e",
+        "kind": "type",
+        "language": "Java",
+        "parent": "dd0649030be67827"
+      },
+      {
+        "id": "9fa51862e3d92ae5",
+        "kind": "type",
+        "language": "Java",
+        "parent": "7c101cce040ad6a7"
+      },
+      {
+        "id": "06cab22d11f5d91e",
+        "kind": "package",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "25c411b311eea0f8",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "58b6e2b345888d46",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "8e2f8a2e497fae78",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "c31a18ecf36cc510",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "ea98c6d22416dda3",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "f6737862f9f75814",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "e10adfa52d7f96e9",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "2b89d56920ba2121",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "9071e6671ae2b05b",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "2b89d56920ba2121"
+      },
+      {
+        "id": "c0e200970a96cc3d",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      }
+    ]
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 32
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1ae784904e4ae050",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 97
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ecdd4ade980806c1",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 125
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c6bba8e6fa056730",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 35,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 1419
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "fcfb9832b882ba17",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 515
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f932ed81f91ff163",
+        "language": "Razor",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 8,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 137
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "03b324b808dad6aa",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 98
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5f5be76f91607c2b",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 308
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5eaf2a3456564706",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 46
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e97cc973cdeb2b20",
+        "language": "Protocol Buffers",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 6,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 179
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c9ba12236c27d511",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 66
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "178d1d54019c0f88",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 99
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "db389f34383c4c05",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 79
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0e1d4753c6d53d4a",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 59
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0d992b557feccd9d",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 7,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 265
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c80973b3579f3bfd",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 7,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 234
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3e059ebc7dcb352f",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 574
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7a4cea2436ddf35d",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 6,
+          "comments": 4
+        },
+        "origin": "generated",
+        "size_bytes": 239
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "dd0649030be67827",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 5,
+          "code": 25,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 1157
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7c101cce040ad6a7",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 129
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "047e7ae62a8364af",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 330
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0635b88af156fb23",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 120
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d411d636967003e8",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 149
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d36abefc25318c00",
+        "language": "FreeMarker",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 20
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8cf06f65fe4b5b3f",
+        "language": "HTML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 98
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8a9cc4c607d394b7",
+        "language": "Apache Velocity",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 46
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e10adfa52d7f96e9",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 10,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 400
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8889ee60d70d737a",
+        "language": "Handlebars",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 23
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d1ac37f4d162351e",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 26
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "2b89d56920ba2121",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 22,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 815
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d29ea366c90ab451",
+        "language": "Twig",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 19
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "9f7b8538696bce60",
+        "language": "Blade",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 45
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b6189f8771c2b15c",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 54
+      }
+    ],
+    "generated": {
+      "blanks": 1,
+      "code": 6,
+      "comments": 4,
+      "files": 1
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "Apache Velocity": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "Blade": {
+        "blanks": 0,
+        "code": 2,
+        "comments": 0,
+        "files": 1
+      },
+      "C#": {
+        "blanks": 3,
+        "code": 35,
+        "comments": 1,
+        "files": 1
+      },
+      "FreeMarker": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "HTML": {
+        "blanks": 0,
+        "code": 3,
+        "comments": 0,
+        "files": 1
+      },
+      "Handlebars": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "JSON": {
+        "blanks": 0,
+        "code": 3,
+        "comments": 0,
+        "files": 1
+      },
+      "Java": {
+        "blanks": 7,
+        "code": 29,
+        "comments": 1,
+        "files": 2
+      },
+      "JavaScript": {
+        "blanks": 0,
+        "code": 10,
+        "comments": 1,
+        "files": 1
+      },
+      "PHP": {
+        "blanks": 0,
+        "code": 22,
+        "comments": 1,
+        "files": 1
+      },
+      "Protocol Buffers": {
+        "blanks": 0,
+        "code": 6,
+        "comments": 1,
+        "files": 1
+      },
+      "Razor": {
+        "blanks": 0,
+        "code": 8,
+        "comments": 1,
+        "files": 1
+      },
+      "Twig": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "XML": {
+        "blanks": 0,
+        "code": 41,
+        "comments": 0,
+        "files": 7
+      },
+      "YAML": {
+        "blanks": 0,
+        "code": 5,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 32
+    },
+    "origins": {
+      "first_party": 31,
+      "generated": 1
+    },
+    "roots": [
+      "0bfaebac9c1a2931"
+    ],
+    "totals": {
+      "blanks": 10,
+      "code": 168,
+      "comments": 6,
+      "files": 22
+    },
+    "unrecognized_files": 9,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {
+      "csharp": {
+        "class_lookup": 2,
+        "dynamic_typing": 1,
+        "instantiate": 1,
+        "member_invoke": 1,
+        "member_lookup": 1,
+        "string_built_class_name": 1
+      },
+      "java": {
+        "class_lookup": 2,
+        "instantiate": 1,
+        "member_invoke": 1,
+        "member_lookup": 1,
+        "string_built_class_name": 1
+      },
+      "js": {
+        "code_eval": 3,
+        "scope_injection": 1
+      },
+      "php": {
+        "callback_by_name": 2,
+        "create_function": 1,
+        "instantiate": 1,
+        "variable_call": 3,
+        "variable_variable": 1
+      }
+    },
+    "embedded_sql": {
+      "csharp": {
+        "literals": 5,
+        "query_apis": {
+          "ado_net_command": 1,
+          "dapper": 2,
+          "ef_raw_sql": 2
+        }
+      },
+      "java": {
+        "literals": 3,
+        "query_apis": {
+          "jdbc_statement": 2,
+          "jpa_query_annotation": 1,
+          "mybatis_annotation": 1
+        }
+      },
+      "js": {
+        "literals": 1,
+        "query_apis": {}
+      },
+      "php": {
+        "literals": 3,
+        "query_apis": {
+          "pdo": 2,
+          "php_db_function": 1
+        }
+      }
+    },
+    "generators": {
+      "annotation_processor_classes": 1,
+      "annotation_processor_registrations": 2,
+      "grpc_services": 1,
+      "jaxb_bindings": 1,
+      "mybatis_generator_configs": 1,
+      "openapi_documents": 1,
+      "openapi_generator_configs": 1,
+      "proto_files": 1,
+      "t4_templates": 1,
+      "wsdl_files": 1,
+      "wsimport_output": 1,
+      "xsd_files": 1
+    },
+    "orm_mappings": {
+      "edmx_files": 1,
+      "hibernate_mapping_files": 1,
+      "jpa_orm_files": 1,
+      "mybatis_mapper_files": 1,
+      "mybatis_statements": 3
+    },
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {
+      "ejs_files": 1,
+      "freemarker_files": 1,
+      "handlebars_files": 1,
+      "laravel_view_files": 1,
+      "php_template_files": 1,
+      "razor_code_blocks": 2,
+      "thymeleaf_files": 1,
+      "twig_files": 1,
+      "velocity_files": 1
+    },
+    "wiring": {
+      "autofac_components": 3,
+      "castle_components": 1,
+      "csharp_di_registrations": 2,
+      "filter_mappings": 1,
+      "filters": 1,
+      "java_bean_methods": 1,
+      "listeners": 1,
+      "servlet_mappings": 1,
+      "servlets": 1,
+      "spring_beans": 2,
+      "spring_xml_files": 1,
+      "struts_actions": 2,
+      "struts_config_files": 1,
+      "unity_registrations": 2
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.13.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "c6bba8e6fa056730",
+        "halstead": {
+          "distinct_operands": 39,
+          "distinct_operators": 12,
+          "total_operands": 51,
+          "total_operators": 47
+        },
+        "id": "00e86fe121df8cff",
+        "kind": "method",
+        "length_lines": 15,
+        "max_nesting": 0,
+        "parameters": 3
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "c6bba8e6fa056730",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 7,
+          "total_operands": 13,
+          "total_operators": 15
+        },
+        "id": "ce80c07b183d2d60",
+        "kind": "method",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "dd0649030be67827",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 7,
+          "total_operands": 8,
+          "total_operators": 9
+        },
+        "id": "4b0780b9c9678312",
+        "kind": "method",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "dd0649030be67827",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 5,
+          "total_operands": 6,
+          "total_operators": 6
+        },
+        "id": "f9b610fd7658ad38",
+        "kind": "method",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "dd0649030be67827",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 4,
+          "total_operands": 4,
+          "total_operators": 4
+        },
+        "id": "53637ee0a063ee11",
+        "kind": "method",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "dd0649030be67827",
+        "halstead": {
+          "distinct_operands": 27,
+          "distinct_operators": 11,
+          "total_operands": 40,
+          "total_operators": 32
+        },
+        "id": "40c7246046506f2a",
+        "kind": "method",
+        "length_lines": 10,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "e10adfa52d7f96e9",
+        "halstead": {
+          "distinct_operands": 16,
+          "distinct_operators": 9,
+          "total_operands": 22,
+          "total_operators": 22
+        },
+        "id": "3a4ee0d3f0722f27",
+        "kind": "function",
+        "length_lines": 10,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "2b89d56920ba2121",
+        "halstead": {
+          "distinct_operands": 32,
+          "distinct_operators": 12,
+          "total_operands": 41,
+          "total_operators": 35
+        },
+        "id": "3eec2fde5baec570",
+        "kind": "method",
+        "length_lines": 18,
+        "max_nesting": 0,
+        "parameters": 4
+      }
+    ],
+    "languages": {
+      "C#": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 2,
+          "cyclomatic": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 2,
+              "max": 39,
+              "min": 10,
+              "p50": 10,
+              "p90": 39,
+              "p99": 39,
+              "sum": 49
+            },
+            "distinct_operators": {
+              "count": 2,
+              "max": 12,
+              "min": 7,
+              "p50": 7,
+              "p90": 12,
+              "p99": 12,
+              "sum": 19
+            },
+            "total_operands": {
+              "count": 2,
+              "max": 51,
+              "min": 13,
+              "p50": 13,
+              "p90": 51,
+              "p99": 51,
+              "sum": 64
+            },
+            "total_operators": {
+              "count": 2,
+              "max": 47,
+              "min": 15,
+              "p50": 15,
+              "p90": 47,
+              "p99": 47,
+              "sum": 62
+            }
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 15,
+            "min": 5,
+            "p50": 5,
+            "p90": 15,
+            "p99": 15,
+            "sum": 20
+          },
+          "max_nesting": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 2,
+            "max": 3,
+            "min": 1,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 4
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 20,
+            "min": 8,
+            "p50": 8,
+            "p90": 20,
+            "p99": 20,
+            "sum": 28
+          },
+          "methods": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        }
+      },
+      "Java": {
+        "files": 2,
+        "functions": {
+          "cognitive": {
+            "count": 4,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 4,
+          "cyclomatic": {
+            "count": 4,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 4
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 4,
+              "max": 27,
+              "min": 4,
+              "p50": 6,
+              "p90": 27,
+              "p99": 27,
+              "sum": 45
+            },
+            "distinct_operators": {
+              "count": 4,
+              "max": 11,
+              "min": 4,
+              "p50": 5,
+              "p90": 11,
+              "p99": 11,
+              "sum": 27
+            },
+            "total_operands": {
+              "count": 4,
+              "max": 40,
+              "min": 4,
+              "p50": 6,
+              "p90": 40,
+              "p99": 40,
+              "sum": 58
+            },
+            "total_operators": {
+              "count": 4,
+              "max": 32,
+              "min": 4,
+              "p50": 6,
+              "p90": 32,
+              "p99": 32,
+              "sum": 51
+            }
+          },
+          "length_lines": {
+            "count": 4,
+            "max": 10,
+            "min": 2,
+            "p50": 2,
+            "p90": 10,
+            "p99": 10,
+            "sum": 16
+          },
+          "max_nesting": {
+            "count": 4,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 4,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 3
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 21,
+            "min": 2,
+            "p50": 2,
+            "p90": 21,
+            "p99": 21,
+            "sum": 23
+          },
+          "methods": {
+            "count": 2,
+            "max": 4,
+            "min": 0,
+            "p50": 0,
+            "p90": 4,
+            "p99": 4,
+            "sum": 4
+          }
+        }
+      },
+      "JavaScript": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 16,
+              "min": 16,
+              "p50": 16,
+              "p90": 16,
+              "p99": 16,
+              "sum": 16
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 9,
+              "min": 9,
+              "p50": 9,
+              "p90": 9,
+              "p99": 9,
+              "sum": 9
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 22,
+              "min": 22,
+              "p50": 22,
+              "p90": 22,
+              "p99": 22,
+              "sum": 22
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 22,
+              "min": 22,
+              "p50": 22,
+              "p90": 22,
+              "p99": 22,
+              "sum": 22
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 10,
+            "min": 10,
+            "p50": 10,
+            "p90": 10,
+            "p99": 10,
+            "sum": 10
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 1,
+            "max": 2,
+            "min": 2,
+            "p50": 2,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "PHP": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 32,
+              "min": 32,
+              "p50": 32,
+              "p90": 32,
+              "p99": 32,
+              "sum": 32
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 12,
+              "min": 12,
+              "p50": 12,
+              "p90": 12,
+              "p99": 12,
+              "sum": 12
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 41,
+              "min": 41,
+              "p50": 41,
+              "p90": 41,
+              "p99": 41,
+              "sum": 41
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 35,
+              "min": 35,
+              "p50": 35,
+              "p90": 35,
+              "p99": 35,
+              "sum": 35
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 18,
+            "min": 18,
+            "p50": 18,
+            "p90": 18,
+            "p99": 18,
+            "sum": 18
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 1,
+            "max": 4,
+            "min": 4,
+            "p50": 4,
+            "p90": 4,
+            "p99": 4,
+            "sum": 4
+          }
+        },
+        "types": {
+          "count": 1,
+          "fields": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 21,
+            "min": 21,
+            "p50": 21,
+            "p90": 21,
+            "p99": 21,
+            "sum": 21
+          },
+          "methods": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 1,
+        "file": "c6bba8e6fa056730",
+        "id": "e78172fe09b196d8",
+        "kind": "class",
+        "length_lines": 20,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "c6bba8e6fa056730",
+        "id": "ee349b23783a692d",
+        "kind": "class",
+        "length_lines": 8,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "dd0649030be67827",
+        "id": "260a753a338d375e",
+        "kind": "class",
+        "length_lines": 21,
+        "methods": 4
+      },
+      {
+        "fields": 0,
+        "file": "7c101cce040ad6a7",
+        "id": "9fa51862e3d92ae5",
+        "kind": "class",
+        "length_lines": 2,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "2b89d56920ba2121",
+        "id": "9071e6671ae2b05b",
+        "kind": "class",
+        "length_lines": 21,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 97,
+        "chars": 97,
+        "id": "1ae784904e4ae050",
+        "tokens": 29
+      },
+      {
+        "bytes": 125,
+        "chars": 125,
+        "id": "ecdd4ade980806c1",
+        "tokens": 48
+      },
+      {
+        "bytes": 1419,
+        "chars": 1419,
+        "id": "c6bba8e6fa056730",
+        "tokens": 280
+      },
+      {
+        "bytes": 515,
+        "chars": 515,
+        "id": "fcfb9832b882ba17",
+        "tokens": 138
+      },
+      {
+        "bytes": 137,
+        "chars": 137,
+        "id": "f932ed81f91ff163",
+        "tokens": 45
+      },
+      {
+        "bytes": 98,
+        "chars": 98,
+        "id": "03b324b808dad6aa",
+        "tokens": 35
+      },
+      {
+        "bytes": 308,
+        "chars": 308,
+        "id": "5f5be76f91607c2b",
+        "tokens": 75
+      },
+      {
+        "bytes": 46,
+        "chars": 46,
+        "id": "5eaf2a3456564706",
+        "tokens": 19
+      },
+      {
+        "bytes": 179,
+        "chars": 179,
+        "id": "e97cc973cdeb2b20",
+        "tokens": 37
+      },
+      {
+        "bytes": 66,
+        "chars": 66,
+        "id": "c9ba12236c27d511",
+        "tokens": 27
+      },
+      {
+        "bytes": 99,
+        "chars": 99,
+        "id": "178d1d54019c0f88",
+        "tokens": 28
+      },
+      {
+        "bytes": 79,
+        "chars": 79,
+        "id": "db389f34383c4c05",
+        "tokens": 28
+      },
+      {
+        "bytes": 59,
+        "chars": 59,
+        "id": "0e1d4753c6d53d4a",
+        "tokens": 15
+      },
+      {
+        "bytes": 265,
+        "chars": 265,
+        "id": "0d992b557feccd9d",
+        "tokens": 78
+      },
+      {
+        "bytes": 234,
+        "chars": 234,
+        "id": "c80973b3579f3bfd",
+        "tokens": 68
+      },
+      {
+        "bytes": 574,
+        "chars": 574,
+        "id": "3e059ebc7dcb352f",
+        "tokens": 157
+      },
+      {
+        "bytes": 239,
+        "chars": 239,
+        "id": "7a4cea2436ddf35d",
+        "tokens": 66
+      },
+      {
+        "bytes": 1157,
+        "chars": 1157,
+        "id": "dd0649030be67827",
+        "tokens": 246
+      },
+      {
+        "bytes": 129,
+        "chars": 129,
+        "id": "7c101cce040ad6a7",
+        "tokens": 20
+      },
+      {
+        "bytes": 330,
+        "chars": 330,
+        "id": "047e7ae62a8364af",
+        "tokens": 89
+      },
+      {
+        "bytes": 120,
+        "chars": 120,
+        "id": "0635b88af156fb23",
+        "tokens": 34
+      },
+      {
+        "bytes": 149,
+        "chars": 149,
+        "id": "d411d636967003e8",
+        "tokens": 43
+      },
+      {
+        "bytes": 20,
+        "chars": 20,
+        "id": "d36abefc25318c00",
+        "tokens": 5
+      },
+      {
+        "bytes": 98,
+        "chars": 98,
+        "id": "8cf06f65fe4b5b3f",
+        "tokens": 32
+      },
+      {
+        "bytes": 46,
+        "chars": 46,
+        "id": "8a9cc4c607d394b7",
+        "tokens": 15
+      },
+      {
+        "bytes": 400,
+        "chars": 400,
+        "id": "e10adfa52d7f96e9",
+        "tokens": 102
+      },
+      {
+        "bytes": 23,
+        "chars": 23,
+        "id": "8889ee60d70d737a",
+        "tokens": 7
+      },
+      {
+        "bytes": 26,
+        "chars": 26,
+        "id": "d1ac37f4d162351e",
+        "tokens": 9
+      },
+      {
+        "bytes": 815,
+        "chars": 815,
+        "id": "2b89d56920ba2121",
+        "tokens": 203
+      },
+      {
+        "bytes": 19,
+        "chars": 19,
+        "id": "d29ea366c90ab451",
+        "tokens": 4
+      },
+      {
+        "bytes": 45,
+        "chars": 45,
+        "id": "9f7b8538696bce60",
+        "tokens": 12
+      },
+      {
+        "bytes": 54,
+        "chars": 54,
+        "id": "b6189f8771c2b15c",
+        "tokens": 15
+      }
+    ],
+    "generated": {
+      "bytes": 239,
+      "chars": 239,
+      "files": 1,
+      "tokens": 66
+    },
+    "languages": {
+      "Apache Velocity": {
+        "bytes": 46,
+        "chars": 46,
+        "files": 1,
+        "tokens": 15
+      },
+      "Blade": {
+        "bytes": 45,
+        "chars": 45,
+        "files": 1,
+        "tokens": 12
+      },
+      "C#": {
+        "bytes": 1419,
+        "chars": 1419,
+        "files": 1,
+        "tokens": 280
+      },
+      "FreeMarker": {
+        "bytes": 20,
+        "chars": 20,
+        "files": 1,
+        "tokens": 5
+      },
+      "HTML": {
+        "bytes": 98,
+        "chars": 98,
+        "files": 1,
+        "tokens": 32
+      },
+      "Handlebars": {
+        "bytes": 23,
+        "chars": 23,
+        "files": 1,
+        "tokens": 7
+      },
+      "JSON": {
+        "bytes": 46,
+        "chars": 46,
+        "files": 1,
+        "tokens": 19
+      },
+      "Java": {
+        "bytes": 1286,
+        "chars": 1286,
+        "files": 2,
+        "tokens": 266
+      },
+      "JavaScript": {
+        "bytes": 400,
+        "chars": 400,
+        "files": 1,
+        "tokens": 102
+      },
+      "PHP": {
+        "bytes": 815,
+        "chars": 815,
+        "files": 1,
+        "tokens": 203
+      },
+      "Protocol Buffers": {
+        "bytes": 179,
+        "chars": 179,
+        "files": 1,
+        "tokens": 37
+      },
+      "Razor": {
+        "bytes": 137,
+        "chars": 137,
+        "files": 1,
+        "tokens": 45
+      },
+      "Twig": {
+        "bytes": 19,
+        "chars": 19,
+        "files": 1,
+        "tokens": 4
+      },
+      "XML": {
+        "bytes": 1980,
+        "chars": 1980,
+        "files": 7,
+        "tokens": 544
+      },
+      "YAML": {
+        "bytes": 66,
+        "chars": 66,
+        "files": 1,
+        "tokens": 27
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 7731,
+      "chars": 7731,
+      "files": 31,
+      "tokens": 1943
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

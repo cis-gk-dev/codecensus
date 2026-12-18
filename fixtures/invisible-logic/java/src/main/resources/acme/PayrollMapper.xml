@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mapper namespace="acme.PayrollMapper">
+  <select id="secretSelect">SELECT secret_col FROM secret_table</select>
+  <insert id="secretInsert">INSERT INTO secret_table (secret_col) VALUES (#{v})</insert>
+  <update id="secretUpdate">UPDATE secret_table SET secret_col = #{v}</update>
+</mapper>
