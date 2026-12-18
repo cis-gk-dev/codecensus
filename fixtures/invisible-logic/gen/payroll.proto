@@ -1,0 +1,7 @@
+syntax = "proto3";
+// service CommentedService {
+service SecretService {
+  rpc SecretCall (SecretRequest) returns (SecretReply);
+}
+message SecretRequest {}
+message SecretReply {}

@@ -1,0 +1,392 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [],
+    "languages": {},
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "coverage": {
+    "counted_only": 5,
+    "failed": {},
+    "files": [
+      {
+        "id": "5022d0a7a5c8eac6",
+        "status": "counted_only"
+      },
+      {
+        "id": "86b82b2960dabf33",
+        "status": "counted_only"
+      },
+      {
+        "id": "976bd53125f13380",
+        "status": "counted_only"
+      },
+      {
+        "id": "a93ee34354748133",
+        "status": "counted_only"
+      },
+      {
+        "id": "0a5f66deb8ffb6bd",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 5,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 0,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [],
+    "manifests": [],
+    "registries": [],
+    "summary": {
+      "by_role": {},
+      "by_scope": {},
+      "by_version_status": {},
+      "by_visibility": {},
+      "lockfiles": {},
+      "manifests": {},
+      "modules": {},
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5022d0a7a5c8eac6",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 25,
+          "comments": 3
+        },
+        "origin": "first_party",
+        "size_bytes": 843
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "86b82b2960dabf33",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 8,
+          "comments": 3
+        },
+        "origin": "first_party",
+        "size_bytes": 2222
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "976bd53125f13380",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 16,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 541
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a93ee34354748133",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 5,
+          "code": 31,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 892
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0a5f66deb8ffb6bd",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 14,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 612
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "SQL": {
+        "blanks": 11,
+        "code": 94,
+        "comments": 8,
+        "files": 5
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 5
+    },
+    "roots": [
+      "24c8888a98361c76"
+    ],
+    "totals": {
+      "blanks": 11,
+      "code": 94,
+      "comments": 8,
+      "files": 5
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {
+        "create_index": 2,
+        "create_sequence": 2,
+        "create_synonym": 2,
+        "create_table": 4,
+        "create_view": 4
+      },
+      "files": 5,
+      "routines": {
+        "mysql": {
+          "function": 1,
+          "procedure": 1,
+          "trigger": 2
+        },
+        "pl_pgsql": {
+          "function": 2,
+          "trigger": 1
+        },
+        "pl_sql": {
+          "function": 1,
+          "package": 2,
+          "procedure": 1,
+          "trigger": 1
+        },
+        "tsql": {
+          "function": 1,
+          "procedure": 1,
+          "trigger": 1
+        }
+      }
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.16.0"
+  },
+  "metrics": {
+    "functions": [],
+    "languages": {},
+    "types": []
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 843,
+        "chars": 843,
+        "id": "5022d0a7a5c8eac6",
+        "tokens": 236
+      },
+      {
+        "bytes": 2222,
+        "chars": 2222,
+        "id": "86b82b2960dabf33",
+        "tokens": 951
+      },
+      {
+        "bytes": 541,
+        "chars": 541,
+        "id": "976bd53125f13380",
+        "tokens": 173
+      },
+      {
+        "bytes": 892,
+        "chars": 892,
+        "id": "a93ee34354748133",
+        "tokens": 232
+      },
+      {
+        "bytes": 612,
+        "chars": 612,
+        "id": "0a5f66deb8ffb6bd",
+        "tokens": 136
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "SQL": {
+        "bytes": 5110,
+        "chars": 5110,
+        "files": 5,
+        "tokens": 1728
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 5110,
+      "chars": 5110,
+      "files": 5,
+      "tokens": 1728
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

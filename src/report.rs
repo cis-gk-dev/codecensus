@@ -24,6 +24,10 @@ pub use git::{
     AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
     GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
 };
+pub use invisible::{
+    CodeLanguage, DdlKind, DynamicKind, EmbeddedSql, GeneratorKind, InvisibleLogic, OrmMappingKind,
+    QueryApi, RoutineKind, SqlDialect, SqlFacts, TemplateKind, WiringKind,
+};
 pub use manifests::{
     Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
     DependencySummary, Lockfile, LockfileKind, Manifest, ModuleStats, Platform, PrivateIndicators,
@@ -34,6 +38,7 @@ mod clones;
 mod ecosystems;
 mod ecosystems_web;
 mod git;
+mod invisible;
 mod manifests;
 
 pub use crate::engine::coords::{
@@ -46,7 +51,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.15.0";
+pub const SCHEMA_VERSION: &str = "0.16.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -73,6 +78,7 @@ pub struct Report {
     pub clones: Clones,
     /// History facts, read by the engine from a repository at a scan root.
     pub git: Git,
+    pub invisible_logic: InvisibleLogic,
 }
 
 impl Report {
@@ -90,6 +96,7 @@ impl Report {
             ecosystems: Ecosystems::default(),
             clones: Clones::default(),
             git: Git::default(),
+            invisible_logic: InvisibleLogic::default(),
         }
     }
 
@@ -106,6 +113,7 @@ impl Report {
             runtimes: &mut self.runtimes,
             ecosystems: &mut self.ecosystems,
             clones: &mut self.clones,
+            invisible_logic: &mut self.invisible_logic,
         }
     }
 }
@@ -126,6 +134,7 @@ pub struct Sections<'a> {
     pub runtimes: &'a mut Runtimes,
     pub ecosystems: &'a mut Ecosystems,
     pub clones: &'a mut Clones,
+    pub invisible_logic: &'a mut InvisibleLogic,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.

@@ -739,6 +739,28 @@ expression: report
       "files": 0
     }
   },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {
+      "hibernate_mapping_files": 1
+    },
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {
+      "servlet_mappings": 1,
+      "servlets": 1,
+      "spring_beans": 1,
+      "spring_xml_files": 1,
+      "struts_actions": 1,
+      "struts_config_files": 1
+    }
+  },
   "meta": {
     "collector_version": "0.1.0",
     "duration_ms": 0,
@@ -749,7 +771,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.15.0"
+    "schema_version": "0.16.0"
   },
   "metrics": {
     "functions": [

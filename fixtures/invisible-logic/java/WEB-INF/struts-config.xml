@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<struts-config>
+  <action-mappings>
+    <action path="/secretPay" type="acme.SecretAction"/>
+    <action path="/secretClose" type="acme.SecretCloseAction"/>
+  </action-mappings>
+</struts-config>
