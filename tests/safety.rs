@@ -127,6 +127,9 @@ fn plant_executables(root: &Path, marker: &Path) {
     let m = marker.display().to_string();
     let sh = format!("#!/bin/sh\ntouch '{m}'\n");
     let bat = format!("@echo off\r\ntype nul > \"{m}\"\r\n");
+    // Inside a JSON string the path must be escaped: a Windows path has `\`.
+    let quoted = serde_json::to_string(&m).unwrap();
+    let j = &quoted[1..quoted.len() - 1];
     for name in ["gradlew", "mvnw", "configure", "build.sh", "run"] {
         write(&root.join(name), &sh);
         make_executable(&root.join(name));
@@ -138,13 +141,13 @@ fn plant_executables(root: &Path, marker: &Path) {
     write(
         &root.join("package.json"),
         &format!(
-            r#"{{"name":"x","scripts":{{"preinstall":"touch '{m}'","postinstall":"touch '{m}'","test":"touch '{m}'"}}}}"#
+            r#"{{"name":"x","scripts":{{"preinstall":"touch '{j}'","postinstall":"touch '{j}'","test":"touch '{j}'"}}}}"#
         ),
     );
     write(
         &root.join("composer.json"),
         &format!(
-            r#"{{"name":"a/b","scripts":{{"post-install-cmd":"touch '{m}'","post-autoload-dump":["touch '{m}'"]}}}}"#
+            r#"{{"name":"a/b","scripts":{{"post-install-cmd":"touch '{j}'","post-autoload-dump":["touch '{j}'"]}}}}"#
         ),
     );
     write(
