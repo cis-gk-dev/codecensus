@@ -5,9 +5,16 @@ on:
     paths:
       - .github/workflows/release.yml
       - dist-workspace.toml
+      - scripts/install-dist.py
+      - scripts/compare-release.py
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      compare_builds:
+        description: Build twice and compare the archives
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -17,15 +24,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      compare: ${{ steps.plan.outputs.compare }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
       - name: Install dist
-        shell: bash
-        run: curl --proto '=https' --tlsv1.2 -fsSL https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh
+        run: python scripts/install-dist.py x86_64-unknown-linux-gnu
       - name: Plan release
         id: plan
+        env:
+          COMPARE: ${{ github.ref_type == 'tag' || inputs.compare_builds == true }}
         shell: bash
         run: |
           tag_args=()
@@ -33,7 +45,13 @@ jobs:
             tag_args=(--tag "$GITHUB_REF_NAME")
           fi
           dist plan "${tag_args[@]}" --output-format=json > plan.json
-          echo "matrix=$(jq -ce '.ci.github.artifacts_matrix' plan.json)" >> "$GITHUB_OUTPUT"
+          matrix=$(jq -ce --argjson compare "$COMPARE" '
+            .ci.github.artifacts_matrix.include
+            | map({runner, target: .targets[0], copy: "release"})
+            | if $compare then . + map(.copy = "rebuild") else . end
+            | {include: .}' plan.json)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "compare=$COMPARE" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -41,18 +59,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: Build ${{ matrix.target }} (${{ matrix.copy }})
     runs-on: ${{ matrix.runner }}
     env:
-      TARGET: ${{ matrix.targets[0] }}
+      TARGET: ${{ matrix.target }}
+      DIST_TARGET: ${{ matrix.target == 'x86_64-unknown-linux-musl' && 'x86_64-unknown-linux-gnu' || matrix.target }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
       - name: Install dist
-        run: ${{ matrix.install_dist.run }}
-      - name: Install build tools
-        if: matrix.packages_install
-        run: ${{ matrix.packages_install }}
+        shell: bash
+        run: python scripts/install-dist.py "$DIST_TARGET"
+      - name: Install musl build tools
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
       - name: Build archive
         shell: bash
         run: |
@@ -92,9 +118,6 @@ jobs:
           xcrun notarytool submit "$name.zip" --keychain-profile codecensus-release --wait
           tar -cJf "$name.tar.xz" "$name"
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
       - name: Check archive and generate SHA-256
         shell: bash
         run: |
@@ -118,31 +141,40 @@ jobs:
           else
             sha256sum "$archive" > "$archive.sha256"
           fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: release-${{ matrix.targets[0] }}
+          name: ${{ matrix.copy }}-${{ matrix.target }}
           path: |
-            target/distrib/codecensus-${{ matrix.targets[0] }}.zip
-            target/distrib/codecensus-${{ matrix.targets[0] }}.tar.xz
-            target/distrib/codecensus-${{ matrix.targets[0] }}.*.sha256
+            target/distrib/codecensus-${{ matrix.target }}.zip
+            target/distrib/codecensus-${{ matrix.target }}.tar.xz
+            target/distrib/codecensus-${{ matrix.target }}.*.sha256
           if-no-files-found: error
 
   collect:
-    needs: build
+    needs: [plan, build]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: release-*
           merge-multiple: true
           path: artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.plan.outputs.compare == 'true'
+        with:
+          pattern: rebuild-*
+          merge-multiple: true
+          path: rebuild
+      - name: Compare independent builds
+        if: needs.plan.outputs.compare == 'true'
+        run: python scripts/compare-release.py artifacts rebuild > artifacts/reproducibility.json
       - name: Generate CycloneDX SBOM
         shell: bash
         run: |
@@ -166,15 +198,40 @@ jobs:
             '{commit: $commit, ref: $ref, workflow: $workflow, run: $run,
               artifacts: [inputs | split("  ") | {name: .[1], sha256: .[0]}]}' \
             < <(cat ./*.sha256; sha256sum codecensus.cdx.json) > build-provenance.json
+      - name: Extract release binaries for attestations
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        shell: bash
+        run: |
+          mkdir release-binaries
+          for archive in artifacts/*.tar.xz artifacts/*.zip; do
+            name=$(basename "$archive")
+            target=${name%.tar.xz}
+            target=${target%.zip}
+            if [[ "$archive" == *.zip ]]; then
+              unzip -p "$archive" codecensus.exe > "release-binaries/$target.exe"
+            else
+              tar -xOf "$archive" "$target/codecensus" > "release-binaries/$target"
+            fi
+          done
       - name: Attest release artifacts
         if: github.ref_type == 'tag' && !github.event.repository.private
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             artifacts/*.zip
             artifacts/*.tar.xz
             artifacts/*.cdx.json
-      - uses: actions/upload-artifact@v7
+            release-binaries/*
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: github.ref_type == 'tag' && !github.event.repository.private
+      - name: Sign release artifacts with Sigstore
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        shell: bash
+        run: |
+          for artifact in artifacts/*.zip artifacts/*.tar.xz artifacts/*.json; do
+            cosign sign-blob --yes --bundle "$artifact.sigstore.json" "$artifact"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: codecensus-release
           path: artifacts/
@@ -190,7 +247,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: codecensus-release
           path: artifacts

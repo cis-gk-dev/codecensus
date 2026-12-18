@@ -1,0 +1,42 @@
+name: Parser fuzz tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['src/**', 'fuzz/**', 'Cargo.*', '.github/workflows/fuzz.yml']
+  push:
+    branches: [main]
+    paths: ['src/**', 'fuzz/**', 'Cargo.*', '.github/workflows/fuzz.yml']
+  schedule:
+    - cron: '48 5 * * 3'
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RAYON_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@433b34784f5b975f1a98afdfcd8723899f9db394 # nightly
+        with:
+          toolchain: nightly-2026-12-18
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: cargo-fuzz@0.13.2
+      - run: cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
+      - name: Run bounded parser smoke tests
+        run: |
+          for target in source encoding manifests; do
+            corpus="fuzz/corpus/$target"
+            mkdir -p "$corpus"
+            # The prebuilt cargo-fuzz is a musl binary and defaults --target to
+            # its own platform; ASan needs the dynamically linked gnu target.
+            cargo fuzz run --target x86_64-unknown-linux-gnu "$target" "$corpus" "fuzz/seeds/$target" -- -max_total_time=30 -max_len=4096
+          done
+          git diff --exit-code -- fuzz/Cargo.lock

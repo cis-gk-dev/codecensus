@@ -56,11 +56,21 @@ Razor (`.cshtml`, `.razor`) and ASP.NET (`.aspx`) markup is not parsed. Those fi
 
 PHP is parsed with the grammar that reads a file as HTML text with `<?php ... ?>` islands, so PHP 5 templates and modern classes both parse. HTML text is not code: it adds nothing to the complexity counts or to Halstead. Code outside a function, which is most of a procedural PHP 5 page, is not measured. Blade (`.blade.php`) is counted only, like Razor.
 
+## Security and release trust
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rafazafar/codecensus/badge)](https://scorecard.dev/viewer/?uri=github.com/rafazafar/codecensus)
+
+See [Verify before you run](docs/verify-before-you-run.md) for checksum, build
+attestation, and signature checks. See the [security policy](SECURITY.md) to
+report an issue privately. Code scanning results are available in the
+[repository Security tab](https://github.com/rafazafar/codecensus/security).
+
 ## Download and verify a release
 
-Choose an archive from [GitHub Releases](../../releases). The release binaries
-are unsigned. The Windows archive is a ZIP file. Unpack it and run
-`codecensus.exe` as a standard user.
+Choose an archive from [GitHub Releases](../../releases). Native Authenticode
+and Developer ID signing depend on the company credentials in #28. The
+Windows archive is a ZIP file. Unpack it and run `codecensus.exe` as a standard
+user.
 
 | System | Target |
 | --- | --- |
@@ -77,8 +87,8 @@ hash with the hash in the checksum file.
 
 Use `codecensus.cdx.json` to inspect the CycloneDX software bill of materials.
 Use `build-provenance.json` to find the commit, workflow run, and artifact
-hashes. For public releases, GitHub also provides signed build attestations
-for the archives and SBOM.
+hashes. Public releases include GitHub build attestations and keyless Sigstore
+signatures. See the verification guide for the expected signer.
 
 ## Run in isolation
 
