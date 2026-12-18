@@ -1,0 +1,58 @@
+# Windows installer for the desktop app
+
+The installer puts the codecensus desktop app and the matching `codecensus.exe` on a Windows PC. It needs no Flutter, Rust, Visual C++ redistributable or separate `codecensus` installation, and the app makes no network connection.
+
+## Install
+
+Run `codecensus-desktop-setup-<version>-x64.exe`. It installs for the current user under `%LOCALAPPDATA%\Programs\codecensus` and needs no administrator rights. The wizard is in Japanese on a Japanese Windows and in English otherwise.
+
+For a managed rollout, run the installer silently. Add `/ALLUSERS` (and run it as administrator) for a machine-wide install under `Program Files`.
+
+```powershell
+.\codecensus-desktop-setup-0.1.0-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="C:\Tools\codecensus"
+```
+
+Uninstall from Settings, Apps, or run `unins000.exe /VERYSILENT` from the install folder.
+
+## Verify the download
+
+Each installer ships with a `.sha256` file in `sha256sum` format, like the CLI archives. Compare it with the file you downloaded.
+
+```powershell
+(Get-FileHash .\codecensus-desktop-setup-0.1.0-x64.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\codecensus-desktop-setup-0.1.0-x64.exe.sha256
+```
+
+## Signing status
+
+The installer, the app and the scanner are **not code-signed yet**. Windows SmartScreen shows "Windows protected your PC" for an unsigned download. Choose "More info", then "Run anyway", after checking the SHA-256 above. Signing waits for the company signing identity in [#28](https://github.com/rafazafar/codecensus/issues/28). The release workflow has a signing step for the installer that is switched off until #28 provides the certificate.
+
+## What it bundles and how versions are kept in step
+
+The release workflow (`.github/workflows/release.yml`, job `installer`) builds the installer after the CLI archives. It takes `codecensus.exe` out of the `x86_64-pc-windows-msvc` archive built in the same run, so the scanner in the installer is byte for byte the scanner in the CLI release. The app is built with `--dart-define=CODECENSUS_VERSION=<Cargo.toml version>`. At startup it runs `codecensus.exe version` and compares the first line with that version. A missing, crashing, hanging or different scanner shows the missing-scanner screen instead of the scan screen.
+
+The installer also carries `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` beside the app, so a PC without the Visual C++ redistributable still starts it.
+
+Installer technology: [Inno Setup](https://jrsoftware.org/isinfo.php). It is free, a single script builds it (`desktop/windows/installer/codecensus.iss`), it installs per user without administrator rights, it supports `/VERYSILENT` for IT, and it ships a Japanese wizard. MSIX needs a trusted signature to install at all, so it cannot ship unsigned. WiX produces an MSI, which can be added later if IT asks for Group Policy deployment.
+
+## The offline test in CI
+
+`desktop/windows/installer/test-installed.ps1` runs on `windows-latest` after the installer is built. It approximates the clean-machine test with networking off:
+
+1. Installs silently into a folder that does not exist yet and checks the app, scanner, runtime DLLs and Flutter data are there. The installed scanner must hash the same as the CLI release's `codecensus.exe`.
+2. Adds Windows Firewall rules that block all outbound traffic for the installed app and scanner, and turns on firewall logging of dropped packets.
+3. Runs a control first: a copy of `curl.exe` under a blocked path must fail and produce a `DROP ... SEND` line in `pfirewall.log`. This shows the log can see an attempt.
+4. Scans `fixtures/mixed-small` with the installed scanner and compares the report with a scan by the release binary.
+5. Starts the installed app for 10 seconds and checks it has no non-loopback TCP connection. Starts the app with the scanner deleted, and with a program that is not codecensus in its place, and checks it keeps running.
+6. Asserts the firewall log gained no outbound drop after the control, then uninstalls and checks the folder is gone.
+
+The Dart integration test (`desktop/integration_test/scan_test.dart`) also runs on Windows in `desktop.yml`: the app scans a fixture through its bundled scanner and the totals on screen match the CLI's report.
+
+## What a human still checks on a real clean machine
+
+CI runs on a runner that has Visual Studio, Flutter and a network, so it cannot prove a clean PC. Before the first client release, on a Windows 10 or 11 PC or VM with no developer tools and its network adapter disabled:
+
+- [ ] Install, start the app from the Start menu, choose a folder, press 分析を開始 and read the result.
+- [ ] Capture outbound connection attempts during the run (for example Windows Firewall logging with a default outbound block, or Sysmon event 3, or Wireshark on a host-only adapter) and record the method and result on #72.
+- [ ] Note the SmartScreen prompt wording the client staff will see.
+- [ ] Remove or replace `codecensus.exe` in the install folder and check the missing-scanner screen appears (CI checks only that the app keeps running, because it cannot read the screen).

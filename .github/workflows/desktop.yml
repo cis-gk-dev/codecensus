@@ -2,7 +2,9 @@ name: Desktop
 
 # The Flutter desktop app under desktop/. Runs for changes to it only, so the
 # Rust CI in ci.yml stays unchanged. Linux runs the Dart tests. Windows builds
-# the debug app with the cargo-built scanner inside, to prove that build.
+# the debug app with the cargo-built scanner inside, and runs the integration
+# test that scans a fixture through that bundled scanner. The installer is built
+# and tested by release.yml (see docs/desktop-windows-installer.md).
 # macOS is built and tested by hand for now (see desktop/README.md).
 on:
   pull_request:
@@ -67,3 +69,11 @@ jobs:
           ls desktop/build/windows/x64/runner/Debug
           test -f desktop/build/windows/x64/runner/Debug/codecensus.exe
           test -f desktop/build/windows/x64/runner/Debug/codecensus_desktop.exe
+      - name: Integration test with the bundled scanner
+        working-directory: desktop
+        run: |
+          $out = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/cli-report"
+          $fixture = (Resolve-Path ../fixtures/mixed-small).Path
+          ../target/debug/codecensus.exe scan $fixture --out $out.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test integration_test -d windows "--dart-define=FIXTURE_DIR=$fixture" "--dart-define=CLI_REPORT=$($out.FullName)\codecensus-report.json"

@@ -7,6 +7,7 @@ on:
       - dist-workspace.toml
       - scripts/install-dist.py
       - scripts/compare-release.py
+      - desktop/windows/**
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -237,8 +238,99 @@ jobs:
           path: artifacts/
           if-no-files-found: error
 
+  installer:
+    # The Windows desktop installer (#72). It bundles the codecensus.exe that
+    # the build job above made for the CLI archive, so the app and its scanner
+    # come from one run and one version. The CLI artifacts are not touched.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # Keep in step with FLUTTER_VERSION in desktop.yml.
+      FLUTTER_VERSION: "3.47.5"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-x86_64-pc-windows-msvc
+          path: scanner-archive
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Take the scanner from the release archive
+        id: scanner
+        shell: bash
+        run: |
+          python -c 'from shutil import unpack_archive; unpack_archive("scanner-archive/codecensus-x86_64-pc-windows-msvc.zip", "scanner-unpacked")'
+          exe=$(find scanner-unpacked -name codecensus.exe -type f)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          reported=$("$exe" version)
+          test "${reported%%$'\n'*}" = "codecensus $version"
+          # The desktop CMake install copies target/release/codecensus.exe.
+          mkdir -p target/release
+          cp "$exe" target/release/codecensus.exe
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "exe=$exe" >> "$GITHUB_OUTPUT"
+      - name: Build the desktop app
+        working-directory: desktop
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+        run: |
+          flutter pub get
+          flutter build windows --release "--dart-define=CODECENSUS_VERSION=$env:SCANNER_VERSION"
+      - name: Build the installer
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+        run: >-
+          desktop/windows/installer/build-installer.ps1
+          -Version $env:SCANNER_VERSION
+          -AppDir desktop/build/windows/x64/runner/Release
+          -OutDir installer-out
+
+      # #28 must provision the certificate and signing tool before enabling
+      # this step. It signs the installer; the app and scanner inside it stay
+      # unsigned until the build signs them too.
+      - name: Apply Authenticode signature
+        if: ${{ false && runner.os == 'Windows' }}
+        env:
+          SIGNING_CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_THUMBPRINT }}
+        run: |
+          signtool sign /sha1 $env:SIGNING_CERTIFICATE /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 (Get-Item installer-out/codecensus-desktop-setup-*.exe).FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate SHA-256
+        shell: bash
+        run: |
+          cd installer-out
+          setup=$(ls codecensus-desktop-setup-*-x64.exe)
+          sha256sum "$setup" > "$setup.sha256"
+          sha256sum -c "$setup.sha256"
+      - name: Test the installer offline
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+          SCANNER_EXE: ${{ steps.scanner.outputs.exe }}
+        run: >-
+          desktop/windows/installer/test-installed.ps1
+          -Installer (Get-Item installer-out/codecensus-desktop-setup-*-x64.exe).FullName
+          -InstallDir "$env:RUNNER_TEMP/fresh/codecensus"
+          -Fixture (Resolve-Path fixtures/mixed-small).Path
+          -ExpectedVersion $env:SCANNER_VERSION
+          -ReleaseScanner (Resolve-Path $env:SCANNER_EXE).Path
+          -WorkDir (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/installer-test").FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: codecensus-desktop-windows
+          path: |
+            installer-out/codecensus-desktop-setup-*-x64.exe
+            installer-out/codecensus-desktop-setup-*-x64.exe.sha256
+          if-no-files-found: error
+
   publish:
-    needs: collect
+    needs: [collect, installer]
     if: >-
       github.event_name == 'push' &&
       github.ref_type == 'tag' &&
@@ -250,6 +342,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: codecensus-release
+          path: artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: codecensus-desktop-windows
           path: artifacts
       - name: Publish GitHub Release
         env:

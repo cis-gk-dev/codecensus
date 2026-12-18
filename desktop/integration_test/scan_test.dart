@@ -20,6 +20,7 @@ import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
+import 'package:codecensus_desktop/scan/scanner_check.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,24 @@ const largeDir = String.fromEnvironment('LARGE_DIR');
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('bundled scanner passes the startup version check', (
+    tester,
+  ) async {
+    expect(cliReport, isNotEmpty, reason: 'pass --dart-define=CLI_REPORT');
+    final built = ReportSummary.fromJson(
+      jsonDecode(File(cliReport).readAsStringSync()),
+    ).collectorVersion;
+    final scannerPath = bundledScannerPath(Platform.resolvedExecutable);
+    expect(
+      await bundledScannerMatches(scannerPath, expectedVersion: built),
+      isTrue,
+    );
+    expect(
+      await bundledScannerMatches(scannerPath, expectedVersion: '$built-other'),
+      isFalse,
+    );
+  });
 
   testWidgets('bundled scanner shows the same totals as the CLI', (
     tester,

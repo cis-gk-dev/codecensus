@@ -59,6 +59,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scanFailed => '分析できませんでした。もう一度お試しください。';
 
   @override
+  String get scannerUnavailableTitle => '分析用のスキャナーを起動できません';
+
+  @override
+  String get scannerUnavailableBody =>
+      'このアプリに同梱されているスキャナーが見つからないか、アプリとバージョンが一致しません。アプリを再インストールしてください。';
+
+  @override
   String get collectorVersion => 'スキャナーのバージョン';
 
   @override

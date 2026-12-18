@@ -19,6 +19,8 @@
     }
   },
   "scanFailed": "分析できませんでした。もう一度お試しください。",
+  "scannerUnavailableTitle": "分析用のスキャナーを起動できません",
+  "scannerUnavailableBody": "このアプリに同梱されているスキャナーが見つからないか、アプリとバージョンが一致しません。アプリを再インストールしてください。",
   "collectorVersion": "スキャナーのバージョン",
   "schemaVersion": "レポート形式のバージョン",
   "privacyLevel": "プライバシー設定",
