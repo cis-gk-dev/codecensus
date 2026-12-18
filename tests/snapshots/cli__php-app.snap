@@ -3,6 +3,67 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "d0d1c2cadc3e6dd9",
+        "tokens": 147
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f5abe79a8957e4db",
+        "tokens": 398
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "ede787d3f15537ed",
+        "tokens": 91
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "7678892f5f233952",
+        "tokens": 67
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 4,
+        "tokens": 703
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 4,
+      "tokens": 703
+    }
+  },
   "coverage": {
     "counted_only": 1,
     "failed": {},

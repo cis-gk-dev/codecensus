@@ -3,6 +3,102 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "a12fb0653661a3a2",
+        "tokens": 54
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "87b0ca0a9d3ee31c",
+        "tokens": 18
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "924f2cb94d3a2eaf",
+        "tokens": 10
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "0ee858b91b56adce",
+        "tokens": 82
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "ae0cfa573f705b16",
+        "tokens": 12
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "9d6783585ce18d5a",
+        "tokens": 21
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "8e886c8aa8814445",
+        "tokens": 22
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "5bfee56388734705",
+        "tokens": 6
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "1de0dd4d74f51879",
+        "tokens": 21
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 9,
+        "tokens": 246
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 9,
+      "tokens": 246
+    }
+  },
   "coverage": {
     "counted_only": 0,
     "failed": {},

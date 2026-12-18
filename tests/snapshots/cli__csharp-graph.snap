@@ -3,6 +3,130 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "2f31b27ea3ff8cfc",
+        "tokens": 15
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "edc2f2836049c57e",
+        "tokens": 21
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "531b2960cfb76f0d",
+        "tokens": 62
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "eb31e8824c4261e4",
+        "tokens": 45
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "5a5d468909e4a6a6",
+        "tokens": 29
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "2b4ee56d4ad35eb7",
+        "tokens": 25
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "e66ffdc14ebd24c8",
+        "tokens": 25
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "9982f07fd447dfab",
+        "tokens": 28
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "00936bf3cdc9e647",
+        "tokens": 20
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "0a5139c8a8afdd8d",
+        "tokens": 20
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "d05638d8d2f0477f",
+        "tokens": 14
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "2ca91e161e77446b",
+        "tokens": 29
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "193879315ab9a781",
+        "tokens": 18
+      }
+    ],
+    "languages": {
+      "C#": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 13,
+        "tokens": 351
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 13,
+      "tokens": 351
+    }
+  },
   "coverage": {
     "counted_only": 0,
     "failed": {},

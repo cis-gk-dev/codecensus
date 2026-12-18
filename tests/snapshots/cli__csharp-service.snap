@@ -3,6 +3,74 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "7a47b81e66cf5dec",
+        "tokens": 48
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "14a20beb44815ecb",
+        "tokens": 141
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "9a234d66c73fd67c",
+        "tokens": 117
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "bcf98eb32a037ad4",
+        "tokens": 392
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "668dee2cef6ad47e",
+        "tokens": 5
+      }
+    ],
+    "languages": {
+      "C#": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 5,
+        "tokens": 703
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 5,
+      "tokens": 703
+    }
+  },
   "coverage": {
     "counted_only": 3,
     "failed": {},

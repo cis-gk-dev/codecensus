@@ -3,6 +3,80 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 1,
+      "max": 2,
+      "min": 2,
+      "p50": 2,
+      "p90": 2,
+      "p99": 2,
+      "sum": 2
+    },
+    "buckets": [
+      {
+        "fingerprints": 2,
+        "id": "4c468b1921218afa",
+        "locations": [
+          {
+            "file": "44c788d9dbf76b2b",
+            "occurrences": 2
+          }
+        ],
+        "locations_total": 1,
+        "occurrences": 2
+      }
+    ],
+    "buckets_total": 1,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "e93569135ca64382",
+        "tokens": 55
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 66,
+        "files": 1,
+        "id": "44c788d9dbf76b2b",
+        "tokens": 124
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "db7bb20ba88df0f0",
+        "tokens": 73
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "82bb7709bcf8225e",
+        "tokens": 57
+      }
+    ],
+    "languages": {
+      "Java": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 66,
+        "files": 4,
+        "tokens": 309
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 66,
+      "files": 4,
+      "tokens": 309
+    }
+  },
   "coverage": {
     "counted_only": 0,
     "failed": {},
