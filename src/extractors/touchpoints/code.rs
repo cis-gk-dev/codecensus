@@ -245,8 +245,7 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 .is_some_and(|name| js_binds_fetch(name, source))
                 && !node
                     .child_by_field_name("value")
-                    .and_then(|value| js_required_module(value, source))
-                    .is_some_and(|module| is_fetch_module(&module))
+                    .is_some_and(|value| js_requires_fetch(value, source))
             {
                 sig.declared.insert("fetch".into());
             }
@@ -342,6 +341,21 @@ fn has_type_keyword(node: Node<'_>) -> bool {
 
 fn is_fetch_module(module: &str) -> bool {
     name_hits(Lang::Js, module).contains(&Hit::Http(HttpClientKind::Fetch))
+}
+
+fn js_requires_fetch(value: Node<'_>, source: &[u8]) -> bool {
+    let required = if value.kind() == "member_expression"
+        && value
+            .child_by_field_name("property")
+            .is_some_and(|property| matches!(text(property, source), "fetch" | "default"))
+    {
+        value.child_by_field_name("object")
+    } else {
+        Some(value)
+    };
+    required
+        .and_then(|call| js_required_module(call, source))
+        .is_some_and(|module| is_fetch_module(&module))
 }
 
 fn js_required_module(call: Node<'_>, source: &[u8]) -> Option<String> {
