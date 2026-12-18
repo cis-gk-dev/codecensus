@@ -7,15 +7,18 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n/app_localizations.dart';
 import 'scan/scan_controller.dart';
+import 'scan/scanner_check.dart';
 import 'scan/scanner_process.dart';
+import 'ui/missing_scanner_screen.dart';
 import 'ui/scan_screen.dart';
 
-void main() {
-  final scanner = ScannerProcess(
-    bundledScannerPath(Platform.resolvedExecutable),
-  );
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final scannerPath = bundledScannerPath(Platform.resolvedExecutable);
+  final scanner = ScannerProcess(scannerPath);
   runApp(
     CodecensusApp(
+      scannerUsable: await bundledScannerMatches(scannerPath),
       controller: ScanController(
         runScan: scanner.run,
         newOutDir: () => Directory.systemTemp.createTemp('codecensus-'),
@@ -30,10 +33,14 @@ class CodecensusApp extends StatelessWidget {
     super.key,
     required this.controller,
     required this.pickFolder,
+    this.scannerUsable = true,
   });
 
   final ScanController controller;
   final FolderPicker pickFolder;
+
+  /// False shows the missing-scanner screen instead of the scan screen.
+  final bool scannerUsable;
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +54,12 @@ class CodecensusApp extends StatelessWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      home: _CancelScanOnExit(
-        controller: controller,
-        child: ScanScreen(controller: controller, pickFolder: pickFolder),
-      ),
+      home: scannerUsable
+          ? _CancelScanOnExit(
+              controller: controller,
+              child: ScanScreen(controller: controller, pickFolder: pickFolder),
+            )
+          : const MissingScannerScreen(),
     );
   }
 }
