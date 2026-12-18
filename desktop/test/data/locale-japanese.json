@@ -1,0 +1,86 @@
+{
+ "coverage": {
+  "counted_only": 0,
+  "failed": {},
+  "files": [],
+  "files_total": 4,
+  "files_with_syntax_errors": 0,
+  "incomplete_first_party": 0,
+  "parsed": 4,
+  "skipped": {},
+  "unknown_extensions": {},
+  "unreadable_directories": 0
+ },
+ "inventory": {
+  "encodings": {
+   "shift_jis": 1,
+   "utf8": 3
+  },
+  "files": [],
+  "generated": {
+   "blanks": 0,
+   "code": 0,
+   "comments": 0,
+   "files": 0
+  },
+  "gitignored_files": 0,
+  "languages": {
+   "C#": {
+    "blanks": 2,
+    "code": 11,
+    "comments": 3,
+    "files": 1
+   },
+   "Java": {
+    "blanks": 3,
+    "code": 12,
+    "comments": 6,
+    "files": 1
+   },
+   "JavaScript": {
+    "blanks": 0,
+    "code": 4,
+    "comments": 1,
+    "files": 1
+   },
+   "PHP": {
+    "blanks": 0,
+    "code": 2,
+    "comments": 1,
+    "files": 1
+   }
+  },
+  "line_endings": {
+   "lf": 4
+  },
+  "origins": {
+   "first_party": 4
+  },
+  "roots": [
+   "960f086bd953560e"
+  ],
+  "totals": {
+   "blanks": 5,
+   "code": 29,
+   "comments": 11,
+   "files": 4
+  },
+  "unrecognized_files": 0,
+  "vendored": {
+   "blanks": 0,
+   "code": 0,
+   "comments": 0,
+   "files": 0
+  }
+ },
+ "meta": {
+  "collector_version": "0.1.0",
+  "host_os_family": "macos",
+  "options": {
+   "max_file_size_bytes": 2097152,
+   "root_count": 1
+  },
+  "privacy": "hashed",
+  "schema_version": "0.20.0"
+ }
+}

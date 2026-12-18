@@ -22,7 +22,7 @@ import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/scan/scanner_check.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
@@ -89,24 +89,35 @@ void main() {
     );
     final shown = (controller.state as Succeeded).summary;
     expect(shown.filesTotal, cli.filesTotal);
+    expect(shown.parsed, cli.parsed);
+    expect(shown.countedOnly, cli.countedOnly);
+    expect(shown.skipped, cli.skipped);
+    expect(shown.failed, cli.failed);
     expect(shown.inventoryTotals, cli.inventoryTotals);
+    expect(shown.languages, cli.languages);
+    expect(shown.generated, cli.generated);
+    expect(shown.vendored, cli.vendored);
     expect(shown.privacy, cli.privacy);
     expect(shown.collectorVersion, cli.collectorVersion);
     expect(shown.schemaVersion, cli.schemaVersion);
 
-    final totals = cli.inventoryTotals;
     for (final text in [
       'スキャナーのバージョン: ${cli.collectorVersion}',
       'レポート形式のバージョン: ${cli.schemaVersion}',
       'プライバシー設定: ${cli.privacy.cliValue}',
-      'ファイル総数: ${cli.filesTotal}',
-      '集計したファイル数: ${totals.files}',
-      'コードの行数: ${totals.code}',
-      'コメントの行数: ${totals.comments}',
-      '空白の行数: ${totals.blanks}',
+      'ファイル総数: ${cli.filesTotal}件',
+      '詳細に分析したファイル: ${cli.parsed}件',
+      '行数などの集計のみのファイル: ${cli.countedOnly}件',
     ]) {
+      await tester.scrollUntilVisible(
+        find.text(text),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text(text), findsOneWidget);
     }
+    final outDir = (controller.state as Succeeded).outDir;
+    expect(File('${outDir.path}/$reportHtmlFileName').existsSync(), isTrue);
   });
   group('cancel', () {
     late String scannerPath;

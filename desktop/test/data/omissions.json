@@ -1,0 +1,99 @@
+{
+ "coverage": {
+  "counted_only": 5,
+  "failed": {
+   "io": 1
+  },
+  "files": [],
+  "files_total": 13,
+  "files_with_syntax_errors": 0,
+  "incomplete_first_party": 2,
+  "parsed": 3,
+  "skipped": {
+   "binary": 1,
+   "minified": 1,
+   "oversized": 1,
+   "symlink": 1
+  },
+  "unknown_extensions": {
+   "bin": 1,
+   "png": 1
+  },
+  "unreadable_directories": 0
+ },
+ "inventory": {
+  "encodings": {
+   "unknown": 1,
+   "utf8": 8
+  },
+  "files": [],
+  "generated": {
+   "blanks": 0,
+   "code": 2,
+   "comments": 3,
+   "files": 2
+  },
+  "gitignored_files": 0,
+  "languages": {
+   "Java": {
+    "blanks": 1,
+    "code": 6,
+    "comments": 2,
+    "files": 1
+   },
+   "JavaScript": {
+    "blanks": 1,
+    "code": 4,
+    "comments": 2,
+    "files": 1
+   },
+   "PHP": {
+    "blanks": 1,
+    "code": 5,
+    "comments": 1,
+    "files": 1
+   },
+   "Plain Text": {
+    "blanks": 1,
+    "code": 0,
+    "comments": 3000,
+    "files": 1
+   }
+  },
+  "line_endings": {
+   "lf": 8,
+   "no_break": 1
+  },
+  "origins": {
+   "first_party": 8,
+   "generated": 2,
+   "vendored": 2
+  },
+  "roots": [
+   "8b7ab1d216fc86de"
+  ],
+  "totals": {
+   "blanks": 4,
+   "code": 15,
+   "comments": 3005,
+   "files": 4
+  },
+  "unrecognized_files": 1,
+  "vendored": {
+   "blanks": 0,
+   "code": 4,
+   "comments": 0,
+   "files": 2
+  }
+ },
+ "meta": {
+  "collector_version": "0.1.0",
+  "host_os_family": "macos",
+  "options": {
+   "max_file_size_bytes": 10000,
+   "root_count": 1
+  },
+  "privacy": "hashed",
+  "schema_version": "0.20.0"
+ }
+}

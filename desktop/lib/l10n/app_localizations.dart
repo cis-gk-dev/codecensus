@@ -208,29 +208,311 @@ abstract class AppLocalizations {
   /// **'ファイル総数'**
   String get filesTotal;
 
-  /// No description provided for @inventoryFiles.
+  /// No description provided for @fileCount.
   ///
   /// In ja, this message translates to:
-  /// **'集計したファイル数'**
-  String get inventoryFiles;
+  /// **'{count}件'**
+  String fileCount(int count);
 
-  /// No description provided for @inventoryCode.
+  /// No description provided for @analysisSectionTitle.
   ///
   /// In ja, this message translates to:
-  /// **'コードの行数'**
-  String get inventoryCode;
+  /// **'分析したファイル'**
+  String get analysisSectionTitle;
 
-  /// No description provided for @inventoryComments.
+  /// No description provided for @analysisParsed.
   ///
   /// In ja, this message translates to:
-  /// **'コメントの行数'**
-  String get inventoryComments;
+  /// **'詳細に分析したファイル'**
+  String get analysisParsed;
 
-  /// No description provided for @inventoryBlanks.
+  /// No description provided for @analysisCountedOnly.
   ///
   /// In ja, this message translates to:
-  /// **'空白の行数'**
-  String get inventoryBlanks;
+  /// **'行数などの集計のみのファイル'**
+  String get analysisCountedOnly;
+
+  /// No description provided for @analysisCountedOnlyNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'集計のみのファイルは、ファイル数と行数は数えましたが、内容の詳細な分析は行っていません。'**
+  String get analysisCountedOnlyNote;
+
+  /// No description provided for @languagesSectionTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'言語別のファイル数'**
+  String get languagesSectionTitle;
+
+  /// No description provided for @firstPartyTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリケーションのコード'**
+  String get firstPartyTitle;
+
+  /// No description provided for @firstPartyNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'このフォルダーのために書かれたコードです。自動生成ファイルと外部ライブラリは含みません。'**
+  String get firstPartyNote;
+
+  /// No description provided for @generatedTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'自動生成されたファイル'**
+  String get generatedTitle;
+
+  /// No description provided for @generatedNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'ツールが生成したファイルです。アプリケーションのコードとは別に数えています。'**
+  String get generatedNote;
+
+  /// No description provided for @vendoredTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'外部ライブラリ（サードパーティ）'**
+  String get vendoredTitle;
+
+  /// No description provided for @vendoredNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'node_modules や vendor など、外部から取り込まれたコードです。アプリケーションのコードとは別に数えています。'**
+  String get vendoredNote;
+
+  /// No description provided for @columnLanguage.
+  ///
+  /// In ja, this message translates to:
+  /// **'言語'**
+  String get columnLanguage;
+
+  /// No description provided for @columnFiles.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル数'**
+  String get columnFiles;
+
+  /// No description provided for @columnCode.
+  ///
+  /// In ja, this message translates to:
+  /// **'コード'**
+  String get columnCode;
+
+  /// No description provided for @columnComments.
+  ///
+  /// In ja, this message translates to:
+  /// **'コメント'**
+  String get columnComments;
+
+  /// No description provided for @columnBlanks.
+  ///
+  /// In ja, this message translates to:
+  /// **'空白'**
+  String get columnBlanks;
+
+  /// No description provided for @totalRow.
+  ///
+  /// In ja, this message translates to:
+  /// **'合計'**
+  String get totalRow;
+
+  /// No description provided for @noLanguages.
+  ///
+  /// In ja, this message translates to:
+  /// **'言語を判別できたファイルはありません。'**
+  String get noLanguages;
+
+  /// No description provided for @omissionsSectionTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み取らなかったファイル'**
+  String get omissionsSectionTitle;
+
+  /// No description provided for @skippedGroupTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'内容を読み取らなかったファイル'**
+  String get skippedGroupTitle;
+
+  /// No description provided for @failedGroupTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み取りや分析に失敗したファイル'**
+  String get failedGroupTitle;
+
+  /// No description provided for @noOmissions.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべてのファイルを読み取りました。'**
+  String get noOmissions;
+
+  /// No description provided for @unreadableDirectories.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み取れなかったフォルダー'**
+  String get unreadableDirectories;
+
+  /// No description provided for @unreadableDirectoriesNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセス権限などの理由で開けなかったフォルダーです。中のファイルは数えていません。'**
+  String get unreadableDirectoriesNote;
+
+  /// No description provided for @folderCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}個'**
+  String folderCount(int count);
+
+  /// No description provided for @reasonUnknownExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。'**
+  String get reasonUnknownExplanation;
+
+  /// No description provided for @skipBinaryLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'バイナリファイル'**
+  String get skipBinaryLabel;
+
+  /// No description provided for @skipBinaryExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像や実行ファイルなど、文字として読めないファイルです。数だけを記録しました。'**
+  String get skipBinaryExplanation;
+
+  /// No description provided for @skipOversizedLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'サイズが大きいファイル'**
+  String get skipOversizedLabel;
+
+  /// No description provided for @skipOversizedExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定されたサイズの上限を超えているため、内容を読み取りませんでした。'**
+  String get skipOversizedExplanation;
+
+  /// No description provided for @skipMinifiedLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'圧縮されたコード'**
+  String get skipMinifiedLabel;
+
+  /// No description provided for @skipMinifiedExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'改行や空白を省いて圧縮されたコードです。内容は読み取りませんでした。'**
+  String get skipMinifiedExplanation;
+
+  /// No description provided for @skipSymlinkLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'シンボリックリンク'**
+  String get skipSymlinkLabel;
+
+  /// No description provided for @skipSymlinkExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'別の場所を指すショートカットです。たどらずに、記録のみ行いました。'**
+  String get skipSymlinkExplanation;
+
+  /// No description provided for @skipSpecialLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'特殊なファイル'**
+  String get skipSpecialLabel;
+
+  /// No description provided for @skipSpecialExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'ソケットやデバイスなど、通常のファイルではない項目です。'**
+  String get skipSpecialExplanation;
+
+  /// No description provided for @skipExcludedLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'除外設定により対象外'**
+  String get skipExcludedLabel;
+
+  /// No description provided for @skipExcludedExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'指定された条件で対象から外されたため、内容を読み取りませんでした。'**
+  String get skipExcludedExplanation;
+
+  /// No description provided for @failIoLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み取りに失敗'**
+  String get failIoLabel;
+
+  /// No description provided for @failIoExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルまたはフォルダーを読み取れませんでした。'**
+  String get failIoExplanation;
+
+  /// No description provided for @failParseLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'解析に失敗'**
+  String get failParseLabel;
+
+  /// No description provided for @failParseExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'内容を解析できませんでした。'**
+  String get failParseExplanation;
+
+  /// No description provided for @failInternalLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'内部エラー'**
+  String get failInternalLabel;
+
+  /// No description provided for @failInternalExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析中に内部エラーが発生しました。'**
+  String get failInternalExplanation;
+
+  /// No description provided for @nextStepsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートを確認'**
+  String get nextStepsTitle;
+
+  /// No description provided for @openReport.
+  ///
+  /// In ja, this message translates to:
+  /// **'HTMLレポートを開く'**
+  String get openReport;
+
+  /// No description provided for @openFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'出力フォルダーを開く'**
+  String get openFolder;
+
+  /// No description provided for @outputFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'出力フォルダー'**
+  String get outputFolder;
+
+  /// No description provided for @openFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'開けませんでした。出力フォルダーを手動で開いてください。'**
+  String get openFailed;
+
+  /// No description provided for @sharingNotice.
+  ///
+  /// In ja, this message translates to:
+  /// **'このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。'**
+  String get sharingNotice;
 }
 
 class _AppLocalizationsDelegate

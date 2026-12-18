@@ -78,14 +78,164 @@ class AppLocalizationsJa extends AppLocalizations {
   String get filesTotal => 'ファイル総数';
 
   @override
-  String get inventoryFiles => '集計したファイル数';
+  String fileCount(int count) {
+    return '$count件';
+  }
 
   @override
-  String get inventoryCode => 'コードの行数';
+  String get analysisSectionTitle => '分析したファイル';
 
   @override
-  String get inventoryComments => 'コメントの行数';
+  String get analysisParsed => '詳細に分析したファイル';
 
   @override
-  String get inventoryBlanks => '空白の行数';
+  String get analysisCountedOnly => '行数などの集計のみのファイル';
+
+  @override
+  String get analysisCountedOnlyNote =>
+      '集計のみのファイルは、ファイル数と行数は数えましたが、内容の詳細な分析は行っていません。';
+
+  @override
+  String get languagesSectionTitle => '言語別のファイル数';
+
+  @override
+  String get firstPartyTitle => 'アプリケーションのコード';
+
+  @override
+  String get firstPartyNote => 'このフォルダーのために書かれたコードです。自動生成ファイルと外部ライブラリは含みません。';
+
+  @override
+  String get generatedTitle => '自動生成されたファイル';
+
+  @override
+  String get generatedNote => 'ツールが生成したファイルです。アプリケーションのコードとは別に数えています。';
+
+  @override
+  String get vendoredTitle => '外部ライブラリ（サードパーティ）';
+
+  @override
+  String get vendoredNote =>
+      'node_modules や vendor など、外部から取り込まれたコードです。アプリケーションのコードとは別に数えています。';
+
+  @override
+  String get columnLanguage => '言語';
+
+  @override
+  String get columnFiles => 'ファイル数';
+
+  @override
+  String get columnCode => 'コード';
+
+  @override
+  String get columnComments => 'コメント';
+
+  @override
+  String get columnBlanks => '空白';
+
+  @override
+  String get totalRow => '合計';
+
+  @override
+  String get noLanguages => '言語を判別できたファイルはありません。';
+
+  @override
+  String get omissionsSectionTitle => '読み取らなかったファイル';
+
+  @override
+  String get skippedGroupTitle => '内容を読み取らなかったファイル';
+
+  @override
+  String get failedGroupTitle => '読み取りや分析に失敗したファイル';
+
+  @override
+  String get noOmissions => 'すべてのファイルを読み取りました。';
+
+  @override
+  String get unreadableDirectories => '読み取れなかったフォルダー';
+
+  @override
+  String get unreadableDirectoriesNote =>
+      'アクセス権限などの理由で開けなかったフォルダーです。中のファイルは数えていません。';
+
+  @override
+  String folderCount(int count) {
+    return '$count個';
+  }
+
+  @override
+  String get reasonUnknownExplanation =>
+      'この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。';
+
+  @override
+  String get skipBinaryLabel => 'バイナリファイル';
+
+  @override
+  String get skipBinaryExplanation => '画像や実行ファイルなど、文字として読めないファイルです。数だけを記録しました。';
+
+  @override
+  String get skipOversizedLabel => 'サイズが大きいファイル';
+
+  @override
+  String get skipOversizedExplanation => '設定されたサイズの上限を超えているため、内容を読み取りませんでした。';
+
+  @override
+  String get skipMinifiedLabel => '圧縮されたコード';
+
+  @override
+  String get skipMinifiedExplanation => '改行や空白を省いて圧縮されたコードです。内容は読み取りませんでした。';
+
+  @override
+  String get skipSymlinkLabel => 'シンボリックリンク';
+
+  @override
+  String get skipSymlinkExplanation => '別の場所を指すショートカットです。たどらずに、記録のみ行いました。';
+
+  @override
+  String get skipSpecialLabel => '特殊なファイル';
+
+  @override
+  String get skipSpecialExplanation => 'ソケットやデバイスなど、通常のファイルではない項目です。';
+
+  @override
+  String get skipExcludedLabel => '除外設定により対象外';
+
+  @override
+  String get skipExcludedExplanation => '指定された条件で対象から外されたため、内容を読み取りませんでした。';
+
+  @override
+  String get failIoLabel => '読み取りに失敗';
+
+  @override
+  String get failIoExplanation => 'ファイルまたはフォルダーを読み取れませんでした。';
+
+  @override
+  String get failParseLabel => '解析に失敗';
+
+  @override
+  String get failParseExplanation => '内容を解析できませんでした。';
+
+  @override
+  String get failInternalLabel => '内部エラー';
+
+  @override
+  String get failInternalExplanation => '分析中に内部エラーが発生しました。';
+
+  @override
+  String get nextStepsTitle => 'レポートを確認';
+
+  @override
+  String get openReport => 'HTMLレポートを開く';
+
+  @override
+  String get openFolder => '出力フォルダーを開く';
+
+  @override
+  String get outputFolder => '出力フォルダー';
+
+  @override
+  String get openFailed => '開けませんでした。出力フォルダーを手動で開いてください。';
+
+  @override
+  String get sharingNotice =>
+      'このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。';
 }

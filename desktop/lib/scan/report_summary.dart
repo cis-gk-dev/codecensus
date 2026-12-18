@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'scan_request.dart';
 
+/// File and line counts, as the report's `LineCounts` plus a file count.
 class InventoryTotals {
   const InventoryTotals({
     required this.files,
@@ -37,15 +38,43 @@ class InventoryTotals {
   int get hashCode => Object.hash(files, code, comments, blanks);
 }
 
-/// The few fields of `codecensus-report.json` the skeleton shows. Unknown
-/// fields are ignored, a missing or mistyped one throws [FormatException].
+/// One language's first-party counts, as the report lists them.
+class LanguageCounts {
+  const LanguageCounts(this.language, this.counts);
+
+  final String language;
+  final InventoryTotals counts;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LanguageCounts &&
+      other.language == language &&
+      other.counts == counts;
+
+  @override
+  int get hashCode => Object.hash(language, counts);
+}
+
+/// The fields of `codecensus-report.json` the summary shows. Unknown fields
+/// are ignored, a missing or mistyped one throws [FormatException].
+///
+/// Reason keys in [skipped] and [failed] stay strings: a scanner newer than
+/// this app may report a reason the app has no explanation for.
 class ReportSummary {
   const ReportSummary({
     required this.collectorVersion,
     required this.schemaVersion,
     required this.privacy,
     required this.filesTotal,
+    required this.parsed,
+    required this.countedOnly,
+    required this.skipped,
+    required this.failed,
+    required this.unreadableDirectories,
     required this.inventoryTotals,
+    required this.languages,
+    required this.generated,
+    required this.vendored,
   });
 
   factory ReportSummary.fromJson(Object? json) {
@@ -53,14 +82,31 @@ class ReportSummary {
     final meta = _object(root['meta'], 'meta');
     final coverage = _object(root['coverage'], 'coverage');
     final inventory = _object(root['inventory'], 'inventory');
+    InventoryTotals counts(String key) =>
+        InventoryTotals.fromJson(_object(inventory[key], 'inventory.$key'));
+    final languages = _object(inventory['languages'], 'inventory.languages');
     return ReportSummary(
       collectorVersion: _string(meta, 'collector_version'),
       schemaVersion: _string(meta, 'schema_version'),
       privacy: Privacy.fromCliValue(_string(meta, 'privacy')),
       filesTotal: _int(coverage, 'files_total'),
-      inventoryTotals: InventoryTotals.fromJson(
-        _object(inventory['totals'], 'inventory.totals'),
-      ),
+      parsed: _int(coverage, 'parsed'),
+      countedOnly: _int(coverage, 'counted_only'),
+      skipped: _counts(coverage['skipped'], 'coverage.skipped'),
+      failed: _counts(coverage['failed'], 'coverage.failed'),
+      unreadableDirectories: _int(coverage, 'unreadable_directories'),
+      inventoryTotals: counts('totals'),
+      languages: [
+        for (final MapEntry(:key, :value) in languages.entries)
+          LanguageCounts(
+            key,
+            InventoryTotals.fromJson(
+              _object(value, 'inventory.languages.$key'),
+            ),
+          ),
+      ],
+      generated: counts('generated'),
+      vendored: counts('vendored'),
     );
   }
 
@@ -68,7 +114,24 @@ class ReportSummary {
   final String schemaVersion;
   final Privacy privacy;
   final int filesTotal;
+
+  /// `coverage.parsed`: files an extractor analyzed beyond counting.
+  final int parsed;
+
+  /// `coverage.counted_only`: files read and counted, but not analyzed.
+  final int countedOnly;
+
+  /// `coverage.skipped` and `coverage.failed`: file counts by reason key.
+  final Map<String, int> skipped;
+  final Map<String, int> failed;
+  final int unreadableDirectories;
+
+  /// `inventory.totals` and `inventory.languages` cover first-party files
+  /// only. [generated] and [vendored] are their own buckets.
   final InventoryTotals inventoryTotals;
+  final List<LanguageCounts> languages;
+  final InventoryTotals generated;
+  final InventoryTotals vendored;
 }
 
 /// Reads and parses the report in a separate isolate, so a large report
@@ -94,4 +157,9 @@ int _int(Map<String, Object?> object, String key) {
   final value = object[key];
   if (value is int) return value;
   throw FormatException('$key is not an integer');
+}
+
+Map<String, int> _counts(Object? value, String name) {
+  final object = _object(value, name);
+  return {for (final key in object.keys) key: _int(object, key)};
 }
