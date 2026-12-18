@@ -23,35 +23,18 @@
 
 use tree_sitter::Node;
 
+use super::common::{
+    self, boolean_operator, count_kinds, is, leaf_token, named, strip_spaces, structural, text,
+    text_of_field,
+};
 use super::measure::{Effects, Entity, Syntax, Token};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct Java;
 
-/// Punctuation that carries no operator meaning of its own. Opening brackets
-/// stay: each pair counts once, as its opener.
-const SKIPPED_PUNCTUATION: &[&str] = &[";", ",", ")", "]", "}"];
-
-fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
-    node.utf8_text(source).unwrap_or("")
-}
-
-fn named(node: Node<'_>, field: &str, source: &[u8]) -> String {
-    node.child_by_field_name(field)
-        .map(|n| text(n, source).to_string())
-        .unwrap_or_default()
-}
-
-fn count_kinds(node: Node<'_>, kinds: &[&str]) -> u64 {
-    let mut cursor = node.walk();
-    node.children(&mut cursor)
-        .filter(|c| kinds.contains(&c.kind()))
-        .count() as u64
-}
-
 /// The declared type of a parameter with spaces removed, `int...` for varargs.
 fn parameter_type(parameter: Node<'_>, source: &[u8]) -> String {
-    let strip = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let strip = strip_spaces;
     match parameter.kind() {
         "formal_parameter" => strip(&named(parameter, "type", source)),
         _ => {
@@ -128,30 +111,6 @@ fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
     }
 }
 
-/// `node` is the same node as `other`.
-fn is(node: Node<'_>, other: Option<Node<'_>>) -> bool {
-    other.is_some_and(|o| o.id() == node.id())
-}
-
-/// The parent, looking through parentheses.
-fn parent_skipping_parentheses(node: Node<'_>) -> Option<Node<'_>> {
-    let mut parent = node.parent();
-    while let Some(p) = parent.filter(|p| p.kind() == "parenthesized_expression") {
-        parent = p.parent();
-    }
-    parent
-}
-
-fn structural(cyclomatic: u32) -> Effects {
-    Effects {
-        cyclomatic,
-        structural: true,
-        nests: true,
-        deepens: true,
-        ..Effects::default()
-    }
-}
-
 impl Syntax for Java {
     fn grammar(&self) -> tree_sitter::Language {
         tree_sitter_java::LANGUAGE.into()
@@ -195,59 +154,38 @@ impl Syntax for Java {
                     Effects {
                         cyclomatic: 1,
                         cognitive: 1 + u32::from(final_else),
+                        headers: &["condition"],
+                        continues_chain: true,
                         ..Effects::default()
                     }
                 } else {
                     Effects {
                         cognitive: u32::from(final_else),
-                        ..structural(1)
+                        ..structural(1, &["condition"])
                     }
                 }
             }
-            "for_statement" | "enhanced_for_statement" | "while_statement" | "do_statement" => {
-                structural(1)
-            }
-            "switch_expression" | "switch_statement" => structural(0),
+            "for_statement" => structural(1, &["init", "condition", "update"]),
+            "enhanced_for_statement" => structural(1, &["value"]),
+            "while_statement" | "do_statement" => structural(1, &["condition"]),
+            "switch_expression" | "switch_statement" => structural(0, &["condition"]),
             "switch_label" => Effects {
                 cyclomatic: u32::from(node.child(0).is_some_and(|c| c.kind() == "case")),
                 ..Effects::default()
             },
-            "catch_clause" => Effects {
-                cyclomatic: 1,
-                structural: true,
-                nests: true,
-                ..Effects::default()
-            },
+            "catch_clause" => common::catch(),
             "try_statement" | "try_with_resources_statement" | "synchronized_statement" => {
                 Effects {
                     deepens: true,
                     ..Effects::default()
                 }
             }
-            "ternary_expression" => Effects {
-                cyclomatic: 1,
-                structural: true,
-                nests: true,
-                ..Effects::default()
-            },
+            "ternary_expression" => common::ternary(),
             "lambda_expression" => Effects {
                 nests: true,
                 ..Effects::default()
             },
-            "binary_expression" => {
-                let operator = named(node, "operator", source);
-                if operator != "&&" && operator != "||" {
-                    return Effects::default();
-                }
-                let continues_run = parent_skipping_parentheses(node).is_some_and(|p| {
-                    p.kind() == "binary_expression" && named(p, "operator", source) == operator
-                });
-                Effects {
-                    cyclomatic: 1,
-                    cognitive: u32::from(!continues_run),
-                    ..Effects::default()
-                }
-            }
+            "binary_expression" => boolean_operator(node, source),
             "break_statement" | "continue_statement" => Effects {
                 cognitive: u32::from(node.named_child_count() > 0),
                 ..Effects::default()
@@ -269,27 +207,10 @@ impl Syntax for Java {
     }
 
     fn token(&self, node: Node<'_>) -> Token {
-        if node.is_extra() || node.is_error() || node.is_missing() {
-            return Token::None;
-        }
-        match node.kind() {
-            "string_literal" | "character_literal" | "text_block" => Token::Operand,
-            kind if node.child_count() == 0 => {
-                if node.is_named() {
-                    Token::Operand
-                } else if SKIPPED_PUNCTUATION.contains(&kind) {
-                    Token::None
-                } else {
-                    Token::Operator
-                }
-            }
-            _ => Token::None,
-        }
+        leaf_token(
+            node,
+            &["string_literal", "character_literal", "text_block"],
+            &[";", ",", ")", "]", "}"],
+        )
     }
-}
-
-fn text_of_field<'a>(node: Node<'_>, field: &str, source: &'a [u8]) -> &'a str {
-    node.child_by_field_name(field)
-        .map(|n| text(n, source))
-        .unwrap_or("")
 }

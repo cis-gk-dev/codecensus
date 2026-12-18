@@ -16,6 +16,11 @@
 //! - Cognitive: the SonarSource rules. A structural node adds 1 plus the
 //!   current nesting level; `else if`, `else`, labeled jumps, runs of like
 //!   boolean operators and direct recursion add 1 with no nesting penalty.
+//! - Condition nesting: the condition (or loop header) of a structural
+//!   statement is scored at the nesting level outside that statement, as
+//!   SonarSource does. `if (a ? x : y)` costs 1 for the `if` and 1 for the
+//!   ternary; `else if (a ? x : y)` is scored like an `if` at the outer level.
+//!   Languages list these fields in [`Effects::headers`].
 //! - Max nesting depth: the deepest stack of nested structural blocks (the
 //!   nodes a language marks `deepens`) inside the function. A function body
 //!   with no such block has depth 0.
@@ -71,7 +76,18 @@ pub(super) struct Effects {
     pub nests: bool,
     /// Children sit one max-nesting-depth level deeper.
     pub deepens: bool,
+    /// Fields of this node that are scored outside its own structure: the
+    /// condition of an `if` or loop is not nested inside that statement.
+    /// [`FIRST_NAMED_CHILD`] stands for a subject a grammar leaves unnamed.
+    pub headers: &'static [&'static str],
+    /// This node is an `else if`: it sits one level deeper than the `if` it
+    /// continues, and its headers belong to that outer level.
+    pub continues_chain: bool,
 }
+
+/// A `headers` entry naming the node's first named, non-extra child, for
+/// grammars that give a construct's subject no field.
+pub(super) const FIRST_NAMED_CHILD: &str = "<first named child>";
 
 pub(super) enum Token {
     /// Not a token: keep walking into the children.
@@ -237,16 +253,7 @@ impl<'s> Walk<'s> {
     fn visit<'t>(&mut self, frame: &Frame<'t>, stack: &mut Vec<Frame<'t>>) {
         let node = frame.node;
         let children = |stack: &mut Vec<Frame<'t>>, nest, depth, function, scope| {
-            let mut cursor = node.walk();
-            for child in node.children(&mut cursor) {
-                stack.push(Frame {
-                    node: child,
-                    nest,
-                    depth,
-                    function,
-                    scope,
-                });
-            }
+            push_children(node, stack, (nest, depth), None, function, scope);
         };
 
         match self.syntax.entity(node, self.bytes) {
@@ -299,6 +306,8 @@ impl<'s> Walk<'s> {
             }
             None => {
                 let (mut nest, mut depth) = (frame.nest, frame.depth);
+                let (mut effects_headers, mut continues_chain): (&'static [&'static str], bool) =
+                    (&[], false);
                 if let Some(index) = frame.function {
                     let open = &mut self.open[index];
                     let effects =
@@ -310,6 +319,8 @@ impl<'s> Walk<'s> {
                     if effects.structural {
                         m.cognitive += 1 + u64::from(frame.nest);
                     }
+                    effects_headers = effects.headers;
+                    continues_chain = effects.continues_chain;
                     nest += u32::from(effects.nests);
                     depth += u32::from(effects.deepens);
                     m.max_nesting = m.max_nesting.max(u64::from(depth));
@@ -328,8 +339,65 @@ impl<'s> Walk<'s> {
                         }
                     }
                 }
-                children(stack, nest, depth, frame.function, frame.scope);
+                let outer = if effects_headers.is_empty() {
+                    None
+                } else {
+                    let up = u32::from(continues_chain);
+                    Some((
+                        (
+                            frame.nest.saturating_sub(up),
+                            frame.depth.saturating_sub(up),
+                        ),
+                        effects_headers,
+                    ))
+                };
+                push_children(
+                    node,
+                    stack,
+                    (nest, depth),
+                    outer,
+                    frame.function,
+                    frame.scope,
+                );
             }
+        }
+    }
+}
+
+/// Pushes the children of `node`. A child in a `headers` field, or the first
+/// named child when `headers` has [`FIRST_NAMED_CHILD`], takes the `outer`
+/// nesting and depth instead of `inner`.
+fn push_children<'t>(
+    node: Node<'t>,
+    stack: &mut Vec<Frame<'t>>,
+    inner: (u32, u32),
+    outer: Option<((u32, u32), &'static [&'static str])>,
+    function: Option<usize>,
+    scope: usize,
+) {
+    let mut cursor = node.walk();
+    if !cursor.goto_first_child() {
+        return;
+    }
+    let mut awaiting_subject = outer.is_some_and(|(_, h)| h.contains(&FIRST_NAMED_CHILD));
+    loop {
+        let child = cursor.node();
+        let is_subject = awaiting_subject && child.is_named() && !child.is_extra();
+        awaiting_subject &= !is_subject;
+        let (nest, depth) = match (outer, cursor.field_name()) {
+            (Some((outer, _)), _) if is_subject => outer,
+            (Some((outer, headers)), Some(field)) if headers.contains(&field) => outer,
+            _ => inner,
+        };
+        stack.push(Frame {
+            node: cursor.node(),
+            nest,
+            depth,
+            function,
+            scope,
+        });
+        if !cursor.goto_next_sibling() {
+            break;
         }
     }
 }

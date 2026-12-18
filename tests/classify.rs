@@ -174,8 +174,8 @@ fn encodings_and_line_endings_are_detected() {
         let record = file(&report, id);
         assert_eq!(record["encoding"], encoding, "{id}");
         assert_eq!(record["line_endings"], endings, "{id}");
-        // Java is parsed by the metrics extractor; the rest are only counted.
-        let expected = if id.ends_with(".java") {
+        // Java, C# and JavaScript are parsed by the metrics extractor; PHP is only counted.
+        let expected = if [".java", ".cs", ".js"].iter().any(|ext| id.ends_with(ext)) {
             "parsed"
         } else {
             "counted_only"

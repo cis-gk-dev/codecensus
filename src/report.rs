@@ -17,7 +17,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.5.0";
+pub const SCHEMA_VERSION: &str = "0.6.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -356,8 +356,15 @@ impl Distribution {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FunctionKind {
+    /// A function declared in a type, operators and destructors included.
     Method,
     Constructor,
+    /// A function that belongs to no type: a JS/TS function or bound arrow
+    /// function, or a C# local function.
+    Function,
+    /// A C# property, indexer or event accessor with a body, or a JS/TS
+    /// `get` or `set` method.
+    Accessor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -368,6 +375,7 @@ pub enum TypeKind {
     Enum,
     Record,
     Annotation,
+    Struct,
 }
 
 /// Halstead base counts for one function. Volume, difficulty and effort follow

@@ -363,3 +363,43 @@ fn the_extractor_records_ids_only_when_the_privacy_level_has_them() {
     assert!(parsed.types[0].0.is_none());
     assert!(!MetricsExtractor.has_syntax_errors(&parsed));
 }
+
+#[test]
+fn a_condition_is_not_nested_inside_its_own_statement() {
+    // if 1 + ternary 1, not 1 + 2.
+    assert_eq!(cognitive("if (a ? b : c) { n++; }"), 2);
+    assert_eq!(cognitive("while (a ? b : c) { n++; }"), 2);
+    assert_eq!(cognitive("for (int i = 0; a ? b : c; i++) { n++; }"), 2);
+    assert_eq!(cognitive("for (String s : a ? list : list) { n++; }"), 2);
+    assert_eq!(cognitive("do { n++; } while (a ? b : c);"), 2);
+    assert_eq!(cognitive("switch (a ? n : 0) { default: n++; }"), 2);
+}
+
+#[test]
+fn an_else_if_condition_is_scored_like_an_if_condition_at_the_outer_level() {
+    // if 1, else-if 1, ternary 1.
+    assert_eq!(cognitive("if (a) { n++; } else if (b ? c : a) { n--; }"), 3);
+    // Second else-if in a chain inside an outer if: if 1, if 2, else-if 1, ternary 2.
+    assert_eq!(
+        cognitive("if (a) { if (b) { n++; } else if (c) { n--; } else if (a ? b : c) { n = 0; } }"),
+        1 + 2 + 1 + 1 + 2
+    );
+}
+
+#[test]
+fn a_lambda_in_a_condition_nests_from_the_outer_level() {
+    // while 1, lambda nests to 1, ternary inside it 1 + 1.
+    assert_eq!(
+        cognitive("while (list.stream().anyMatch(x -> x > 0 ? true : false)) { n++; }"),
+        1 + 2
+    );
+}
+
+#[test]
+fn the_body_of_a_structure_still_nests() {
+    assert_eq!(cognitive("if (a) { n = b ? 1 : 2; }"), 1 + 2);
+    assert_eq!(
+        cognitive("if (a) { n++; } else if (b) { n = a ? 1 : 2; }"),
+        1 + 1 + 2
+    );
+}
