@@ -81,3 +81,26 @@ jobs:
             ./target/release/codecensus scan fixtures --out "$out"
           ' _ "$RUNNER_TEMP/offline-out"
           test -s "$RUNNER_TEMP/offline-out/codecensus-report.json"
+
+  main-red-alert:
+    # Windows and macOS run only after merge, so their failures land on
+    # main where nobody looks. Open (or comment on) one issue instead.
+    needs: [lint, test, deny, offline-scan]
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="CI is red on main"
+          body="CI failed on main at ${GITHUB_SHA}: ${RUN_URL}"
+          issue=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
