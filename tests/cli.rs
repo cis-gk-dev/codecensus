@@ -747,7 +747,11 @@ fn hashed_and_aggregate_graphs_leak_no_package_or_class_name() {
         "Autowired",
     ];
     for level in ["hashed", "aggregate"] {
-        let text = scan_with(&graph_root(), &["--privacy", level]);
+        // `ecosystems` keys are a closed vocabulary (`javax` is one); the
+        // section has its own leak checks in `tests/canary.rs`.
+        let mut report = json(&scan_with(&graph_root(), &["--privacy", level]));
+        report["ecosystems"] = Value::Null;
+        let text = report.to_string();
         for name in names {
             assert!(!text.contains(name), "{level}: leaked {name}");
         }
