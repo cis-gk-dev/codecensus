@@ -15,8 +15,10 @@
 
 use tokei::LanguageType;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::coords::{Coordinate, PackageSystem};
 use super::privacy::{Ident, Identifiers};
 use super::vocab::{Encoding, EntityKind, LineEnding, Origin, ScanEntityKind, SkipReason};
 
@@ -74,6 +76,75 @@ impl std::fmt::Debug for PathOrder {
     }
 }
 
+/// An opaque reference to one file of the scan, as far as an extractor may
+/// know it: equal keys name the same file. It holds a number, not a path, and
+/// has no accessor, no `Display` and no `Serialize`. The one way to get a key
+/// for another file is [`FileInput::resolve_relative`], which only answers for
+/// a file that exists. A key lets an extractor relate two manifests (a child
+/// to its parent) without ever seeing a path.
+///
+/// ```compile_fail
+/// // A `FileKey` is not a string.
+/// fn leak(key: codecensus::extract::FileKey) -> String {
+///     key.to_string()
+/// }
+/// ```
+///
+/// ```compile_fail
+/// // It has no constructor an extractor can call.
+/// let _ = codecensus::extract::FileKey::new(0);
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FileKey(usize);
+
+impl FileKey {
+    pub(in crate::engine) fn new(index: usize) -> Self {
+        Self(index)
+    }
+}
+
+impl std::fmt::Debug for FileKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FileKey(..)")
+    }
+}
+
+/// Every file of the scan by `(root index, relative path)`. Lives in the
+/// engine; an extractor reaches it only through [`FileInput::resolve_relative`].
+#[derive(Debug, Default)]
+pub(in crate::engine) struct FileTable {
+    keys: HashMap<(usize, String), FileKey>,
+}
+
+impl FileTable {
+    pub(in crate::engine) fn insert(&mut self, root_index: usize, rel: String, key: FileKey) {
+        self.keys.insert((root_index, rel), key);
+    }
+}
+
+/// The relative path `reference` names from the directory `dirs`, or `None`
+/// when it is absolute, leaves the root or is malformed.
+fn join_reference(dirs: &[String], reference: &str) -> Option<String> {
+    if reference.is_empty()
+        || reference.len() > 512
+        || reference.contains(['\0', ':'])
+        || reference.starts_with(['/', '\\'])
+    {
+        return None;
+    }
+    let mut parts: Vec<&str> = dirs.iter().map(String::as_str).collect();
+    for segment in reference.split(['/', '\\']) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            name => parts.push(name),
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
 /// What the engine needs to mint identifiers for entities inside one file.
 #[derive(Debug, Clone)]
 pub(in crate::engine) struct Minter {
@@ -98,11 +169,23 @@ impl ScanMinter {
     pub(crate) fn entity_id(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
         self.ids.scan_entity(kind, name)
     }
+
+    pub(crate) fn coordinate(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+    ) -> Coordinate {
+        Coordinate::mint(&self.ids, system, namespace, name, declared_in_scan)
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct FileInput {
     pub(in crate::engine) minter: Minter,
+    pub(in crate::engine) table: Arc<FileTable>,
+    pub(in crate::engine) key: FileKey,
     pub(in crate::engine) order: PathOrder,
     pub(in crate::engine) id: Option<Ident>,
     pub(in crate::engine) dirs: Vec<String>,
@@ -188,6 +271,35 @@ impl FileInput {
         }
     }
 
+    /// This file's own key, for relating it to files that resolve to it.
+    pub fn key(&self) -> FileKey {
+        self.key
+    }
+
+    /// The file `reference` names, read as a path relative to this file's
+    /// directory (`..` and either slash allowed), when it exists in the same
+    /// scan root. The answer is an opaque [`FileKey`], never a path: this is
+    /// how an extractor follows a `relativePath` or a module include from one
+    /// manifest to another. `None` for a missing file, an absolute path or a
+    /// path that leaves the root. A directory is not a file, so a reference to
+    /// one is `None`; try the manifest name inside it.
+    pub fn resolve_relative(&self, reference: &str) -> Option<FileKey> {
+        let rel = join_reference(&self.dirs, reference)?;
+        self.table.keys.get(&(self.minter.root_index, rel)).copied()
+    }
+
+    /// The file name without its last extension (`log4j-1.2.17` for
+    /// `log4j-1.2.17.jar`), for reading data the name encodes, such as an
+    /// artifact and version. Reading is not emitting: nothing derived from it
+    /// reaches the Report except through a vetted type (`Scan::coordinate`,
+    /// `Version::parse`).
+    pub fn file_stem(&self) -> &str {
+        match self.name.rsplit_once('.') {
+            Some((stem, _)) if !stem.is_empty() => stem,
+            _ => &self.name,
+        }
+    }
+
     /// True when the file name equals `name` exactly (`has_name("pom.xml")`).
     pub fn has_name(&self, name: &str) -> bool {
         self.name == name
@@ -212,12 +324,29 @@ impl FileInput {
 impl FileInput {
     /// A text file for extractor unit tests.
     pub fn for_test(path: &str, text: &str) -> Self {
+        Self::for_test_in(&[path], path, text)
+    }
+
+    /// A text file in a tree whose files are `tree` (relative paths), for
+    /// tests that follow references between files.
+    pub fn for_test_in(tree: &[&str], path: &str, text: &str) -> Self {
+        let mut table = FileTable::default();
+        for (index, file) in tree.iter().enumerate() {
+            table.insert(0, (*file).to_string(), FileKey::new(index));
+        }
+        let key = tree
+            .iter()
+            .position(|file| *file == path)
+            .map(FileKey::new)
+            .expect("path is in the tree");
         let mut dirs: Vec<String> = path.split('/').map(String::from).collect();
         let name = dirs.pop().expect("path has a name");
         let privacy =
             super::privacy::Privacy::new(super::privacy::PrivacyLevel::Aggregate, false, Some("t"))
                 .unwrap();
         Self {
+            table: Arc::new(table),
+            key,
             minter: Minter {
                 ids: Arc::new(Identifiers::new(privacy)),
                 root_index: 0,

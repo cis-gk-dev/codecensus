@@ -61,7 +61,7 @@
 //!
 //! ```compile_fail
 //! // `Sections` has a private field: no struct literal outside `Report::sections`.
-//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!() };
+//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!(), dependencies: todo!(), runtimes: todo!() };
 //! ```
 //!
 //! ```compile_fail
@@ -79,7 +79,8 @@
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-pub use crate::engine::input::{FileInput, PathOrder, ScanMinter};
+pub use crate::engine::coords::{Coordinate, PackageSystem, RegistryKind, Version, Visibility};
+pub use crate::engine::input::{FileInput, FileKey, PathOrder, ScanMinter};
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
 pub use crate::engine::vocab::{EntityKind, ScanEntityKind};
 use crate::report::{FailureKind, Origin, Sections};
@@ -138,6 +139,23 @@ impl Scan {
     /// appears in the Report. Extractors cannot mint any other way.
     pub fn entity_id(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
         self.minter.entity_id(kind, name)
+    }
+
+    /// Mints the [`Coordinate`] of a dependency, plugin or artifact. The
+    /// engine decides how it is written: in clear when the coordinate is in its
+    /// catalog of public ones (or in `plain`), else as a salted identifier
+    /// (`hashed`) or not at all (`aggregate`). `declared_in_scan` says the
+    /// namespace belongs to a project in the scan, which only ever hides the
+    /// name. Extractors cannot build a `Coordinate` any other way.
+    pub fn coordinate(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+    ) -> Coordinate {
+        self.minter
+            .coordinate(system, namespace, name, declared_in_scan)
     }
 }
 

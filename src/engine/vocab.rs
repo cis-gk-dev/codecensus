@@ -106,6 +106,8 @@ pub enum ScanEntityKind {
     Package,
     /// A dependency target that is not declared inside the scan.
     External,
+    /// A package coordinate (group and artifact) that is not named in clear.
+    Coordinate,
 }
 
 impl ScanEntityKind {
@@ -113,6 +115,7 @@ impl ScanEntityKind {
         match self {
             Self::Package => "package",
             Self::External => "external",
+            Self::Coordinate => "coordinate",
         }
     }
 }
