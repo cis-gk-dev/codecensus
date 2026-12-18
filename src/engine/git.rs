@@ -13,6 +13,8 @@
 //! it). A scan of a subdirectory of a repository finds no repository: history
 //! of a parent directory would describe files outside the scan, and fixtures
 //! inside another repository must not pick up that repository's history.
+//! A linked worktree uses its own HEAD and the objects, shared refs and
+//! shallow boundaries in the directory named by `commondir`.
 //!
 //! The walk follows `HEAD` only, breadth first through parents. Merge commits
 //! are counted and otherwise ignored: their diff against one parent says
@@ -221,9 +223,28 @@ fn read_repository(
     if !git_dir.join("HEAD").is_file() {
         return Err(Unreadable);
     }
-    let odb = gix_odb::at(git_dir.join("objects"), hash).map_err(|_| Unreadable)?;
-    let store = gix_ref::file::Store::at(git_dir.to_path_buf(), hash);
-    let shallow_path = git_dir.join("shallow");
+    let common_path = git_dir.join("commondir");
+    let store = match fs::symlink_metadata(&common_path) {
+        Ok(meta) if meta.is_file() => {
+            let common = fs::read_to_string(common_path).map_err(|_| Unreadable)?;
+            let common = common.trim_end_matches(['\r', '\n']);
+            if common.is_empty() {
+                return Err(Unreadable);
+            }
+            gix_ref::file::Store::for_linked_worktree(
+                git_dir.to_path_buf(),
+                git_dir.join(common),
+                hash,
+            )
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            gix_ref::file::Store::at(git_dir.to_path_buf(), hash)
+        }
+        _ => return Err(Unreadable),
+    };
+    let common = store.common_dir_resolved();
+    let odb = gix_odb::at(common.join("objects"), hash).map_err(|_| Unreadable)?;
+    let shallow_path = common.join("shallow");
     let shallow_text = fs::read_to_string(&shallow_path).ok();
     let shallow: HashSet<ObjectId> = shallow_text
         .iter()
