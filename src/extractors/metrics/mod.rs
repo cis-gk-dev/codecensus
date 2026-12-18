@@ -1,0 +1,201 @@
+//! Metrics extractor: per-function and per-type measurements from a parsed
+//! syntax tree.
+//!
+//! This is the tree-sitter pipeline every language reuses. `measure.rs` holds
+//! the walk and the definitions; each language is a [`measure::Syntax`] in its
+//! own file, listed in [`syntax_for`]. Output is raw numbers: no thresholds,
+//! scores or labels.
+//!
+//! Why it is our own code and not the `rust-code-analysis` crate: that crate
+//! pins `tree-sitter` 0.20 and its own old copies of the Java and
+//! TypeScript grammars, has no C# or PHP grammar, and pulls in `walkdir`,
+//! `globset` and `crossbeam`. We need current grammars for C#, TypeScript and
+//! PHP in one tree-sitter version, so we reuse its published definitions
+//! (Halstead operators and operands, McCabe cyclomatic) and write the walk
+//! against `tree-sitter` directly. No source from it is copied, so no MPL-2.0
+//! file enters the tree.
+
+use std::collections::BTreeMap;
+
+use tokei::LanguageType;
+
+use crate::extract::{Depth, EntityKind, Extractor, Failure, FileInput, Ident, Scan};
+use crate::report::{
+    Distribution, FunctionRecord, FunctionStats, HalsteadStats, LanguageKey, LanguageMetrics,
+    Report, TypeRecord, TypeStats,
+};
+
+mod java;
+mod measure;
+
+use measure::{FunctionMeasure, Syntax, TypeMeasure};
+
+pub struct MetricsExtractor;
+
+/// The syntax for a language, if we measure it.
+fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
+    match language {
+        LanguageType::Java => Some(&java::Java),
+        _ => None,
+    }
+}
+
+/// What one file contributes.
+pub struct Parsed {
+    file: Option<Ident>,
+    language: LanguageKey,
+    syntax_errors: bool,
+    functions: Vec<(Option<Ident>, FunctionMeasure)>,
+    types: Vec<(Option<Ident>, TypeMeasure)>,
+}
+
+impl Extractor for MetricsExtractor {
+    type Partial = Parsed;
+
+    fn name(&self) -> &'static str {
+        "metrics"
+    }
+
+    fn depth(&self) -> Depth {
+        Depth::Parses
+    }
+
+    fn wants(&self, file: &FileInput) -> bool {
+        file.text().is_some()
+            && file.origin() == crate::report::Origin::FirstParty
+            && file.language().and_then(syntax_for).is_some()
+    }
+
+    fn extract(&self, file: &FileInput) -> Result<Parsed, Failure> {
+        let language = file.language().ok_or_else(Failure::internal)?;
+        let syntax = syntax_for(language).ok_or_else(Failure::internal)?;
+        let text = file.text().ok_or_else(Failure::internal)?;
+        let measured = measure::measure(syntax, text).ok_or_else(Failure::parse)?;
+        Ok(Parsed {
+            file: file.id().cloned(),
+            language: language.into(),
+            syntax_errors: measured.syntax_errors,
+            functions: measured
+                .functions
+                .into_iter()
+                .map(|f| (file.entity_id(EntityKind::Function, &f.name), f))
+                .collect(),
+            types: measured
+                .types
+                .into_iter()
+                .map(|t| (file.entity_id(EntityKind::Type, &t.name), t))
+                .collect(),
+        })
+    }
+
+    fn has_syntax_errors(&self, partial: &Parsed) -> bool {
+        partial.syntax_errors
+    }
+
+    fn finish(&self, partials: Vec<Parsed>, _: &Scan, report: &mut Report) {
+        let mut by_language: BTreeMap<LanguageKey, Values> = BTreeMap::new();
+        for parsed in partials {
+            let values = by_language.entry(parsed.language).or_default();
+            values.files += 1;
+            for (id, f) in parsed.functions {
+                values.function(&f);
+                if let (Some(id), Some(file)) = (id, parsed.file.clone()) {
+                    report.metrics.functions.push(FunctionRecord {
+                        id,
+                        file,
+                        kind: f.kind,
+                        length_lines: f.length_lines,
+                        parameters: f.parameters,
+                        cyclomatic: f.cyclomatic,
+                        cognitive: f.cognitive,
+                        max_nesting: f.max_nesting,
+                        halstead: f.halstead,
+                    });
+                }
+            }
+            for (id, t) in parsed.types {
+                values.type_(&t);
+                if let (Some(id), Some(file)) = (id, parsed.file.clone()) {
+                    report.metrics.types.push(TypeRecord {
+                        id,
+                        file,
+                        kind: t.kind,
+                        length_lines: t.length_lines,
+                        methods: t.methods,
+                        fields: t.fields,
+                    });
+                }
+            }
+        }
+        for (language, values) in by_language {
+            report.metrics.languages.insert(language, values.stats());
+        }
+    }
+}
+
+/// Every value of one language, kept until the distributions are computed.
+#[derive(Default)]
+struct Values {
+    files: u64,
+    length: Vec<u64>,
+    parameters: Vec<u64>,
+    cyclomatic: Vec<u64>,
+    cognitive: Vec<u64>,
+    max_nesting: Vec<u64>,
+    operators: Vec<u64>,
+    operands: Vec<u64>,
+    total_operators: Vec<u64>,
+    total_operands: Vec<u64>,
+    type_length: Vec<u64>,
+    methods: Vec<u64>,
+    fields: Vec<u64>,
+}
+
+impl Values {
+    fn function(&mut self, f: &FunctionMeasure) {
+        self.length.push(f.length_lines);
+        self.parameters.push(f.parameters);
+        self.cyclomatic.push(f.cyclomatic);
+        self.cognitive.push(f.cognitive);
+        self.max_nesting.push(f.max_nesting);
+        self.operators.push(f.halstead.distinct_operators);
+        self.operands.push(f.halstead.distinct_operands);
+        self.total_operators.push(f.halstead.total_operators);
+        self.total_operands.push(f.halstead.total_operands);
+    }
+
+    fn type_(&mut self, t: &TypeMeasure) {
+        self.type_length.push(t.length_lines);
+        self.methods.push(t.methods);
+        self.fields.push(t.fields);
+    }
+
+    fn stats(self) -> LanguageMetrics {
+        LanguageMetrics {
+            files: self.files,
+            functions: FunctionStats {
+                count: self.length.len() as u64,
+                length_lines: Distribution::of(self.length),
+                parameters: Distribution::of(self.parameters),
+                cyclomatic: Distribution::of(self.cyclomatic),
+                cognitive: Distribution::of(self.cognitive),
+                max_nesting: Distribution::of(self.max_nesting),
+                halstead: HalsteadStats {
+                    distinct_operators: Distribution::of(self.operators),
+                    distinct_operands: Distribution::of(self.operands),
+                    total_operators: Distribution::of(self.total_operators),
+                    total_operands: Distribution::of(self.total_operands),
+                },
+            },
+            types: TypeStats {
+                count: self.type_length.len() as u64,
+                length_lines: Distribution::of(self.type_length),
+                methods: Distribution::of(self.methods),
+                fields: Distribution::of(self.fields),
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

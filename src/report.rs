@@ -17,7 +17,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.4.0";
+pub const SCHEMA_VERSION: &str = "0.5.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -32,6 +32,8 @@ pub struct Report {
     pub meta: Meta,
     pub coverage: Coverage,
     pub inventory: Inventory,
+    pub tokens: Tokens,
+    pub metrics: Metrics,
 }
 
 impl Report {
@@ -41,6 +43,8 @@ impl Report {
             meta,
             coverage: Coverage::default(),
             inventory: Inventory::default(),
+            tokens: Tokens::default(),
+            metrics: Metrics::default(),
         }
     }
 }
@@ -103,6 +107,10 @@ pub struct Coverage {
     pub files_total: u64,
     /// Read, and parsed by at least one extractor beyond counting.
     pub parsed: u64,
+    /// Files among `parsed` whose syntax tree holds error nodes. Their
+    /// measurements cover the parts that did parse. A subset of `parsed`, not
+    /// a gap: it does not make a scan partial.
+    pub files_with_syntax_errors: u64,
     /// Read and counted (lines, encoding), but no extractor parsed it.
     pub counted_only: u64,
     pub skipped: BTreeMap<SkipReason, u64>,
@@ -126,6 +134,11 @@ pub struct FileCoverage {
     pub id: Ident,
     #[serde(flatten)]
     pub status: FileStatus,
+    /// Present and true when the file parsed but with error nodes in its
+    /// syntax tree. Left out otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(default)]
+    pub syntax_errors: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -201,4 +214,197 @@ impl LineCounts {
         self.comments += other.comments;
         self.blanks += other.blanks;
     }
+}
+
+/// Token, character and byte counts per readable text file.
+///
+/// Tokens are counted with the `o200k_base` byte-pair encoding, embedded in the
+/// collector. That is an approximation of what any one model would count:
+/// other models tokenize differently. Use it to compare files with each other,
+/// not as a billing figure. Characters are Unicode scalar values of the decoded
+/// text; bytes are the file's size on disk. Counts cover first-party files in
+/// `totals` and `languages`; generated and vendored files have their own
+/// buckets.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct Tokens {
+    pub tokenizer: Tokenizer,
+    pub totals: TokenCounts,
+    pub languages: BTreeMap<LanguageKey, TokenCounts>,
+    pub generated: TokenCounts,
+    pub vendored: TokenCounts,
+    /// One record per readable text file. Empty in `aggregate`.
+    pub files: Vec<FileTokens>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Tokenizer {
+    /// OpenAI's `o200k_base` byte-pair encoding.
+    #[default]
+    O200kBase,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct TokenCounts {
+    pub files: u64,
+    pub tokens: u64,
+    pub chars: u64,
+    pub bytes: u64,
+}
+
+impl TokenCounts {
+    pub fn add(&mut self, other: &TokenCounts) {
+        self.files += other.files;
+        self.tokens += other.tokens;
+        self.chars += other.chars;
+        self.bytes += other.bytes;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FileTokens {
+    pub id: Ident,
+    pub tokens: u64,
+    pub chars: u64,
+    pub bytes: u64,
+}
+
+/// Per-function and per-type measurements from parsing source code. Raw
+/// values only: no thresholds, scores, grades or labels.
+///
+/// Counts cover first-party files. `languages` holds distributions in every
+/// privacy level; `functions` and `types` hold one record per entity and are
+/// empty in `aggregate`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct Metrics {
+    pub languages: BTreeMap<LanguageKey, LanguageMetrics>,
+    pub functions: Vec<FunctionRecord>,
+    pub types: Vec<TypeRecord>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct LanguageMetrics {
+    /// Files parsed for this language.
+    pub files: u64,
+    pub functions: FunctionStats,
+    pub types: TypeStats,
+}
+
+/// Distributions over every function of one language.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct FunctionStats {
+    pub count: u64,
+    pub length_lines: Distribution,
+    pub parameters: Distribution,
+    pub cyclomatic: Distribution,
+    pub cognitive: Distribution,
+    pub max_nesting: Distribution,
+    pub halstead: HalsteadStats,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct HalsteadStats {
+    pub distinct_operators: Distribution,
+    pub distinct_operands: Distribution,
+    pub total_operators: Distribution,
+    pub total_operands: Distribution,
+}
+
+/// Distributions over every type of one language.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct TypeStats {
+    pub count: u64,
+    pub length_lines: Distribution,
+    pub methods: Distribution,
+    pub fields: Distribution,
+}
+
+/// Summary of a list of non-negative integers. Percentiles use the
+/// nearest-rank method, so each is a value that occurs in the list. All zero
+/// when `count` is zero.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Distribution {
+    pub count: u64,
+    pub sum: u64,
+    pub min: u64,
+    pub max: u64,
+    pub p50: u64,
+    pub p90: u64,
+    pub p99: u64,
+}
+
+impl Distribution {
+    pub fn of(mut values: Vec<u64>) -> Self {
+        if values.is_empty() {
+            return Self::default();
+        }
+        values.sort_unstable();
+        let n = values.len();
+        let rank = |percent: usize| values[(n * percent).div_ceil(100).max(1) - 1];
+        Self {
+            count: n as u64,
+            sum: values.iter().sum(),
+            min: values[0],
+            max: values[n - 1],
+            p50: rank(50),
+            p90: rank(90),
+            p99: rank(99),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FunctionKind {
+    Method,
+    Constructor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeKind {
+    Class,
+    Interface,
+    Enum,
+    Record,
+    Annotation,
+}
+
+/// Halstead base counts for one function. Volume, difficulty and effort follow
+/// from these four numbers; they are not computed here.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Halstead {
+    /// n1: distinct operators.
+    pub distinct_operators: u64,
+    /// n2: distinct operands.
+    pub distinct_operands: u64,
+    /// N1: total operators.
+    pub total_operators: u64,
+    /// N2: total operands.
+    pub total_operands: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FunctionRecord {
+    pub id: Ident,
+    /// The file holding the function.
+    pub file: Ident,
+    pub kind: FunctionKind,
+    /// Lines from the first line of the declaration to its last.
+    pub length_lines: u64,
+    pub parameters: u64,
+    pub cyclomatic: u64,
+    pub cognitive: u64,
+    pub max_nesting: u64,
+    pub halstead: Halstead,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct TypeRecord {
+    pub id: Ident,
+    pub file: Ident,
+    pub kind: TypeKind,
+    pub length_lines: u64,
+    pub methods: u64,
+    pub fields: u64,
 }

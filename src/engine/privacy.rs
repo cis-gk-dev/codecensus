@@ -22,6 +22,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
+use super::vocab::EntityKind;
+
 /// Hex characters kept from the HMAC (64 bits).
 const HASH_HEX_LEN: usize = 16;
 const SALT_LEN: usize = 32;
@@ -155,6 +157,28 @@ impl Identifiers {
         }
     }
 
+    /// Identifier for an entity (a type or function) inside the file at `rel`
+    /// under `root_index`. `local_name` is the name qualified within the file
+    /// (`Outer.Inner.method(int)`). `None` in `aggregate`. Salted like file
+    /// identifiers, so in `hashed` the name never appears in the Report; in
+    /// `plain` it reads `rel#kind:local_name`.
+    pub(in crate::engine) fn entity(
+        &self,
+        root_index: usize,
+        rel: &str,
+        kind: EntityKind,
+        local_name: &str,
+    ) -> Option<Ident> {
+        let tag = kind.tag();
+        match self.level {
+            PrivacyLevel::Aggregate => None,
+            PrivacyLevel::Plain => Some(Ident(format!("{rel}#{tag}:{local_name}"))),
+            PrivacyLevel::Hashed => {
+                Some(self.hash(&format!("entity:{root_index}:{rel}:{tag}:{local_name}")))
+            }
+        }
+    }
+
     fn hash(&self, text: &str) -> Ident {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.key).expect("HMAC takes any key length");
         mac.update(text.as_bytes());
@@ -202,6 +226,32 @@ mod tests {
     fn plain_is_relative_to_the_root() {
         let i = ids(PrivacyLevel::Plain, "s");
         assert_eq!(i.file(0, "x/a.rs").unwrap().as_str(), "x/a.rs");
+    }
+
+    #[test]
+    fn entity_ids_are_salted_and_keyed_by_file_kind_and_name() {
+        let i = ids(PrivacyLevel::Hashed, "s");
+        let a = i.entity(0, "A.java", EntityKind::Function, "A.run()");
+        assert_eq!(a, i.entity(0, "A.java", EntityKind::Function, "A.run()"));
+        assert_ne!(a, i.entity(0, "A.java", EntityKind::Type, "A.run()"));
+        assert_ne!(a, i.entity(0, "B.java", EntityKind::Function, "A.run()"));
+        assert_ne!(a, i.entity(1, "A.java", EntityKind::Function, "A.run()"));
+        let other_salt = ids(PrivacyLevel::Hashed, "t");
+        assert_ne!(
+            a,
+            other_salt.entity(0, "A.java", EntityKind::Function, "A.run()")
+        );
+        assert!(!a.unwrap().as_str().contains("run"));
+        let aggregate = ids(PrivacyLevel::Aggregate, "s");
+        assert_eq!(aggregate.entity(0, "A.java", EntityKind::Type, "A"), None);
+        let plain = ids(PrivacyLevel::Plain, "s");
+        assert_eq!(
+            plain
+                .entity(0, "src/A.java", EntityKind::Type, "A")
+                .unwrap()
+                .as_str(),
+            "src/A.java#type:A"
+        );
     }
 
     #[test]

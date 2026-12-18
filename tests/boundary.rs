@@ -31,7 +31,13 @@ const FORBIDDEN_MACROS: &[&str] = &[
 ];
 const STD_ROOTS: &[&str] = &["std", "core", "alloc"];
 
-/// Why a path is forbidden, or `None`.
+/// The identifier as the compiler resolves it: `r#fs` names `fs`.
+fn plain_ident(ident: &impl ToString) -> String {
+    let text = ident.to_string();
+    text.strip_prefix("r#").map(String::from).unwrap_or(text)
+}
+
+/// Why a path is forbidden, or `None`. Segments are already free of `r#`.
 fn forbidden_path(segments: &[String]) -> Option<String> {
     let at = |i: usize| segments.get(i).map(String::as_str);
     if let (Some(root), Some(module)) = (at(0), at(1)) {
@@ -50,11 +56,14 @@ fn forbidden_path(segments: &[String]) -> Option<String> {
     if segments.iter().any(|s| s == "Identifiers") {
         return Some("`Identifiers`".to_string());
     }
+    if segments.iter().any(|s| s == "Privacy") {
+        return Some("`Privacy`, whose holder configures minting".to_string());
+    }
     if segments
         .windows(2)
-        .any(|w| w[0] == "Privacy" && w[1] == "new")
+        .any(|w| matches!(w[0].as_str(), "crate" | "super" | "self") && w[1] == "scan")
     {
-        return Some("`Privacy::new`".to_string());
+        return Some("`crate::scan`, which builds `Privacy` and runs the engine".to_string());
     }
     if segments
         .windows(2)
@@ -72,6 +81,11 @@ struct Checker {
 
 impl Checker {
     fn path(&mut self, segments: &[String]) {
+        let segments: Vec<String> = segments
+            .iter()
+            .map(|s| s.strip_prefix("r#").unwrap_or(s).to_string())
+            .collect();
+        let segments = &segments[..];
         if let Some(why) = forbidden_path(segments) {
             self.violations
                 .push(format!("`{}` reaches {why}", segments.join("::")));
@@ -84,7 +98,7 @@ impl Checker {
     fn use_tree(&mut self, prefix: &mut Vec<String>, tree: &syn::UseTree) {
         match tree {
             syn::UseTree::Path(p) => {
-                prefix.push(p.ident.to_string());
+                prefix.push(plain_ident(&p.ident));
                 self.use_tree(prefix, &p.tree);
                 prefix.pop();
             }
@@ -108,7 +122,7 @@ impl Checker {
     }
 
     fn use_leaf(&mut self, prefix: &mut Vec<String>, ident: &syn::Ident) {
-        prefix.push(ident.to_string());
+        prefix.push(plain_ident(ident));
         let leaf = if ident == "self" {
             &prefix[..prefix.len() - 1]
         } else {
@@ -142,7 +156,7 @@ impl Checker {
                         flush(self, &mut chain);
                     }
                     colons = 0;
-                    chain.push(ident.to_string());
+                    chain.push(plain_ident(&ident));
                 }
                 TokenTree::Punct(p) if p.as_char() == ':' => colons += 1,
                 TokenTree::Group(group) => {
@@ -169,7 +183,11 @@ fn is_root(segments: &[String]) -> bool {
 
 impl<'ast> Visit<'ast> for Checker {
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+        let segments: Vec<String> = path
+            .segments
+            .iter()
+            .map(|s| plain_ident(&s.ident))
+            .collect();
         self.path(&segments);
         syn::visit::visit_path(self, path);
     }
@@ -179,9 +197,8 @@ impl<'ast> Visit<'ast> for Checker {
     }
 
     fn visit_item_extern_crate(&mut self, item: &'ast syn::ItemExternCrate) {
-        if is_root(&[item.ident.to_string()])
-            || FORBIDDEN_CRATES.contains(&item.ident.to_string().as_str())
-        {
+        let name = plain_ident(&item.ident);
+        if is_root(std::slice::from_ref(&name)) || FORBIDDEN_CRATES.contains(&name.as_str()) {
             self.violations
                 .push(format!("`extern crate {}` is not allowed", item.ident));
         }
@@ -189,7 +206,7 @@ impl<'ast> Visit<'ast> for Checker {
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         if let Some(last) = mac.path.segments.last() {
-            if FORBIDDEN_MACROS.contains(&last.ident.to_string().as_str()) {
+            if FORBIDDEN_MACROS.contains(&plain_ident(&last.ident).as_str()) {
                 self.violations
                     .push(format!("`{}!` reads the build machine", last.ident));
             }
@@ -216,6 +233,24 @@ fn violations(source: &str) -> Vec<String> {
     let mut checker = Checker::default();
     checker.visit_file(&file);
     checker.violations
+}
+
+/// True when the file opens with `#![forbid(unsafe_code)]`. `forbid`, unlike
+/// `deny`, cannot be lifted by an inner `#[allow]`, and in a `mod.rs` it covers
+/// every child module.
+fn forbids_unsafe_code(source: &str) -> bool {
+    let Ok(file) = syn::parse_file(source) else {
+        return false;
+    };
+    file.attrs.iter().any(|attr| {
+        matches!(attr.style, syn::AttrStyle::Inner(_))
+            && attr.path().is_ident("forbid")
+            && attr
+                .parse_args_with(
+                    syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated,
+                )
+                .is_ok_and(|paths| paths.iter().any(|p| p.is_ident("unsafe_code")))
+    })
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -259,6 +294,34 @@ fn extractor_code_reaches_no_file_system_path_or_engine_internals() {
         "extractor boundary broken:\n{}",
         found.join("\n")
     );
+}
+
+#[test]
+fn the_extractors_module_forbids_unsafe_code() {
+    let mod_rs = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/extractors/mod.rs");
+    let source = fs::read_to_string(mod_rs).unwrap();
+    assert!(
+        forbids_unsafe_code(&source),
+        "src/extractors/mod.rs must start with #![forbid(unsafe_code)]"
+    );
+}
+
+#[test]
+fn the_unsafe_check_accepts_only_an_inner_forbid() {
+    assert!(forbids_unsafe_code("#![forbid(unsafe_code)]\nfn f() {}"));
+    assert!(forbids_unsafe_code(
+        "//! docs\n#![forbid(missing_docs, unsafe_code)]"
+    ));
+    for source in [
+        "fn f() {}",
+        "#![deny(unsafe_code)]",
+        "#![warn(unsafe_code)]",
+        "#[forbid(unsafe_code)]\nfn f() {}",
+        "#![forbid(missing_docs)]",
+        "#![allow(unsafe_code)]",
+    ] {
+        assert!(!forbids_unsafe_code(source), "{source}");
+    }
 }
 
 /// Each source is one kind of mutation of an extractor. All must be caught.
@@ -310,6 +373,50 @@ const MUTATIONS: &[(&str, &str)] = &[
     ("engine full path", "fn f() { let _ = crate::engine::run; }"),
     ("Identifiers", "fn f(_: Identifiers) {}"),
     ("Privacy::new", "fn f() { let _ = Privacy::new; }"),
+    ("Privacy type", "fn f(_: Privacy) {}"),
+    ("Privacy import", "use crate::privacy::Privacy;"),
+    (
+        "Privacy alias",
+        "use crate::privacy::Privacy as P;\nfn f(_: P) {}",
+    ),
+    (
+        "Privacy grouped alias",
+        "use crate::privacy::{Privacy as P, PrivacyLevel};",
+    ),
+    (
+        "Privacy via module",
+        "use crate::privacy;\nfn f(_: privacy::Privacy) {}",
+    ),
+    ("Privacy type alias", "type P = crate::privacy::Privacy;"),
+    (
+        "Privacy in macro",
+        "fn f() { let _ = vec![crate::privacy::Privacy::new]; }",
+    ),
+    ("crate::scan import", "use crate::scan::scan;"),
+    ("crate::scan group", "use crate::{extract, scan};"),
+    (
+        "crate::scan path",
+        "fn f() { let _ = crate::scan::ScanOptions::default; }",
+    ),
+    ("scan via super", "use super::super::scan::scan;"),
+    ("scan via self", "use self::scan::scan;"),
+    (
+        "scan in macro",
+        "fn f() { let _ = vec![crate::scan::scan]; }",
+    ),
+    ("raw std::fs", "fn f() { let _ = std::r#fs::read(\"x\"); }"),
+    ("raw import", "use std::r#fs;"),
+    ("raw group", "use std::{r#fs as f};"),
+    ("raw root", "fn f() { let _ = r#std::fs::read(\"x\"); }"),
+    ("raw engine", "use crate::r#engine::run;"),
+    ("raw Privacy", "fn f(_: r#Privacy) {}"),
+    (
+        "raw in macro",
+        "fn f() { println!(\"{:?}\", std::r#env::args()); }",
+    ),
+    ("raw crate scan", "use crate::r#scan::scan;"),
+    ("raw macro name", "const S: &str = r#include_str!(\"x\");"),
+    ("raw extern crate", "extern crate r#std as s;"),
     (
         "include_str!",
         "const S: &str = include_str!(\"../../Cargo.toml\");",
@@ -355,6 +462,9 @@ const CLEAN: &[&str] = &[
     "use tokei::{Config, LanguageType};",
     "// std::fs::read in a comment\nfn f() { let _ = \"std::fs\"; }",
     "fn f() { let _ = format!(\"{}\", 1); }",
+    "use crate::privacy::PrivacyLevel;\nfn f(_: PrivacyLevel) {}",
+    "use crate::extract::Scan;\nfn f(scan: &Scan) { let _ = scan.privacy; }",
+    "fn f(r#type: u8) -> u8 { r#type }",
 ];
 
 #[test]

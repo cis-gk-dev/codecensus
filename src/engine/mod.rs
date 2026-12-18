@@ -28,6 +28,7 @@ use std::any::Any;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use rayon::prelude::*;
 use tokei::{Config, LanguageType};
@@ -53,6 +54,8 @@ type Partial = Option<Box<dyn Any + Send>>;
 struct Processed {
     id: Option<privacy::Ident>,
     status: FileStatus,
+    /// A parsing extractor found error nodes in the file's syntax tree.
+    syntax_errors: bool,
     /// First-party and not `.gitignore`d: the files whose gaps matter.
     counts_toward_partial: bool,
     extension: Option<ExtensionToken>,
@@ -66,7 +69,7 @@ pub(crate) fn run(
     registry: &Registry,
     report: &mut Report,
 ) -> Result<(), String> {
-    let ids = Identifiers::new(privacy);
+    let ids = Arc::new(Identifiers::new(privacy));
     let roots = canonical_roots(&settings.roots)?;
     let exclude = settings.out_dir.as_deref().map(resolve_lenient);
     if let Some(out) = &exclude {
@@ -191,10 +194,11 @@ fn read(entry: &Entry, max_file_size: u64) -> Fetched {
 fn process(
     entry: &Entry,
     settings: &Settings,
-    ids: &Identifiers,
+    ids: &Arc<Identifiers>,
     registry: &Registry,
 ) -> Processed {
-    let id = ids.file(entry.root_index, &entry.rel());
+    let rel = entry.rel();
+    let id = ids.file(entry.root_index, &rel);
     let language = match entry.kind {
         Kind::File => LanguageType::from_path(&entry.path, &Config::default()),
         _ => None,
@@ -203,6 +207,11 @@ fn process(
         .then(|| ExtensionToken::from_file_name(&entry.name));
 
     let mut input = FileInput {
+        minter: input::Minter {
+            ids: Arc::clone(ids),
+            root_index: entry.root_index,
+            rel,
+        },
         id: id.clone(),
         dirs: entry.dirs.clone(),
         name: entry.name.clone(),
@@ -221,6 +230,7 @@ fn process(
                 status: FileStatus::Failed {
                     error: FailureKind::Io,
                 },
+                syntax_errors: false,
                 counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
                 extension,
                 partials: empty_slots(registry),
@@ -241,10 +251,11 @@ fn process(
         }
     }
 
-    let (status, partials) = run_extractors(&input, registry);
+    let (status, syntax_errors, partials) = run_extractors(&input, registry);
     Processed {
         id,
         status,
+        syntax_errors,
         counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
         extension,
         partials,
@@ -266,18 +277,20 @@ fn empty_slots(registry: &Registry) -> Vec<Partial> {
 /// Runs every extractor that wants the file. The status is `failed` when any
 /// extractor failed, else the skip reason, else `parsed` when a parsing
 /// extractor ran, else `counted_only`.
-fn run_extractors(input: &FileInput, registry: &Registry) -> (FileStatus, Vec<Partial>) {
+fn run_extractors(input: &FileInput, registry: &Registry) -> (FileStatus, bool, Vec<Partial>) {
     let mut partials = empty_slots(registry);
     let mut failure = None;
     let mut parsed = false;
+    let mut syntax_errors = false;
     for (slot, extractor) in registry.extractors().iter().enumerate() {
         if !extractor.wants(input) {
             continue;
         }
         match extractor.extract(input) {
-            Ok(partial) => {
+            Ok((partial, errors)) => {
                 partials[slot] = Some(partial);
                 parsed |= extractor.depth() == Depth::Parses;
+                syntax_errors |= errors;
             }
             Err(failed) => failure = failure.or(Some(failed.0)),
         }
@@ -288,7 +301,11 @@ fn run_extractors(input: &FileInput, registry: &Registry) -> (FileStatus, Vec<Pa
         (None, None) if parsed => FileStatus::Parsed,
         (None, None) => FileStatus::CountedOnly,
     };
-    (status, partials)
+    (
+        status,
+        syntax_errors && status == FileStatus::Parsed,
+        partials,
+    )
 }
 
 /// Fills the `coverage` section: each file once, by status.
@@ -297,7 +314,10 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_directories:
     for file in processed {
         coverage.files_total += 1;
         match file.status {
-            FileStatus::Parsed => coverage.parsed += 1,
+            FileStatus::Parsed => {
+                coverage.parsed += 1;
+                coverage.files_with_syntax_errors += u64::from(file.syntax_errors);
+            }
             FileStatus::CountedOnly => coverage.counted_only += 1,
             FileStatus::Skipped { reason } => *coverage.skipped.entry(reason).or_default() += 1,
             FileStatus::Failed { error } => *coverage.failed.entry(error).or_default() += 1,
@@ -319,6 +339,7 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_directories:
             coverage.files.push(FileCoverage {
                 id: id.clone(),
                 status: file.status,
+                syntax_errors: file.syntax_errors,
             });
         }
     }

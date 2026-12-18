@@ -122,7 +122,7 @@ fn version_prints_collector_and_schema_versions() {
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(
         text,
-        format!("codecensus {}\nschema 0.4.0\n", env!("CARGO_PKG_VERSION"))
+        format!("codecensus {}\nschema 0.5.0\n", env!("CARGO_PKG_VERSION"))
     );
 }
 
@@ -360,4 +360,207 @@ fn plain_without_confirmation_is_refused() {
         "unclear message: {stderr}"
     );
     assert!(!report_dir.exists());
+}
+
+const JAVA_FIXTURE: &str = "java-service";
+
+fn java_root() -> PathBuf {
+    fixtures_dir().join(JAVA_FIXTURE)
+}
+
+fn java_plain() -> Value {
+    json(&scan_with(
+        &java_root(),
+        &["--privacy", "plain", "--confirm-plain"],
+    ))
+}
+
+fn collect_keys(value: &Value, keys: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, inner) in map {
+                keys.push(key.clone());
+                collect_keys(inner, keys);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|i| collect_keys(i, keys)),
+        _ => {}
+    }
+}
+
+#[test]
+fn java_files_are_parsed_and_a_syntax_error_is_recorded_in_coverage() {
+    let report = json(&scan_text(&java_root()));
+    let coverage = &report["coverage"];
+    assert_eq!(coverage["files_total"], 6);
+    assert_eq!(coverage["parsed"], 6);
+    assert_eq!(coverage["counted_only"], 0);
+    assert_eq!(coverage["files_with_syntax_errors"], 1);
+    let flagged: Vec<&Value> = coverage["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["syntax_errors"] == true)
+        .collect();
+    assert_eq!(flagged.len(), 1);
+    assert_eq!(flagged[0]["status"], "parsed");
+}
+
+#[test]
+fn java_metrics_report_raw_values_for_each_function_and_type() {
+    let report = java_plain();
+    let function = |name: &str| {
+        let id = format!("src/main/java/com/acme/orders/OrderService.java#function:{name}");
+        report["metrics"]["functions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id.as_str())
+            .unwrap_or_else(|| panic!("no function {name}"))
+            .clone()
+    };
+    let reconcile = function("OrderService.reconcile(List<Order>,List<Order>,boolean)");
+    assert_eq!(reconcile["parameters"], 3);
+    assert_eq!(reconcile["cyclomatic"], 8);
+    assert_eq!(reconcile["cognitive"], 18);
+    assert_eq!(reconcile["max_nesting"], 4);
+    assert_eq!(reconcile["length_lines"], 23);
+    assert!(reconcile["halstead"]["total_operands"].as_u64().unwrap() > 0);
+    // The anonymous class method is its own function.
+    assert_eq!(
+        function("OrderService.reporter().<anonymous1>.run()")["cognitive"],
+        2
+    );
+
+    let types = report["metrics"]["types"].as_array().unwrap();
+    let service = types
+        .iter()
+        .find(|t| t["id"] == "src/main/java/com/acme/orders/OrderService.java#type:OrderService")
+        .unwrap();
+    assert_eq!(service["methods"], 7);
+    assert_eq!(service["fields"], 3);
+
+    let java = &report["metrics"]["languages"]["Java"];
+    assert_eq!(java["files"], 6);
+    assert_eq!(java["functions"]["count"], 20);
+    assert_eq!(java["functions"]["cognitive"]["max"], 18);
+    assert_eq!(java["types"]["count"], 6);
+}
+
+#[test]
+fn every_text_file_has_token_character_and_byte_counts() {
+    let report = java_plain();
+    let tokens = &report["tokens"];
+    assert_eq!(tokens["tokenizer"], "o200k_base");
+    let files = tokens["files"].as_array().unwrap();
+    assert_eq!(files.len(), 6);
+    let mut total = 0;
+    for file in files {
+        let t = file["tokens"].as_u64().unwrap();
+        let c = file["chars"].as_u64().unwrap();
+        let b = file["bytes"].as_u64().unwrap();
+        assert!(t > 0 && t <= c && c <= b, "{file}");
+        total += t;
+    }
+    assert_eq!(tokens["totals"]["tokens"], total);
+    assert_eq!(tokens["totals"]["files"], 6);
+    assert_eq!(tokens["languages"]["Java"]["files"], 6);
+}
+
+#[test]
+fn hashed_and_aggregate_reports_leak_no_java_name() {
+    let names = [
+        "OrderService",
+        "OrderController",
+        "OrderRepository",
+        "OrderStatus",
+        "UnfinishedDraft",
+        "reconcile",
+        "summaries",
+        "findById",
+        "stillParses",
+        "reporter",
+        "anonymous",
+        "acme",
+        "orders",
+        "withTotal",
+    ];
+    for level in ["hashed", "aggregate"] {
+        let text = scan_with(&java_root(), &["--privacy", level]);
+        for name in names {
+            assert!(!text.contains(name), "{level}: leaked {name}");
+        }
+    }
+}
+
+#[test]
+fn hashed_entity_ids_are_opaque_and_unique_and_aggregate_keeps_only_distributions() {
+    let hashed = json(&scan_text(&java_root()));
+    let plain = java_plain();
+    let aggregate = json(&scan_with(&java_root(), &["--privacy", "aggregate"]));
+
+    let ids = |report: &Value, section: &str| -> Vec<String> {
+        report["metrics"][section]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    for section in ["functions", "types"] {
+        let hashed_ids = ids(&hashed, section);
+        assert_eq!(hashed_ids.len(), ids(&plain, section).len());
+        let unique: std::collections::BTreeSet<&String> = hashed_ids.iter().collect();
+        assert_eq!(unique.len(), hashed_ids.len(), "{section} ids collide");
+        for id in &hashed_ids {
+            assert_eq!(id.len(), 16, "{id}");
+            assert!(id.chars().all(|c| c.is_ascii_hexdigit()), "{id}");
+        }
+        assert_eq!(aggregate["metrics"][section], serde_json::json!([]));
+    }
+    // A function's file id is the file's own hashed id.
+    let file_ids: Vec<&str> = hashed["inventory"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["id"].as_str().unwrap())
+        .collect();
+    for function in hashed["metrics"]["functions"].as_array().unwrap() {
+        assert!(file_ids.contains(&function["file"].as_str().unwrap()));
+    }
+    // Distributions and token totals are the same at every level.
+    assert_eq!(
+        aggregate["metrics"]["languages"],
+        hashed["metrics"]["languages"]
+    );
+    assert_eq!(aggregate["tokens"]["totals"], hashed["tokens"]["totals"]);
+    assert_eq!(aggregate["tokens"]["files"], serde_json::json!([]));
+    assert_eq!(aggregate["coverage"]["parsed"], 6);
+}
+
+#[test]
+fn metrics_and_tokens_hold_facts_not_verdicts() {
+    let report = json(&scan_text(&java_root()));
+    let mut keys = Vec::new();
+    collect_keys(&report, &mut keys);
+    let verdicts = [
+        "threshold",
+        "score",
+        "grade",
+        "label",
+        "rating",
+        "severity",
+        "risk",
+        "smell",
+        "good",
+        "bad",
+        "warning",
+        "verdict",
+        "rank",
+    ];
+    for key in &keys {
+        for word in verdicts {
+            assert!(!key.contains(word), "verdict-like key `{key}`");
+        }
+    }
 }

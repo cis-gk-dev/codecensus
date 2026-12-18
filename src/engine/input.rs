@@ -12,8 +12,10 @@
 
 use tokei::LanguageType;
 
-use super::privacy::Ident;
-use super::vocab::{Encoding, LineEnding, Origin, SkipReason};
+use std::sync::Arc;
+
+use super::privacy::{Ident, Identifiers};
+use super::vocab::{Encoding, EntityKind, LineEnding, Origin, SkipReason};
 
 /// What the engine read from the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,8 +26,18 @@ pub(in crate::engine) enum Content {
     Skipped(SkipReason),
 }
 
+/// What the engine needs to mint identifiers for entities inside one file.
+#[derive(Debug, Clone)]
+pub(in crate::engine) struct Minter {
+    pub(in crate::engine) ids: Arc<Identifiers>,
+    pub(in crate::engine) root_index: usize,
+    /// Path relative to the root. Never leaves the engine.
+    pub(in crate::engine) rel: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct FileInput {
+    pub(in crate::engine) minter: Minter,
     pub(in crate::engine) id: Option<Ident>,
     pub(in crate::engine) dirs: Vec<String>,
     pub(in crate::engine) name: String,
@@ -42,6 +54,17 @@ impl FileInput {
     /// The file's identifier. `None` in `aggregate`: emit totals, not records.
     pub fn id(&self) -> Option<&Ident> {
         self.id.as_ref()
+    }
+
+    /// Mints the identifier of a type or function inside this file.
+    /// `qualified_local_name` is the name qualified within the file, such as
+    /// `Outer.Inner.method(int)`; it must be unique per `kind` in the file.
+    /// `None` in `aggregate`. In `hashed` the name is salted into the hash and
+    /// never appears in the Report. Extractors cannot mint any other way.
+    pub fn entity_id(&self, kind: EntityKind, qualified_local_name: &str) -> Option<Ident> {
+        let m = &self.minter;
+        m.ids
+            .entity(m.root_index, &m.rel, kind, qualified_local_name)
     }
 
     pub fn language(&self) -> Option<LanguageType> {
@@ -113,11 +136,19 @@ impl FileInput {
     pub fn for_test(path: &str, text: &str) -> Self {
         let mut dirs: Vec<String> = path.split('/').map(String::from).collect();
         let name = dirs.pop().expect("path has a name");
+        let privacy =
+            super::privacy::Privacy::new(super::privacy::PrivacyLevel::Aggregate, false, Some("t"))
+                .unwrap();
         Self {
+            minter: Minter {
+                ids: Arc::new(Identifiers::new(privacy)),
+                root_index: 0,
+                rel: path.to_string(),
+            },
             id: None,
             dirs,
             name,
-            language: None,
+            language: LanguageType::from_path(path, &tokei::Config::default()),
             encoding: Some(Encoding::Utf8),
             line_endings: Some(super::classify::line_ending(text)),
             origin: Origin::FirstParty,

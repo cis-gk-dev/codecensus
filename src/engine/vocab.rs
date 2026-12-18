@@ -76,6 +76,24 @@ pub enum FailureKind {
     Internal,
 }
 
+/// What kind of thing inside a file an entity identifier names. Part of the
+/// identifier's input, so a type and a function with the same name get
+/// different identifiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum EntityKind {
+    Type,
+    Function,
+}
+
+impl EntityKind {
+    pub(in crate::engine) fn tag(self) -> &'static str {
+        match self {
+            Self::Type => "type",
+            Self::Function => "function",
+        }
+    }
+}
+
 /// A language, as named by tokei's fixed table. Closed: only a `LanguageType`
 /// converts into one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

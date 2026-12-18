@@ -33,6 +33,10 @@ One walker lists every file once (parallel, never follows symlinks, skips `.git`
 - Origin: `first_party`, `generated` (header marker, generator file name or output directory) or `vendored` (`node_modules`, `vendor`, `third_party`, committed `*.min.js`). Only first-party files count in `inventory.totals`; the others have their own buckets.
 - `coverage` counts every file once as `parsed`, `counted_only`, `skipped` (by reason) or `failed` (by error type), and tallies files with no recognized language by extension. Only well-known extensions are named; any other appears as `<other>`.
 
+## Metrics and tokens
+
+`metrics` holds raw per-function and per-type numbers for Java (length, parameters, cyclomatic and cognitive complexity, nesting depth, Halstead base counts, method and field counts), plus distributions per language. `tokens` holds `o200k_base` token counts (an approximation: models differ), characters and bytes for every readable text file. Neither section holds a threshold, score or label. The metrics are computed in `src/extractors/metrics/` on `tree-sitter`; a language is one `Syntax` implementation (see `java.rs`) and one line in `syntax_for`. Definitions are in the module docs of `measure.rs` and `java.rs`.
+
 ## Development
 
 ```sh
@@ -56,5 +60,7 @@ Extractors get no paths. A `FileInput` carries an `Ident` (`None` in `aggregate`
 - `hashed` (default): a truncated HMAC-SHA256 under a random per-scan salt that is never written anywhere.
 - `aggregate`: `None`. Emit distributions and totals only, and build per-entity records only from a `Some`.
 - `plain`: the path relative to the scan root. The CLI refuses it without `--confirm-plain`.
+
+Types and functions inside a file get their identifier from `FileInput::entity_id(kind, qualified_local_name)`. The engine mints it with the same salt (`plain` reads `path#function:Outer.method(int)`), so a class or method name never appears in `hashed` output, and it is `None` in `aggregate`.
 
 The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for tests only.
