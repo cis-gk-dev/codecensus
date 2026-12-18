@@ -193,6 +193,16 @@ fn recursion_is_a_call_to_the_own_name_without_regard_to_case() {
 }
 
 #[test]
+fn recursion_through_the_nullsafe_operator_and_a_global_backslash_name_counts() {
+    let f = body("return $this?->M($n - 1) + $x?->m(2);");
+    assert_eq!(f.cognitive, 1);
+    let measured = parse(
+        "<?php function fact($n) { return $n * \\fact($n - 1) + Other\\fact(1) + \\Other\\fact(2); }",
+    );
+    assert_eq!(function(&measured, "fact").cognitive, 1);
+}
+
+#[test]
 fn a_top_level_closure_is_an_anonymous_function() {
     let measured = parse(
         "<?php $h = function ($a, $b) { if ($a) { return 1; } return $b; }; $g = fn($x) => $x ?: 1;",

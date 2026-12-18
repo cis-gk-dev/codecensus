@@ -39,7 +39,8 @@
 //!   operator counts once, and `&&` and `and` are the same operator, as are
 //!   `||` and `or`.
 //! - Recursion is a call to the enclosing function's own name (without case),
-//!   or a call through `$this`, `self` or `static`.
+//!   written plainly or with a leading backslash (`\fact()`), or a call
+//!   through `$this`, `self` or `static`, with `->` or `?->`.
 //! - Nesting depth counts `if` (not `elseif` or `else if`), loops, `switch`,
 //!   `match` and `try`. A `catch` body sits at the depth of its `try` body.
 //!   Closures and ternaries do not add depth.
@@ -189,7 +190,7 @@ fn boolean_operator(node: Node<'_>, source: &[u8]) -> Effects {
 fn calls_itself(call: Node<'_>, name: &str, source: &[u8]) -> bool {
     let (receiver, callee) = match call.kind() {
         "function_call_expression" => (None, call.child_by_field_name("function")),
-        "member_call_expression" => (
+        "member_call_expression" | "nullsafe_member_call_expression" => (
             call.child_by_field_name("object"),
             call.child_by_field_name("name"),
         ),
@@ -199,7 +200,7 @@ fn calls_itself(call: Node<'_>, name: &str, source: &[u8]) -> bool {
         ),
         _ => return false,
     };
-    let Some(callee) = callee.filter(|c| c.kind() == "name") else {
+    let Some(callee) = callee.filter(|c| is_own_name_candidate(*c, source)) else {
         return false;
     };
     let through_self = receiver.is_none_or(|r| {
@@ -209,7 +210,22 @@ fn calls_itself(call: Node<'_>, name: &str, source: &[u8]) -> bool {
                 .iter()
                 .any(|own| receiver.eq_ignore_ascii_case(own))
     });
-    through_self && text(callee, source).eq_ignore_ascii_case(name)
+    through_self
+        && text(callee, source)
+            .trim_start_matches('\\')
+            .eq_ignore_ascii_case(name)
+}
+
+/// A plain name, or a name made global by a leading backslash (`\fact()`). A
+/// name in another namespace (`Other\fact()`) is a different function.
+fn is_own_name_candidate(callee: Node<'_>, source: &[u8]) -> bool {
+    match callee.kind() {
+        "name" => true,
+        "qualified_name" => text(callee, source)
+            .strip_prefix('\\')
+            .is_some_and(|rest| !rest.contains('\\')),
+        _ => false,
+    }
 }
 
 impl Syntax for Php {
@@ -292,7 +308,10 @@ impl Syntax for Php {
                 cognitive: 1,
                 ..Effects::default()
             },
-            "function_call_expression" | "member_call_expression" | "scoped_call_expression" => {
+            "function_call_expression"
+            | "member_call_expression"
+            | "nullsafe_member_call_expression"
+            | "scoped_call_expression" => {
                 Effects {
                     cognitive: u32::from(function.is_some_and(|f| calls_itself(node, f, source))),
                     ..Effects::default()
