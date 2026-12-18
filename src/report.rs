@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use crate::engine::vocab::{
-    Encoding, ExtensionToken, FailureKind, LanguageKey, LineEnding, Origin, SkipReason,
+    Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LineEnding, Origin,
+    SkipReason,
 };
 
 /// Semver of the Report format. Minor versions only add fields; removing or
@@ -53,6 +54,7 @@ impl Report {
     /// The section fields, without `meta`. What extractors fold into.
     pub fn sections(&mut self) -> Sections<'_> {
         Sections {
+            _seal: Seal,
             coverage: &mut self.coverage,
             inventory: &mut self.inventory,
             tokens: &mut self.tokens,
@@ -65,8 +67,10 @@ impl Report {
 /// The section fields of a [`Report`], and nothing else. Extractors fill their
 /// section through this borrow, so they cannot reach `meta` (its text fields
 /// are the one place free strings live) or replace the Report. Only
-/// [`Report::sections`] makes one.
+/// [`Report::sections`] makes one: a private field seals the struct, so no code
+/// outside this module can write a struct literal for it.
 pub struct Sections<'a> {
+    _seal: Seal,
     pub coverage: &'a mut Coverage,
     pub inventory: &'a mut Inventory,
     pub tokens: &'a mut Tokens,
@@ -585,3 +589,6 @@ pub struct Cycles {
     /// Sizes of the cyclic components only.
     pub cyclic_sizes: Distribution,
 }
+
+/// Private to this module, so only `Report::sections` can fill `Sections::_seal`.
+struct Seal;

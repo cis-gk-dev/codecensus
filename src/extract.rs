@@ -23,8 +23,21 @@
 //! - It cannot reach `Report::meta`, the only free-text fields. `finish` gets
 //!   [`Sections`], a borrow of the section fields alone, and an extractor cannot
 //!   build one. The only path-derived value it can see is [`PathOrder`], a rank.
-//! - Report keys are closed vocabularies (`LanguageKey`, `Encoding`,
-//!   `ExtensionToken`, ...), not free strings.
+//! - Every type reachable from `Sections` is built from numbers, field-less
+//!   enums, an [`Ident`], or a vocabulary type whose payload sits in a private
+//!   field (`LanguageKey` wraps a tokei `LanguageType`; `ExtensionToken` holds an
+//!   index into a fixed list). Extractor code has no safe public constructor
+//!   that puts a string from the scanned tree into a Report type.
+//!
+//! # Threat model
+//!
+//! The type system makes it impossible for extractor code to emit raw path or
+//! name text through the Report types, by accident or through any safe public
+//! constructor. That is the whole claim. Out of scope, and covered by code
+//! review: deliberately encoding data into numeric fields (a covert channel no
+//! type can close), `unsafe` code (forbidden in extractors), and
+//! reflection-like tricks. A review finding that needs one of these is not a
+//! finding against this boundary.
 //!
 //! `tests/boundary.rs` also fails the build if extractor source imports
 //! `std::fs`, `std::path` or engine internals.
@@ -47,9 +60,8 @@
 //! ```
 //!
 //! ```compile_fail
-//! // `Report::meta` is public, but an extractor never gets a `Report`, and
-//! // `Sections` cannot be built outside `Report::sections`.
-//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!(), meta: todo!() };
+//! // `Sections` has a private field: no struct literal outside `Report::sections`.
+//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!() };
 //! ```
 //!
 //! ```compile_fail

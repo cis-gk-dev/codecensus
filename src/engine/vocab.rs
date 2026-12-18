@@ -1,9 +1,11 @@
 //! Closed vocabularies for Report keys and categories.
 //!
 //! Nothing here holds a string taken from the scanned tree. Every value is a
-//! variant of an enum, a name from tokei's fixed language table, or an entry of
-//! a fixed extension list. A Report map keyed by one of these types therefore
-//! cannot carry a client identifier, in any privacy level.
+//! variant of an enum, a name from tokei's fixed language table, or an index
+//! into a fixed extension list. Each type that carries a payload keeps it in a
+//! private field, so only this module can build one. A Report map keyed by one
+//! of these types therefore cannot carry a client identifier, in any privacy
+//! level, through any safe public constructor.
 
 use std::cmp::Ordering;
 
@@ -117,6 +119,15 @@ impl ScanEntityKind {
 
 /// A language, as named by tokei's fixed table. Closed: only a `LanguageType`
 /// converts into one.
+///
+/// ```compile_fail
+/// // The payload is a private `LanguageType`, not a string.
+/// let _ = codecensus::report::LanguageKey::from("acme");
+/// ```
+///
+/// ```compile_fail
+/// let _ = codecensus::report::LanguageKey("acme");
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LanguageKey(LanguageType);
 
@@ -175,8 +186,18 @@ impl JsonSchema for LanguageKey {
 /// entries of [`WELL_KNOWN_EXTENSIONS`] appear as text. Anything else is
 /// `<other>`, and a file with no extension is `<none>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+///
+/// ```compile_fail
+/// // A well-known extension is an index only this module can build, not a string.
+/// let _ = codecensus::report::ExtensionToken::WellKnown("x");
+/// ```
+///
+/// ```compile_fail
+/// // Nor can an extractor build the payload type directly.
+/// let _ = codecensus::report::KnownExtension(0);
+/// ```
 pub enum ExtensionToken {
-    WellKnown(&'static str),
+    WellKnown(KnownExtension),
     Other,
     Missing,
 }
@@ -191,18 +212,44 @@ impl ExtensionToken {
             return Self::Missing;
         }
         let lower = extension.to_ascii_lowercase();
-        match WELL_KNOWN_EXTENSIONS.iter().find(|known| **known == lower) {
-            Some(known) => Self::WellKnown(known),
+        match WELL_KNOWN_EXTENSIONS
+            .iter()
+            .position(|known| *known == lower)
+        {
+            Some(index) => Self::WellKnown(KnownExtension(index)),
             None => Self::Other,
         }
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::WellKnown(text) => text,
+            Self::WellKnown(known) => known.as_str(),
             Self::Other => "<other>",
             Self::Missing => "<none>",
         }
+    }
+}
+
+/// An index into [`WELL_KNOWN_EXTENSIONS`]. The field is private, so only this
+/// module builds one. It orders by the extension text it names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct KnownExtension(usize);
+
+impl KnownExtension {
+    fn as_str(self) -> &'static str {
+        WELL_KNOWN_EXTENSIONS[self.0]
+    }
+}
+
+impl PartialOrd for KnownExtension {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for KnownExtension {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.as_str().cmp(other.as_str())
     }
 }
 
