@@ -9,9 +9,11 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::privacy::{Ident, PrivacyLevel};
+
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.1.0";
+pub const SCHEMA_VERSION: &str = "0.2.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -21,7 +23,7 @@ pub const REPORT_FILE_NAME: &str = "codecensus-report.json";
 
 /// A codecensus Report. New sections are added as fields; each section is
 /// filled by one or more extractors.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Report {
     pub meta: Meta,
     pub inventory: Inventory,
@@ -52,6 +54,8 @@ pub struct Meta {
     pub duration_ms: u64,
     /// Options the scan ran with. Never holds paths or other identifiers.
     pub options: Options,
+    /// How identifiers appear in this Report.
+    pub privacy: PrivacyLevel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -81,8 +85,10 @@ pub struct Options {
 }
 
 /// File and line counts per language.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Inventory {
+    /// One identifier per scan root, in command-line order. Empty in `aggregate`.
+    pub roots: Vec<Ident>,
     pub totals: LineCounts,
     /// Counts keyed by language name, sorted by name.
     pub languages: BTreeMap<String, LineCounts>,

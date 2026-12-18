@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use codecensus::privacy::{Privacy, PrivacyLevel};
 use codecensus::report::{COLLECTOR_VERSION, REPORT_FILE_NAME, SCHEMA_VERSION};
 use codecensus::scan::{scan, to_json, FixedClock, ScanOptions};
 use codecensus::schema::report_schema_pretty;
@@ -28,6 +29,15 @@ enum Command {
         /// Output directory (created if missing)
         #[arg(long)]
         out: PathBuf,
+        /// How identifiers (paths, names) appear in the Report
+        #[arg(long, value_enum, default_value_t = PrivacyLevel::Hashed)]
+        privacy: PrivacyLevel,
+        /// Required with `--privacy plain`, which writes real paths and names
+        #[arg(long)]
+        confirm_plain: bool,
+        /// Test-only: use this salt instead of a random one
+        #[arg(long, hide = true, value_name = "SALT")]
+        fixed_salt: Option<String>,
         /// Test-only: fix the timestamp (RFC 3339) and zero the duration
         #[arg(long, hide = true, value_name = "RFC3339")]
         fixed_clock: Option<String>,
@@ -62,6 +72,9 @@ fn run(cli: Cli) -> Result<(), String> {
         Command::Scan {
             paths,
             out,
+            privacy,
+            confirm_plain,
+            fixed_salt,
             fixed_clock,
         } => {
             for path in &paths {
@@ -69,9 +82,12 @@ fn run(cli: Cli) -> Result<(), String> {
                     return Err(format!("scan path does not exist: {}", path.display()));
                 }
             }
+            let privacy = Privacy::new(privacy, confirm_plain, fixed_salt.as_deref())
+                .map_err(|e| e.to_string())?;
             eprintln!("scanning {} root(s)", paths.len());
             let report = scan(ScanOptions {
                 roots: paths,
+                privacy,
                 fixed_clock: fixed_clock.map(|generated_at| FixedClock { generated_at }),
             })
             .map_err(|e| e.to_string())?;
