@@ -1,0 +1,444 @@
+---
+source: tests/classify.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 17,
+    "failed": {},
+    "files": [
+      {
+        "id": "69662d790e61a54b",
+        "status": "counted_only"
+      },
+      {
+        "id": "c8e33201ded07c31",
+        "status": "counted_only"
+      },
+      {
+        "id": "49c91bf4e4e72593",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "849e43b1e51b3288",
+        "status": "counted_only"
+      },
+      {
+        "id": "af32cdfd33e41375",
+        "status": "counted_only"
+      },
+      {
+        "id": "ec77e202490fe2c8",
+        "status": "counted_only"
+      },
+      {
+        "id": "6fdff56a2e6f5b45",
+        "status": "counted_only"
+      },
+      {
+        "id": "fcc1bb5e16605adb",
+        "status": "counted_only"
+      },
+      {
+        "id": "19b5914d0b41ede8",
+        "status": "counted_only"
+      },
+      {
+        "id": "5dfd71d18e78e1b7",
+        "status": "counted_only"
+      },
+      {
+        "id": "46d031862199c042",
+        "status": "counted_only"
+      },
+      {
+        "id": "55d29d28b927daeb",
+        "status": "counted_only"
+      },
+      {
+        "id": "efb4331ee92651f5",
+        "status": "counted_only"
+      },
+      {
+        "id": "dc378d369ef2caed",
+        "status": "counted_only"
+      },
+      {
+        "id": "79f278588c1860e5",
+        "status": "counted_only"
+      },
+      {
+        "id": "bd6f8dcd3ed9d4a2",
+        "status": "counted_only"
+      },
+      {
+        "id": "39acd388a1038fd2",
+        "status": "counted_only"
+      },
+      {
+        "id": "47934a9ba53f833e",
+        "status": "counted_only"
+      },
+      {
+        "id": "c642be4d01cf9e5c",
+        "reason": "minified",
+        "status": "skipped"
+      },
+      {
+        "id": "13f86a6eae933f6f",
+        "reason": "minified",
+        "status": "skipped"
+      }
+    ],
+    "files_total": 20,
+    "parsed": 0,
+    "skipped": {
+      "binary": 1,
+      "minified": 2
+    },
+    "unknown_extensions": {
+      "<none>": 2,
+      "<other>": 1,
+      "log": 1,
+      "png": 1
+    }
+  },
+  "inventory": {
+    "encodings": {
+      "euc_jp": 1,
+      "shift_jis": 1,
+      "utf16_be": 1,
+      "utf16_le": 1,
+      "utf8": 14,
+      "utf8_bom": 1
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "69662d790e61a54b",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 13
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c8e33201ded07c31",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 15
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "49c91bf4e4e72593",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 16
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": true,
+        "id": "849e43b1e51b3288",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 15
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "af32cdfd33e41375",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 7
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": true,
+        "id": "ec77e202490fe2c8",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 8
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "6fdff56a2e6f5b45",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "vendored",
+        "size_bytes": 20
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "fcc1bb5e16605adb",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "generated",
+        "size_bytes": 23
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "19b5914d0b41ede8",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 21
+      },
+      {
+        "encoding": "utf8_bom",
+        "gitignored": false,
+        "id": "5dfd71d18e78e1b7",
+        "language": "C#",
+        "line_endings": "crlf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 37
+      },
+      {
+        "encoding": "euc_jp",
+        "gitignored": false,
+        "id": "46d031862199c042",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 60
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "55d29d28b927daeb",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 1
+        },
+        "origin": "generated",
+        "size_bytes": 62
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "efb4331ee92651f5",
+        "language": "JavaScript",
+        "line_endings": "mixed",
+        "lines": {
+          "blanks": 0,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 34
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "dc378d369ef2caed",
+        "language": "JavaScript",
+        "line_endings": "cr",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 22
+      },
+      {
+        "encoding": "shift_jis",
+        "gitignored": false,
+        "id": "79f278588c1860e5",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 70
+      },
+      {
+        "encoding": "utf16_le",
+        "gitignored": false,
+        "id": "bd6f8dcd3ed9d4a2",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 98
+      },
+      {
+        "encoding": "utf16_be",
+        "gitignored": false,
+        "id": "39acd388a1038fd2",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 94
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "47934a9ba53f833e",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "vendored",
+        "size_bytes": 14
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c642be4d01cf9e5c",
+        "language": "JavaScript",
+        "line_endings": "no_break",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 2400
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "13f86a6eae933f6f",
+        "language": "JavaScript",
+        "line_endings": "no_break",
+        "lines": null,
+        "origin": "vendored",
+        "size_bytes": 2400
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 2,
+      "comments": 1,
+      "files": 2
+    },
+    "gitignored_files": 2,
+    "languages": {
+      "C#": {
+        "blanks": 0,
+        "code": 2,
+        "comments": 0,
+        "files": 1
+      },
+      "Java": {
+        "blanks": 0,
+        "code": 4,
+        "comments": 3,
+        "files": 4
+      },
+      "JavaScript": {
+        "blanks": 0,
+        "code": 6,
+        "comments": 0,
+        "files": 3
+      },
+      "PHP": {
+        "blanks": 0,
+        "code": 2,
+        "comments": 1,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "cr": 1,
+      "crlf": 1,
+      "lf": 14,
+      "mixed": 1,
+      "no_break": 2
+    },
+    "origins": {
+      "first_party": 15,
+      "generated": 2,
+      "vendored": 3
+    },
+    "roots": [
+      "67039132d7fdc512"
+    ],
+    "totals": {
+      "blanks": 0,
+      "code": 14,
+      "comments": 4,
+      "files": 9
+    },
+    "unrecognized_files": 4,
+    "vendored": {
+      "blanks": 0,
+      "code": 2,
+      "comments": 0,
+      "files": 2
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.3.0"
+  }
+}

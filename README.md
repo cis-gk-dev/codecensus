@@ -10,9 +10,28 @@ See the spec in issue #1. Licensed under Apache-2.0.
 codecensus scan <path>... --out <dir>   # writes <dir>/codecensus-report.json
                                         # --privacy hashed (default) | aggregate | plain
                                         # plain also needs --confirm-plain
+                                        # --max-file-size <BYTES> (default 2097152)
 codecensus schema                       # prints the Report's JSON Schema
 codecensus version                      # prints collector and schema versions
 ```
+
+### Exit codes
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | Scan complete, full coverage. Binary, minified and symlinked files are skipped by design and do not count against coverage. |
+| 1 | Failure. No report is written. |
+| 2 | Usage error (bad flags). |
+| 3 | Report written, partial coverage: a file failed to read, or was over `--max-file-size`. |
+
+## What the scan records per file
+
+One walker lists every file once (parallel, never follows symlinks, skips `.git` and the `--out` directory, marks `.gitignore`d files instead of skipping them). Each file is classified, then every extractor that wants it reads it:
+
+- Encoding (`utf8`, `utf8_bom`, `shift_jis`, `euc_jp`, `utf16_le`, `utf16_be`, `unknown`) and line endings (`lf`, `crlf`, `cr`, `mixed`, `no_break`). Non-UTF-8 text is transcoded to UTF-8 before extractors see it.
+- Skipped with a reason, never fatal: `binary`, `oversized`, `minified`, `symlink`, `special`.
+- Origin: `first_party`, `generated` (header marker, generator file name or output directory) or `vendored` (`node_modules`, `vendor`, `third_party`, committed `*.min.js`). Only first-party files count in `inventory.totals`; the others have their own buckets.
+- `coverage` counts every file once as `parsed`, `counted_only`, `skipped` (by reason) or `failed` (by error type), and tallies files with no recognized language by extension. Only well-known extensions are named; any other appears as `<other>`.
 
 ## Development
 
@@ -28,11 +47,11 @@ Tests run the real binary against the fixture repositories in `fixtures/` and sn
 cargo run -q -- schema > schema/codecensus-report.schema.json
 ```
 
-To add an extractor, implement `Extractor` (`src/extract.rs`) and add it to `registry()`.
+To add an extractor, implement `Extractor` (`src/extract.rs`) in `src/extractors/` and register it in `extractors::registry()`. The engine (`src/engine/`) walks the roots once and gives each extractor a `FileInput` per file; the extractor returns a small partial per file and folds the partials, in a fixed file order, into its Report section in `finish`.
 
 ## Privacy and identifiers
 
-Extractors must not emit paths or names themselves. Every identifier in the Report has type `Ident` (`src/privacy.rs`), which only the privacy layer can construct. Get one from the `Context`: `ctx.ident(path)` for a path under a scan root, `ctx.root_ident(i)` for a root. It returns:
+Extractors get no paths. A `FileInput` carries an `Ident` (`None` in `aggregate`) and name predicates such as `has_name("pom.xml")`, and nothing that lets the extractor read a name back. Every identifier in the Report has type `Ident` (`src/engine/privacy.rs`), which only the engine's privacy layer can construct, and `FileInput` can be built only inside the engine. Report keys that group files (`LanguageKey`, `Encoding`, `ExtensionToken`, ...) are closed vocabularies, not free strings. `tests/boundary.rs` fails if extractor source imports `std::fs`, `std::path` or the engine. The `Ident` is:
 
 - `hashed` (default): a truncated HMAC-SHA256 under a random per-scan salt that is never written anywhere.
 - `aggregate`: `None`. Emit distributions and totals only, and build per-entity records only from a `Some`.
