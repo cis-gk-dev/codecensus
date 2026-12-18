@@ -429,6 +429,28 @@ expression: report
       "indicators": {},
       "namespaces": {},
       "source_files": 4
+    },
+    "js": {
+      "counts": {
+        "js_files": 3,
+        "ts_files": 2
+      },
+      "hooks": {},
+      "indicators": {},
+      "modules": {
+        "esm": 5
+      },
+      "react_majors": {},
+      "source_files": 5
+    },
+    "php": {
+      "counts": {
+        "procedural_functions": 3
+      },
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 3,
+      "superglobals": {}
     }
   },
   "graph": {
@@ -1261,7 +1283,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.12.0"
+    "schema_version": "0.13.0"
   },
   "metrics": {
     "functions": [
