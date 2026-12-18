@@ -131,7 +131,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.6.0"
+    "schema_version": "0.7.0"
   },
   "metrics": {
     "functions": [

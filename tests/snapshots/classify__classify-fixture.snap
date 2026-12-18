@@ -4,7 +4,7 @@ expression: report
 ---
 {
   "coverage": {
-    "counted_only": 9,
+    "counted_only": 8,
     "failed": {},
     "files": [
       {
@@ -50,7 +50,7 @@ expression: report
       },
       {
         "id": "46d031862199c042",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "55d29d28b927daeb",
@@ -94,7 +94,7 @@ expression: report
     "files_total": 20,
     "files_with_syntax_errors": 0,
     "incomplete_first_party": 0,
-    "parsed": 8,
+    "parsed": 9,
     "skipped": {
       "binary": 1,
       "minified": 2
@@ -442,7 +442,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.6.0"
+    "schema_version": "0.7.0"
   },
   "metrics": {
     "functions": [],
@@ -687,6 +687,125 @@ expression: report
       },
       "JavaScript": {
         "files": 3,
+        "functions": {
+          "cognitive": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 0,
+          "cyclomatic": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "distinct_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            }
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_nesting": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "PHP": {
+        "files": 1,
         "functions": {
           "cognitive": {
             "count": 0,

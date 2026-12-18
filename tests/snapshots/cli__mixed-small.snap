@@ -4,7 +4,7 @@ expression: report
 ---
 {
   "coverage": {
-    "counted_only": 1,
+    "counted_only": 0,
     "failed": {},
     "files": [
       {
@@ -13,7 +13,7 @@ expression: report
       },
       {
         "id": "006ebff5e72545bc",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "b4c9095343eda06a",
@@ -23,7 +23,7 @@ expression: report
     "files_total": 3,
     "files_with_syntax_errors": 0,
     "incomplete_first_party": 0,
-    "parsed": 2,
+    "parsed": 3,
     "skipped": {},
     "unknown_extensions": {},
     "unreadable_directories": 0
@@ -136,7 +136,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.6.0"
+    "schema_version": "0.7.0"
   },
   "metrics": {
     "functions": [
@@ -152,6 +152,22 @@ expression: report
         },
         "id": "61c71283197cac1c",
         "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "006ebff5e72545bc",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 5,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "e13495c570993ee3",
+        "kind": "function",
         "length_lines": 3,
         "max_nesting": 0,
         "parameters": 1
@@ -379,6 +395,125 @@ expression: report
             "p90": 2,
             "p99": 2,
             "sum": 2
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "PHP": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 3,
+              "min": 3,
+              "p50": 3,
+              "p90": 3,
+              "p99": 3,
+              "sum": 3
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 5,
+              "min": 5,
+              "p50": 5,
+              "p90": 5,
+              "p99": 5,
+              "sum": 5
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 4,
+              "min": 4,
+              "p50": 4,
+              "p90": 4,
+              "p99": 4,
+              "sum": 4
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 5,
+              "min": 5,
+              "p50": 5,
+              "p90": 5,
+              "p99": 5,
+              "sum": 5
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 3
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
           }
         },
         "types": {
