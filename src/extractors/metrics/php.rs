@@ -311,12 +311,10 @@ impl Syntax for Php {
             "function_call_expression"
             | "member_call_expression"
             | "nullsafe_member_call_expression"
-            | "scoped_call_expression" => {
-                Effects {
-                    cognitive: u32::from(function.is_some_and(|f| calls_itself(node, f, source))),
-                    ..Effects::default()
-                }
-            }
+            | "scoped_call_expression" => Effects {
+                cognitive: u32::from(function.is_some_and(|f| calls_itself(node, f, source))),
+                ..Effects::default()
+            },
             _ => Effects::default(),
         }
     }

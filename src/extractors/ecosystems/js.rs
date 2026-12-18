@@ -295,12 +295,12 @@ impl ReactNames {
         for statement in root.children(&mut cursor) {
             match statement.kind() {
                 "import_statement" if import_source(statement, source) == Some("react") => {
-                    names.from_import(statement, source);
+                    names.bind_import(statement, source);
                 }
                 "lexical_declaration" | "variable_declaration" => {
                     let mut inner = statement.walk();
                     for declarator in statement.children(&mut inner) {
-                        names.from_require(declarator, source);
+                        names.bind_require(declarator, source);
                     }
                 }
                 _ => {}
@@ -309,7 +309,7 @@ impl ReactNames {
         names
     }
 
-    fn from_import(&mut self, statement: Node<'_>, source: &[u8]) {
+    fn bind_import(&mut self, statement: Node<'_>, source: &[u8]) {
         let mut cursor = statement.walk();
         for clause in statement.children(&mut cursor) {
             if clause.kind() != "import_clause" {
@@ -332,8 +332,10 @@ impl ReactNames {
                                 continue;
                             };
                             let local = spec.child_by_field_name("alias").unwrap_or(name);
-                            self.named
-                                .push((text(local, source).to_string(), text(name, source).to_string()));
+                            self.named.push((
+                                text(local, source).to_string(),
+                                text(name, source).to_string(),
+                            ));
                         }
                     }
                     _ => {}
@@ -342,7 +344,7 @@ impl ReactNames {
         }
     }
 
-    fn from_require(&mut self, declarator: Node<'_>, source: &[u8]) {
+    fn bind_require(&mut self, declarator: Node<'_>, source: &[u8]) {
         if declarator.kind() != "variable_declarator" {
             return;
         }
@@ -370,8 +372,10 @@ impl ReactNames {
                                 member.child_by_field_name("key"),
                                 member.child_by_field_name("value"),
                             ) {
-                                self.named
-                                    .push((text(value, source).to_string(), text(key, source).to_string()));
+                                self.named.push((
+                                    text(value, source).to_string(),
+                                    text(key, source).to_string(),
+                                ));
                             }
                         }
                         _ => {}
@@ -540,7 +544,8 @@ impl Walk<'_> {
     fn is_commonjs_export(&self, left: Node<'_>) -> bool {
         let is_name = |node: Option<Node<'_>>, name: &str| {
             node.is_some_and(|n| {
-                matches!(n.kind(), "identifier" | "property_identifier") && text(n, self.source) == name
+                matches!(n.kind(), "identifier" | "property_identifier")
+                    && text(n, self.source) == name
             })
         };
         if left.kind() != "member_expression" {
@@ -567,7 +572,9 @@ impl Walk<'_> {
             return false;
         };
         let base = match heritage.named_child(0) {
-            Some(clause) if clause.kind() == "extends_clause" => clause.child_by_field_name("value"),
+            Some(clause) if clause.kind() == "extends_clause" => {
+                clause.child_by_field_name("value")
+            }
             other => other,
         };
         let Some(base) = base else { return false };

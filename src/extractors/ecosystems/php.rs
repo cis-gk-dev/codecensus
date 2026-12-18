@@ -96,7 +96,9 @@ fn walk(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut 
         "php_tag" if text(node, source) == "<?" => found.count(PhpCount::ShortOpenTags, 1),
         "function_definition" => found.count(PhpCount::ProceduralFunctions, 1),
         "method_declaration" => found.count(PhpCount::Methods, 1),
-        "class_declaration" | "interface_declaration" | "trait_declaration"
+        "class_declaration"
+        | "interface_declaration"
+        | "trait_declaration"
         | "enum_declaration" => {
             found.count(PhpCount::Types, 1);
             let mut cursor = node.walk();
@@ -256,7 +258,9 @@ fn indicator_for_base(base: &str) -> Option<PhpIndicator> {
     {
         return Some(PhpIndicator::Codeigniter);
     }
-    let zend = base.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("Zend_"));
+    let zend = base
+        .get(..5)
+        .is_some_and(|p| p.eq_ignore_ascii_case("Zend_"));
     zend.then_some(PhpIndicator::Laminas)
 }
 

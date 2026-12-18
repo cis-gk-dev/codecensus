@@ -193,14 +193,22 @@ fn php_frameworks_come_from_uses_bases_files_and_calls() {
             PI::Symfony,
         ),
         ("bin/console", "<?php", PI::Symfony),
-        ("a.php", "<?php use CodeIgniter\\Controller;", PI::Codeigniter),
+        (
+            "a.php",
+            "<?php use CodeIgniter\\Controller;",
+            PI::Codeigniter,
+        ),
         (
             "a.php",
             "<?php class A extends CI_Controller {}",
             PI::Codeigniter,
         ),
         ("a.php", "<?php use Cake\\ORM\\Table;", PI::Cakephp),
-        ("a.php", "<?php App::uses('AppModel', 'Model');", PI::Cakephp),
+        (
+            "a.php",
+            "<?php App::uses('AppModel', 'Model');",
+            PI::Cakephp,
+        ),
         ("a.php", "<?php use Zend\\Db\\Sql;", PI::Laminas),
         ("a.php", "<?php use Laminas\\Mvc\\X;", PI::Laminas),
         (
@@ -228,7 +236,9 @@ fn php_frameworks_come_from_uses_bases_files_and_calls() {
          // use Illuminate\\A;\n$s = 'use Symfony\\B;'; class A extends Controller {}",
     );
     assert!(none.indicators.is_empty());
-    assert!(php::read_for_test("docs/console", "x").indicators.is_empty());
+    assert!(php::read_for_test("docs/console", "x")
+        .indicators
+        .is_empty());
 }
 
 #[test]
