@@ -3,6 +3,128 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "96b600bd8c45a1fa",
+        "tokens": 11
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "422e106c48cafc29",
+        "tokens": 24
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "a6a9608b519209b2",
+        "tokens": 22
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "acf8495e4501e81e",
+        "tokens": 31
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "1721629658eb0a1e",
+        "tokens": 54
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "473394422b9130d3",
+        "tokens": 157
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "778587ed64528201",
+        "tokens": 6
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f5fbe30d456e545b",
+        "tokens": 10
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "8b31caf1303a4e2a",
+        "tokens": 10
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "e6e286f8b45719ff",
+        "tokens": 11
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f64d43d6ed91a7bb",
+        "tokens": 15
+      }
+    ],
+    "languages": {
+      "JavaScript": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 2,
+        "tokens": 25
+      },
+      "TSX": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 2,
+        "tokens": 35
+      },
+      "TypeScript": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 7,
+        "tokens": 291
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 11,
+      "tokens": 351
+    }
+  },
   "coverage": {
     "counted_only": 1,
     "failed": {},
@@ -904,7 +1026,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.12.0"
+    "schema_version": "0.13.0"
   },
   "metrics": {
     "functions": [

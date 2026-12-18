@@ -118,6 +118,1185 @@
         }
       ]
     },
+    "CloneBucket": {
+      "description": "Fingerprints that occur in exactly the same locations the same number of\ntimes, so one block of duplicated code is one bucket however long it is. A\nlocation is a file and, when the code sits in one, a function.",
+      "properties": {
+        "fingerprints": {
+          "description": "Fingerprints in the bucket. Longer duplicated blocks have more.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident",
+          "description": "Salted hash of the bucket's smallest fingerprint."
+        },
+        "locations": {
+          "description": "Capped, in a fixed order.",
+          "items": {
+            "$ref": "#/$defs/CloneLocation"
+          },
+          "type": "array"
+        },
+        "locations_total": {
+          "description": "Distinct locations (all of them, not only those listed).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occurrences": {
+          "description": "Copies of the code: the sum of `occurrences` over all locations.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "fingerprints",
+        "occurrences",
+        "locations_total",
+        "locations"
+      ],
+      "type": "object"
+    },
+    "CloneLocation": {
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/Ident"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The function the window starts in, when there is one. Matches an `id`\nin `metrics.functions`."
+        },
+        "occurrences": {
+          "description": "Copies of the bucket's code at this location. Above 1 when a function\nor file repeats a block.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "CloneParameters": {
+      "description": "The algorithm's settings, so a reader can compare two Reports.",
+      "properties": {
+        "window_tokens": {
+          "description": "Tokens in one hashed window (`W`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "winnow_window": {
+          "description": "Window hashes per winnowing window (`w`). Any duplicated run of at\nleast `window_tokens + winnow_window - 1` tokens is certain to share a\nfingerprint.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "window_tokens",
+        "winnow_window"
+      ],
+      "type": "object"
+    },
+    "CloneStats": {
+      "description": "Token counts of a set of files.",
+      "properties": {
+        "cross_file_tokens": {
+          "description": "Of the duplicated tokens, those whose shared fingerprint also occurs in\nanother file. The rest are repeated only within their own file.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duplicated_tokens": {
+          "description": "Tokens inside a window whose fingerprint is shared. The share is\n`duplicated_tokens / tokens`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tokens": {
+          "description": "Normalized tokens.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "tokens",
+        "duplicated_tokens",
+        "cross_file_tokens"
+      ],
+      "type": "object"
+    },
+    "Clones": {
+      "description": "The `clones` section.",
+      "properties": {
+        "bucket_sizes": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Copies per bucket (all buckets, not only those listed): how many times\nits code occurs, summed over its locations."
+        },
+        "buckets": {
+          "description": "Buckets as a list, largest first. Capped; see `buckets_total`. Empty in\n`aggregate`.",
+          "items": {
+            "$ref": "#/$defs/CloneBucket"
+          },
+          "type": "array"
+        },
+        "buckets_total": {
+          "description": "Buckets of fingerprints that occur in two or more locations.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "One record per file that holds at least one normalized window. Empty\nin `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/FileClones"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "additionalProperties": false,
+          "properties": {
+            ".NET Resource": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "8th": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ABAP": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ABNF": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "APL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ASN.1": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ASP": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ASP.NET": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ATS": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "AWK": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "AXAML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ActionScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ada": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Agda": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Alex": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Alloy": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Apache Velocity": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Arduino C++": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ark TypeScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Arturo": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "AsciiDoc": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Assembly": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Astro": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "AutoHotKey": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Autoconf": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Autoit": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Automake": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "BASH": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "BQN": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ballerina": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Batch": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Bazel": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Bean": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Bicep": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Bitbake": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Blade": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "BrightScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C Header": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C Shell": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C#": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C++": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C++ Header": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C++ Module": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "C3": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CIL (SELinux)": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CMake": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "COBOL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CSS": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CUDA": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CUE": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Cabal": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Cairo": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Cangjie": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Cassius": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ceylon": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Chapel": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Circom": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Clojure": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ClojureC": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ClojureScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CodeQL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "CoffeeScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Cogent": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ColdFusion": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ColdFusion CFScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Common Lisp": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Coq": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Crystal": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Cython": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "D": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "D2": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "DAML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Dart": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Device Tree": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Dhall": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Djot": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Dockerfile": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Dream Maker": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Dust.js": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ebuild": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "EdgeDB Schema Definition": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "EdgeQL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Edn": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Elixir": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Elm": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Elvish": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Emacs Dev Env": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Emacs Lisp": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Emojicode": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Erlang": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "F#": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "F*": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "FEN": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "FORTRAN Legacy": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "FORTRAN Modern": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Factor": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Fennel": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Fish": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "FlatBuffers Schema": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Forge Config": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Forth": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "FreeMarker": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Futhark": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "GDB Script": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "GDScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "GDShader": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "GLSL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "GNU Style Assembly": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Gherkin (Cucumber)": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Gleam": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Glimmer JS": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Glimmer TS": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Gml": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Go": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Go HTML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Godot TextScene": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "GraphQL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Groovy": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Gwion": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "HCL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "HEX": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "HICAD": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "HLSL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "HTML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Haml": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Hamlet": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Handlebars": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Happy": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Haskell": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Haxe": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Headache": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Hex0": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Hex1": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Hex2": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "HolyC": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Hy": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "INI": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Idris": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Intel HEX": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Isabelle": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "JAI": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "JSLT": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "JSON": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "JSX": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Janet": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Java": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "JavaScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Jinja2": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Jsonnet": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Julia": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Julius": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Jupyter Notebooks": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Just": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "K": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "KV Language": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Kaem": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Kakoune script": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Koka": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Korn shell": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Kotlin": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "LALRPOP": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "LD Script": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "LESS": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "LLVM": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "LOLCODE": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Lauterbach PRACTICE Script": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Lean": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Lex": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Lingua Franca": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Liquid": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "LiveScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Logtalk": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Lua": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Lucius": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "M1 Assembly": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "M4": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "MDX": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "MSBuild": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Madlang": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Makefile": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Markdown": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Max": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Menhir": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Meson": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Metal Shading Language": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Mint": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Mlatu": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Modelica": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Module-Definition": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Mojo": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Monkey C": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "MoonBit": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "MoonScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Mustache": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Nextflow": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Nim": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Nix": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Not Quite Perl": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "NuGet Config": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Nushell": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "OCaml": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Objective-C": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Objective-C++": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Odin": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Open Policy Agent": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "OpenCL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "OpenQASM": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "OpenSCAD": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "OpenType Feature File": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Org": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Oz": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PHP": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PO File": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PRQL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PSL Assertion": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pacman's makepkg": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pan": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pascal": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Perl": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pest": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Phix": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Plain Text": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PlantUML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Poke": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Polly": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pony": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PostCSS": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PowerShell": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Processing": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Prolog": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Protocol Buffers": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pug": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Puppet": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "PureScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Pyret": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Python": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Q": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "QCL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "QML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "R": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "RPM Specfile": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Racket": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Rakefile": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Raku": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Razor": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ReScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ReStructuredText": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Redscript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ren'Py": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Roc": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ruby": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ruby HTML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Rust": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Rusty Object Notation": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SIL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SQF": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SQL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SRecode Template": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SVG": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SWIG": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Sass": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Scala": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Scheme": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Scons": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ShaderLab": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Shell": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Slang": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Slint": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Smalltalk": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Snakemake": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Solidity": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Specman e": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Spice Netlist": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Stan": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Standard ML (SML)": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Stata": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Stratego/XT": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Stylus": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Svelte": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Swift": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "SystemVerilog": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "TCL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "TOML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "TSX": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "TTCN-3": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Tact": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "TeX": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Templ": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Tera": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "The WenYan Programming Language": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Thrift": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Twig": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "TypeScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Typst": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "UMPL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Uiua": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unison": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unreal Markdown": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unreal Plugin": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unreal Project": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unreal Script": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unreal Shader": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Unreal Shader Header": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ur/Web": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Ur/Web Project": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "VB6/VBA": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "VBScript": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "VHDL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Vala": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Verilog": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Verilog Args File": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Vim Script": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Virgil": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Visual Basic": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Visual Studio Project": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Visual Studio Solution": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Vue": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "WebAssembly": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "WebGPU Shader Language": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Wolfram": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "XAML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "XML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "XSL": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Xcode Config": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Xtend": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "YAML": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ZenCode": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Zig": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "ZoKrates": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "Zsh": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "hledger": {
+              "$ref": "#/$defs/CloneStats"
+            },
+            "jq": {
+              "$ref": "#/$defs/CloneStats"
+            }
+          },
+          "type": "object"
+        },
+        "parameters": {
+          "$ref": "#/$defs/CloneParameters"
+        },
+        "totals": {
+          "$ref": "#/$defs/CloneStats",
+          "description": "All parsed first-party files together."
+        }
+      },
+      "required": [
+        "parameters",
+        "totals",
+        "languages",
+        "buckets_total",
+        "bucket_sizes",
+        "buckets",
+        "files"
+      ],
+      "type": "object"
+    },
     "Coordinate": {
       "description": "A dependency, plugin or artifact coordinate as the Report shows it. Built\nonly by the engine (`Scan::coordinate`), so an extractor cannot give it a\nname to print.\n\n```compile_fail\n// The fields are private; an extractor cannot build a `Coordinate`.\nlet _ = codecensus::report::Coordinate { system: todo!(), visibility: todo!(), namespace: None, name: None, id: None };\n```",
       "properties": {
@@ -1364,6 +2543,45 @@
           "type": "string"
         }
       ]
+    },
+    "FileClones": {
+      "description": "Token counts of a set of files.",
+      "properties": {
+        "cross_file_tokens": {
+          "description": "Of the duplicated tokens, those whose shared fingerprint also occurs in\nanother file. The rest are repeated only within their own file.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duplicated_tokens": {
+          "description": "Tokens inside a window whose fingerprint is shared. The share is\n`duplicated_tokens / tokens`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "tokens": {
+          "description": "Normalized tokens.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "files",
+        "tokens",
+        "duplicated_tokens",
+        "cross_file_tokens"
+      ],
+      "type": "object"
     },
     "FileCoverage": {
       "oneOf": [
@@ -7666,10 +8884,13 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.12.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.13.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
+    "clones": {
+      "$ref": "#/$defs/Clones"
+    },
     "coverage": {
       "$ref": "#/$defs/Coverage"
     },
@@ -7707,7 +8928,8 @@
     "graph",
     "dependencies",
     "runtimes",
-    "ecosystems"
+    "ecosystems",
+    "clones"
   ],
   "title": "Report",
   "type": "object"

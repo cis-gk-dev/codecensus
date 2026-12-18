@@ -3,6 +3,53 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "213451e66ae70f7a",
+        "tokens": 43
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "7c7b207595034f76",
+        "tokens": 41
+      }
+    ],
+    "languages": {
+      "Java": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 2,
+        "tokens": 84
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 2,
+      "tokens": 84
+    }
+  },
   "coverage": {
     "counted_only": 0,
     "failed": {},
@@ -802,7 +849,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.12.0"
+    "schema_version": "0.13.0"
   },
   "metrics": {
     "functions": [

@@ -11,7 +11,7 @@ const PARSE_BUDGET: Duration = Duration::from_secs(10);
 
 /// Parses `source` with `grammar`. `None` when the parser gives up (budget
 /// exhausted), which the caller records as a parse failure.
-pub(super) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
+pub(crate) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
     let mut parser = Parser::new();
     parser.set_language(grammar).ok()?;
     let bytes = source.as_bytes();

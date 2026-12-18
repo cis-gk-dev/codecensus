@@ -108,6 +108,10 @@ pub enum ScanEntityKind {
     External,
     /// A package coordinate (group and artifact) that is not named in clear.
     Coordinate,
+    /// A clone bucket: the fingerprint of a window of normalized tokens that
+    /// occurs in more than one place. The fingerprint is salted into the
+    /// identifier, so it cannot be matched across scans or clients.
+    Clone,
 }
 
 impl ScanEntityKind {
@@ -116,6 +120,7 @@ impl ScanEntityKind {
             Self::Package => "package",
             Self::External => "external",
             Self::Coordinate => "coordinate",
+            Self::Clone => "clone",
         }
     }
 }

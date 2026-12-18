@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::privacy::{Ident, PrivacyLevel};
 
+pub use clones::{CloneBucket, CloneLocation, CloneParameters, CloneStats, Clones, FileClones};
 pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
@@ -25,6 +26,7 @@ pub use manifests::{
     Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, VersionStatus,
 };
 
+mod clones;
 mod ecosystems;
 mod ecosystems_web;
 mod manifests;
@@ -39,7 +41,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.12.0";
+pub const SCHEMA_VERSION: &str = "0.13.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -60,6 +62,7 @@ pub struct Report {
     pub dependencies: Dependencies,
     pub runtimes: Runtimes,
     pub ecosystems: Ecosystems,
+    pub clones: Clones,
 }
 
 impl Report {
@@ -75,6 +78,7 @@ impl Report {
             dependencies: Dependencies::default(),
             runtimes: Runtimes::default(),
             ecosystems: Ecosystems::default(),
+            clones: Clones::default(),
         }
     }
 
@@ -90,6 +94,7 @@ impl Report {
             dependencies: &mut self.dependencies,
             runtimes: &mut self.runtimes,
             ecosystems: &mut self.ecosystems,
+            clones: &mut self.clones,
         }
     }
 }
@@ -109,6 +114,7 @@ pub struct Sections<'a> {
     pub dependencies: &'a mut Dependencies,
     pub runtimes: &'a mut Runtimes,
     pub ecosystems: &'a mut Ecosystems,
+    pub clones: &'a mut Clones,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.

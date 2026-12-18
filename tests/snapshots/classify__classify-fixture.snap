@@ -3,6 +3,120 @@ source: tests/classify.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "849e43b1e51b3288",
+        "tokens": 5
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "19b5914d0b41ede8",
+        "tokens": 5
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "5dfd71d18e78e1b7",
+        "tokens": 8
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "46d031862199c042",
+        "tokens": 4
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "efb4331ee92651f5",
+        "tokens": 15
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "dc378d369ef2caed",
+        "tokens": 10
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "79f278588c1860e5",
+        "tokens": 5
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "bd6f8dcd3ed9d4a2",
+        "tokens": 5
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "39acd388a1038fd2",
+        "tokens": 5
+      }
+    ],
+    "languages": {
+      "C#": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 8
+      },
+      "Java": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 4,
+        "tokens": 20
+      },
+      "JavaScript": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 3,
+        "tokens": 30
+      },
+      "PHP": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 4
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 9,
+      "tokens": 62
+    }
+  },
   "coverage": {
     "counted_only": 8,
     "failed": {},
@@ -969,7 +1083,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.12.0"
+    "schema_version": "0.13.0"
   },
   "metrics": {
     "functions": [],
