@@ -39,7 +39,7 @@ use super::common::{
     self, boolean_operator, count_kinds, is, leaf_token, named, strip_spaces, structural, text,
     text_of_field,
 };
-use super::measure::{Effects, Entity, Syntax, Token};
+use super::measure::{Effects, Entity, Syntax, Token, FIRST_NAMED_CHILD};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct CSharp;
@@ -247,7 +247,7 @@ impl Syntax for CSharp {
             "foreach_statement" => structural(1, &["right"]),
             "while_statement" | "do_statement" => structural(1, &["condition"]),
             "switch_statement" => structural(0, &["value"]),
-            "switch_expression" => structural(0, &[]),
+            "switch_expression" => structural(0, &[FIRST_NAMED_CHILD]),
             "switch_section" => Effects {
                 cyclomatic: count_kinds(node, &["case"]) as u32,
                 ..Effects::default()

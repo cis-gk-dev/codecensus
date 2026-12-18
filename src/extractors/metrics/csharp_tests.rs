@@ -53,6 +53,23 @@ fn a_condition_is_not_nested_inside_its_own_statement() {
     assert_eq!(cognitive("foreach (var x in a ? list : list) { n++; }"), 2);
     assert_eq!(cognitive("do { n++; } while (a ? b : c);"), 2);
     assert_eq!(cognitive("switch (a ? n : 0) { default: n++; break; }"), 2);
+    assert_eq!(
+        cognitive("var r = (a ? n : 0) switch { 1 => 10, _ => 0 };"),
+        2
+    );
+}
+
+#[test]
+fn a_switch_expression_subject_is_scored_at_the_outer_level() {
+    assert_eq!(
+        cognitive("if (a) { var r = (b ? n : 0) switch { 1 => 10, _ => 0 }; }"),
+        1 + 2 + 2
+    );
+    // The arms stay inside the switch.
+    assert_eq!(
+        cognitive("var r = n switch { 1 => (a ? 1 : 2), _ => 0 };"),
+        1 + 2
+    );
 }
 
 #[test]

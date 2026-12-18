@@ -315,8 +315,9 @@ fn typescript_declarations() {
         [
             (TypeKind::Enum, 0, 0),
             (TypeKind::Interface, 1, 2),
-            // Methods: abstract run, get v, over (implementation).
-            (TypeKind::Class, 3, 1),
+            // Methods: abstract run, get v, over (implementation). Fields: z
+            // and the two constructor parameter properties.
+            (TypeKind::Class, 3, 3),
         ]
     );
     // Signatures without a body are not functions.
@@ -325,6 +326,20 @@ fn typescript_declarations() {
         ["Base.constructor", "Base.v.get", "Base.over", "over"]
     );
     assert_eq!(measured.functions[0].parameters, 2);
+}
+
+#[test]
+fn constructor_parameter_properties_are_fields() {
+    let measured = ts("
+        class A {
+            x = 1;
+            constructor(private readonly r: number, readonly s: string, t: number, protected u = 2) {}
+        }
+    ");
+    assert_eq!(
+        (measured.types[0].methods, measured.types[0].fields),
+        (0, 4)
+    );
 }
 
 #[test]

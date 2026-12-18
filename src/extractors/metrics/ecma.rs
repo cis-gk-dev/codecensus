@@ -34,7 +34,9 @@
 //!   A type's method count is its methods (the constructor excluded), the
 //!   class fields whose value is a function, abstract signatures and interface
 //!   method signatures. Its field count is its other class fields and
-//!   interface property signatures. Enum members are not counted as fields.
+//!   interface property signatures, plus the constructor parameters that carry
+//!   an accessibility or `readonly` modifier. Enum members are not counted as
+//!   fields.
 //! - Cyclomatic adds one for `if`, each loop, each `catch`, each `case`
 //!   (not `default`), each `?:` and each `&&` or `||`. `??` and `?.` add
 //!   nothing.
@@ -220,6 +222,11 @@ fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
                 "property_signature" => fields += 1,
                 _ => {}
             }
+            if member.kind() == "method_definition"
+                && text_of_field(member, "name", source) == "constructor"
+            {
+                fields += parameter_properties(member);
+            }
         }
     }
     Entity::Type {
@@ -228,6 +235,23 @@ fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
         methods,
         fields,
     }
+}
+
+/// Constructor parameters with an accessibility or `readonly` modifier, which
+/// TypeScript declares as class fields.
+fn parameter_properties(constructor: Node<'_>) -> u64 {
+    let Some(parameters) = constructor.child_by_field_name("parameters") else {
+        return 0;
+    };
+    let mut cursor = parameters.walk();
+    parameters
+        .children(&mut cursor)
+        .filter(|p| {
+            (0..p.child_count())
+                .filter_map(|i| p.child(i))
+                .any(|c| matches!(c.kind(), "accessibility_modifier" | "readonly"))
+        })
+        .count() as u64
 }
 
 /// The name a call goes through when it has no receiver or `this`.

@@ -78,11 +78,16 @@ pub(super) struct Effects {
     pub deepens: bool,
     /// Fields of this node that are scored outside its own structure: the
     /// condition of an `if` or loop is not nested inside that statement.
+    /// [`FIRST_NAMED_CHILD`] stands for a subject a grammar leaves unnamed.
     pub headers: &'static [&'static str],
     /// This node is an `else if`: it sits one level deeper than the `if` it
     /// continues, and its headers belong to that outer level.
     pub continues_chain: bool,
 }
+
+/// A `headers` entry naming the node's first named, non-extra child, for
+/// grammars that give a construct's subject no field.
+pub(super) const FIRST_NAMED_CHILD: &str = "<first named child>";
 
 pub(super) enum Token {
     /// Not a token: keep walking into the children.
@@ -359,8 +364,9 @@ impl<'s> Walk<'s> {
     }
 }
 
-/// Pushes the children of `node`. A child in a `headers` field takes the
-/// `outer` nesting and depth instead of `inner`.
+/// Pushes the children of `node`. A child in a `headers` field, or the first
+/// named child when `headers` has [`FIRST_NAMED_CHILD`], takes the `outer`
+/// nesting and depth instead of `inner`.
 fn push_children<'t>(
     node: Node<'t>,
     stack: &mut Vec<Frame<'t>>,
@@ -373,8 +379,13 @@ fn push_children<'t>(
     if !cursor.goto_first_child() {
         return;
     }
+    let mut awaiting_subject = outer.is_some_and(|(_, h)| h.contains(&FIRST_NAMED_CHILD));
     loop {
+        let child = cursor.node();
+        let is_subject = awaiting_subject && child.is_named() && !child.is_extra();
+        awaiting_subject &= !is_subject;
         let (nest, depth) = match (outer, cursor.field_name()) {
+            (Some((outer, _)), _) if is_subject => outer,
             (Some((outer, headers)), Some(field)) if headers.contains(&field) => outer,
             _ => inner,
         };
