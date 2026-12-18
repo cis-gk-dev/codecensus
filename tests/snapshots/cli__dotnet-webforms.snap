@@ -891,7 +891,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.16.0"
+    "schema_version": "0.17.0"
   },
   "metrics": {
     "functions": [
@@ -1114,6 +1114,80 @@ expression: report
         "version": "4.5.2"
       }
     ]
+  },
+  "secrets": {
+    "files_scanned": 12,
+    "files_with_secrets": 1,
+    "kinds": {
+      "connection_string_password": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "total": 1
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {
+      "csharp": {
+        "production_files": 3,
+        "production_lines": 30,
+        "test_files": 0,
+        "test_lines": 0
+      }
+    },
+    "mocking": {},
+    "production_lines": 30,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": 0
+  },
+  "text": {
+    "languages": {
+      "csharp": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 3,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 32,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 3,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 32,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
   },
   "tokens": {
     "files": [

@@ -1326,7 +1326,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.16.0"
+    "schema_version": "0.17.0"
   },
   "metrics": {
     "functions": [
@@ -2262,6 +2262,159 @@ expression: report
   "runtimes": {
     "summary": {},
     "targets": []
+  },
+  "secrets": {
+    "files_scanned": 15,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {
+      "csharp": {
+        "production_files": 3,
+        "production_lines": 87,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "java": {
+        "production_files": 4,
+        "production_lines": 72,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "javascript": {
+        "production_files": 3,
+        "production_lines": 54,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "php": {
+        "production_files": 3,
+        "production_lines": 54,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "typescript": {
+        "production_files": 2,
+        "production_lines": 34,
+        "test_files": 0,
+        "test_lines": 0
+      }
+    },
+    "mocking": {},
+    "production_lines": 301,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": 0
+  },
+  "text": {
+    "languages": {
+      "csharp": {
+        "comment_chars": 64,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 2,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 3,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 108,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "java": {
+        "comment_chars": 67,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 2,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 4,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 136,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "javascript": {
+        "comment_chars": 67,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 2,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 3,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 100,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "php": {
+        "comment_chars": 68,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 2,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 3,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 93,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "typescript": {
+        "comment_chars": 35,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 1,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 2,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 66,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 0,
+      "comment_chars_non_ascii_permille": 0,
+      "comments_japanese_permille": 0,
+      "comments_non_ascii_permille": 0,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 301,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 9,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 15,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 503,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
   },
   "tokens": {
     "files": [

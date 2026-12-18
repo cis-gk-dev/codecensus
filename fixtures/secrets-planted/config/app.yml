@@ -1,0 +1,5 @@
+smtp:
+  password: "MailPassw0rd!x"
+cache: redis://cache:Redis5ecret@cache01:6379/0
+placeholder:
+  password: ${DB_PASSWORD}

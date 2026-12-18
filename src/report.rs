@@ -33,6 +33,11 @@ pub use manifests::{
     DependencySummary, Lockfile, LockfileKind, Manifest, ModuleStats, Platform, PrivateIndicators,
     Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, VersionStatus,
 };
+pub(crate) use verification::permille;
+pub use verification::{
+    Assertion, E2eFramework, LanguageTests, MockLibrary, SecretCount, SecretKind, Secrets,
+    SourceLanguage, TestFramework, Tests, Text, TextCounts, TextShares,
+};
 
 mod clones;
 mod ecosystems;
@@ -40,6 +45,7 @@ mod ecosystems_web;
 mod git;
 mod invisible;
 mod manifests;
+mod verification;
 
 pub use crate::engine::coords::{
     Coordinate, PackageSystem, PublicName, RegistryKind, Version, Visibility,
@@ -51,7 +57,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.16.0";
+pub const SCHEMA_VERSION: &str = "0.17.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -79,6 +85,9 @@ pub struct Report {
     /// History facts, read by the engine from a repository at a scan root.
     pub git: Git,
     pub invisible_logic: InvisibleLogic,
+    pub tests: Tests,
+    pub text: Text,
+    pub secrets: Secrets,
 }
 
 impl Report {
@@ -97,6 +106,9 @@ impl Report {
             clones: Clones::default(),
             git: Git::default(),
             invisible_logic: InvisibleLogic::default(),
+            tests: Tests::default(),
+            text: Text::default(),
+            secrets: Secrets::default(),
         }
     }
 
@@ -114,6 +126,9 @@ impl Report {
             ecosystems: &mut self.ecosystems,
             clones: &mut self.clones,
             invisible_logic: &mut self.invisible_logic,
+            tests: &mut self.tests,
+            text: &mut self.text,
+            secrets: &mut self.secrets,
         }
     }
 }
@@ -135,6 +150,9 @@ pub struct Sections<'a> {
     pub ecosystems: &'a mut Ecosystems,
     pub clones: &'a mut Clones,
     pub invisible_logic: &'a mut InvisibleLogic,
+    pub tests: &'a mut Tests,
+    pub text: &'a mut Text,
+    pub secrets: &'a mut Secrets,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.

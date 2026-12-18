@@ -3,7 +3,66 @@
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use tree_sitter::{ParseOptions, Parser, Tree};
+use tree_sitter::{Node, ParseOptions, Parser, Tree};
+
+use crate::extract::FileInput;
+use crate::report::SourceLanguage;
+
+const JS_EXTENSIONS: &[&str] = &["js", "jsx", "mjs", "cjs"];
+const TS_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
+const PHP_EXTENSIONS: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
+
+/// The source language of a file by extension, and the grammar that reads it.
+/// The one place the `tests` and `text` extractors decide what a source file
+/// is.
+pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_sitter::Language)> {
+    let any = |extensions: &[&str]| extensions.iter().any(|e| file.has_extension(e));
+    if file.has_extension("java") {
+        Some((SourceLanguage::Java, tree_sitter_java::LANGUAGE.into()))
+    } else if file.has_extension("cs") {
+        Some((SourceLanguage::Csharp, tree_sitter_c_sharp::LANGUAGE.into()))
+    } else if file.has_extension("tsx") {
+        Some((
+            SourceLanguage::Typescript,
+            tree_sitter_typescript::LANGUAGE_TSX.into(),
+        ))
+    } else if any(TS_EXTENSIONS) {
+        Some((
+            SourceLanguage::Typescript,
+            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+        ))
+    } else if any(JS_EXTENSIONS) {
+        Some((
+            SourceLanguage::Javascript,
+            tree_sitter_javascript::LANGUAGE.into(),
+        ))
+    } else if any(PHP_EXTENSIONS) {
+        Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
+    } else {
+        None
+    }
+}
+
+/// The number of lines that hold a token outside a comment: the lines with
+/// code.
+pub(super) fn code_lines(root: Node<'_>) -> u64 {
+    let mut rows = std::collections::BTreeSet::new();
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        if node.kind().ends_with("comment") {
+            continue;
+        }
+        if node.child_count() == 0 {
+            if node.end_byte() > node.start_byte() {
+                rows.extend(node.start_position().row..=node.end_position().row);
+            }
+            continue;
+        }
+        let mut cursor = node.walk();
+        stack.extend(node.children(&mut cursor));
+    }
+    rows.len() as u64
+}
 
 /// Upper bound on parsing one file. Files are capped by `--max-file-size`;
 /// this stops a pathological one from stalling the scan.
