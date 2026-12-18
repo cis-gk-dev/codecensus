@@ -46,9 +46,11 @@ expression: report
       "by_scope": {},
       "by_version_status": {},
       "by_visibility": {},
+      "lockfiles": {},
       "manifests": {},
       "modules": {},
       "private_dependency_indicators": {
+        "committed_dlls": 0,
         "committed_jars": 0,
         "committed_jars_with_version": 0,
         "custom_registries": 0,
@@ -195,7 +197,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.9.0"
+    "schema_version": "0.10.0"
   },
   "metrics": {
     "functions": [

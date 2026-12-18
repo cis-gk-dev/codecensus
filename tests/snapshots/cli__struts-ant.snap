@@ -84,6 +84,7 @@ expression: report
           "visibility": "public"
         },
         "file": "e868c021f027bcd2",
+        "kind": "jar",
         "version": "2.6"
       },
       {
@@ -93,11 +94,13 @@ expression: report
           "visibility": "public"
         },
         "file": "3cf8a84875c6ac00",
+        "kind": "jar",
         "version": "1.1.1"
       },
       {
         "coordinate": null,
         "file": "961fa2e2a789119e",
+        "kind": "jar",
         "version": null
       },
       {
@@ -107,11 +110,13 @@ expression: report
           "visibility": "public"
         },
         "file": "e0d05b92ade3da69",
+        "kind": "jar",
         "version": "1.2.17"
       },
       {
         "coordinate": null,
         "file": "02a4f13cd154cab2",
+        "kind": "jar",
         "version": null
       },
       {
@@ -121,6 +126,7 @@ expression: report
           "visibility": "not_public"
         },
         "file": "8505347cfa2b14a4",
+        "kind": "jar",
         "version": "2.1"
       },
       {
@@ -130,6 +136,7 @@ expression: report
           "visibility": "public"
         },
         "file": "a1553ff04a0a1c7a",
+        "kind": "jar",
         "version": "1.3.10"
       }
     ],
@@ -227,6 +234,7 @@ expression: report
         "declared_in_scan": 1,
         "public": 2
       },
+      "lockfiles": {},
       "manifests": {
         "ant": 1,
         "ivy": 1
@@ -253,6 +261,8 @@ expression: report
           },
           "max_depth": 0,
           "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
           "with_parent": 0
         },
         "ivy": {
@@ -276,10 +286,13 @@ expression: report
           },
           "max_depth": 0,
           "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
           "with_parent": 0
         }
       },
       "private_dependency_indicators": {
+        "committed_dlls": 0,
         "committed_jars": 7,
         "committed_jars_with_version": 5,
         "custom_registries": 1,
@@ -639,7 +652,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.9.0"
+    "schema_version": "0.10.0"
   },
   "metrics": {
     "functions": [],

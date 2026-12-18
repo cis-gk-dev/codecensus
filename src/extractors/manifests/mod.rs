@@ -2,39 +2,48 @@
 //!
 //! Reads Maven (`pom.xml`, `settings.xml`), Gradle (`build.gradle`,
 //! `build.gradle.kts`, `settings.gradle[.kts]`, `gradle.properties`), Ant
-//! (`build.xml`), Ivy (`ivy.xml`, `ivysettings.xml`) and committed jars. It
+//! (`build.xml`), Ivy (`ivy.xml`, `ivysettings.xml`), .NET (`.csproj`,
+//! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
+//! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
+//! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
+//! (`composer.json`), lockfiles (counted) and committed jars and DLLs. It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
-//! evaluates Gradle (see `gradle.rs`). The `report::manifests` types document
-//! the output.
+//! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
+//! `report::manifests` types document the output.
 //!
 //! What stays out of the Report as text:
 //!
 //! - Coordinates. Each one goes through `Scan::coordinate`, so only a public
 //!   one is named; the client's own and any unlisted one is an identifier.
-//! - Versions pass `Version::parse`: numbers and known qualifiers only.
+//! - Versions pass `Version::parse`: numbers and known qualifiers only. A npm,
+//!   composer or NuGet constraint goes through `Spec::parse` and becomes an
+//!   exact version, a range of numeric bounds, `local` or `external`.
 //! - Repositories reduce to a `RegistryKind`; the host is dropped.
 //! - Manifests relate to each other through opaque `FileKey`s from
 //!   `FileInput::resolve_relative`, never through paths.
 //!
-//! To add an ecosystem (.NET, npm, composer): a reader per manifest in its own
-//! file that fills `Project`, a `PackageSystem` and `BuildSystem` variant, and
-//! a catalog arm for what counts as public. `finish` and the report shape do
-//! not change.
+//! To add an ecosystem: a reader per manifest in its own file that fills
+//! `Project`, a `PackageSystem` and `BuildSystem` variant, and a catalog arm
+//! for what counts as public. `finish` and the report shape do not change.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::extract::PrivacyLevel;
 use crate::extract::{
-    Coordinate, Depth, Extractor, Failure, FileInput, FileKey, Ident, PackageSystem, Scan, Version,
-    Visibility,
+    target_framework, Coordinate, Depth, Extractor, Failure, FileInput, FileKey, Framework, Ident,
+    PackageSystem, Scan, Spec, Version, Visibility,
 };
 use crate::report::{
-    Artifact, BuildSystem, Dependency, DependencyRole, Distribution, Manifest, ModuleStats, Origin,
-    Platform, Registry, RuntimeTarget, Sections,
+    Artifact, ArtifactKind, BuildSystem, Dependency, DependencyRole, Distribution, Lockfile,
+    Manifest, ModuleStats, Origin, Platform, Registry, RuntimeKind, RuntimeTarget, Sections,
 };
 
+mod composer;
+mod dotnet;
 mod gradle;
+mod lock;
 mod model;
+mod npm;
 mod resolve;
 mod xml;
 
@@ -59,6 +68,9 @@ enum Body {
     Properties(HashMap<String, String>),
     /// A jar: its file name split into artifact and version, when it has both.
     Jar(Option<(String, String)>),
+    /// A committed .NET assembly: its file name without the extension.
+    Dll(String),
+    Lockfile(Lockfile),
     /// A file that has the name of a manifest but is not one.
     Other,
 }
@@ -74,7 +86,50 @@ const MANIFEST_NAMES: &[&str] = &[
     "build.xml",
     "ivy.xml",
     "ivysettings.xml",
+    "package.json",
+    "composer.json",
+    "packages.config",
+    "Directory.Build.props",
+    "Directory.Packages.props",
+    ".npmrc",
+    ".yarnrc.yml",
+    "pnpm-workspace.yaml",
 ];
+
+/// Directories whose assemblies are tool output or caches.
+const DLL_SKIP_DIRS: &[&str] = &["obj", ".vs", "node_modules", "target", ".git"];
+
+fn is_committed_dll(file: &FileInput) -> bool {
+    file.has_extension("dll")
+        && !DLL_SKIP_DIRS.iter().any(|dir| file.in_dir(dir))
+        && !file.is_gitignored()
+        && file.origin() != Origin::Generated
+}
+
+fn is_manifest(file: &FileInput) -> bool {
+    MANIFEST_NAMES.iter().any(|name| file.has_name(name))
+        || dotnet::is_project_file(file)
+        || dotnet::is_solution_file(file)
+        || dotnet::is_nuget_config(file)
+}
+
+/// The package system a build system declares its dependencies in.
+fn package_system(system: BuildSystem) -> Option<PackageSystem> {
+    match system {
+        BuildSystem::Maven
+        | BuildSystem::GradleGroovy
+        | BuildSystem::GradleKotlin
+        | BuildSystem::Ant
+        | BuildSystem::Ivy => Some(PackageSystem::Maven),
+        BuildSystem::DotnetSdk
+        | BuildSystem::DotnetLegacy
+        | BuildSystem::DotnetProps
+        | BuildSystem::PackagesConfig => Some(PackageSystem::Nuget),
+        BuildSystem::Npm => Some(PackageSystem::Npm),
+        BuildSystem::Composer => Some(PackageSystem::Packagist),
+        BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
+    }
+}
 
 /// Directories whose jars are tool output or caches, not committed libraries.
 const JAR_SKIP_DIRS: &[&str] = &["target", "build", ".gradle", ".m2", "node_modules"];
@@ -108,16 +163,18 @@ impl Extractor for ManifestsExtractor {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        if is_committed_jar(file) {
+        if is_committed_jar(file) || is_committed_dll(file) || lock::kind_of(file).is_some() {
             return true;
         }
-        file.text().is_some()
-            && file.origin() == Origin::FirstParty
-            && MANIFEST_NAMES.iter().any(|name| file.has_name(name))
+        file.text().is_some() && file.origin() == Origin::FirstParty && is_manifest(file)
     }
 
     fn extract(&self, file: &FileInput) -> Result<ManifestFile, Failure> {
-        let body = if file.text().is_none() {
+        let body = if let Some(kind) = lock::kind_of(file) {
+            Body::Lockfile(lock::read(kind, file.text()))
+        } else if file.has_extension("dll") {
+            Body::Dll(file.file_stem().to_string())
+        } else if file.text().is_none() {
             Body::Jar(split_jar_name(file.file_stem()))
         } else {
             let text = file.text().ok_or_else(Failure::internal)?;
@@ -136,6 +193,26 @@ impl Extractor for ManifestsExtractor {
                 parsed(xml::ivy(text))
             } else if name_is("ivysettings.xml") {
                 links(xml::ivy_settings(text))
+            } else if name_is("package.json") {
+                parsed(Some(npm::package(file, text).ok_or_else(Failure::parse)?))
+            } else if name_is("composer.json") {
+                parsed(Some(
+                    composer::manifest(file, text).ok_or_else(Failure::parse)?,
+                ))
+            } else if npm::is_config(file) {
+                Body::Links(npm::config(file, text))
+            } else if name_is("pnpm-workspace.yaml") {
+                Body::Links(npm::pnpm_workspace(file, text))
+            } else if dotnet::is_project_file(file) {
+                parsed(dotnet::project(file, text))
+            } else if dotnet::is_solution_file(file) {
+                parsed(Some(dotnet::solution(file, text)))
+            } else if name_is("Directory.Build.props") || name_is("Directory.Packages.props") {
+                parsed(dotnet::props(text))
+            } else if name_is("packages.config") {
+                parsed(dotnet::packages_config(text))
+            } else if dotnet::is_nuget_config(file) {
+                links(dotnet::nuget_config(text))
             } else if name_is("build.gradle") || name_is("build.gradle.kts") {
                 parsed(Some(gradle::build(file, name_is("build.gradle.kts"), text)))
             } else if name_is("settings.gradle") || name_is("settings.gradle.kts") {
@@ -169,7 +246,9 @@ struct Builder<'a> {
     graph: Projects<'a>,
     /// The partial each project came from.
     ids: Vec<Option<&'a Ident>>,
-    own_groups: HashSet<String>,
+    /// Namespaces and names the scan's own projects declare, by system.
+    own: HashSet<(PackageSystem, String)>,
+    lockfiles: HashMap<FileKey, Lockfile>,
 }
 
 impl<'a> Builder<'a> {
@@ -198,26 +277,82 @@ impl<'a> Builder<'a> {
             }
         }
         let graph = Projects::new(projects, keys, &links, props_files);
-        let own_groups = (0..graph.projects.len())
-            .filter_map(|i| graph.group(i))
-            .map(str::to_string)
+        let mut own = HashSet::new();
+        for i in 0..graph.projects.len() {
+            let project = graph.projects[i];
+            match package_system(project.system) {
+                Some(PackageSystem::Maven) => {
+                    own.extend(
+                        graph
+                            .group(i)
+                            .map(|g| (PackageSystem::Maven, g.to_string())),
+                    );
+                }
+                Some(PackageSystem::Nuget) => {
+                    own.extend(
+                        project
+                            .artifact
+                            .as_ref()
+                            .map(|a| (PackageSystem::Nuget, a.to_ascii_lowercase())),
+                    );
+                }
+                Some(system @ (PackageSystem::Npm | PackageSystem::Packagist)) => {
+                    // The full name: `@scope/name` or `vendor/name`.
+                    let full = match (&project.group, &project.artifact) {
+                        (Some(group), Some(name)) => Some(format!("{group}/{name}")),
+                        (None, Some(name)) if system == PackageSystem::Npm => Some(name.clone()),
+                        _ => None,
+                    };
+                    own.extend(full.map(|f| (system, f)));
+                }
+                _ => {}
+            }
+        }
+        let lockfiles = partials
+            .iter()
+            .filter_map(|p| match &p.body {
+                Body::Lockfile(lockfile) => Some((p.key, *lockfile)),
+                _ => None,
+            })
             .collect();
         Self {
             scan,
             partials,
             graph,
             ids,
-            own_groups,
+            own,
+            lockfiles,
         }
     }
 
-    fn declared_in_scan(&self, group: &str) -> bool {
-        self.own_groups.iter().any(|own| {
-            group == own
-                || group
-                    .strip_prefix(own.as_str())
-                    .is_some_and(|rest| rest.starts_with('.'))
-        })
+    fn declared_in_scan(&self, system: PackageSystem, group: Option<&str>, name: &str) -> bool {
+        let has = |text: &str| self.own.contains(&(system, text.to_string()));
+        match system {
+            PackageSystem::Maven => group.is_some_and(|group| {
+                self.own.iter().any(|(s, own)| {
+                    *s == PackageSystem::Maven
+                        && (group == own
+                            || group
+                                .strip_prefix(own.as_str())
+                                .is_some_and(|rest| rest.starts_with('.')))
+                })
+            }),
+            PackageSystem::Nuget => {
+                let lower = name.to_ascii_lowercase();
+                self.own.iter().any(|(s, own)| {
+                    *s == PackageSystem::Nuget
+                        && (lower == *own
+                            || lower
+                                .strip_prefix(own.as_str())
+                                .is_some_and(|rest| rest.starts_with('.')))
+                })
+            }
+            PackageSystem::Npm | PackageSystem::Packagist => match group {
+                Some(group) => has(&format!("{group}/{name}")),
+                None => has(name),
+            },
+            PackageSystem::GradlePlugin => false,
+        }
     }
 
     fn coordinate(&self, project: usize, dep: &model::RawDep) -> Coordinate {
@@ -232,8 +367,7 @@ impl<'a> Builder<'a> {
         };
         let group = dep.group.as_deref().map(resolve);
         let name = resolve(&dep.name);
-        let declared = dep.system == PackageSystem::Maven
-            && group.as_deref().is_some_and(|g| self.declared_in_scan(g));
+        let declared = self.declared_in_scan(dep.system, group.as_deref(), &name);
         self.scan
             .coordinate(dep.system, group.as_deref(), &name, declared)
     }
@@ -299,7 +433,56 @@ impl<'a> Builder<'a> {
             for runtime in &project.runtimes {
                 let resolved = self.graph.interpolate(i, &runtime.value);
                 if let Some(version) = resolved.as_deref().and_then(Version::parse) {
-                    add_runtime(report.runtimes, manifest.clone(), runtime.kind, version);
+                    add_runtime(
+                        report.runtimes,
+                        manifest.clone(),
+                        Platform::Java,
+                        runtime.kind,
+                        version,
+                    );
+                }
+            }
+            for raw in &project.tfms {
+                let Some(resolved) = self.graph.interpolate(i, raw) else {
+                    continue;
+                };
+                for moniker in resolved.split(';').take(32) {
+                    if let Some((framework, version)) = target_framework(moniker) {
+                        let kind = match framework {
+                            Framework::NetFramework => RuntimeKind::NetFramework,
+                            Framework::NetCore => RuntimeKind::NetCore,
+                            Framework::NetStandard => RuntimeKind::NetStandard,
+                            Framework::Net => RuntimeKind::Net,
+                        };
+                        add_runtime(
+                            report.runtimes,
+                            manifest.clone(),
+                            Platform::Dotnet,
+                            kind,
+                            version,
+                        );
+                    }
+                }
+            }
+            for constraint in &project.engines {
+                let bounds = match Spec::parse(constraint.dialect, &constraint.value) {
+                    Spec::Exact(version) => (Some(version.clone()), Some(version)),
+                    Spec::Range(bounds) => (bounds.min, bounds.max),
+                    _ => (None, None),
+                };
+                for (kind, version) in [
+                    (RuntimeKind::ConstraintMin, bounds.0),
+                    (RuntimeKind::ConstraintMax, bounds.1),
+                ] {
+                    if let Some(version) = version {
+                        add_runtime(
+                            report.runtimes,
+                            manifest.clone(),
+                            constraint.platform,
+                            kind,
+                            version,
+                        );
+                    }
                 }
             }
         }
@@ -312,15 +495,22 @@ impl<'a> Builder<'a> {
         self.write_modules(dependencies);
         self.write_settings(dependencies);
         self.write_jars(dependencies);
+        self.write_lockfiles(dependencies);
     }
 
     /// A key that tells namespaces apart without keeping their text beyond the
     /// count: the group, or the name when there is no group.
     fn namespace_key(&self, project: usize, dep: &model::RawDep) -> String {
-        let group = dep.group.as_deref().unwrap_or(&dep.name);
-        self.graph
+        // A NuGet id is read as `Company.Product`: the company is the namespace.
+        let group = match (dep.system, dep.group.as_deref()) {
+            (PackageSystem::Nuget, _) => dep.name.split('.').next().unwrap_or(&dep.name),
+            (_, group) => group.unwrap_or(&dep.name),
+        };
+        let text = self
+            .graph
             .interpolate(project, group)
-            .unwrap_or_else(|| group.to_string())
+            .unwrap_or_else(|| group.to_string());
+        format!("{:?}:{text}", dep.system)
     }
 
     fn add_registry(
@@ -360,19 +550,38 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Every lockfile in the tree, by kind, whether or not a manifest sits
+    /// beside it.
+    fn write_lockfiles(&self, dependencies: &mut crate::report::Dependencies) {
+        for lockfile in self.lockfiles.values() {
+            *dependencies
+                .summary
+                .lockfiles
+                .entry(lockfile.kind)
+                .or_default() += 1;
+        }
+    }
+
     fn write_modules(&self, dependencies: &mut crate::report::Dependencies) {
         let count = self.graph.projects.len();
         let mut children = vec![0u64; count];
         for parent in self.graph.parent.iter().flatten() {
             children[*parent] += 1;
         }
-        let mut by_system: BTreeMap<BuildSystem, (Vec<u64>, Vec<u64>, u64)> = BTreeMap::new();
+        let mut by_system: BTreeMap<BuildSystem, Tally> = BTreeMap::new();
         for (i, project) in self.graph.projects.iter().enumerate() {
             let depth = self.graph.depth(i);
             let entry = by_system.entry(project.system).or_default();
-            entry.0.push(depth);
-            entry.1.push(children[i]);
-            entry.2 += u64::from(self.graph.parent[i].is_some());
+            entry.depths.push(depth);
+            entry.kids.push(children[i]);
+            entry.with_parent += u64::from(self.graph.parent[i].is_some());
+            entry.references += project.references_declared;
+            entry.in_scan += self.graph.references[i].len() as u64
+                + if project.system == BuildSystem::DotnetSolution {
+                    self.graph.listed_in_scan[i]
+                } else {
+                    0
+                };
             if let Some(id) = self.ids[i] {
                 dependencies.manifests.push(Manifest {
                     id: id.clone(),
@@ -380,18 +589,29 @@ impl<'a> Builder<'a> {
                     parent: self.graph.parent[i].and_then(|p| self.ids[p].cloned()),
                     depth,
                     children: children[i],
+                    references: self.graph.references[i]
+                        .iter()
+                        .filter_map(|r| self.ids[*r].cloned())
+                        .collect(),
+                    lockfiles: project
+                        .locks
+                        .iter()
+                        .filter_map(|key| self.lockfiles.get(key).copied())
+                        .collect(),
                 });
             }
         }
-        for (system, (depths, kids, with_parent)) in by_system {
+        for (system, tally) in by_system {
             dependencies.summary.modules.insert(
                 system,
                 ModuleStats {
-                    projects: depths.len() as u64,
-                    with_parent,
-                    max_depth: depths.iter().copied().max().unwrap_or(0),
-                    depth: Distribution::of(depths),
-                    children: Distribution::of(kids),
+                    projects: tally.depths.len() as u64,
+                    with_parent: tally.with_parent,
+                    max_depth: tally.depths.iter().copied().max().unwrap_or(0),
+                    depth: Distribution::of(tally.depths),
+                    children: Distribution::of(tally.kids),
+                    references: tally.references,
+                    references_in_scan: tally.in_scan,
                 },
             );
         }
@@ -400,6 +620,28 @@ impl<'a> Builder<'a> {
     fn write_jars(&self, dependencies: &mut crate::report::Dependencies) {
         let aggregate = self.scan.privacy == PrivacyLevel::Aggregate;
         for partial in self.partials {
+            if let Body::Dll(stem) = &partial.body {
+                // The name is the NuGet id only when it is exactly a catalog
+                // row; the assembly's own version is not read.
+                dependencies
+                    .summary
+                    .private_dependency_indicators
+                    .committed_dlls += 1;
+                let coordinate = self
+                    .scan
+                    .coordinate(PackageSystem::Nuget, None, stem, false);
+                let named = coordinate.is_named();
+                if aggregate && !named {
+                    continue;
+                }
+                dependencies.artifacts.push(Artifact {
+                    kind: ArtifactKind::Dll,
+                    file: partial.id.clone(),
+                    coordinate: named.then_some(coordinate),
+                    version: None,
+                });
+                continue;
+            }
             let Body::Jar(name) = &partial.body else {
                 continue;
             };
@@ -424,6 +666,7 @@ impl<'a> Builder<'a> {
                 continue;
             }
             dependencies.artifacts.push(Artifact {
+                kind: ArtifactKind::Jar,
                 file: partial.id.clone(),
                 coordinate,
                 version,
@@ -432,15 +675,26 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// What `write_modules` adds up for the projects of one build system.
+#[derive(Default)]
+struct Tally {
+    depths: Vec<u64>,
+    kids: Vec<u64>,
+    with_parent: u64,
+    references: u64,
+    in_scan: u64,
+}
+
 fn add_runtime(
     runtimes: &mut crate::report::Runtimes,
     manifest: Option<Ident>,
-    kind: crate::report::RuntimeKind,
+    platform: Platform,
+    kind: RuntimeKind,
     version: Version,
 ) {
     *runtimes
         .summary
-        .entry(Platform::Java)
+        .entry(platform)
         .or_default()
         .entry(kind)
         .or_default()
@@ -448,7 +702,7 @@ fn add_runtime(
         .or_default() += 1;
     runtimes.targets.push(RuntimeTarget {
         manifest,
-        platform: Platform::Java,
+        platform,
         kind,
         version,
     });

@@ -1,0 +1,1 @@
+{"name":"@zenith/ui","version":"1.0.0","dependencies":{"react":"^18.2.0","left-pad-internal":"file:../vendor/left-pad"},"publishConfig":{"registry":"https://npm.zenith-internal.example/"}}

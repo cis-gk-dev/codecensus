@@ -5,8 +5,8 @@
 
 use std::collections::HashMap;
 
-use crate::extract::{FileKey, PackageSystem, RegistryKind};
-use crate::report::{BuildSystem, DependencyRole, RegistrySource, RuntimeKind, Scope};
+use crate::extract::{Dialect, FileKey, PackageSystem, RegistryKind};
+use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, RuntimeKind, Scope};
 
 /// One declared dependency, plugin, parent or bill of materials.
 #[derive(Debug, Clone)]
@@ -32,7 +32,17 @@ pub(super) struct RawRuntime {
     pub value: String,
 }
 
-/// One project: a Maven pom, a Gradle build, an Ant build or an Ivy module.
+/// An engine constraint as written (`engines.node`, composer `require.php`);
+/// `finish` reads it with `Spec::parse`.
+#[derive(Debug, Clone)]
+pub(super) struct RawEngine {
+    pub platform: Platform,
+    pub dialect: Dialect,
+    pub value: String,
+}
+
+/// One project: a Maven pom, a Gradle build, an Ant build, an Ivy module, a
+/// .NET project or solution, a `package.json` or a `composer.json`.
 #[derive(Debug, Clone)]
 pub(super) struct Project {
     pub system: BuildSystem,
@@ -51,7 +61,21 @@ pub(super) struct Project {
     pub deps: Vec<RawDep>,
     pub repos: Vec<RawRepo>,
     pub runtimes: Vec<RawRuntime>,
+    /// .NET target frameworks as written: a moniker (`net8.0`), a legacy
+    /// version (`v4.5.2`) or a property reference (`$(TargetFramework)`).
+    /// `finish` resolves properties and splits `a;b`.
+    pub tfms: Vec<String>,
+    pub engines: Vec<RawEngine>,
     pub local_file_deps: u64,
+    /// Projects this one references (.NET `ProjectReference`) that exist in
+    /// the scan, and how many it declares in all.
+    pub references: Vec<FileKey>,
+    pub references_declared: u64,
+    /// Files whose properties and managed versions this project inherits
+    /// (`Directory.Build.props`, `Directory.Packages.props`), nearest first.
+    pub inherits: Vec<FileKey>,
+    /// Lockfiles beside the project, that exist in the scan.
+    pub locks: Vec<FileKey>,
 }
 
 impl Project {
@@ -68,7 +92,13 @@ impl Project {
             deps: Vec::new(),
             repos: Vec::new(),
             runtimes: Vec::new(),
+            tfms: Vec::new(),
+            engines: Vec::new(),
             local_file_deps: 0,
+            references: Vec::new(),
+            references_declared: 0,
+            inherits: Vec::new(),
+            locks: Vec::new(),
         }
     }
 }

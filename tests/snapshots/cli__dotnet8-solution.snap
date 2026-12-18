@@ -1,0 +1,1004 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "dddd7f849c3e43e0",
+        "status": "parsed"
+      },
+      {
+        "id": "a00d980b018e191f",
+        "status": "parsed"
+      },
+      {
+        "id": "78b22d83d1ee80fb",
+        "status": "parsed"
+      },
+      {
+        "id": "a24477959c31889b",
+        "status": "parsed"
+      },
+      {
+        "id": "e79b1b75aa192593",
+        "status": "parsed"
+      },
+      {
+        "id": "96358a7adf632e09",
+        "status": "parsed"
+      },
+      {
+        "id": "01bef332448178a8",
+        "status": "parsed"
+      },
+      {
+        "id": "6f4ee01715d157ac",
+        "status": "parsed"
+      },
+      {
+        "id": "7a1bcb6a2f3b4186",
+        "status": "parsed"
+      },
+      {
+        "id": "1a6599a25163b7ba",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 10,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 10,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "dotnet_props",
+        "coordinate": {
+          "name": "Microsoft.EntityFrameworkCore",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "a00d980b018e191f",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "8.0.4"
+        }
+      },
+      {
+        "build_system": "dotnet_props",
+        "coordinate": {
+          "name": "Serilog",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "a00d980b018e191f",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "status": "from_property",
+          "value": "3.1.1"
+        }
+      },
+      {
+        "build_system": "dotnet_props",
+        "coordinate": {
+          "name": "Polly",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "a00d980b018e191f",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "max": "9.0.0",
+          "min": "8.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "dotnet_props",
+        "coordinate": {
+          "id": "a25f7127c375a329",
+          "system": "nuget",
+          "visibility": "not_public"
+        },
+        "manifest": "a00d980b018e191f",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "5.1.0"
+        }
+      },
+      {
+        "build_system": "dotnet_props",
+        "coordinate": {
+          "name": "xunit",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "a00d980b018e191f",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "max": "2.8",
+          "min": "2.7",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "dotnet_props",
+        "coordinate": {
+          "name": "Microsoft.NET.Test.Sdk",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "a00d980b018e191f",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "17.9.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Microsoft.EntityFrameworkCore",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "e79b1b75aa192593",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "managed",
+          "value": "8.0.4"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Serilog",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "e79b1b75aa192593",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "managed",
+          "value": "3.1.1"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "id": "a25f7127c375a329",
+          "system": "nuget",
+          "visibility": "not_public"
+        },
+        "manifest": "e79b1b75aa192593",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "managed",
+          "value": "5.1.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Swashbuckle.AspNetCore",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "e79b1b75aa192593",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "6.5.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Polly",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "01bef332448178a8",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "9.0.0",
+          "min": "8.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "id": "a25f7127c375a329",
+          "system": "nuget",
+          "visibility": "not_public"
+        },
+        "manifest": "01bef332448178a8",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "managed",
+          "value": "5.1.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "xunit",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "7a1bcb6a2f3b4186",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "max": "2.8",
+          "min": "2.7",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Microsoft.NET.Test.Sdk",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "7a1bcb6a2f3b4186",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "status": "managed",
+          "value": "17.9.0"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "dotnet_props",
+        "children": 0,
+        "depth": 0,
+        "id": "dddd7f849c3e43e0",
+        "parent": null
+      },
+      {
+        "build_system": "dotnet_props",
+        "children": 0,
+        "depth": 0,
+        "id": "a00d980b018e191f",
+        "parent": null
+      },
+      {
+        "build_system": "dotnet_solution",
+        "children": 3,
+        "depth": 0,
+        "id": "78b22d83d1ee80fb",
+        "parent": null
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "children": 0,
+        "depth": 1,
+        "id": "e79b1b75aa192593",
+        "parent": "78b22d83d1ee80fb",
+        "references": [
+          "01bef332448178a8"
+        ]
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "children": 0,
+        "depth": 1,
+        "id": "01bef332448178a8",
+        "parent": "78b22d83d1ee80fb"
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "children": 0,
+        "depth": 1,
+        "id": "7a1bcb6a2f3b4186",
+        "parent": "78b22d83d1ee80fb",
+        "references": [
+          "01bef332448178a8"
+        ]
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "nuget_config",
+        "kind": "nuget",
+        "manifest": "a24477959c31889b",
+        "source": "settings"
+      },
+      {
+        "build_system": "nuget_config",
+        "kind": "custom",
+        "manifest": "a24477959c31889b",
+        "source": "settings"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 8,
+        "managed": 6
+      },
+      "by_scope": {
+        "compile": 6,
+        "test": 2
+      },
+      "by_version_status": {
+        "from_property": 1,
+        "literal": 4,
+        "managed": 5,
+        "range": 4
+      },
+      "by_visibility": {
+        "not_public": 3,
+        "public": 11
+      },
+      "lockfiles": {},
+      "manifests": {
+        "dotnet_props": 2,
+        "dotnet_sdk": 3,
+        "dotnet_solution": 1
+      },
+      "modules": {
+        "dotnet_props": {
+          "children": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 2,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "dotnet_sdk": {
+          "children": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 3,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 3
+          },
+          "max_depth": 1,
+          "projects": 3,
+          "references": 3,
+          "references_in_scan": 2,
+          "with_parent": 3
+        },
+        "dotnet_solution": {
+          "children": {
+            "count": 1,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 3
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 3,
+          "references_in_scan": 3,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 1,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 3,
+        "not_public_namespaces": 1
+      },
+      "registries": {
+        "custom": 1,
+        "nuget": 1
+      }
+    }
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 10
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "dddd7f849c3e43e0",
+        "language": "MSBuild",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 7,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 180
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a00d980b018e191f",
+        "language": "MSBuild",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 14,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 620
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "78b22d83d1ee80fb",
+        "language": "Visual Studio Solution",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 10,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 659
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a24477959c31889b",
+        "language": "NuGet Config",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 14,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 500
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e79b1b75aa192593",
+        "language": "MSBuild",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 11,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 439
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "96358a7adf632e09",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 117
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "01bef332448178a8",
+        "language": "MSBuild",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 10,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 326
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "6f4ee01715d157ac",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 122
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7a1bcb6a2f3b4186",
+        "language": "MSBuild",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 13,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 473
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1a6599a25163b7ba",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 198
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "C#": {
+        "blanks": 3,
+        "code": 17,
+        "comments": 0,
+        "files": 3
+      },
+      "MSBuild": {
+        "blanks": 0,
+        "code": 55,
+        "comments": 0,
+        "files": 5
+      },
+      "NuGet Config": {
+        "blanks": 0,
+        "code": 14,
+        "comments": 0,
+        "files": 1
+      },
+      "Visual Studio Solution": {
+        "blanks": 1,
+        "code": 10,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 10
+    },
+    "origins": {
+      "first_party": 10
+    },
+    "roots": [
+      "d54f08b6160f84a0"
+    ],
+    "totals": {
+      "blanks": 4,
+      "code": 96,
+      "comments": 0,
+      "files": 10
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.10.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "6f4ee01715d157ac",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 3,
+          "total_operands": 4,
+          "total_operators": 3
+        },
+        "id": "447a6fb859d96911",
+        "kind": "accessor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "1a6599a25163b7ba",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 6,
+          "total_operands": 9,
+          "total_operators": 9
+        },
+        "id": "7034dfdd65e0a6b2",
+        "kind": "method",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "C#": {
+        "files": 3,
+        "functions": {
+          "cognitive": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 2,
+          "cyclomatic": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 2,
+              "max": 9,
+              "min": 4,
+              "p50": 4,
+              "p90": 9,
+              "p99": 9,
+              "sum": 13
+            },
+            "distinct_operators": {
+              "count": 2,
+              "max": 6,
+              "min": 3,
+              "p50": 3,
+              "p90": 6,
+              "p99": 6,
+              "sum": 9
+            },
+            "total_operands": {
+              "count": 2,
+              "max": 9,
+              "min": 4,
+              "p50": 4,
+              "p90": 9,
+              "p99": 9,
+              "sum": 13
+            },
+            "total_operators": {
+              "count": 2,
+              "max": 9,
+              "min": 3,
+              "p50": 3,
+              "p90": 9,
+              "p99": 9,
+              "sum": 12
+            }
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 2,
+            "min": 1,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 3
+          },
+          "max_nesting": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 3,
+            "min": 0,
+            "p50": 0,
+            "p90": 3,
+            "p99": 3,
+            "sum": 3
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 5,
+            "min": 4,
+            "p50": 4,
+            "p90": 5,
+            "p99": 5,
+            "sum": 9
+          },
+          "methods": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 3,
+        "file": "6f4ee01715d157ac",
+        "id": "70e36765da3760b8",
+        "kind": "record",
+        "length_lines": 4,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "1a6599a25163b7ba",
+        "id": "08fb7c8d7c850282",
+        "kind": "class",
+        "length_lines": 5,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "dotnet": {
+        "net": {
+          "8.0": 3
+        },
+        "net_standard": {
+          "2.0": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "net",
+        "manifest": "e79b1b75aa192593",
+        "platform": "dotnet",
+        "version": "8.0"
+      },
+      {
+        "kind": "net",
+        "manifest": "01bef332448178a8",
+        "platform": "dotnet",
+        "version": "8.0"
+      },
+      {
+        "kind": "net_standard",
+        "manifest": "01bef332448178a8",
+        "platform": "dotnet",
+        "version": "2.0"
+      },
+      {
+        "kind": "net",
+        "manifest": "7a1bcb6a2f3b4186",
+        "platform": "dotnet",
+        "version": "8.0"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 180,
+        "chars": 180,
+        "id": "dddd7f849c3e43e0",
+        "tokens": 48
+      },
+      {
+        "bytes": 620,
+        "chars": 620,
+        "id": "a00d980b018e191f",
+        "tokens": 178
+      },
+      {
+        "bytes": 659,
+        "chars": 659,
+        "id": "78b22d83d1ee80fb",
+        "tokens": 257
+      },
+      {
+        "bytes": 500,
+        "chars": 500,
+        "id": "a24477959c31889b",
+        "tokens": 145
+      },
+      {
+        "bytes": 439,
+        "chars": 439,
+        "id": "e79b1b75aa192593",
+        "tokens": 116
+      },
+      {
+        "bytes": 117,
+        "chars": 117,
+        "id": "96358a7adf632e09",
+        "tokens": 27
+      },
+      {
+        "bytes": 326,
+        "chars": 326,
+        "id": "01bef332448178a8",
+        "tokens": 92
+      },
+      {
+        "bytes": 122,
+        "chars": 122,
+        "id": "6f4ee01715d157ac",
+        "tokens": 31
+      },
+      {
+        "bytes": 473,
+        "chars": 473,
+        "id": "7a1bcb6a2f3b4186",
+        "tokens": 132
+      },
+      {
+        "bytes": 198,
+        "chars": 198,
+        "id": "1a6599a25163b7ba",
+        "tokens": 52
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "C#": {
+        "bytes": 437,
+        "chars": 437,
+        "files": 3,
+        "tokens": 110
+      },
+      "MSBuild": {
+        "bytes": 2038,
+        "chars": 2038,
+        "files": 5,
+        "tokens": 566
+      },
+      "NuGet Config": {
+        "bytes": 500,
+        "chars": 500,
+        "files": 1,
+        "tokens": 145
+      },
+      "Visual Studio Solution": {
+        "bytes": 659,
+        "chars": 659,
+        "files": 1,
+        "tokens": 257
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 3634,
+      "chars": 3634,
+      "files": 10,
+      "tokens": 1078
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

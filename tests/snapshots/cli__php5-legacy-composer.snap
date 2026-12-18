@@ -1,0 +1,549 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "3f70ebf3d4b13ee9",
+        "status": "parsed"
+      },
+      {
+        "id": "aed1df61771dd8fa",
+        "status": "parsed"
+      },
+      {
+        "id": "a780aa7d87315273",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 3,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 3,
+    "skipped": {},
+    "unknown_extensions": {
+      "lock": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "id": "87ad6f13042467a7",
+          "system": "packagist",
+          "visibility": "not_public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "id": "68a095dfbe4c5272",
+          "system": "packagist",
+          "visibility": "not_public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "4",
+          "min": "2.1",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "monolog/monolog",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "symfony/yaml",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.3",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "phpunit/phpunit",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "4.9",
+          "min": "4.8",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "composer",
+        "children": 0,
+        "depth": 0,
+        "id": "3f70ebf3d4b13ee9",
+        "lockfiles": [
+          {
+            "kind": "composer",
+            "packages": 2
+          }
+        ],
+        "parent": null
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "composer",
+        "kind": "vcs",
+        "manifest": "3f70ebf3d4b13ee9",
+        "source": "project"
+      },
+      {
+        "build_system": "composer",
+        "kind": "custom",
+        "manifest": "3f70ebf3d4b13ee9",
+        "source": "project"
+      },
+      {
+        "build_system": "composer",
+        "kind": "local",
+        "manifest": "3f70ebf3d4b13ee9",
+        "source": "project"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 5
+      },
+      "by_scope": {
+        "compile": 4,
+        "dev": 1
+      },
+      "by_version_status": {
+        "range": 5
+      },
+      "by_visibility": {
+        "not_public": 2,
+        "public": 3
+      },
+      "lockfiles": {
+        "composer": 1
+      },
+      "manifests": {
+        "composer": 1
+      },
+      "modules": {
+        "composer": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 2,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 2,
+        "not_public_namespaces": 1
+      },
+      "registries": {
+        "custom": 1,
+        "local": 1,
+        "vcs": 1
+      }
+    }
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 3
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3f70ebf3d4b13ee9",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 497
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "aed1df61771dd8fa",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 123
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a780aa7d87315273",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 168
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "PHP": {
+        "blanks": 2,
+        "code": 9,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 3
+    },
+    "origins": {
+      "first_party": 2,
+      "generated": 1
+    },
+    "roots": [
+      "cc567820deb3566a"
+    ],
+    "totals": {
+      "blanks": 2,
+      "code": 10,
+      "comments": 0,
+      "files": 2
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.10.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "a780aa7d87315273",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 8,
+          "total_operands": 7,
+          "total_operators": 10
+        },
+        "id": "de59639d3f3a0036",
+        "kind": "function",
+        "length_lines": 6,
+        "max_nesting": 1,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 2,
+            "min": 2,
+            "p50": 2,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 5,
+              "min": 5,
+              "p50": 5,
+              "p90": 5,
+              "p99": 5,
+              "sum": 5
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 8,
+              "min": 8,
+              "p50": 8,
+              "p90": 8,
+              "p99": 8,
+              "sum": 8
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 7,
+              "min": 7,
+              "p50": 7,
+              "p90": 7,
+              "p99": 7,
+              "sum": 7
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 10,
+              "min": 10,
+              "p50": 10,
+              "p90": 10,
+              "p99": 10,
+              "sum": 10
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 6,
+            "min": 6,
+            "p50": 6,
+            "p90": 6,
+            "p99": 6,
+            "sum": 6
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "parameters": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": []
+  },
+  "runtimes": {
+    "summary": {
+      "php": {
+        "constraint_max": {
+          "5.7": 1
+        },
+        "constraint_min": {
+          "5.3.3": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "3f70ebf3d4b13ee9",
+        "platform": "php",
+        "version": "5.3.3"
+      },
+      {
+        "kind": "constraint_max",
+        "manifest": "3f70ebf3d4b13ee9",
+        "platform": "php",
+        "version": "5.7"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 497,
+        "chars": 497,
+        "id": "3f70ebf3d4b13ee9",
+        "tokens": 156
+      },
+      {
+        "bytes": 123,
+        "chars": 123,
+        "id": "aed1df61771dd8fa",
+        "tokens": 41
+      },
+      {
+        "bytes": 168,
+        "chars": 168,
+        "id": "a780aa7d87315273",
+        "tokens": 44
+      }
+    ],
+    "generated": {
+      "bytes": 123,
+      "chars": 123,
+      "files": 1,
+      "tokens": 41
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 497,
+        "chars": 497,
+        "files": 1,
+        "tokens": 156
+      },
+      "PHP": {
+        "bytes": 168,
+        "chars": 168,
+        "files": 1,
+        "tokens": 44
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 665,
+      "chars": 665,
+      "files": 2,
+      "tokens": 200
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

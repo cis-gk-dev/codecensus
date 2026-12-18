@@ -6,8 +6,8 @@
 //! a closed [`RegistryKind`]; everything else is a number, an enum or an
 //! [`Ident`].
 //!
-//! The shape is ecosystem-neutral. A new ecosystem (.NET, npm, composer) adds
-//! variants to [`BuildSystem`], [`Platform`] and [`RuntimeKind`] and to
+//! The shape is ecosystem-neutral. An ecosystem (Java, .NET, npm, composer)
+//! adds variants to [`BuildSystem`], [`Platform`] and [`RuntimeKind`] and to
 //! `PackageSystem`, and fills the same records.
 //!
 //! In `aggregate` there are no identifiers, so `manifests` is empty and every
@@ -35,6 +35,25 @@ pub enum BuildSystem {
     GradleKotlin,
     Ant,
     Ivy,
+    /// An SDK-style `.csproj`, `.vbproj` or `.fsproj` (root `Sdk` attribute).
+    DotnetSdk,
+    /// A legacy (pre-SDK, verbose) `.csproj`, `.vbproj` or `.fsproj`.
+    DotnetLegacy,
+    /// A Visual Studio `.sln`: the projects it lists are its children.
+    DotnetSolution,
+    /// `Directory.Build.props` or `Directory.Packages.props` (central package
+    /// management): properties and versions that projects below it inherit.
+    DotnetProps,
+    /// A legacy `packages.config`, a child of the project beside it.
+    PackagesConfig,
+    /// A `nuget.config`: package sources.
+    NugetConfig,
+    /// A `package.json`.
+    Npm,
+    /// An `.npmrc` or `.yarnrc.yml`: registries.
+    NpmConfig,
+    /// A `composer.json`.
+    Composer,
 }
 
 /// A language platform a runtime target is for.
@@ -42,6 +61,9 @@ pub enum BuildSystem {
 #[serde(rename_all = "snake_case")]
 pub enum Platform {
     Java,
+    Dotnet,
+    Node,
+    Php,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
@@ -58,6 +80,20 @@ pub enum RuntimeKind {
     Toolchain,
     /// The `java.version` property, as Spring Boot parents read it.
     JavaVersionProperty,
+    /// .NET Framework (`net48`, `TargetFrameworkVersion v4.5.2`).
+    NetFramework,
+    /// .NET Core (`netcoreapp3.1`).
+    NetCore,
+    /// .NET Standard (`netstandard2.0`).
+    NetStandard,
+    /// .NET 5 and later (`net8.0`).
+    Net,
+    /// The lowest version an engine constraint names (`engines.node`,
+    /// composer `require.php`): `>=18` and `^18` give 18.
+    ConstraintMin,
+    /// The highest version an engine constraint names: `^18` gives 19
+    /// (exclusive), `<=20` gives 20. Absent when the constraint has no ceiling.
+    ConstraintMax,
 }
 
 /// What a dependency declaration is for.
@@ -89,6 +125,13 @@ pub enum Scope {
     Import,
     /// A Gradle annotation processor configuration.
     AnnotationProcessor,
+    /// `devDependencies` (npm), `require-dev` (composer), a development
+    /// dependency (`packages.config`).
+    Dev,
+    /// `peerDependencies`.
+    Peer,
+    /// `optionalDependencies`.
+    Optional,
     /// No scope stated, or a configuration not listed above.
     Other,
 }
@@ -105,8 +148,15 @@ pub enum VersionStatus {
     /// No version on the declaration; a `dependencyManagement` entry in the
     /// scan supplies it.
     Managed,
-    /// A range or dynamic version (`[1.0,2.0)`, `1.+`, `latest.release`).
+    /// A range or dynamic version (`[1.0,2.0)`, `1.+`, `latest.release`,
+    /// `^1.2.3`, `>=7.4`). The numbers a constraint names are in `min` and `max`.
     Range,
+    /// A path, link or workspace reference (`file:../x`, `workspace:*`): the
+    /// dependency is a project in or beside the tree, not a published version.
+    Local,
+    /// A source or archive URL, or a git shorthand, instead of a published
+    /// version.
+    External,
     /// A property reference or expression that the scan could not resolve.
     Unresolved,
     /// No version, and none in the scan supplies one (a bill of materials or
@@ -120,6 +170,30 @@ pub struct DeclaredVersion {
     /// The version, when `status` is `literal`, `from_property` or `managed`
     /// and it is a plain version.
     pub value: Option<Version>,
+    /// For `range`: the lowest version the constraint names. An exclusive lower
+    /// bound (`>1.2`) is reported as written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<Version>,
+    /// For `range`: the highest version the constraint names, exclusive unless
+    /// `max_inclusive`. Absent when the range has no ceiling.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<Version>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(default)]
+    pub max_inclusive: bool,
+}
+
+impl DeclaredVersion {
+    /// A version with no bounds.
+    pub fn new(status: VersionStatus, value: Option<Version>) -> Self {
+        Self {
+            status,
+            value,
+            min: None,
+            max: None,
+            max_inclusive: false,
+        }
+    }
 }
 
 /// Where a repository was declared.
@@ -158,6 +232,8 @@ pub struct DependencySummary {
     pub by_version_status: BTreeMap<VersionStatus, u64>,
     /// Repository declarations by kind.
     pub registries: BTreeMap<RegistryKind, u64>,
+    /// Lockfiles in the tree by kind, whether or not a manifest sits beside them.
+    pub lockfiles: BTreeMap<LockfileKind, u64>,
     pub private_dependency_indicators: PrivateIndicators,
 }
 
@@ -174,6 +250,36 @@ pub struct ModuleStats {
     pub depth: Distribution,
     /// Direct child projects over every project.
     pub children: Distribution,
+    /// Project-to-project references the manifests declare: .NET
+    /// `ProjectReference`, and the projects a solution lists. 0 for the others.
+    pub references: u64,
+    /// Those references whose target is a project in the scan.
+    pub references_in_scan: u64,
+}
+
+/// A lockfile kind, told apart by the file it reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LockfileKind {
+    /// `package-lock.json` or `npm-shrinkwrap.json`.
+    Npm,
+    /// A Yarn 1 `yarn.lock`.
+    YarnClassic,
+    /// A Yarn 2 or later (berry) `yarn.lock`.
+    YarnBerry,
+    /// `pnpm-lock.yaml`.
+    Pnpm,
+    /// `composer.lock`.
+    Composer,
+}
+
+/// A lockfile beside a manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Lockfile {
+    pub kind: LockfileKind,
+    /// Packages the lockfile pins, counted without reading what they are. 0
+    /// when the file could not be read.
+    pub packages: u64,
 }
 
 /// Counts that show where a build may need something that is not public.
@@ -183,6 +289,9 @@ pub struct PrivateIndicators {
     pub custom_registries: u64,
     /// Jars committed in the tree.
     pub committed_jars: u64,
+    /// .NET assemblies (`.dll`) committed in the tree, outside `obj`, `.vs`
+    /// and ignored build output.
+    pub committed_dlls: u64,
     /// Committed jars whose name gave an artifact and a version.
     pub committed_jars_with_version: u64,
     /// Declarations on a namespace that a project of the scan declares.
@@ -191,7 +300,8 @@ pub struct PrivateIndicators {
     pub not_public_dependencies: u64,
     /// Distinct namespaces among `not_public_dependencies`.
     pub not_public_namespaces: u64,
-    /// `files(...)` and `fileTree(...)` dependencies in Gradle.
+    /// `files(...)` and `fileTree(...)` dependencies in Gradle, and .NET
+    /// `Reference` elements whose `HintPath` is outside `packages`.
     pub local_file_dependencies: u64,
 }
 
@@ -204,6 +314,14 @@ pub struct Manifest {
     pub depth: u64,
     /// Direct child projects.
     pub children: u64,
+    /// Projects in the scan this one references (.NET `ProjectReference`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schemars(default)]
+    pub references: Vec<Ident>,
+    /// Lockfiles beside this manifest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schemars(default)]
+    pub lockfiles: Vec<Lockfile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -225,11 +343,21 @@ pub struct Registry {
     pub kind: RegistryKind,
 }
 
-/// A jar in the tree. The name and version are read from the file name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtifactKind {
+    Jar,
+    Dll,
+}
+
+/// A jar or assembly in the tree. The name and version are read from the file
+/// name.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Artifact {
+    pub kind: ArtifactKind,
     pub file: Option<Ident>,
-    /// `None` when the name gave no version.
+    /// A jar: `None` when the name gave no version. A DLL: the NuGet package
+    /// when the file name is exactly a catalog id, else `None`.
     pub coordinate: Option<Coordinate>,
     pub version: Option<Version>,
 }

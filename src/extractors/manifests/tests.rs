@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use super::model::{Project, RawDep};
 use super::resolve::Projects;
-use super::{gradle, split_jar_name, xml};
+use super::{composer, dotnet, gradle, lock, npm, split_jar_name, xml};
 use crate::extract::{FileInput, PackageSystem, RegistryKind};
-use crate::report::{DependencyRole, RuntimeKind, Scope, VersionStatus};
+use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
 
 fn dep<'a>(project: &'a Project, name: &str) -> &'a RawDep {
     project
@@ -343,4 +343,457 @@ fn a_property_cycle_is_unresolved_not_an_endless_loop() {
         graph.declared_version(0, &project.deps[0]).status,
         VersionStatus::Unresolved
     );
+}
+
+fn file_in(tree: &[&str], path: &str, text: &str) -> FileInput {
+    FileInput::for_test_in(tree, path, text)
+}
+
+fn key_of(tree: &[&str], path: &str) -> crate::extract::FileKey {
+    file_in(tree, path, "").key()
+}
+
+#[test]
+fn an_sdk_attribute_makes_a_project_sdk_style_and_the_rest_legacy() {
+    let sdk = r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>"#;
+    let legacy = r#"<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup><TargetFrameworkVersion>v4.5.2</TargetFrameworkVersion></PropertyGroup></Project>"#;
+    let file = FileInput::for_test("a.csproj", sdk);
+    let project = dotnet::project(&file, sdk).unwrap();
+    assert_eq!(project.system, BuildSystem::DotnetSdk);
+    assert_eq!(project.tfms, ["net8.0"]);
+    let file = FileInput::for_test("a.vbproj", legacy);
+    let project = dotnet::project(&file, legacy).unwrap();
+    assert_eq!(project.system, BuildSystem::DotnetLegacy);
+    assert_eq!(project.tfms, ["v4.5.2"]);
+    assert!(dotnet::project(&file, "<configuration/>").is_none());
+    assert!(dotnet::project(&file, "not xml").is_none());
+}
+
+#[test]
+fn package_and_project_references_are_read_and_resolved_to_files_that_exist() {
+    let tree = [
+        "a/a.csproj",
+        "b/b.csproj",
+        "a/packages.config",
+        "Directory.Build.props",
+    ];
+    let text = r#"<Project Sdk="Microsoft.NET.Sdk">
+        <PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup>
+        <ItemGroup>
+          <PackageReference Include="Serilog" Version="3.1.1" />
+          <PackageReference Include="Polly"><Version>[8.0,9.0)</Version></PackageReference>
+          <PackageReference Include="NoVersion" />
+          <ProjectReference Include="..\b\b.csproj" />
+          <ProjectReference Include="..\gone\gone.csproj" />
+        </ItemGroup>
+        <ItemGroup>
+          <Reference Include="Vendor"><HintPath>..\libs\Vendor.dll</HintPath></Reference>
+          <Reference Include="FromPackage"><HintPath>..\packages\X.1.0\X.dll</HintPath></Reference>
+        </ItemGroup></Project>"#;
+    let file = file_in(&tree, "a/a.csproj", text);
+    let project = dotnet::project(&file, text).unwrap();
+    assert_eq!(project.deps.len(), 3);
+    assert!(project.deps.iter().all(|d| d.scope == Scope::Test));
+    assert_eq!(dep(&project, "Polly").version.as_deref(), Some("[8.0,9.0)"));
+    assert_eq!(dep(&project, "NoVersion").version, None);
+    assert_eq!(project.references, [key_of(&tree, "b/b.csproj")]);
+    assert_eq!(project.references_declared, 2);
+    assert_eq!(project.local_file_deps, 1);
+    assert_eq!(project.children, [key_of(&tree, "a/packages.config")]);
+    assert_eq!(project.inherits, [key_of(&tree, "Directory.Build.props")]);
+}
+
+#[test]
+fn central_package_versions_and_inherited_properties_reach_the_project() {
+    let tree = [
+        "Directory.Packages.props",
+        "Directory.Build.props",
+        "src/a.csproj",
+    ];
+    let packages = r#"<Project><PropertyGroup><V>2.0.0</V></PropertyGroup><ItemGroup>
+        <PackageVersion Include="serilog" Version="$(V)" /></ItemGroup></Project>"#;
+    let build = r#"<Project><PropertyGroup><TargetFramework>net6.0</TargetFramework></PropertyGroup></Project>"#;
+    let project_text = r#"<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>
+        <PackageReference Include="Serilog" /><PackageReference Include="Other" Version="1.0" />
+        </ItemGroup></Project>"#;
+    let central = dotnet::props(packages).unwrap();
+    let props = dotnet::props(build).unwrap();
+    let project =
+        dotnet::project(&file_in(&tree, "src/a.csproj", project_text), project_text).unwrap();
+    assert_eq!(project.inherits.len(), 2);
+    let keys = tree.map(|p| key_of(&tree, p)).to_vec();
+    let files = HashMap::new();
+    let graph = Projects::new(vec![&central, &props, &project], keys, &[], &files);
+    let declared = graph.declared_version(2, dep(&project, "Serilog"));
+    assert_eq!(
+        declared.status,
+        VersionStatus::Managed,
+        "NuGet ids ignore case"
+    );
+    assert_eq!(
+        declared.value.map(|v| v.as_str().to_string()),
+        Some("2.0.0".into())
+    );
+    assert_eq!(
+        graph.declared_version(2, dep(&project, "Other")).status,
+        VersionStatus::Literal
+    );
+    assert_eq!(
+        graph.interpolate(2, "$(TargetFramework)"),
+        Some("net6.0".into())
+    );
+    assert_eq!(graph.interpolate(2, "$(Nope)"), None);
+}
+
+#[test]
+fn a_solution_lists_projects_and_ignores_solution_folders() {
+    let tree = ["a.sln", "src/x/x.csproj", "src/y/y.fsproj", "b.slnx"];
+    let sln = "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"x\", \"src\\x\\x.csproj\", \"{1}\"\r\n\
+               EndProject\r\n\
+               Project(\"{FAE04EC0}\") = \"y\", \"src\\y\\y.fsproj\", \"{2}\"\r\nEndProject\r\n\
+               Project(\"{2150E333}\") = \"Items\", \"Items\", \"{3}\"\r\nEndProject\r\n\
+               Project(\"{FAE04EC0}\") = \"gone\", \"src\\gone\\gone.csproj\", \"{4}\"\r\nEndProject\r\n";
+    let project = dotnet::solution(&file_in(&tree, "a.sln", sln), sln);
+    assert_eq!(project.system, BuildSystem::DotnetSolution);
+    assert_eq!(project.references_declared, 3);
+    assert_eq!(
+        project.children,
+        [
+            key_of(&tree, "src/x/x.csproj"),
+            key_of(&tree, "src/y/y.fsproj")
+        ]
+    );
+    let slnx = r#"<Solution><Project Path="src/x/x.csproj" /><Folder Name="/f/"><Project Path="src/y/y.fsproj" /></Folder></Solution>"#;
+    let project = dotnet::solution(&file_in(&tree, "b.slnx", slnx), slnx);
+    assert_eq!(project.children.len(), 2);
+}
+
+#[test]
+fn nuget_config_reduces_sources_to_kinds_and_never_reads_credentials() {
+    let text = r#"<configuration><packageSources><clear/>
+        <add key="a" value="https://api.nuget.org/v3/index.json"/>
+        <add key="b" value="https://pkgs.example.internal/nuget"/>
+        <add key="c" value="../local-feed"/></packageSources>
+        <packageSourceCredentials><b><add key="ClearTextPassword" value="https://leak.example"/></b></packageSourceCredentials>
+        </configuration>"#;
+    let links = dotnet::nuget_config(text).unwrap();
+    let kinds: Vec<_> = links.repos.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            RegistryKind::Nuget,
+            RegistryKind::Custom,
+            RegistryKind::Local
+        ]
+    );
+    assert!(dotnet::nuget_config("<other/>").is_none());
+}
+
+#[test]
+fn packages_config_marks_development_dependencies() {
+    let text = r#"<packages><package id="A" version="1.0.0"/><package id="B" version="2.0" developmentDependency="true"/><package/></packages>"#;
+    let project = dotnet::packages_config(text).unwrap();
+    assert_eq!(project.deps.len(), 2);
+    assert_eq!(dep(&project, "A").scope, Scope::Compile);
+    assert_eq!(dep(&project, "B").scope, Scope::Dev);
+}
+
+#[test]
+fn package_json_reads_every_dependency_kind_scopes_engines_and_workspaces() {
+    let tree = [
+        "package.json",
+        "packages/a/package.json",
+        "packages/b/package.json",
+        "packages/b/nested/package.json",
+        "apps/web/package.json",
+        "package-lock.json",
+        "yarn.lock",
+    ];
+    let text = r#"{"name":"@acme/root","dependencies":{"react":"^18","@acme/a":"workspace:*"},
+        "devDependencies":{"vite":"~5.0"},"peerDependencies":{"p":">=1"},
+        "optionalDependencies":{"o":"1.2.3"},"engines":{"node":">=18"},
+        "workspaces":{"packages":["packages/*","apps/**","!packages/b"]},
+        "publishConfig":{"registry":"https://npm.pkg.github.com/"}}"#;
+    let project = npm::package(&file_in(&tree, "package.json", text), text).unwrap();
+    assert_eq!(project.group.as_deref(), Some("@acme"));
+    assert_eq!(project.artifact.as_deref(), Some("root"));
+    let scopes: Vec<_> = project
+        .deps
+        .iter()
+        .map(|d| (d.name.as_str(), d.scope))
+        .collect();
+    assert!(scopes.contains(&("react", Scope::Compile)));
+    assert!(scopes.contains(&("vite", Scope::Dev)));
+    assert!(scopes.contains(&("p", Scope::Peer)));
+    assert!(scopes.contains(&("o", Scope::Optional)));
+    let scoped = dep(&project, "a");
+    assert_eq!(
+        (scoped.group.as_deref(), scoped.system),
+        (Some("@acme"), PackageSystem::Npm)
+    );
+    assert_eq!(project.engines.len(), 1);
+    assert_eq!(project.repos[0].kind, RegistryKind::GithubPackages);
+    assert_eq!(
+        project.children,
+        [
+            key_of(&tree, "packages/a/package.json"),
+            key_of(&tree, "packages/b/package.json"),
+            key_of(&tree, "apps/web/package.json"),
+        ],
+        "`*` is one level; `!` negates nothing"
+    );
+    assert_eq!(
+        project.locks,
+        [
+            key_of(&tree, "package-lock.json"),
+            key_of(&tree, "yarn.lock")
+        ]
+    );
+    assert!(npm::package(&file_in(&tree, "package.json", "[]"), "[]").is_none());
+    assert!(npm::package(&file_in(&tree, "package.json", "{"), "{").is_none());
+}
+
+#[test]
+fn a_workspace_pattern_cannot_leave_the_root_or_name_an_absolute_path() {
+    let tree = [
+        "a/package.json",
+        "package.json",
+        "x/package.json",
+        "a/b/package.json",
+    ];
+    let file = file_in(&tree, "a/package.json", "");
+    assert!(file.resolve_pattern("/x", "package.json").is_empty());
+    assert!(file.resolve_pattern("../../x", "package.json").is_empty());
+    assert!(file.resolve_pattern("!b", "package.json").is_empty());
+    assert!(file.resolve_pattern("C:\\x", "package.json").is_empty());
+    assert_eq!(
+        file.resolve_pattern("../x", "package.json"),
+        [key_of(&tree, "x/package.json")]
+    );
+    assert_eq!(
+        file.resolve_pattern("*", "package.json"),
+        [key_of(&tree, "a/b/package.json")]
+    );
+    assert_eq!(
+        file.resolve_pattern("**", "package.json"),
+        [
+            key_of(&tree, "a/package.json"),
+            key_of(&tree, "a/b/package.json")
+        ]
+    );
+    assert!(file.resolve_pattern("b", "../package.json").is_empty());
+}
+
+#[test]
+fn npmrc_and_yarnrc_yield_registry_kinds_only() {
+    let npmrc = "registry=https://registry.npmjs.org/\n@acme:registry=https://npm.acme.example/\n\
+                 //npm.acme.example/:_authToken=secret-token\n; comment\nalways-auth=true\n";
+    let file = FileInput::for_test(".npmrc", npmrc);
+    let kinds: Vec<_> = npm::config(&file, npmrc)
+        .repos
+        .iter()
+        .map(|r| r.kind)
+        .collect();
+    assert_eq!(kinds, [RegistryKind::Npmjs, RegistryKind::Custom]);
+    let yarnrc = "npmRegistryServer: \"https://registry.yarnpkg.com\"\nnpmScopes:\n  acme:\n    npmRegistryServer: \"https://npm.acme.example\"\n    npmAuthToken: secret\n";
+    let file = FileInput::for_test(".yarnrc.yml", yarnrc);
+    let kinds: Vec<_> = npm::config(&file, yarnrc)
+        .repos
+        .iter()
+        .map(|r| r.kind)
+        .collect();
+    assert_eq!(kinds, [RegistryKind::Npmjs, RegistryKind::Custom]);
+}
+
+#[test]
+fn pnpm_workspace_lists_members_of_the_package_json_beside_it() {
+    let tree = [
+        "pnpm-workspace.yaml",
+        "package.json",
+        "pkgs/a/package.json",
+        "pkgs/b/package.json",
+        "tools/package.json",
+    ];
+    let text =
+        "packages:\n  - 'pkgs/*'\n  - \"!pkgs/b\"\n  - tools # the tools\nother:\n  - nope\n";
+    let links = npm::pnpm_workspace(&file_in(&tree, "pnpm-workspace.yaml", text), text);
+    assert_eq!(links.root, Some(key_of(&tree, "package.json")));
+    assert_eq!(
+        links.children,
+        [
+            key_of(&tree, "pkgs/a/package.json"),
+            key_of(&tree, "pkgs/b/package.json"),
+            key_of(&tree, "tools/package.json"),
+        ]
+    );
+}
+
+#[test]
+fn composer_json_skips_platform_requirements_and_reads_repositories_as_kinds() {
+    let tree = ["composer.json", "composer.lock"];
+    let text = r#"{"name":"acme/app","require":{"php":">=8.1","ext-json":"*","lib-curl":"*","acme/lib":"^1.0","monolog/monolog":"^3"},
+        "require-dev":{"phpunit/phpunit":"^10","php":"*"},
+        "repositories":[{"type":"composer","url":"https://repo.packagist.org"},
+          {"type":"vcs","url":"git@git.example:a/b.git"},{"type":"path","url":"../x"},
+          {"type":"composer","url":"https://packages.example/"},{"type":"package","package":{}},{"packagist.org":false}]}"#;
+    let project = composer::manifest(&file_in(&tree, "composer.json", text), text).unwrap();
+    assert_eq!(
+        (project.group.as_deref(), project.artifact.as_deref()),
+        (Some("acme"), Some("app"))
+    );
+    let names: Vec<_> = project
+        .deps
+        .iter()
+        .map(|d| (d.group.clone().unwrap(), d.name.clone(), d.scope))
+        .collect();
+    assert_eq!(names.len(), 3);
+    assert!(names.contains(&("acme".into(), "lib".into(), Scope::Compile)));
+    assert!(names.contains(&("phpunit".into(), "phpunit".into(), Scope::Dev)));
+    assert_eq!(project.engines.len(), 1, "only the `require` php counts");
+    let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            RegistryKind::Packagist,
+            RegistryKind::Vcs,
+            RegistryKind::Local,
+            RegistryKind::Custom,
+            RegistryKind::Custom
+        ]
+    );
+    assert_eq!(project.locks, [key_of(&tree, "composer.lock")]);
+}
+
+#[test]
+fn lockfiles_are_counted_without_reading_a_name() {
+    use crate::report::LockfileKind::*;
+    let count = |kind, text: &str| lock::read(kind, Some(text)).packages;
+    let v3 = r#"{"lockfileVersion":3,"packages":{"":{},"node_modules/a":{},"node_modules/b":{}}}"#;
+    assert_eq!(count(Npm, v3), 2);
+    let v1 = r#"{"dependencies":{"a":{"dependencies":{"c":{}}},"b":{}}}"#;
+    assert_eq!(count(Npm, v1), 3);
+    assert_eq!(count(Npm, "not json"), 0);
+    assert_eq!(
+        count(Composer, r#"{"packages":[{},{}],"packages-dev":[{}]}"#),
+        3
+    );
+    let classic = "# yarn lockfile v1\n\na@^1:\n  version \"1\"\n\n\"@s/b@^2\":\n  version \"2\"\n";
+    assert_eq!(
+        lock::read(YarnClassic, Some(classic)),
+        crate::report::Lockfile {
+            kind: YarnClassic,
+            packages: 2
+        }
+    );
+    let berry = "__metadata:\n  version: 6\n\n\"a@npm:^1\":\n  version: 1\n";
+    assert_eq!(
+        lock::read(YarnClassic, Some(berry)),
+        crate::report::Lockfile {
+            kind: YarnBerry,
+            packages: 1
+        }
+    );
+    let pnpm = "lockfileVersion: '6.0'\n\npackages:\n\n  /a@1.0.0:\n    resolution: {}\n  /b@2.0.0:\n    dev: true\nsnapshots:\n  x:\n";
+    assert_eq!(count(Pnpm, pnpm), 2);
+    assert_eq!(
+        lock::read(Composer, None).packages,
+        0,
+        "an unreadable file is counted, not named"
+    );
+}
+
+#[test]
+fn the_package_version_grammar_gives_numbers_or_a_status_never_text() {
+    let project = |system, version: &str| {
+        let mut p = Project::new(BuildSystem::Npm);
+        p.deps.push(RawDep {
+            system,
+            role: DependencyRole::Dependency,
+            scope: Scope::Compile,
+            group: None,
+            name: "x".into(),
+            version: Some(version.into()),
+        });
+        p
+    };
+    let files = HashMap::new();
+    let status = |system, version: &str| {
+        let p = project(system, version);
+        let graph = Projects::new(
+            vec![&p],
+            vec![FileInput::for_test("package.json", "").key()],
+            &[],
+            &files,
+        );
+        let d = graph.declared_version(0, &p.deps[0]);
+        (
+            d.status,
+            d.value.map(|v| v.as_str().to_string()),
+            d.min.map(|v| v.as_str().to_string()),
+            d.max.map(|v| v.as_str().to_string()),
+        )
+    };
+    use PackageSystem::{Npm, Nuget, Packagist};
+    assert_eq!(status(Npm, "1.2.3").0, VersionStatus::Literal);
+    assert_eq!(
+        status(Npm, "^1.2.3"),
+        (
+            VersionStatus::Range,
+            None,
+            Some("1.2.3".into()),
+            Some("2".into())
+        )
+    );
+    assert_eq!(
+        status(Npm, "~1.2.3"),
+        (
+            VersionStatus::Range,
+            None,
+            Some("1.2.3".into()),
+            Some("1.3".into())
+        )
+    );
+    assert_eq!(status(Npm, "workspace:*").0, VersionStatus::Local);
+    assert_eq!(
+        status(Npm, "git+https://github.com/acme/secret.git").0,
+        VersionStatus::External
+    );
+    assert_eq!(
+        status(Npm, "latest"),
+        (VersionStatus::Range, None, None, None)
+    );
+    assert_eq!(
+        status(Npm, "https://acme.example/secret.tgz").0,
+        VersionStatus::External
+    );
+    assert_eq!(
+        status(Npm, "1.2.3-acme-secret").0,
+        VersionStatus::Unresolved
+    );
+    assert_eq!(status(Packagist, "~2.3").2, Some("2.3".into()));
+    assert_eq!(
+        status(Packagist, "dev-master as 1.0").0,
+        VersionStatus::Range
+    );
+    assert_eq!(
+        status(Nuget, "[1.0,2.0)"),
+        (
+            VersionStatus::Range,
+            None,
+            Some("1.0".into()),
+            Some("2.0".into())
+        )
+    );
+    assert_eq!(status(Nuget, "$(Missing)").0, VersionStatus::Unresolved);
+    for text in ["secret-token", "ACME", "1.0.0-ACME", "@acme/x"] {
+        for system in [Npm, Packagist, Nuget] {
+            let (_, value, min, max) = status(system, text);
+            for kept in [value, min, max].into_iter().flatten() {
+                assert!(
+                    kept.starts_with(|c: char| c.is_ascii_digit()),
+                    "{system:?} {text}: {kept}"
+                );
+            }
+        }
+    }
 }

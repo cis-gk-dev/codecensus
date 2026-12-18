@@ -145,6 +145,40 @@ fn join_reference(dirs: &[String], reference: &str) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("/"))
 }
 
+/// True when the directory chain `dirs` is exactly what the pattern
+/// `segments` describes: `*` inside a segment matches any run of characters
+/// but not a `/`, and a `**` segment matches any number of directories.
+fn glob_dirs(dirs: &[&str], segments: &[&str]) -> bool {
+    match segments.split_first() {
+        None => dirs.is_empty(),
+        Some((&"**", rest)) => (0..=dirs.len()).any(|skip| glob_dirs(&dirs[skip..], rest)),
+        Some((segment, rest)) => dirs
+            .split_first()
+            .is_some_and(|(dir, tail)| glob_segment(segment, dir) && glob_dirs(tail, rest)),
+    }
+}
+
+fn glob_segment(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let Some(first) = parts.next() else {
+        return false;
+    };
+    let Some(mut rest) = text.strip_prefix(first) else {
+        return false;
+    };
+    let tail: Vec<&str> = parts.collect();
+    let Some((last, middle)) = tail.split_last() else {
+        return rest.is_empty();
+    };
+    for part in middle {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
+}
+
 /// What the engine needs to mint identifiers for entities inside one file.
 #[derive(Debug, Clone)]
 pub(in crate::engine) struct Minter {
@@ -286,6 +320,59 @@ impl FileInput {
     pub fn resolve_relative(&self, reference: &str) -> Option<FileKey> {
         let rel = join_reference(&self.dirs, reference)?;
         self.table.keys.get(&(self.minter.root_index, rel)).copied()
+    }
+
+    /// The files named `file_name` in the directories a workspace pattern
+    /// names, read relative to this file's directory: `packages/*` is the
+    /// `file_name` of each direct subdirectory of `packages`, `apps/**` of every
+    /// directory at or below `apps`, `tools/cli` of that one directory. The
+    /// answers are opaque [`FileKey`]s of files that exist in the same scan
+    /// root, in file order. A pattern that is absolute, leaves the root or
+    /// negates (`!x`) matches nothing.
+    pub fn resolve_pattern(&self, pattern: &str, file_name: &str) -> Vec<FileKey> {
+        let pattern = pattern.trim();
+        if pattern.is_empty()
+            || pattern.len() > 256
+            || pattern.starts_with(['!', '/', '\\'])
+            || pattern.contains(['\0', ':'])
+            || file_name.contains(['/', '\\'])
+        {
+            return Vec::new();
+        }
+        let mut base: Vec<&str> = self.dirs.iter().map(String::as_str).collect();
+        let mut segments: Vec<&str> = Vec::new();
+        for segment in pattern.split(['/', '\\']) {
+            match segment {
+                "" | "." => {}
+                ".." => {
+                    if segments.pop().is_none() && base.pop().is_none() {
+                        return Vec::new();
+                    }
+                }
+                other => segments.push(other),
+            }
+        }
+        if segments.len() > 16 || segments.iter().filter(|s| **s == "**").count() > 2 {
+            return Vec::new();
+        }
+        let mut found: Vec<FileKey> = self
+            .table
+            .keys
+            .iter()
+            .filter(|((root, _), _)| *root == self.minter.root_index)
+            .filter(|((_, rel), _)| {
+                let parts: Vec<&str> = rel.split('/').collect();
+                let Some((name, dirs)) = parts.split_last() else {
+                    return false;
+                };
+                *name == file_name
+                    && dirs.starts_with(&base)
+                    && glob_dirs(&dirs[base.len()..], &segments)
+            })
+            .map(|(_, key)| *key)
+            .collect();
+        found.sort_by_key(|key| key.0);
+        found
     }
 
     /// The file name without its last extension (`log4j-1.2.17` for

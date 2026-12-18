@@ -31,7 +31,8 @@
 //!   [`Scan::coordinate`]: named in clear only when the exact (group, artifact)
 //!   pair is a row of the engine's catalog (or in `plain`), and then with the
 //!   catalog's own text, never the caller's; else an [`Ident`]. A [`Version`] passes a strict
-//!   grammar and a repository URL reduces to a [`RegistryKind`].
+//!   grammar, a version constraint (npm, composer, NuGet) is read by [`Spec::parse`] into
+//!   numbers or a status, and a repository URL reduces to a [`RegistryKind`].
 //! - Every type reachable from `Sections` is built from numbers, field-less
 //!   enums, an [`Ident`], or a vocabulary type whose payload sits in a private
 //!   field (`LanguageKey` wraps a tokei `LanguageType`; `ExtensionToken` holds an
@@ -91,6 +92,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 pub use crate::engine::coords::{Coordinate, PackageSystem, RegistryKind, Version, Visibility};
 pub use crate::engine::input::{FileInput, FileKey, PathOrder, ScanMinter};
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
+pub use crate::engine::ranges::{target_framework, Bounds, Dialect, Framework, Spec};
 pub use crate::engine::vocab::{EntityKind, ScanEntityKind};
 use crate::report::{FailureKind, Origin, Sections};
 
