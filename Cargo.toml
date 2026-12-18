@@ -23,7 +23,7 @@ schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
-time = { version = "0.3.55", features = ["formatting"] }
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
 tiktoken-rs = "0.12.1"
 tokei = "15.0.0"
 tree-sitter = "0.27.3"
@@ -33,6 +33,11 @@ tree-sitter-javascript = "0.25.0"
 tree-sitter-php = "0.25.2"
 tree-sitter-typescript = "0.23.2"
 roxmltree = "0.21.3"
+gix-odb = { version = "0.88.0", features = ["sha1"] }
+gix-ref = { version = "0.70.0", features = ["sha1"] }
+gix-object = { version = "0.67.0", features = ["sha1"] }
+gix-diff = { version = "0.71.0", default-features = false, features = ["blob", "sha1"] }
+gix-hash = { version = "0.29.0", features = ["sha1"] }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
@@ -41,3 +46,5 @@ jsonschema = { version = "0.66.1", default-features = false }
 tempfile = "3.27.0"
 proc-macro2 = "1.0.106"
 syn = { version = "2.0.117", features = ["full", "visit"] }
+gix-actor = "0.45.0"
+gix-date = "0.19.0"
