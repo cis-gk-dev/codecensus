@@ -2,7 +2,7 @@
 
 Offline, open-source collector that extracts code and orchestration facts from a codebase, without sending source code anywhere.
 
-See the spec in issue #1. Licensed under Apache-2.0.
+See the spec in issue #1. Licensed under [Apache-2.0](LICENSE). The repository includes no vendored MPL-2.0 source.
 
 ## Usage
 
@@ -55,6 +55,55 @@ The condition of an `if`, `else if`, loop or `switch` is scored at the nesting l
 Razor (`.cshtml`, `.razor`) and ASP.NET (`.aspx`) markup is not parsed. Those files are recorded in `coverage` as `counted_only`. Their `.cs` code-behind files are parsed like any other C#. A file the parser cannot read cleanly still gets numbers for what parsed and is listed in `coverage.files_with_syntax_errors`.
 
 PHP is parsed with the grammar that reads a file as HTML text with `<?php ... ?>` islands, so PHP 5 templates and modern classes both parse. HTML text is not code: it adds nothing to the complexity counts or to Halstead. Code outside a function, which is most of a procedural PHP 5 page, is not measured. Blade (`.blade.php`) is counted only, like Razor.
+
+## Download and verify a release
+
+Choose an archive from [GitHub Releases](../../releases). The release binaries
+are unsigned. The Windows archive is a ZIP file. Unpack it and run
+`codecensus.exe` as a standard user.
+
+| System | Target |
+| --- | --- |
+| Windows x64 | `x86_64-pc-windows-msvc` |
+| macOS Apple silicon | `aarch64-apple-darwin` |
+| macOS Intel | `x86_64-apple-darwin` |
+| Linux x64 | `x86_64-unknown-linux-musl` |
+
+Download the matching `.sha256` file. Put it in the same directory as the
+archive. On Linux, run `sha256sum -c <archive>.sha256` with the actual checksum
+file name. On macOS, use `shasum -a 256 -c <archive>.sha256`. On Windows, use
+`Get-FileHash -Algorithm SHA256 <archive>` in PowerShell. Compare the resulting
+hash with the hash in the checksum file.
+
+Use `codecensus.cdx.json` to inspect the CycloneDX software bill of materials.
+Use `build-provenance.json` to find the commit, workflow run, and artifact
+hashes. For public releases, GitHub also provides signed build attestations
+for the archives and SBOM.
+
+## Run in isolation
+
+The collector reads source files as data. It never runs the code it scans.
+It needs no network access. Use a separate, empty output directory for
+reports. Inspect the report before you share it.
+
+For Docker, download and unpack the Linux x64 archive before the scan. Put
+the executable in the current directory as `codecensus`. Set `input` to the
+absolute path of the source tree. Use a local copy of the `busybox:1.37` image.
+
+```sh
+input=/absolute/path/to/source
+mkdir report
+docker run --rm --pull never --network none --platform linux/amd64 \
+  --read-only --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$PWD/codecensus,dst=/codecensus,readonly" \
+  --mount "type=bind,src=$input,dst=/input,readonly" \
+  --mount "type=bind,src=$PWD/report,dst=/out" \
+  busybox:1.37 /codecensus scan /input --out /out
+```
+
+For a virtual machine, copy the archive and the scan input into the guest.
+Disconnect the guest network adapter. Mount the scan input read-only and
+write the reports to a separate directory in the guest.
 
 ## Development
 

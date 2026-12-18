@@ -1,0 +1,20 @@
+[workspace]
+members = ["cargo:."]
+
+[dist]
+cargo-dist-version = "0.34.0"
+# The release workflow uses the dist plan and adds a smoke test, SBOM, and provenance.
+allow-dirty = ["ci"]
+ci = "github"
+installers = []
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-musl",
+]
+windows-archive = ".zip"
+checksum = "sha256"
+pr-run-mode = "plan"
+
+dist = true

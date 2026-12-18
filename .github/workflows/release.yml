@@ -1,0 +1,207 @@
+name: Release
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - dist-workspace.toml
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install dist
+        shell: bash
+        run: curl --proto '=https' --tlsv1.2 -fsSL https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh
+      - name: Plan release
+        id: plan
+        shell: bash
+        run: |
+          tag_args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag_args=(--tag "$GITHUB_REF_NAME")
+          fi
+          dist plan "${tag_args[@]}" --output-format=json > plan.json
+          echo "matrix=$(jq -ce '.ci.github.artifacts_matrix' plan.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.targets[0] }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install dist
+        run: ${{ matrix.install_dist.run }}
+      - name: Install build tools
+        if: matrix.packages_install
+        run: ${{ matrix.packages_install }}
+      - name: Build archive
+        shell: bash
+        run: |
+          tag_args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag_args=(--tag "$GITHUB_REF_NAME")
+          fi
+          dist build "${tag_args[@]}" --artifacts=local --target "$TARGET"
+          git diff --exit-code -- Cargo.lock
+
+      # #28 must provision the certificate, signing tool, and keychain before
+      # enabling these steps. The commands replace the unsigned archives.
+      - name: Apply Authenticode signature
+        if: ${{ false && runner.os == 'Windows' }}
+        shell: pwsh
+        env:
+          SIGNING_CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_THUMBPRINT }}
+        run: |
+          Set-Location target/distrib
+          $archive = "codecensus-$env:TARGET.zip"
+          Expand-Archive $archive -DestinationPath signed
+          signtool sign /sha1 $env:SIGNING_CERTIFICATE /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 signed/codecensus.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Force -Path signed/* -DestinationPath $archive
+
+      - name: Sign and notarize the macOS executable
+        if: ${{ false && runner.os == 'macOS' }}
+        shell: bash
+        env:
+          SIGNING_IDENTITY: ${{ secrets.APPLE_DEVELOPER_ID }}
+        run: |
+          cd target/distrib
+          name="codecensus-$TARGET"
+          tar -xf "$name.tar.xz"
+          codesign --force --timestamp --options runtime --sign "$SIGNING_IDENTITY" "$name/codecensus"
+          ditto -c -k --keepParent "$name" "$name.zip"
+          xcrun notarytool submit "$name.zip" --keychain-profile codecensus-release --wait
+          tar -cJf "$name.tar.xz" "$name"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Check archive and generate SHA-256
+        shell: bash
+        run: |
+          cd target/distrib
+          archive="codecensus-$TARGET.tar.xz"
+          bin=codecensus
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            archive="codecensus-$TARGET.zip"
+            bin=codecensus.exe
+          fi
+          python -c 'from shutil import unpack_archive; import sys; unpack_archive(sys.argv[1], "smoke")' "$archive"
+          executable=$(find smoke -name "$bin" -type f)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            grep -Eq 'statically linked|static-pie linked' < <(file "$executable")
+          fi
+          "$executable" version
+          "$executable" scan ../../fixtures/mixed-small --privacy aggregate --out smoke-report
+          test -s smoke-report/codecensus-report.json
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 "$archive" > "$archive.sha256"
+          else
+            sha256sum "$archive" > "$archive.sha256"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.targets[0] }}
+          path: |
+            target/distrib/codecensus-${{ matrix.targets[0] }}.zip
+            target/distrib/codecensus-${{ matrix.targets[0] }}.tar.xz
+            target/distrib/codecensus-${{ matrix.targets[0] }}.*.sha256
+          if-no-files-found: error
+
+  collect:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: artifacts
+      - name: Generate CycloneDX SBOM
+        shell: bash
+        run: |
+          archive=cargo-cyclonedx-x86_64-unknown-linux-gnu.tar.xz
+          curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-0.5.10/$archive"
+          echo "2e4ef64a53c0a38d4b7d805c593b5f47ecd29821e98d81e484d03abaa0edb95f  $archive" | sha256sum -c
+          tar -xf "$archive"
+          "./${archive%.tar.xz}/cargo-cyclonedx" cyclonedx --format json --target all --override-filename codecensus
+          git diff --exit-code -- Cargo.lock
+          mv codecensus.json artifacts/codecensus.cdx.json
+      - name: Record build provenance
+        shell: bash
+        run: |
+          cd artifacts
+          sha256sum -c ./*.sha256
+          jq -Rn \
+            --arg commit "$GITHUB_SHA" \
+            --arg ref "$GITHUB_REF" \
+            --arg workflow "$GITHUB_WORKFLOW_REF" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
+            '{commit: $commit, ref: $ref, workflow: $workflow, run: $run,
+              artifacts: [inputs | split("  ") | {name: .[1], sha256: .[0]}]}' \
+            < <(cat ./*.sha256; sha256sum codecensus.cdx.json) > build-provenance.json
+      - name: Attest release artifacts
+        if: github.ref_type == 'tag' && !github.event.repository.private
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            artifacts/*.zip
+            artifacts/*.tar.xz
+            artifacts/*.cdx.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: codecensus-release
+          path: artifacts/
+          if-no-files-found: error
+
+  publish:
+    needs: collect
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      github.event.repository.owner.type == 'Organization'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: codecensus-release
+          path: artifacts
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          release_args=(--verify-tag --generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            release_args+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${release_args[@]}" artifacts/*
