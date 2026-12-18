@@ -12,6 +12,11 @@
 //! - [`Spec::Unreadable`]: a version that carries a word outside the closed
 //!   grammar (a pre-release tag such as `next`)
 //!
+//! A constraint with no bound at all (`*`, `latest`, `x`, `dev-master`,
+//! `2.x-dev`, `1.0.x-dev as 1.0.0`, NuGet `*`) is one status in every dialect:
+//! `Range` with neither bound. A NuGet interval with a side that is not a
+//! version (`(1.0,abc]`) is `Unreadable`.
+//!
 //! Bounds are numbers only. A constraint with several alternatives (`||`)
 //! reports the hull: the lowest minimum and the highest maximum, and no bound
 //! on a side where any alternative has none. An exclusive lower bound (`>1.2`)
@@ -358,11 +363,22 @@ fn nuget(raw: &str) -> Spec {
             // `[1.0]`: exactly this version.
             return Version::parse(inner.trim()).map_or(Spec::Unreadable, Spec::Exact);
         };
-        let nums = |s: &str| Partial::parse(s.trim()).filter(|p| !p.nums.is_empty());
-        let (low, high) = (nums(low), nums(high));
+        // An empty side is open; a side that is text but not a version makes
+        // the whole range unreadable rather than half-bounded.
+        let side = |s: &str| -> Option<Option<Version>> {
+            let s = s.trim();
+            if s.is_empty() {
+                return Some(None);
+            }
+            let partial = Partial::parse(s).filter(|p| !p.nums.is_empty() && !p.wild)?;
+            Some(Some(version(&partial.nums)?))
+        };
+        let (Some(min), Some(max)) = (side(low), side(high)) else {
+            return Spec::Unreadable;
+        };
         return Spec::Range(Bounds {
-            min: low.as_ref().and_then(|p| version(&p.nums)),
-            max: high.as_ref().and_then(|p| version(&p.nums)),
+            min,
+            max,
             max_inclusive: upper_inclusive,
         });
     }
@@ -406,6 +422,25 @@ impl Spec {
                 return Self::Range(Bounds::default());
             }
         }
+        let composer_raw;
+        let raw = if dialect == Dialect::Composer {
+            let mut text = raw;
+            if let Some((before, _)) = text.split_once(" as ") {
+                text = before.trim();
+            }
+            if let Some(at) = text.find('@') {
+                text = &text[..at];
+            }
+            // `dev-master`, `2.x-dev`, `1.0.x-dev as 1.0.0`, `dev-x#hash`: a
+            // branch follows whatever is pushed, like `*`.
+            if text.starts_with("dev-") || text.ends_with("-dev") || text.contains('#') {
+                return Self::Range(Bounds::default());
+            }
+            composer_raw = text.to_string();
+            composer_raw.as_str()
+        } else {
+            raw
+        };
         // `1.2.3-beta.1`: one version, if its tag is in the closed grammar.
         let bare = raw.trim_start_matches(['v', 'V', '=']);
         if bare.starts_with(|c: char| c.is_ascii_digit())
@@ -418,15 +453,6 @@ impl Spec {
         }
         let mut raw = raw.to_string();
         if dialect == Dialect::Composer {
-            if let Some((before, _)) = raw.split_once(" as ") {
-                raw = before.trim().to_string();
-            }
-            if let Some(at) = raw.find('@') {
-                raw.truncate(at);
-            }
-            if raw.starts_with("dev-") || raw.ends_with("-dev") || raw.contains("#") {
-                return Self::Range(Bounds::default());
-            }
             raw = raw.replace('|', "||").replace("||||", "||");
         }
         let mut alternatives = Vec::new();
@@ -639,6 +665,31 @@ mod tests {
         assert_eq!(range(Nuget, "*"), (None, None, false));
         assert_eq!(Spec::parse(Nuget, "1.0.0-acmesecret"), Spec::Unreadable);
         assert_eq!(Spec::parse(Nuget, "$(AcmeVersion)"), Spec::Unreadable);
+        assert_eq!(Spec::parse(Nuget, "(1.0,abc]"), Spec::Unreadable);
+        assert_eq!(Spec::parse(Nuget, "[abc,2.0)"), Spec::Unreadable);
+        assert_eq!(Spec::parse(Nuget, "[1.0,2.*)"), Spec::Unreadable);
+    }
+
+    /// One documented status for a constraint with no bounds: `range`, no
+    /// `min`, no `max`, in every dialect.
+    #[test]
+    fn unbounded_constraints_are_one_status() {
+        let open = Spec::Range(Bounds::default());
+        for raw in ["*", "latest", "x", "next"] {
+            assert_eq!(Spec::parse(Dialect::Npm, raw), open, "npm {raw}");
+        }
+        for raw in [
+            "*",
+            "dev-master",
+            "2.x-dev",
+            "1.0.x-dev as 1.0.0",
+            "dev-main#abc",
+        ] {
+            assert_eq!(Spec::parse(Dialect::Composer, raw), open, "composer {raw}");
+        }
+        for raw in ["*", "(,)"] {
+            assert_eq!(Spec::parse(Dialect::Nuget, raw), open, "nuget {raw}");
+        }
     }
 
     #[test]
