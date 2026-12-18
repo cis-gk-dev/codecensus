@@ -111,12 +111,19 @@ exit $exit
       );
     }, skip: posix);
 
-    test('reports a non-zero exit code', () async {
+    test('reports a failure exit code', () async {
+      final (outcome, _) = await runToEnd(
+        ScannerProcess(fakeScanner(exit: 1, floodBytes: 1024)),
+      );
+      expect(outcome, isA<ScanFailed>());
+      expect((outcome as ScanFailed).exitCode, 1);
+    }, skip: posix);
+
+    test('exit 3 (report written, partial coverage) is a success', () async {
       final (outcome, _) = await runToEnd(
         ScannerProcess(fakeScanner(exit: 3, floodBytes: 1024)),
       );
-      expect(outcome, isA<ScanFailed>());
-      expect((outcome as ScanFailed).exitCode, 3);
+      expect(outcome, isA<ScanSucceeded>());
     }, skip: posix);
 
     test('reports a missing scanner as failed without an exit code', () async {

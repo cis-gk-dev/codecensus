@@ -44,6 +44,11 @@ The cancel tests need a folder that keeps the scanner busy for several seconds. 
 - Cancel: `ScanController.cancel()` moves `scanning` to `cancelling`, completes the `ScanControl.cancelled` future, and `ScannerProcess` kills the child (SIGKILL after 5 s), awaits its exit and returns `ScanCancelled`. The state then becomes `cancelled`; a cancelled run is never a result, even if the scanner finished first. Closing the window runs the same cancel before the app exits (`AppLifecycleListener.onExitRequested`).
 - After a cancel `lib/scan/cancelled_run.dart` removes the CLI's half-written `.codecensus-report.tmp-<hex>` files (the CLI's name since #55). A run folder with no report is removed; one that already holds a report gets `codecensus-incomplete.txt`. Each scan has its own folder, so earlier runs are never touched.
 - `lib/scan/report_summary.dart` parses the report with `Isolate.run`, off the UI isolate.
+- The summary (`lib/ui/summary_view.dart`) shows the report's counts and reasons as facts: first-party languages in a table, generated and vendored files as their own totals (the report has no per-language split for them), omissions grouped by reason. It shows no percentage and no score (spec #1).
+- `lib/ui/omission_reasons.dart` is the single table from a `skipped` or `failed` reason key to its Japanese text. An unknown key shows itself with a generic explanation. A test compares the table with `SkipReason` and `FailureKind` in `schema/codecensus-report.schema.json`.
+- Exit code 3 (report written, partial coverage) counts as a finished scan, so the summary can show why files were left out. Only a failure with no report is an error.
+- "Open report" and "open folder" go through `url_launcher` with a `file:` URI, so the OS opens them. No WebView and no shell string.
+- `test/data/*.json` are real reports cut down to what the summary reads. `tool/gen_summary_reports.sh` regenerates them.
 - `lib/scan/scan_controller.dart` holds the screen state as a sealed type: idle, folderChosen, scanning, succeeded or failed.
 - Strings are in `lib/l10n/app_ja.arb`. `flutter gen-l10n` writes the Dart files next to it; they are committed.
 - The macOS App Sandbox is off. A sandboxed child process cannot read arbitrary user folders, and the app is distributed outside the App Store. Signing and notarization are tracked in #28.

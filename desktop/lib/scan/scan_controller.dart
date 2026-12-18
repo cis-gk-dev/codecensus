@@ -45,9 +45,12 @@ class Cancelled extends ScanState {
 }
 
 class Succeeded extends ScanState {
-  const Succeeded(this.folder, this.summary);
+  const Succeeded(this.folder, this.outDir, this.summary);
 
   final Directory folder;
+
+  /// The folder holding the report files.
+  final Directory outDir;
   final ReportSummary summary;
 }
 
@@ -131,9 +134,7 @@ class ScanController extends ChangeNotifier {
       switch (outcome) {
         case ScanSucceeded(:final reportJsonPath):
           final summary = await readReport(reportJsonPath);
-          _set(
-            cancel.isCompleted ? Cancelled(folder) : Succeeded(folder, summary),
-          );
+          _set(Succeeded(folder, outDir, summary));
         case ScanFailed():
           _set(Failed(folder));
         case ScanCancelled():

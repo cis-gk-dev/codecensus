@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:codecensus_desktop/main.dart';
-import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
@@ -11,13 +10,9 @@ import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const summary = ReportSummary(
-  collectorVersion: '0.1.0',
-  schemaVersion: '0.20.0',
-  privacy: Privacy.hashed,
-  filesTotal: 3,
-  inventoryTotals: InventoryTotals(files: 3, code: 15, comments: 5, blanks: 3),
-);
+import 'support.dart';
+
+final summary = loadSummary('mixed-small');
 
 ScanController controller(ScanRunner runScan) => ScanController(
   runScan: runScan,

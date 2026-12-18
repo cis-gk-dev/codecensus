@@ -6,43 +6,103 @@ import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
-Map<String, Object?> sampleReport() => {
-  'meta': {
-    'collector_version': '0.1.0',
-    'schema_version': '0.20.0',
-    'privacy': 'hashed',
-    'generated_at': '2026-12-18T22:37:09Z',
-  },
-  'coverage': {'files_total': 3, 'parsed': 2},
-  'inventory': {
-    'totals': {'files': 3, 'code': 15, 'comments': 5, 'blanks': 3},
-    'languages': <Object?>[],
-  },
-  'tokens': {'future_section': true},
-};
+import 'support.dart';
+
+Map<String, Object?> section(Map<String, Object?> report, String key) =>
+    report[key]! as Map<String, Object?>;
+
+int total(Map<String, int> counts) => counts.values.fold(0, (a, b) => a + b);
 
 void main() {
-  test('reads the fields the screen shows and ignores the rest', () {
-    final summary = ReportSummary.fromJson(sampleReport());
-    expect(summary.collectorVersion, '0.1.0');
-    expect(summary.schemaVersion, '0.20.0');
-    expect(summary.privacy, Privacy.hashed);
-    expect(summary.filesTotal, 3);
-    expect(
-      summary.inventoryTotals,
-      const InventoryTotals(files: 3, code: 15, comments: 5, blanks: 3),
-    );
+  for (final name in reportNames) {
+    test('$name: the summary equals the report inventory and coverage', () {
+      final raw = loadReport(name);
+      final coverage = section(raw, 'coverage');
+      final inventory = section(raw, 'inventory');
+      final summary = ReportSummary.fromJson(raw);
+
+      expect(summary.filesTotal, coverage['files_total']);
+      expect(summary.parsed, coverage['parsed']);
+      expect(summary.countedOnly, coverage['counted_only']);
+      expect(summary.skipped, coverage['skipped']);
+      expect(summary.failed, coverage['failed']);
+      expect(summary.unreadableDirectories, coverage['unreadable_directories']);
+
+      InventoryTotals counts(Object? json) =>
+          InventoryTotals.fromJson(json! as Map<String, Object?>);
+      expect(summary.inventoryTotals, counts(inventory['totals']));
+      expect(summary.generated, counts(inventory['generated']));
+      expect(summary.vendored, counts(inventory['vendored']));
+      final languages = inventory['languages']! as Map<String, Object?>;
+      expect(summary.languages, [
+        for (final e in languages.entries)
+          LanguageCounts(e.key, counts(e.value)),
+      ]);
+    });
+
+    test('$name: every file is counted once, as the schema promises', () {
+      final s = loadSummary(name);
+      expect(
+        s.parsed + s.countedOnly + total(s.skipped) + total(s.failed),
+        s.filesTotal,
+      );
+    });
+
+    test('$name: first-party languages add up to the first-party totals', () {
+      final s = loadSummary(name);
+      expect(
+        s.languages.fold(0, (a, l) => a + l.counts.files),
+        s.inventoryTotals.files,
+      );
+      expect(
+        s.languages.fold(0, (a, l) => a + l.counts.code),
+        s.inventoryTotals.code,
+      );
+    });
+  }
+
+  test('the omissions report has generated, vendored, skipped and failed', () {
+    final s = loadSummary('omissions');
+    expect(s.generated.files, greaterThan(0));
+    expect(s.vendored.files, greaterThan(0));
+    expect(s.skipped.keys, containsAll(['binary', 'symlink', 'oversized']));
+    expect(s.failed, {'io': 1});
   });
 
-  test('rejects a report without coverage.files_total', () {
-    final report = sampleReport();
-    (report['coverage']! as Map).remove('files_total');
+  test('the Japanese fixture parses', () {
+    final s = loadSummary('locale-japanese');
+    expect(s.languages, isNotEmpty);
+    expect(s.privacy, Privacy.hashed);
+  });
+
+  test('keeps a reason key it does not know', () {
+    final report = loadReport('omissions');
+    section(report, 'coverage')['skipped'] = {'quantum': 2};
+    expect(ReportSummary.fromJson(report).skipped, {'quantum': 2});
+  });
+
+  for (final missing in [
+    ['coverage', 'files_total'],
+    ['coverage', 'skipped'],
+    ['inventory', 'generated'],
+    ['inventory', 'languages'],
+  ]) {
+    test('rejects a report without ${missing.join('.')}', () {
+      final report = loadReport('omissions');
+      section(report, missing[0]).remove(missing[1]);
+      expect(() => ReportSummary.fromJson(report), throwsFormatException);
+    });
+  }
+
+  test('rejects a reason count that is not an integer', () {
+    final report = loadReport('omissions');
+    section(report, 'coverage')['failed'] = {'io': 'many'};
     expect(() => ReportSummary.fromJson(report), throwsFormatException);
   });
 
   test('rejects an unknown privacy level', () {
-    final report = sampleReport();
-    (report['meta']! as Map)['privacy'] = 'secret';
+    final report = loadReport('omissions');
+    section(report, 'meta')['privacy'] = 'secret';
     expect(() => ReportSummary.fromJson(report), throwsFormatException);
   });
 
@@ -54,9 +114,9 @@ void main() {
 
     test('parses a report file', () async {
       final file = File(p.join(temp.path, 'report.json'))
-        ..writeAsStringSync(jsonEncode(sampleReport()));
+        ..writeAsStringSync(jsonEncode(loadReport('omissions')));
       final summary = await readReportSummary(file.path);
-      expect(summary.filesTotal, 3);
+      expect(summary.filesTotal, loadSummary('omissions').filesTotal);
     });
 
     test('throws on malformed JSON', () async {

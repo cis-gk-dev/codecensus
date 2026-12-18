@@ -10,11 +10,19 @@ import 'scan_request.dart';
 
 export 'cancelled_run.dart' show reportJsonFileName;
 
+const reportHtmlFileName = 'codecensus-report.html';
+
+/// The scanner wrote a report but coverage is partial (a first-party file
+/// failed or was over the size cap). The summary shows why, so it is not a
+/// failed scan. Exit 1 means no report was written.
+const partialCoverageExitCode = 3;
+
 sealed class ScanOutcome {
   const ScanOutcome();
 }
 
-/// The scanner exited 0. The report file is not read here.
+/// The scanner wrote a report: it exited 0, or with partial coverage. The
+/// report file is not read here.
 class ScanSucceeded extends ScanOutcome {
   const ScanSucceeded(this.reportJsonPath);
 
@@ -108,7 +116,9 @@ class ScannerProcess {
       return const ScanCancelled();
     }
     final exitCode = results[2] as int;
-    if (exitCode != 0) return ScanFailed(exitCode);
+    if (exitCode != 0 && exitCode != partialCoverageExitCode) {
+      return ScanFailed(exitCode);
+    }
     return ScanSucceeded(p.join(request.outDir.path, reportJsonFileName));
   }
 
