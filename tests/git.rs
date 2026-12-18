@@ -402,3 +402,67 @@ fn several_roots_each_with_a_repository_are_combined() {
     // The same authors in both repositories are the same two people.
     assert_eq!(report["git"]["authors"]["count"], 2);
 }
+
+#[test]
+fn a_linked_worktree_uses_its_own_head_and_shared_git_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let main = dir.path().join("main");
+    let linked = dir.path().join("linked");
+    let mut repo = Repo::init(&main);
+    repo.put("app.txt", "first\n");
+    let first = repo.commit(&ALICE, day(0), "first", &[]);
+    repo.put("app.txt", "first\nsecond\n");
+    let second = repo.commit(&BOB, day(1), "second", &[first]);
+    repo.set_branch("main", second);
+
+    let common = main.join(".git");
+    let private = common.join("worktrees/linked");
+    fs::create_dir_all(&private).unwrap();
+    fs::create_dir(&linked).unwrap();
+    fs::copy(main.join("app.txt"), linked.join("app.txt")).unwrap();
+    fs::write(
+        linked.join(".git"),
+        "gitdir: ../main/.git/worktrees/linked\n",
+    )
+    .unwrap();
+    fs::write(private.join("commondir"), "../..\n").unwrap();
+    fs::write(private.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+    fs::write(
+        common.join("packed-refs"),
+        format!("{second} refs/heads/topic\n"),
+    )
+    .unwrap();
+
+    let plain = ["--privacy", "plain", "--confirm-plain"];
+    let mut before = Vec::new();
+    git_tree_bytes(&common, &mut before);
+    let main_report = scan(&main, &plain);
+    let linked_report = scan(&linked, &plain);
+    assert_eq!(linked_report["coverage"]["git"]["status"], "analyzed");
+    assert_eq!(main_report["git"]["commits"], 2);
+    assert_eq!(linked_report["git"], main_report["git"]);
+
+    let mut after = Vec::new();
+    git_tree_bytes(&common, &mut after);
+    assert_eq!(before, after);
+
+    repo.set_branch("main", first);
+    assert_eq!(scan(&main, &plain)["git"]["commits"], 1);
+    assert_eq!(scan(&linked, &plain)["git"], linked_report["git"]);
+}
+
+fn git_tree_bytes(dir: &Path, files: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
+    let mut paths: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            git_tree_bytes(&path, files);
+        } else {
+            let bytes = fs::read(&path).unwrap();
+            files.push((path, bytes));
+        }
+    }
+}
