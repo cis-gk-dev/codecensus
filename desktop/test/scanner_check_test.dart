@@ -71,7 +71,7 @@ void main() {
     tester,
   ) async {
     final controller = ScanController(
-      runScan: (_) async => const ScanFailed(1),
+      runScan: (_, _) async => const ScanFailed(1),
       newOutDir: () async => Directory('/out'),
     );
     await tester.pumpWidget(
