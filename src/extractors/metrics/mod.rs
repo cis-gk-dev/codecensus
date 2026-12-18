@@ -63,6 +63,44 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
     }
 }
 
+/// A function in a parsed file: the name metrics qualifies it by, and where it
+/// sits in the source.
+pub(crate) struct FunctionSpan {
+    pub name: String,
+    pub start_byte: usize,
+    pub end_byte: usize,
+}
+
+/// A parsed source file and its functions, named as the metrics extractor
+/// names them so identifiers minted from `name` match.
+pub(crate) struct ParsedFile {
+    pub tree: tree_sitter::Tree,
+    pub functions: Vec<FunctionSpan>,
+}
+
+/// Parses `source` as `language`. `None` when we do not measure the language
+/// or the parser gives up.
+pub(crate) fn parse_file(language: LanguageType, source: &str) -> Option<ParsedFile> {
+    let syntax = syntax_for(language)?;
+    let tree = crate::extractors::parse::parse(&syntax.grammar(), source)?;
+    let measured = measure::measure_tree(syntax, &tree, source);
+    let functions = measured
+        .functions
+        .into_iter()
+        .map(|f| FunctionSpan {
+            name: f.name,
+            start_byte: f.span.0,
+            end_byte: f.span.1,
+        })
+        .collect();
+    Some(ParsedFile { tree, functions })
+}
+
+/// Languages we parse, for other extractors that walk the same trees.
+pub(crate) fn is_parsed(language: LanguageType) -> bool {
+    syntax_for(language).is_some()
+}
+
 /// What one file contributes.
 pub struct Parsed {
     file: Option<Ident>,

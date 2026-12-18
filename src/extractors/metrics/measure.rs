@@ -103,6 +103,8 @@ pub(super) trait Syntax: Sync {
 pub(super) struct FunctionMeasure {
     /// Name qualified within the file, with the parameter types.
     pub name: String,
+    /// Byte range of the function's node in the source.
+    pub span: (usize, usize),
     pub kind: FunctionKind,
     pub length_lines: u64,
     pub parameters: u64,
@@ -152,6 +154,15 @@ struct Frame<'t> {
 /// failure.
 pub(super) fn measure(syntax: &dyn Syntax, source: &str) -> Option<Measured> {
     let tree = parse(&syntax.grammar(), source)?;
+    Some(measure_tree(syntax, &tree, source))
+}
+
+/// Measures an already parsed `source`.
+pub(super) fn measure_tree(
+    syntax: &dyn Syntax,
+    tree: &tree_sitter::Tree,
+    source: &str,
+) -> Measured {
     let bytes = source.as_bytes();
     let root = tree.root_node();
 
@@ -167,11 +178,11 @@ pub(super) fn measure(syntax: &dyn Syntax, source: &str) -> Option<Measured> {
         types: Vec::new(),
     };
     walk.run(root);
-    Some(Measured {
+    Measured {
         functions: walk.open.into_iter().map(finish).collect(),
         types: walk.types,
         syntax_errors: root.has_error(),
-    })
+    }
 }
 
 fn finish(open: Open<'_>) -> FunctionMeasure {
@@ -247,6 +258,7 @@ impl<'s> Walk<'s> {
                 self.open.push(Open {
                     measure: FunctionMeasure {
                         name: self.scopes[scope].qualified.clone(),
+                        span: (node.start_byte(), node.end_byte()),
                         kind,
                         length_lines: lines(node),
                         parameters,
