@@ -56,9 +56,173 @@ expression: report
     }
   },
   "graph": {
-    "edges": [],
-    "languages": {},
-    "nodes": []
+    "edges": [
+      {
+        "from": "c5ae2371419da9b3",
+        "kind": "import",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "c5ae2371419da9b3",
+        "kind": "import",
+        "status": "internal",
+        "to": "6579e3ff47ab47c8"
+      }
+    ],
+    "languages": {
+      "JavaScript": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 1,
+              "internal": 1,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 1,
+            "internal": 1,
+            "unresolved": 0
+          },
+          "total": 2
+        },
+        "file_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "files": 3,
+        "nodes": {
+          "external": 1,
+          "file": 3,
+          "type": 5
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "7f48531fe6150716",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "c5ae2371419da9b3",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "6579e3ff47ab47c8",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "68a85658bcd69847",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "c5ae2371419da9b3"
+      },
+      {
+        "id": "300dc0d34311231a",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "6579e3ff47ab47c8"
+      },
+      {
+        "id": "1830ee57f2de69bc",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "6579e3ff47ab47c8"
+      },
+      {
+        "id": "7113e18e719bcb30",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "6579e3ff47ab47c8"
+      },
+      {
+        "id": "e4ad7af4d4ef6de5",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "6579e3ff47ab47c8"
+      },
+      {
+        "id": "8972c79950e32462",
+        "kind": "external",
+        "language": "JavaScript",
+        "parent": null
+      }
+    ]
   },
   "inventory": {
     "encodings": {

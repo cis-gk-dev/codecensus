@@ -461,9 +461,174 @@ expression: report
     }
   },
   "graph": {
-    "edges": [],
-    "languages": {},
-    "nodes": []
+    "edges": [
+      {
+        "from": "1a6599a25163b7ba",
+        "kind": "import",
+        "status": "internal",
+        "to": "7d78d8ce74754b12"
+      },
+      {
+        "from": "1a6599a25163b7ba",
+        "kind": "import",
+        "status": "external",
+        "to": "f06ad4b0b7f6ecd3"
+      }
+    ],
+    "languages": {
+      "C#": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 1,
+              "internal": 1,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 1,
+            "internal": 1,
+            "unresolved": 0
+          },
+          "total": 2
+        },
+        "file_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 3,
+        "nodes": {
+          "external": 1,
+          "file": 3,
+          "package": 3,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "96358a7adf632e09",
+        "kind": "file",
+        "language": "C#",
+        "parent": "239f60608747d2d4"
+      },
+      {
+        "id": "6f4ee01715d157ac",
+        "kind": "file",
+        "language": "C#",
+        "parent": "7d78d8ce74754b12"
+      },
+      {
+        "id": "1a6599a25163b7ba",
+        "kind": "file",
+        "language": "C#",
+        "parent": "f0b22ee70b3d4750"
+      },
+      {
+        "id": "70e36765da3760b8",
+        "kind": "type",
+        "language": "C#",
+        "parent": "6f4ee01715d157ac"
+      },
+      {
+        "id": "08fb7c8d7c850282",
+        "kind": "type",
+        "language": "C#",
+        "parent": "1a6599a25163b7ba"
+      },
+      {
+        "id": "239f60608747d2d4",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "7d78d8ce74754b12",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "f0b22ee70b3d4750",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "f06ad4b0b7f6ecd3",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      }
+    ]
   },
   "inventory": {
     "encodings": {

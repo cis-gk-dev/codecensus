@@ -64,9 +64,155 @@ expression: report
     }
   },
   "graph": {
-    "edges": [],
-    "languages": {},
-    "nodes": []
+    "edges": [
+      {
+        "from": "e7d9f6723ed0517e",
+        "kind": "import",
+        "status": "internal",
+        "to": "055e252b8ad2f550"
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 0,
+              "internal": 1,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 0,
+            "internal": 1,
+            "unresolved": 0
+          },
+          "total": 1
+        },
+        "file_level": {
+          "cycles": {
+            "components": 5,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 5,
+          "out_degree": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "files": 5,
+        "nodes": {
+          "file": 5,
+          "package": 1,
+          "type": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "dde5377197536efe",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "055e252b8ad2f550",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "d6083b31c1097dcb",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "e7d9f6723ed0517e",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "8998085627a02440",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "3b59e76a8f832017",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "d6083b31c1097dcb"
+      },
+      {
+        "id": "c0e200970a96cc3d",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      }
+    ]
   },
   "inventory": {
     "encodings": {

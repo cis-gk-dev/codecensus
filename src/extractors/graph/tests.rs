@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::{csharp, java, js, php, FileGraph, Index, Language, Resolution, Target};
+use super::{csharp, java, js, js_config, php, FileGraph, Index, Language, Resolution, Target};
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
 use crate::report::EdgeKind::{Extends, Implements, Import, Injects};
@@ -38,8 +38,8 @@ fn resolve_in(
     let mut configs = HashMap::new();
     for (path, source) in sources {
         let input = FileInput::for_test_in(&tree, path, source);
-        if js::is_config(&input) {
-            let config = js::PathConfig::read(&input, source);
+        if js_config::is_config(&input) {
+            let config = js_config::PathConfig::read(&input, source);
             configs.insert(config.key(), config);
         } else if input.language().and_then(super::language_for).is_some() {
             files.push(graph_file(reader, &tree, path, source, 0));

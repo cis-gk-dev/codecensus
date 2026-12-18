@@ -48,6 +48,7 @@ use crate::report::{
 mod csharp;
 mod java;
 mod js;
+mod js_config;
 mod php;
 mod stats;
 
@@ -179,7 +180,7 @@ fn graph_language(language: LanguageType) -> LanguageType {
 /// What one file contributes: code, or the configuration that resolves it.
 pub enum Part {
     Source(FileGraph),
-    Config(js::PathConfig),
+    Config(js_config::PathConfig),
 }
 
 /// What one file contributes.
@@ -208,13 +209,13 @@ pub(super) struct Index<'a> {
     by_key: HashMap<FileKey, usize>,
     /// The directives that apply to a whole root, by root index.
     globals: HashMap<usize, Vec<&'a Reference>>,
-    configs: &'a HashMap<FileKey, js::PathConfig>,
+    configs: &'a HashMap<FileKey, js_config::PathConfig>,
     /// Workspace packages by name, best first.
-    packages: HashMap<&'a str, Vec<&'a js::PathConfig>>,
+    packages: HashMap<&'a str, Vec<&'a js_config::PathConfig>>,
 }
 
 impl<'a> Index<'a> {
-    fn new(files: &'a [FileGraph], configs: &'a HashMap<FileKey, js::PathConfig>) -> Self {
+    fn new(files: &'a [FileGraph], configs: &'a HashMap<FileKey, js_config::PathConfig>) -> Self {
         let mut types: HashMap<(&str, &str), Vec<(usize, usize)>> = HashMap::new();
         let mut units = HashSet::new();
         let mut by_key = HashMap::new();
@@ -234,7 +235,7 @@ impl<'a> Index<'a> {
                     .push((f, t));
             }
         }
-        let mut packages: HashMap<&str, Vec<&js::PathConfig>> = HashMap::new();
+        let mut packages: HashMap<&str, Vec<&js_config::PathConfig>> = HashMap::new();
         for config in configs.values() {
             if let Some(name) = config.name() {
                 packages.entry(name).or_default().push(config);
@@ -263,13 +264,13 @@ impl<'a> Index<'a> {
     }
 
     /// The configuration file `key` names.
-    pub(super) fn config(&self, key: FileKey) -> Option<&'a js::PathConfig> {
+    pub(super) fn config(&self, key: FileKey) -> Option<&'a js_config::PathConfig> {
         self.configs.get(&key)
     }
 
     /// The workspace package called `name`, as file `from` sees it: the one in
     /// its own root, else the first by path within its root and root index.
-    pub(super) fn package(&self, from: usize, name: &str) -> Option<&'a js::PathConfig> {
+    pub(super) fn package(&self, from: usize, name: &str) -> Option<&'a js_config::PathConfig> {
         let all = self.packages.get(name)?;
         let root = self.files[from].root;
         all.iter()
@@ -356,13 +357,13 @@ impl Extractor for GraphExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (file.language().and_then(language_for).is_some() || js::is_config(file))
+            && (file.language().and_then(language_for).is_some() || js_config::is_config(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Part, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
         let Some(language) = file.language().filter(|l| language_for(*l).is_some()) else {
-            return Ok(Part::Config(js::PathConfig::read(file, text)));
+            return Ok(Part::Config(js_config::PathConfig::read(file, text)));
         };
         let reader = language_for(language).ok_or_else(Failure::internal)?;
         let facts = reader.facts(file, text).ok_or_else(Failure::parse)?;
@@ -422,7 +423,7 @@ impl Built {
         reader: &dyn Language,
         language: LanguageKey,
         files: &[FileGraph],
-        configs: &HashMap<FileKey, js::PathConfig>,
+        configs: &HashMap<FileKey, js_config::PathConfig>,
         scan: &Scan,
     ) -> Self {
         let index = Index::new(files, configs);

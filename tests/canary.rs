@@ -17,7 +17,7 @@ use assert_cmd::Command;
 use serde_json::Value;
 
 const FIXED_CLOCK: &str = "2026-01-01T00:00:00Z";
-const TOKEN_COUNT: usize = 58;
+const TOKEN_COUNT: usize = 98;
 const ROOT_TOKEN: usize = 46;
 
 /// The token for the `n`th name. Distinct, and not a prefix of another.
@@ -57,6 +57,48 @@ const TREE: &[(&str, &str)] = &[
         "{c30}/{c31}/{c32}.php",
         "<?php\nnamespace {c33}\\{c34};\nclass {c32} extends {c35} {\n  \
          public function {c36}($a) { if ($a) { return 1; } return 2; }\n}\nclass {c35} {}\n",
+    ),
+    // Graph inputs: namespaces, `using` forms, module specifiers, path aliases,
+    // workspace package names, `#imports`, bare (external) specifiers and
+    // include paths. Tokens 58-97.
+    (
+        "{c58}/{c59}.cs",
+        "using {c60}.{c61};\nusing static {c60}.{c62};\nusing {c63} = {c60}.{c64};\n\
+         using {c71}.{c72};\nnamespace {c60}.{c65};\n\
+         public class {c66} : {c67}, {c68} { public {c66}({c67} dep) {} }\n",
+    ),
+    (
+        "{c58}/{c70}.cs",
+        "namespace {c60}.{c61};\npublic interface {c67} {}\npublic class {c62} {}\npublic class {c64} {}\n",
+    ),
+    (
+        "{c73}/tsconfig.json",
+        "{\n  // alias\n  \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@{c74}/*\": [\"{c75}/*\"] }, },\n}\n",
+    ),
+    (
+        "{c73}/package.json",
+        "{ \"name\": \"@{c76}/{c77}\", \"imports\": { \"#{c78}/*\": \"./{c75}/*.js\" } }\n",
+    ),
+    (
+        "{c73}/{c75}/{c79}.ts",
+        "import { a } from '@{c74}/{c80}';\nimport '#{c78}/{c80}';\nimport x from '@{c81}/{c82}';\n\
+         import y from '{c83}-utils/deep';\nimport z from '@{c76}/{c77}';\nimport('./{c80}');\n\
+         import(`./${dyn}`);\nrequire(variable);\nrequire('./{c84}');\n\
+         export class {c85} extends {c86} {}\n",
+    ),
+    (
+        "{c73}/{c75}/{c80}.ts",
+        "export class {c86} {}\nexport const a = 1;\n",
+    ),
+    (
+        "{c87}/{c88}.php",
+        "<?php\nnamespace {c89}\\{c90};\nuse {c91}\\{c92};\nuse {c93}\\{c94} as {c95};\n\
+         require_once __DIR__ . '/{c96}.php';\ninclude $dyn . '{c97}.php';\n\
+         class {c88} extends {c92} implements {c95} {}\n",
+    ),
+    (
+        "{c87}/{c96}.php",
+        "<?php\nnamespace {c91};\nclass {c92} {}\n",
     ),
     ("{c37}/{c38}/{c39}.xyzunknown", "plain words {c40}\n"),
     ("{c37}/{c41}.{c42}", "no known extension here\n"),
@@ -181,6 +223,38 @@ fn the_canary_check_can_fail() {
 }
 
 #[test]
+fn graph_names_show_in_plain_and_the_planted_edges_resolve() {
+    // In `plain` the graph names namespaces, packages and specifiers, so the
+    // hashed check above can fail; and the planted aliases, externals and
+    // dynamic imports each took their branch.
+    let tmp = tempfile::tempdir().unwrap();
+    let tokens = tokens();
+    let root = build(tmp.path(), &tokens);
+    let (bytes, report) = plain(&root);
+    for n in [60, 81, 83, 91] {
+        assert!(
+            contains(&bytes, tokens[n].as_bytes()),
+            "plain shows token {n}"
+        );
+    }
+    let from = format!("{}/{}/{}.ts", tokens[73], tokens[75], tokens[79]);
+    let alias_target = format!("{}/{}/{}.ts", tokens[73], tokens[75], tokens[80]);
+    let edges = report["graph"]["edges"].as_array().unwrap();
+    let of_file: Vec<&Value> = edges.iter().filter(|e| e["from"] == from).collect();
+    let internal_to_target = of_file
+        .iter()
+        .filter(|e| e["status"] == "internal" && e["to"] == alias_target)
+        .count();
+    // The alias, the `#import`, the `.js` probe and the literal dynamic import.
+    assert_eq!(internal_to_target, 3, "{of_file:?}");
+    let count = |status: &str| of_file.iter().filter(|e| e["status"] == status).count();
+    assert_eq!(count("external"), 2, "two bare specifiers");
+    // The template import, `require(variable)`, the missing file and the
+    // workspace package that has no entry file.
+    assert_eq!(count("unresolved"), 4);
+}
+
+#[test]
 fn manifests_report_public_facts_and_hide_internal_names() {
     let tmp = tempfile::tempdir().unwrap();
     let root = build(tmp.path(), &tokens());
@@ -254,10 +328,12 @@ fn every_language_is_in_the_tree() {
     for wanted in ["Java", "C#", "JavaScript", "TypeScript", "PHP"] {
         assert!(languages.contains_key(wanted), "no {wanted} in metrics");
     }
-    assert!(
-        report["graph"]["languages"]["Java"].is_object(),
-        "no Java graph"
-    );
+    for wanted in ["Java", "C#", "JavaScript", "PHP"] {
+        assert!(
+            report["graph"]["languages"][wanted].is_object(),
+            "no {wanted} graph"
+        );
+    }
     assert!(
         report["coverage"]["unknown_extensions"]
             .as_object()

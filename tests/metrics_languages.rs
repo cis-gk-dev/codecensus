@@ -435,7 +435,7 @@ fn hashed_and_aggregate_reports_leak_no_name() {
                 "express",
                 "server",
                 "broken",
-                "components",
+                "components/",
                 ".jsx",
                 ".js",
             ],

@@ -76,9 +76,286 @@ expression: report
     }
   },
   "graph": {
-    "edges": [],
-    "languages": {},
-    "nodes": []
+    "edges": [
+      {
+        "from": "7a47b81e66cf5dec",
+        "kind": "import",
+        "status": "external",
+        "to": "661ee66dfbbaf6f0"
+      },
+      {
+        "from": "4c3d277955259ba0",
+        "kind": "extends",
+        "status": "external",
+        "to": "8bd4aec6bc3462bd"
+      },
+      {
+        "from": "14a20beb44815ecb",
+        "kind": "import",
+        "status": "external",
+        "to": "d4b68bf7bab86a9e"
+      },
+      {
+        "from": "14a20beb44815ecb",
+        "kind": "import",
+        "status": "external",
+        "to": "edf4258d46e5e943"
+      },
+      {
+        "from": "bcf98eb32a037ad4",
+        "kind": "import",
+        "status": "external",
+        "to": "661ee66dfbbaf6f0"
+      },
+      {
+        "from": "bcf98eb32a037ad4",
+        "kind": "import",
+        "status": "external",
+        "to": "d4b68bf7bab86a9e"
+      },
+      {
+        "from": "bcf98eb32a037ad4",
+        "kind": "import",
+        "status": "external",
+        "to": "dc85c8c895858efc"
+      },
+      {
+        "from": "bcf98eb32a037ad4",
+        "kind": "import",
+        "status": "external",
+        "to": "edf4258d46e5e943"
+      },
+      {
+        "from": "36d407bbc0e6dfa3",
+        "kind": "injects",
+        "status": "internal",
+        "to": "cf5ac84413d797d5"
+      }
+    ],
+    "languages": {
+      "C#": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 7,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "injects": {
+              "external": 0,
+              "internal": 1,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 8,
+            "internal": 1,
+            "unresolved": 0
+          },
+          "total": 9
+        },
+        "file_level": {
+          "cycles": {
+            "components": 5,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 5,
+          "out_degree": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "files": 5,
+        "nodes": {
+          "external": 5,
+          "file": 5,
+          "package": 2,
+          "type": 7
+        },
+        "package_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "7a47b81e66cf5dec",
+        "kind": "file",
+        "language": "C#",
+        "parent": "208261e35226d8ce"
+      },
+      {
+        "id": "14a20beb44815ecb",
+        "kind": "file",
+        "language": "C#",
+        "parent": "980e701f4a37f7b0"
+      },
+      {
+        "id": "9a234d66c73fd67c",
+        "kind": "file",
+        "language": "C#",
+        "parent": "980e701f4a37f7b0"
+      },
+      {
+        "id": "bcf98eb32a037ad4",
+        "kind": "file",
+        "language": "C#",
+        "parent": "980e701f4a37f7b0"
+      },
+      {
+        "id": "668dee2cef6ad47e",
+        "kind": "file",
+        "language": "C#",
+        "parent": "980e701f4a37f7b0"
+      },
+      {
+        "id": "4c3d277955259ba0",
+        "kind": "type",
+        "language": "C#",
+        "parent": "7a47b81e66cf5dec"
+      },
+      {
+        "id": "21b3ec10365ea71d",
+        "kind": "type",
+        "language": "C#",
+        "parent": "14a20beb44815ecb"
+      },
+      {
+        "id": "a87ce31c36365fe5",
+        "kind": "type",
+        "language": "C#",
+        "parent": "14a20beb44815ecb"
+      },
+      {
+        "id": "cf5ac84413d797d5",
+        "kind": "type",
+        "language": "C#",
+        "parent": "14a20beb44815ecb"
+      },
+      {
+        "id": "22d3a220cd9d53a7",
+        "kind": "type",
+        "language": "C#",
+        "parent": "14a20beb44815ecb"
+      },
+      {
+        "id": "e100f255ef5313be",
+        "kind": "type",
+        "language": "C#",
+        "parent": "9a234d66c73fd67c"
+      },
+      {
+        "id": "36d407bbc0e6dfa3",
+        "kind": "type",
+        "language": "C#",
+        "parent": "bcf98eb32a037ad4"
+      },
+      {
+        "id": "208261e35226d8ce",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "980e701f4a37f7b0",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "661ee66dfbbaf6f0",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "8bd4aec6bc3462bd",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "d4b68bf7bab86a9e",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "dc85c8c895858efc",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "edf4258d46e5e943",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      }
+    ]
   },
   "inventory": {
     "encodings": {
