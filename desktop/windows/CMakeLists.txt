@@ -87,6 +87,18 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     COMPONENT Runtime)
 endif()
 
+# The scanner: the Rust binary from this repository's cargo build, which the
+# app runs as a child process from its own folder (see bundledScannerPath in
+# lib/scan/scanner_process.dart). Run `cargo build` (Debug) or
+# `cargo build --release` (Profile, Release) at the repository root first;
+# the install step fails with "cannot find" when the binary is missing.
+set(CODECENSUS_CARGO_TARGET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../target"
+  CACHE PATH "Cargo target directory that holds the codecensus build")
+install(FILES
+  "${CODECENSUS_CARGO_TARGET_DIR}/$<IF:$<CONFIG:Debug>,debug,release>/codecensus.exe"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 # Copy the native assets provided by the build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"
