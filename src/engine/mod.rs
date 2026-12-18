@@ -28,6 +28,7 @@ use std::any::Any;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use rayon::prelude::*;
 use tokei::{Config, LanguageType};
@@ -66,7 +67,7 @@ pub(crate) fn run(
     registry: &Registry,
     report: &mut Report,
 ) -> Result<(), String> {
-    let ids = Identifiers::new(privacy);
+    let ids = Arc::new(Identifiers::new(privacy));
     let roots = canonical_roots(&settings.roots)?;
     let exclude = settings.out_dir.as_deref().map(resolve_lenient);
     if let Some(out) = &exclude {
@@ -191,10 +192,11 @@ fn read(entry: &Entry, max_file_size: u64) -> Fetched {
 fn process(
     entry: &Entry,
     settings: &Settings,
-    ids: &Identifiers,
+    ids: &Arc<Identifiers>,
     registry: &Registry,
 ) -> Processed {
-    let id = ids.file(entry.root_index, &entry.rel());
+    let rel = entry.rel();
+    let id = ids.file(entry.root_index, &rel);
     let language = match entry.kind {
         Kind::File => LanguageType::from_path(&entry.path, &Config::default()),
         _ => None,
@@ -203,6 +205,11 @@ fn process(
         .then(|| ExtensionToken::from_file_name(&entry.name));
 
     let mut input = FileInput {
+        minter: input::Minter {
+            ids: Arc::clone(ids),
+            root_index: entry.root_index,
+            rel,
+        },
         id: id.clone(),
         dirs: entry.dirs.clone(),
         name: entry.name.clone(),

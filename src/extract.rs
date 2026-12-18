@@ -15,7 +15,10 @@
 //!
 //! - It gets no path, no file handle and no `Privacy`. `FileInput` has no
 //!   public constructor and exposes only an [`Ident`] and name predicates.
-//! - It cannot mint an `Ident`: the minting type is private to the engine.
+//! - It cannot mint an `Ident` directly: the minting type is private to the
+//!   engine. The one way to get an identifier for a type or function inside a
+//!   file is [`FileInput::entity_id`], which the engine salts like every other
+//!   identifier (`None` in `aggregate`).
 //! - Report keys are closed vocabularies (`LanguageKey`, `Encoding`,
 //!   `ExtensionToken`, ...), not free strings.
 //!
@@ -37,6 +40,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub use crate::engine::input::FileInput;
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
+pub use crate::engine::vocab::EntityKind;
 use crate::report::{FailureKind, Origin, Report};
 
 /// A file-level failure. Only the kind is recorded; a message could carry a
