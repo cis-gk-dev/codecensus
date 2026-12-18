@@ -142,6 +142,20 @@ fn has_arguments(node: Node<'_>) -> bool {
         .is_some_and(|a| a.named_child_count() > 0)
 }
 
+/// A `GetProperty` call that sits on a `Type`: `System.Reflection` is
+/// imported, the receiver is `typeof(..)` or `.GetType()`, or the call passes
+/// `BindingFlags`.
+fn shows_reflection(node: Node<'_>, source: &[u8], state: &State) -> bool {
+    let receiver = node
+        .child_by_field_name("function")
+        .and_then(|f| f.child_by_field_name("expression"))
+        .map_or("", |e| text(e, source));
+    state.reflection_import
+        || receiver.contains("typeof(")
+        || receiver.ends_with("GetType()")
+        || text(node, source).contains("BindingFlags")
+}
+
 fn invocation(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
     let Some((owner, name)) = callee(node, source) else {
         return;
@@ -150,7 +164,8 @@ fn invocation(node: Node<'_>, source: &[u8], state: &mut State, out: &mut Invisi
         ("Activator", "CreateInstance" | "CreateInstanceFrom") => {
             out.dynamic(LANGUAGE, DynamicKind::Instantiate, 1);
         }
-        ("Type", "GetType") | ("Assembly", "GetType") => {
+        // `asm.GetType("X")` on any receiver; `obj.GetType()` has no argument.
+        (_, "GetType") if has_arguments(node) => {
             state.lookups += 1;
             out.dynamic(LANGUAGE, DynamicKind::ClassLookup, 1);
             if first_argument(node).is_some_and(|a| a.kind() != "string_literal") {
@@ -160,6 +175,9 @@ fn invocation(node: Node<'_>, source: &[u8], state: &mut State, out: &mut Invisi
         ("Assembly", "Load" | "LoadFrom" | "LoadFile" | "LoadWithPartialName") => {
             out.dynamic(LANGUAGE, DynamicKind::ModuleLoad, 1);
         }
+        // `JsonElement.GetProperty("x")` reads JSON, not types: it needs
+        // reflection evidence beside it.
+        (_, "GetProperty") if !shows_reflection(node, source, state) => {}
         (
             _,
             "GetMethod" | "GetProperty" | "GetField" | "GetConstructor" | "GetMethods"

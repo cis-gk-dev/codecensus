@@ -36,12 +36,12 @@ fn section(name: &str, privacy: &str) -> Value {
 #[test]
 fn sql_fixture_counts_ddl_and_routines_by_dialect() {
     let sql = &section("invisible-sql", "hashed")["sql"];
-    assert_eq!(sql["files"], 4);
+    assert_eq!(sql["files"], 5);
     assert_eq!(
         sql["ddl"],
         json!({
-            "create_table": 3,
-            "create_view": 3,
+            "create_table": 4,
+            "create_view": 4,
             "create_index": 2,
             "create_sequence": 2,
             "create_synonym": 2
@@ -53,7 +53,7 @@ fn sql_fixture_counts_ddl_and_routines_by_dialect() {
             "tsql": { "procedure": 1, "function": 1, "trigger": 1 },
             "pl_sql": { "procedure": 1, "function": 1, "package": 2, "trigger": 1 },
             "pl_pgsql": { "function": 2, "trigger": 1 },
-            "mysql": { "procedure": 1, "function": 1, "trigger": 1 }
+            "mysql": { "procedure": 1, "function": 1, "trigger": 2 }
         })
     );
 }
@@ -125,7 +125,7 @@ fn language_fixture_counts_wiring_templates_generators_and_mappings() {
         s["generators"],
         json!({
             "t4_templates": 1, "proto_files": 1, "grpc_services": 1, "wsdl_files": 1,
-            "xsd_files": 1, "jaxb_bindings": 1, "openapi_documents": 1,
+            "xsd_files": 1, "jaxb_bindings": 1, "openapi_documents": 2,
             "openapi_generator_configs": 1, "mybatis_generator_configs": 1,
             "annotation_processor_registrations": 2, "annotation_processor_classes": 1,
             "wsimport_output": 1

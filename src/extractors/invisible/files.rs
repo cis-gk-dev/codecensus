@@ -216,7 +216,7 @@ fn other(file: &FileInput, text: &str, name: &str, out: &mut InvisibleLogic) {
     } else if is_openapi_config(name) {
         out.generator(GeneratorKind::OpenapiGeneratorConfigs, 1);
     }
-    if is_data_file(file) && is_openapi_document(text) && !is_openapi_config(name) {
+    if is_data_file(file) && is_openapi_document(file, text) && !is_openapi_config(name) {
         out.generator(GeneratorKind::OpenapiDocuments, 1);
     }
     if XML_EXTENSIONS.iter().any(|e| file.has_extension(e)) {
@@ -256,9 +256,16 @@ fn has_thymeleaf(text: &str) -> bool {
         .any(|a| text.contains(a))
 }
 
+/// The largest JSON file parsed for a top-level `openapi` or `swagger` key.
+const OPENAPI_JSON_CAP: usize = 8 << 20;
+
 /// A document with a top-level `openapi` or `swagger` key whose value is a
-/// version: YAML at column zero, JSON one level in.
-fn is_openapi_document(text: &str) -> bool {
+/// version. YAML: a line at column zero. JSON: parsed, so minified and
+/// loosely spaced forms count and a nested key does not.
+fn is_openapi_document(file: &FileInput, text: &str) -> bool {
+    if file.has_extension("json") {
+        return is_openapi_json(text);
+    }
     text.lines().take(40).any(|line| {
         let yaml = |key: &str| {
             line.strip_prefix(key)
@@ -269,19 +276,29 @@ fn is_openapi_document(text: &str) -> bool {
                         .starts_with(|c: char| c.is_ascii_digit())
                 })
         };
-        let json = |key: &str| {
-            let t = line.trim_start();
-            let indented = line.len() - t.len() <= 4 && line.len() != t.len();
-            indented
-                && t.strip_prefix('"')
-                    .and_then(|r| r.strip_prefix(key))
-                    .and_then(|r| r.strip_prefix("\":"))
-                    .is_some_and(|v| {
-                        v.trim().starts_with("\"")
-                            && v.trim()[1..].starts_with(|c: char| c.is_ascii_digit())
-                    })
-        };
-        yaml("openapi") || yaml("swagger") || json("openapi") || json("swagger")
+        yaml("openapi") || yaml("swagger")
+    })
+}
+
+fn is_openapi_json(text: &str) -> bool {
+    use serde::Deserialize;
+    use serde_json::Value;
+
+    #[derive(Deserialize)]
+    struct Head {
+        openapi: Option<Value>,
+        swagger: Option<Value>,
+    }
+    if text.len() > OPENAPI_JSON_CAP {
+        return false;
+    }
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let Ok(head) = serde_json::from_str::<Head>(text) else {
+        return false;
+    };
+    [head.openapi, head.swagger].iter().flatten().any(|v| {
+        v.as_str()
+            .is_some_and(|s| s.starts_with(|c: char| c.is_ascii_digit()))
     })
 }
 

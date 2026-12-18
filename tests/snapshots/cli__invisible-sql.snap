@@ -3,12 +3,41 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [],
+    "languages": {},
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
   "coverage": {
-    "counted_only": 4,
+    "counted_only": 5,
     "failed": {},
     "files": [
       {
         "id": "5022d0a7a5c8eac6",
+        "status": "counted_only"
+      },
+      {
+        "id": "86b82b2960dabf33",
         "status": "counted_only"
       },
       {
@@ -24,7 +53,7 @@ expression: report
         "status": "counted_only"
       }
     ],
-    "files_total": 4,
+    "files_total": 5,
     "files_with_syntax_errors": 0,
     "incomplete_first_party": 0,
     "parsed": 0,
@@ -96,7 +125,7 @@ expression: report
   },
   "inventory": {
     "encodings": {
-      "utf8": 4
+      "utf8": 5
     },
     "files": [
       {
@@ -112,6 +141,20 @@ expression: report
         },
         "origin": "first_party",
         "size_bytes": 843
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "86b82b2960dabf33",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 8,
+          "comments": 3
+        },
+        "origin": "first_party",
+        "size_bytes": 2222
       },
       {
         "encoding": "utf8",
@@ -166,25 +209,25 @@ expression: report
     "languages": {
       "SQL": {
         "blanks": 11,
-        "code": 86,
-        "comments": 5,
-        "files": 4
+        "code": 94,
+        "comments": 8,
+        "files": 5
       }
     },
     "line_endings": {
-      "lf": 4
+      "lf": 5
     },
     "origins": {
-      "first_party": 4
+      "first_party": 5
     },
     "roots": [
       "24c8888a98361c76"
     ],
     "totals": {
       "blanks": 11,
-      "code": 86,
-      "comments": 5,
-      "files": 4
+      "code": 94,
+      "comments": 8,
+      "files": 5
     },
     "unrecognized_files": 0,
     "vendored": {
@@ -204,15 +247,15 @@ expression: report
         "create_index": 2,
         "create_sequence": 2,
         "create_synonym": 2,
-        "create_table": 3,
-        "create_view": 3
+        "create_table": 4,
+        "create_view": 4
       },
-      "files": 4,
+      "files": 5,
       "routines": {
         "mysql": {
           "function": 1,
           "procedure": 1,
-          "trigger": 1
+          "trigger": 2
         },
         "pl_pgsql": {
           "function": 2,
@@ -244,7 +287,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.13.0"
+    "schema_version": "0.14.0"
   },
   "metrics": {
     "functions": [],
@@ -262,6 +305,12 @@ expression: report
         "chars": 843,
         "id": "5022d0a7a5c8eac6",
         "tokens": 236
+      },
+      {
+        "bytes": 2222,
+        "chars": 2222,
+        "id": "86b82b2960dabf33",
+        "tokens": 951
       },
       {
         "bytes": 541,
@@ -290,18 +339,18 @@ expression: report
     },
     "languages": {
       "SQL": {
-        "bytes": 2888,
-        "chars": 2888,
-        "files": 4,
-        "tokens": 777
+        "bytes": 5110,
+        "chars": 5110,
+        "files": 5,
+        "tokens": 1728
       }
     },
     "tokenizer": "o200k_base",
     "totals": {
-      "bytes": 2888,
-      "chars": 2888,
-      "files": 4,
-      "tokens": 777
+      "bytes": 5110,
+      "chars": 5110,
+      "files": 5,
+      "tokens": 1728
     },
     "vendored": {
       "bytes": 0,
