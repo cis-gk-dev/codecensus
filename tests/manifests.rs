@@ -343,3 +343,411 @@ fn dependencies_and_runtimes_hold_facts_not_verdicts_or_vulnerability_data() {
         }
     }
 }
+
+const WEBFORMS: &str = "dotnet-webforms";
+const DOTNET8: &str = "dotnet8-solution";
+const CRA: &str = "react-cra";
+const VITE: &str = "react-vite-workspaces";
+const LARAVEL: &str = "laravel";
+const PHP5: &str = "php5-legacy-composer";
+const NEW_FIXTURES: &[&str] = &[WEBFORMS, DOTNET8, CRA, VITE, LARAVEL, PHP5];
+
+/// Every dependency of a build system, as `(name, status, value, min, max)`;
+/// a hidden coordinate has the name `#`.
+type Versioned = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+fn versions(report: &Value, build_system: &str) -> Vec<Versioned> {
+    let text = |v: &Value| v.as_str().map(str::to_string);
+    report["dependencies"]["dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["build_system"] == build_system)
+        .map(|d| {
+            (
+                d["coordinate"]["name"].as_str().unwrap_or("#").to_string(),
+                d["version"]["status"].as_str().unwrap().to_string(),
+                text(&d["version"]["value"]),
+                text(&d["version"]["min"]),
+                text(&d["version"]["max"]),
+            )
+        })
+        .collect()
+}
+
+fn runtime_versions(report: &Value, platform: &str, kind: &str) -> Vec<String> {
+    report["runtimes"]["summary"][platform][kind]
+        .as_object()
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn dotnet_framework_webforms_reads_legacy_projects_packages_config_and_dlls() {
+    let report = plain(WEBFORMS);
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(summary["manifests"]["dotnet_legacy"], 2);
+    assert_eq!(summary["manifests"]["dotnet_solution"], 1);
+    assert_eq!(summary["manifests"]["packages_config"], 1);
+    let modules = &summary["modules"];
+    // The solution lists both projects; the web project references the data one.
+    assert_eq!(modules["dotnet_solution"]["references"], 2);
+    assert_eq!(modules["dotnet_solution"]["references_in_scan"], 2);
+    assert_eq!(modules["dotnet_legacy"]["references"], 1);
+    assert_eq!(modules["dotnet_legacy"]["references_in_scan"], 1);
+    assert_eq!(modules["packages_config"]["with_parent"], 1);
+
+    assert_eq!(
+        runtime_versions(&report, "dotnet", "net_framework"),
+        ["4.5.2"]
+    );
+    assert_eq!(
+        report["runtimes"]["summary"]["dotnet"]["net_framework"]["4.5.2"],
+        2
+    );
+
+    let deps = versions(&report, "packages_config");
+    let json = deps.iter().find(|d| d.0 == "Newtonsoft.Json").unwrap();
+    assert_eq!(
+        (json.1.as_str(), json.2.as_deref()),
+        ("literal", Some("9.0.1"))
+    );
+    assert_eq!(report["dependencies"]["summary"]["by_scope"]["dev"], 1);
+
+    let indicators = &summary["private_dependency_indicators"];
+    assert_eq!(indicators["committed_dlls"], 2);
+    assert_eq!(
+        indicators["local_file_dependencies"], 1,
+        "a HintPath outside packages"
+    );
+    assert_eq!(
+        indicators["not_public_dependencies"], 1,
+        "Contoso.Shared.Billing"
+    );
+    let dlls: Vec<&Value> = report["dependencies"]["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["kind"] == "dll")
+        .collect();
+    assert_eq!(dlls.len(), 2);
+    assert!(dlls.iter().all(|a| a["version"].is_null()));
+}
+
+#[test]
+fn dotnet8_solution_resolves_central_packages_properties_and_ranges() {
+    let report = plain(DOTNET8);
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(summary["manifests"]["dotnet_sdk"], 3);
+    assert_eq!(summary["manifests"]["dotnet_props"], 2);
+    assert_eq!(summary["modules"]["dotnet_sdk"]["references"], 3);
+    assert_eq!(
+        summary["modules"]["dotnet_sdk"]["references_in_scan"], 2,
+        "one reference points at a project that is not in the scan"
+    );
+
+    let api = versions(&report, "dotnet_sdk");
+    let find = |name: &str, status: &str| {
+        api.iter()
+            .find(|d| d.0 == name && d.1 == status)
+            .unwrap_or_else(|| panic!("no {name} {status} in {api:?}"))
+            .clone()
+    };
+    assert_eq!(
+        find("Microsoft.EntityFrameworkCore", "managed")
+            .2
+            .as_deref(),
+        Some("8.0.4")
+    );
+    assert_eq!(find("Serilog", "managed").2.as_deref(), Some("3.1.1"));
+    assert_eq!(
+        find("Swashbuckle.AspNetCore", "literal").2.as_deref(),
+        Some("6.5.0")
+    );
+    let polly = find("Polly", "range");
+    assert_eq!(
+        (polly.3.as_deref(), polly.4.as_deref()),
+        (Some("8.2.0"), Some("9.0.0"))
+    );
+    let xunit = find("xunit", "range");
+    assert_eq!(
+        (xunit.3.as_deref(), xunit.4.as_deref()),
+        (Some("2.7"), Some("2.8"))
+    );
+    let props = versions(&report, "dotnet_props");
+    assert!(props
+        .iter()
+        .any(|d| d.0 == "Serilog" && d.1 == "from_property"));
+
+    assert_eq!(summary["by_scope"]["test"], 2);
+    assert_eq!(summary["registries"]["nuget"], 1);
+    assert_eq!(summary["registries"]["custom"], 1);
+    assert_eq!(
+        summary["private_dependency_indicators"]["custom_registries"],
+        1
+    );
+
+    let targets = &report["runtimes"]["summary"]["dotnet"];
+    assert_eq!(targets["net"]["8.0"], 3, "from Directory.Build.props");
+    assert_eq!(
+        targets["net_standard"]["2.0"], 1,
+        "one of two TargetFrameworks"
+    );
+}
+
+#[test]
+fn npm_projects_read_dependency_kinds_ranges_engines_and_lockfiles() {
+    let report = plain(CRA);
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(summary["manifests"]["npm"], 1);
+    assert_eq!(summary["lockfiles"]["npm"], 1);
+    let manifest = &report["dependencies"]["manifests"][0];
+    assert_eq!(manifest["lockfiles"][0]["kind"], "npm");
+    assert_eq!(manifest["lockfiles"][0]["packages"], 3);
+    let deps = versions(&report, "npm");
+    let react = deps.iter().find(|d| d.0 == "react").unwrap();
+    assert_eq!(
+        (react.1.as_str(), react.3.as_deref(), react.4.as_deref()),
+        ("range", Some("18.2.0"), Some("19")),
+        "^18.2.0"
+    );
+    let scripts = deps.iter().find(|d| d.0 == "react-scripts").unwrap();
+    assert_eq!(
+        (scripts.1.as_str(), scripts.2.as_deref()),
+        ("literal", Some("5.0.1"))
+    );
+    assert!(
+        deps.iter().any(|d| d.0 == "@testing-library/react"),
+        "a scoped public row"
+    );
+    assert_eq!(
+        runtime_versions(&report, "node", "constraint_min"),
+        ["16.0.0"]
+    );
+    assert!(runtime_versions(&report, "node", "constraint_max").is_empty());
+}
+
+#[test]
+fn npm_workspaces_scopes_local_packages_and_registries() {
+    let report = plain(VITE);
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(summary["manifests"]["npm"], 3);
+    assert_eq!(
+        summary["modules"]["npm"]["with_parent"], 2,
+        "apps/web and packages/ui"
+    );
+    assert_eq!(summary["lockfiles"]["yarn_classic"], 1);
+    for (scope, count) in [("compile", 6), ("dev", 5), ("peer", 1), ("optional", 1)] {
+        assert_eq!(summary["by_scope"][scope], count, "{scope}");
+    }
+    assert_eq!(
+        summary["by_version_status"]["local"], 2,
+        "workspace:* and file:"
+    );
+    // A scoped internal package is named only in plain; the workspace member is
+    // declared in the scan.
+    assert_eq!(summary["by_visibility"]["declared_in_scan"], 1);
+    let indicators = &summary["private_dependency_indicators"];
+    assert_eq!(
+        indicators["custom_registries"], 2,
+        "the scoped .npmrc line and publishConfig"
+    );
+    assert_eq!(summary["registries"]["npmjs"], 1);
+    let ceiling = runtime_versions(&report, "node", "constraint_max");
+    assert!(
+        ceiling.is_empty(),
+        "`^18.17.0 || >=20` has no ceiling: {ceiling:?}"
+    );
+    assert_eq!(
+        runtime_versions(&report, "node", "constraint_min"),
+        ["18.17.0"]
+    );
+}
+
+#[test]
+fn composer_projects_read_require_dev_php_constraint_repositories_and_lock() {
+    let report = plain(LARAVEL);
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(summary["manifests"]["composer"], 1);
+    assert_eq!(
+        summary["by_scope"]["compile"], 3,
+        "php and ext-json are not packages"
+    );
+    assert_eq!(summary["by_scope"]["dev"], 4);
+    assert_eq!(summary["lockfiles"]["composer"], 1);
+    assert_eq!(
+        report["dependencies"]["manifests"][0]["lockfiles"][0]["packages"],
+        5
+    );
+    assert_eq!(runtime_versions(&report, "php", "constraint_min"), ["8.2"]);
+    assert_eq!(runtime_versions(&report, "php", "constraint_max"), ["9"]);
+    let deps = versions(&report, "composer");
+    let framework = deps.iter().find(|d| d.0 == "laravel/framework").unwrap();
+    assert_eq!(
+        (
+            framework.1.as_str(),
+            framework.3.as_deref(),
+            framework.4.as_deref()
+        ),
+        ("range", Some("11.0"), Some("12"))
+    );
+
+    let legacy = plain(PHP5);
+    let summary = &legacy["dependencies"]["summary"];
+    assert_eq!(summary["registries"]["vcs"], 1);
+    assert_eq!(summary["registries"]["local"], 1, "a path repository");
+    assert_eq!(summary["registries"]["custom"], 1);
+    assert!(
+        summary["registries"]["packagist"].is_null(),
+        "`packagist.org: false` declares nothing"
+    );
+    assert_eq!(
+        runtime_versions(&legacy, "php", "constraint_min"),
+        ["5.3.3"]
+    );
+    assert_eq!(runtime_versions(&legacy, "php", "constraint_max"), ["5.7"]);
+    let deps = versions(&legacy, "composer");
+    let master = deps
+        .iter()
+        .find(|d| d.1 == "range" && d.3.is_none() && d.4.is_none());
+    assert!(
+        master.is_some(),
+        "`dev-master` follows a branch: a range with no bounds"
+    );
+    let monolog = deps.iter().find(|d| d.0 == "monolog/monolog").unwrap();
+    assert_eq!(
+        (monolog.3.as_deref(), monolog.4.as_deref()),
+        (Some("1"), Some("2"))
+    );
+    let either = deps.iter().find(|d| d.3.as_deref() == Some("2.1")).unwrap();
+    assert_eq!(either.4.as_deref(), Some("4"), "`^2.1 || ^3.0` is the hull");
+}
+
+/// A version is a number or nothing: no free text can reach the Report through
+/// a constraint, in any privacy level.
+#[test]
+fn constraint_text_never_reaches_the_report_only_numbers_do() {
+    let number = |s: &str| {
+        !s.is_empty()
+            && s.starts_with(|c: char| c.is_ascii_digit())
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'))
+    };
+    for fixture in NEW_FIXTURES {
+        for level in [
+            &["--privacy", "plain", "--confirm-plain"][..],
+            &["--privacy", "hashed"][..],
+        ] {
+            let (_, report) = scan(fixture, level);
+            for dep in report["dependencies"]["dependencies"].as_array().unwrap() {
+                let version = &dep["version"];
+                for key in ["value", "min", "max"] {
+                    if let Some(text) = version[key].as_str() {
+                        assert!(number(text), "{fixture}: {key} {text:?}");
+                    }
+                }
+                let status = version["status"].as_str().unwrap();
+                if matches!(status, "local" | "external" | "unresolved" | "absent") {
+                    assert!(
+                        version["value"].is_null() && version["min"].is_null(),
+                        "{fixture}: {status} carries no version"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn internal_ids_scopes_vendors_and_hosts_stay_out_of_hashed_and_aggregate() {
+    let internal = [
+        "contoso",
+        "fabrikam",
+        "zenith",
+        "initech",
+        "inventory-dashboard",
+        "ledger-client",
+        "pkgs.",
+        "corp.",
+        "s3cret",
+        "npm_secret",
+        "hunter2",
+        "left-pad",
+    ];
+    for fixture in NEW_FIXTURES {
+        for level in ["hashed", "aggregate"] {
+            let (text, _) = scan(fixture, &["--privacy", level]);
+            let lower = text.to_ascii_lowercase();
+            for word in internal {
+                assert!(!lower.contains(word), "{fixture} {level}: leaks {word}");
+            }
+        }
+        // A registry host and a token are dropped even in plain.
+        let (text, _) = scan(fixture, &["--privacy", "plain", "--confirm-plain"]);
+        let lower = text.to_ascii_lowercase();
+        for secret in [
+            "pkgs.",
+            "corp.",
+            "s3cret",
+            "npm_secret",
+            "hunter2",
+            "git.initech.example",
+        ] {
+            assert!(!lower.contains(secret), "{fixture} plain: keeps {secret}");
+        }
+    }
+}
+
+#[test]
+fn a_groupless_jar_is_a_public_artifact_only_when_the_jar_name_is_exact() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = dir.path().join("lib");
+    fs::create_dir_all(&lib).unwrap();
+    for name in [
+        "core-1.0.jar",
+        "util-2.1.jar",
+        "commons-lang-2.6.jar",
+        "log4j-1.2.17.jar",
+    ] {
+        fs::write(lib.join(name), b"PK\x03\x04\0\0not text\0\0").unwrap();
+    }
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(dir.path())
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-clock", "2026-01-01T00:00:00Z", "--fixed-salt", "s"])
+        .args(["--privacy", "hashed"])
+        .assert()
+        .success();
+    let report: Value = serde_json::from_str(
+        &fs::read_to_string(out.path().join("codecensus-report.json")).unwrap(),
+    )
+    .unwrap();
+    let named: Vec<&str> = report["dependencies"]["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| a["coordinate"]["name"].as_str())
+        .collect();
+    assert!(
+        named.contains(&"commons-lang") && named.contains(&"log4j"),
+        "{named:?}"
+    );
+    assert!(
+        !named.contains(&"core") && !named.contains(&"util"),
+        "`core-1.0.jar` is not the public artifact `core`: {named:?}"
+    );
+    assert_eq!(
+        report["dependencies"]["summary"]["private_dependency_indicators"]["committed_jars"],
+        4
+    );
+}

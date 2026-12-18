@@ -401,3 +401,172 @@ mod public_prefix {
         }
     }
 }
+
+/// Internal names of the .NET, npm and composer manifests: NuGet ids, npm
+/// scopes and package names, composer vendors and packages, and the hosts of
+/// private feeds, in every file that can hold one. None may reach `hashed` or
+/// `aggregate`. `plain` shows the coordinates (never a host or a token), so the
+/// check can fail.
+mod ecosystems {
+    use super::*;
+
+    const LEAKS: usize = 19;
+
+    fn leak(n: usize) -> String {
+        format!("ecoleak{n:02}zqx")
+    }
+
+    const TREE: &[(&str, &str)] = &[
+        (
+            "{z1}/{z2}.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net8.0</TargetFramework>\
+             <{z5}>x</{z5}></PropertyGroup>\n<ItemGroup>\
+             <PackageReference Include=\"{z0}.Billing\" />\
+             <PackageReference Include=\"Newtonsoft.Json\" Version=\"13.0.3\" />\
+             <PackageReference Include=\"{z0}.Extras\" Version=\"[1.0,2.0)\" /></ItemGroup>\n\
+             <ItemGroup><ProjectReference Include=\"{z3}/{z3}.csproj\" /></ItemGroup></Project>\n",
+        ),
+        (
+            "{z1}/{z3}/{z3}.csproj",
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup>\
+             <TargetFramework>netstandard2.0</TargetFramework></PropertyGroup></Project>\n",
+        ),
+        (
+            "{z1}/{z2}.sln",
+            "Microsoft Visual Studio Solution File, Format Version 12.00\r\n\
+             Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"{z2}\", \"{z2}.csproj\", \"{1}\"\r\n\
+             EndProject\r\n\
+             Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"{z3}\", \"{z3}\\{z3}.csproj\", \"{2}\"\r\n\
+             EndProject\r\n",
+        ),
+        (
+            "{z1}/Directory.Packages.props",
+            "<Project><ItemGroup><PackageVersion Include=\"{z0}.Billing\" Version=\"1.0.0\" />\
+             </ItemGroup></Project>\n",
+        ),
+        (
+            "{z1}/packages.config",
+            "<packages><package id=\"{z0}.Legacy\" version=\"1.0.0\" /></packages>\n",
+        ),
+        (
+            "{z1}/nuget.config",
+            "<configuration><packageSources>\
+             <add key=\"{z6}\" value=\"https://{z6}.corp.example/nuget/v3/index.json\" />\
+             </packageSources><packageSourceCredentials><{z6}>\
+             <add key=\"ClearTextPassword\" value=\"{z6}\" /></{z6}></packageSourceCredentials>\
+             </configuration>\n",
+        ),
+        ("{z1}/lib/{z4}.dll", "MZ\u{90}\0not text\0"),
+        (
+            "{z17}/package.json",
+            "{\"name\":\"@{z7}/{z8}\",\"workspaces\":[\"packages/*\"],\
+             \"engines\":{\"node\":\">=18\"},\"dependencies\":{\"@{z7}/{z9}\":\"workspace:*\",\
+             \"{z8}-lib\":\"^1.2.0\",\"react\":\"^18.2.0\"}}\n",
+        ),
+        (
+            "{z17}/packages/{z9}/package.json",
+            "{\"name\":\"@{z7}/{z9}\",\"version\":\"1.0.0\"}\n",
+        ),
+        (
+            "{z17}/.npmrc",
+            "@{z7}:registry=https://{z10}.corp.example/npm/\n\
+             //{z10}.corp.example/npm/:_authToken={z11}\n",
+        ),
+        (
+            "{z17}/yarn.lock",
+            "# yarn lockfile v1\n\n\"@{z7}/{z9}@^1.0.0\":\n  version \"1.0.0\"\n\n\
+             {z8}-lib@^1.2.0:\n  version \"1.2.0\"\n",
+        ),
+        (
+            "{z18}/composer.json",
+            "{\"name\":\"{z12}/{z13}\",\"require\":{\"php\":\">=7.4\",\"{z12}/shared\":\"^1.0\",\
+             \"{z14}/{z15}\":\"^2.0\",\"monolog/monolog\":\"^3.0\"},\
+             \"repositories\":[{\"type\":\"composer\",\"url\":\"https://{z16}.corp.example/\"},\
+             {\"type\":\"vcs\",\"url\":\"git@{z16}.corp.example:x/y.git\"}]}\n",
+        ),
+        (
+            "{z18}/composer.lock",
+            "{\"packages\":[{\"name\":\"{z14}/{z15}\",\"version\":\"2.0.0\"}],\"packages-dev\":[]}\n",
+        ),
+    ];
+
+    fn fill(template: &str) -> String {
+        let mut out = template.to_string();
+        for n in (0..LEAKS).rev() {
+            out = out.replace(&format!("{{z{n}}}"), &leak(n));
+        }
+        out
+    }
+
+    fn build(parent: &Path) -> PathBuf {
+        let root = parent.join("ecosystems-root");
+        for (path, source) in TREE {
+            let path = root.join(fill(path));
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, fill(source)).unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn internal_names_and_private_hosts_stay_out_of_hashed_and_aggregate() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = build(tmp.path());
+        for privacy in ["hashed", "aggregate"] {
+            let (bytes, report) = scan(&root, &["--privacy", privacy]);
+            for n in 0..LEAKS {
+                assert!(
+                    !contains(&bytes, leak(n).as_bytes()),
+                    "{privacy}: the report leaks {}",
+                    leak(n)
+                );
+            }
+            assert!(!contains(&bytes, b"ecoleak"), "{privacy}");
+            let named: Vec<&str> = report["dependencies"]["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|d| d["coordinate"]["name"].as_str())
+                .collect();
+            for public in ["Newtonsoft.Json", "react", "monolog/monolog"] {
+                assert!(
+                    named.contains(&public),
+                    "{privacy}: {public} is public, got {named:?}"
+                );
+            }
+            let summary = &report["dependencies"]["summary"];
+            let indicators = &summary["private_dependency_indicators"];
+            // The NuGet feed, the scoped npm registry, and the composer
+            // repository and vcs source: four, counted in `aggregate` too.
+            assert_eq!(indicators["custom_registries"], 4, "{privacy}");
+            assert_eq!(indicators["committed_dlls"], 1, "{privacy}");
+            assert_eq!(summary["lockfiles"]["yarn_classic"], 1, "{privacy}");
+            assert_eq!(summary["lockfiles"]["composer"], 1, "{privacy}");
+            assert!(
+                indicators["not_public_dependencies"].as_u64().unwrap() >= 7,
+                "{privacy}: {indicators}"
+            );
+        }
+    }
+
+    #[test]
+    fn plain_shows_the_coordinates_but_never_a_host_or_a_token() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = build(tmp.path());
+        let (bytes, _) = plain(&root);
+        for n in [0, 7, 8, 9, 12, 14, 15] {
+            assert!(
+                contains(&bytes, leak(n).as_bytes()),
+                "plain shows {}",
+                leak(n)
+            );
+        }
+        for n in [6, 10, 11, 16] {
+            assert!(
+                !contains(&bytes, leak(n).as_bytes()),
+                "plain drops {}",
+                leak(n)
+            );
+        }
+    }
+}
