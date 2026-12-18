@@ -110,6 +110,7 @@ const JAVAX_EE_PACKAGES: &[&str] = &[
     "xml.bind",
     "xml.soap",
     "inject",
+    "mvc",
     "enterprise",
     "validation",
     "transaction",
@@ -132,6 +133,8 @@ const JAVAX_EE_PACKAGES: &[&str] = &[
 
 /// Classes of `javax.annotation` that moved. The rest of that package is
 /// JSR-305 (`Nullable`, `meta`, `concurrent`, ...) and `processing` is the JDK.
+/// A wildcard `import javax.annotation.*;` names no class, so it does not count
+/// (it still counts as `javax`); `javax.annotation.security.*` and `.sql.*` do.
 const JAVAX_EE_ANNOTATIONS: &[&str] = &[
     "PostConstruct",
     "PreDestroy",
@@ -200,7 +203,8 @@ fn import(path: &str, found: &mut Found) {
             Some(JavaIndicator::Servlet)
         } else if is("persistence") {
             Some(JavaIndicator::Jpa)
-        } else if is("enterprise") || is("inject") {
+        } else if is("enterprise") {
+            // `javax.inject` alone is also Dagger and Guice, so it is no CDI sign.
             Some(JavaIndicator::Cdi)
         } else if is("ws.rs") {
             Some(JavaIndicator::JaxRs)
@@ -301,7 +305,6 @@ fn indicator_by_name(name: &str, in_meta_inf: bool) -> Option<JavaIndicator> {
         "struts.xml" | "struts-plugin.xml" => I::Struts2,
         "hibernate.cfg.xml" => I::Hibernate,
         "mybatis-config.xml" => I::MyBatis,
-        "beans.xml" => I::Cdi,
         "jboss-deployment-structure.xml" => I::Wildfly,
         "context.xml" if in_meta_inf => I::TomcatContext,
         n if n.ends_with(".hbm.xml") => I::Hibernate,
@@ -315,22 +318,42 @@ fn indicator_by_name(name: &str, in_meta_inf: bool) -> Option<JavaIndicator> {
     })
 }
 
-/// What a config file's root element says.
 fn is_cdi_namespace(namespace: &str) -> bool {
     ["javaee", "jakarta", "jcp.org"]
         .iter()
         .any(|n| namespace.contains(n))
 }
 
-fn indicator_by_root(xml: &Xml<'_>, name: &str) -> Option<JavaIndicator> {
+fn is_spring_beans(namespace: &str, text: &str) -> bool {
+    namespace.contains("springframework.org")
+        || text.contains("//SPRING//DTD")
+        || text.contains("springframework.org/dtd")
+}
+
+/// The one decision for CDI's descriptor versus Spring's bean file, for any
+/// file named `beans.xml` or with a `<beans>` root. Content wins: a Spring
+/// namespace or DTD is Spring XML, a Java EE or Jakarta namespace is CDI.
+/// Otherwise the name decides: `beans.xml` is CDI, any other file is Spring XML.
+fn beans_indicator(name: &str, xml: Option<&Xml<'_>>, text: &str) -> Option<JavaIndicator> {
+    let named = name == "beans.xml";
+    let root_is_beans = xml.is_some_and(|x| x.root() == "beans");
+    if !named && !root_is_beans {
+        return None;
+    }
+    let namespace = xml.map_or("", Xml::root_namespace);
+    Some(if is_spring_beans(namespace, text) {
+        JavaIndicator::SpringXml
+    } else if is_cdi_namespace(namespace) || named {
+        JavaIndicator::Cdi
+    } else {
+        JavaIndicator::SpringXml
+    })
+}
+
+/// What a config file's root element says.
+fn indicator_by_root(xml: &Xml<'_>) -> Option<JavaIndicator> {
     use JavaIndicator as I;
     Some(match xml.root() {
-        // CDI's descriptor is found by its name (`beans.xml`). Any other
-        // `<beans>` file, DTD-style Spring 1.x/2.0 without a namespace
-        // included, is Spring XML unless it declares a Java EE namespace.
-        "beans" if name == "beans.xml" => return None,
-        "beans" if is_cdi_namespace(xml.root_namespace()) => I::Cdi,
-        "beans" => I::SpringXml,
         "mapper" => I::MyBatis,
         "hibernate-mapping" | "hibernate-configuration" => I::Hibernate,
         "persistence" | "entity-mappings" => I::Jpa,
@@ -351,12 +374,14 @@ fn read_xml(file: &FileInput, text: &str, found: &mut Found) {
     let name = file.name_lowercase();
     let in_meta_inf = file.in_dir("META-INF");
     let xml = Xml::parse(text);
-    let by_root = xml.as_ref().and_then(|x| indicator_by_root(x, &name));
-    let by_name = indicator_by_name(&name, in_meta_inf);
+    let by_beans = beans_indicator(&name, xml.as_ref(), text);
+    let by_root = xml.as_ref().and_then(indicator_by_root);
+    // `applicationContext*.xml` is named for Spring, but content decides.
+    let by_name = indicator_by_name(&name, in_meta_inf).filter(|_| by_beans.is_none());
     let application = name == "application.xml"
         && in_meta_inf
         && xml.as_ref().is_none_or(|x| x.root() == "application");
-    for indicator in [by_root, by_name].into_iter().flatten() {
+    for indicator in [by_beans, by_root, by_name].into_iter().flatten() {
         // `application.xml` outside an EAR layout is not a descriptor.
         if indicator == JavaIndicator::ApplicationXml && !application {
             continue;

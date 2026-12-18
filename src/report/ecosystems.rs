@@ -100,8 +100,9 @@ pub enum JavaIndicator {
     MyBatis,
     /// `lombok` imports.
     Lombok,
-    /// `enterprise` and `inject` imports, CDI `beans.xml` (or a `<beans>` file
-    /// in a Java EE namespace). A namespace-less `<beans>` is Spring XML.
+    /// `enterprise` imports (`javax.inject` is also Dagger and Guice, so it does
+    /// not count), CDI `beans.xml`. A `<beans>` in the Spring namespace or with a
+    /// Spring DTD is Spring XML even when named `beans.xml`.
     Cdi,
     /// `javax.ws.rs` or `jakarta.ws.rs` imports.
     JaxRs,
@@ -203,7 +204,8 @@ pub enum JavaNamespace {
     Javax,
     /// `javax.*` imports of the exact Java EE packages and classes that moved to
     /// `jakarta.*`. JSR-305 `javax.annotation.*`, `javax.annotation.processing`
-    /// and `javax.transaction.xa` do not count.
+    /// and `javax.transaction.xa` do not count, nor does the wildcard
+    /// `import javax.annotation.*;`.
     JavaxEe,
     Jakarta,
 }

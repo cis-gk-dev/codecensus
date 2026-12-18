@@ -179,14 +179,69 @@ fn namespace_less_beans_is_spring_not_cdi() {
         assert_eq!(f.indicators.get(&JI::SpringXml), Some(&1), "{path}");
         assert!(!f.indicators.contains_key(&JI::Cdi), "{path}");
     }
-    for text in [
-        "<beans/>",
-        "<beans xmlns='http://xmlns.jcp.org/xml/ns/javaee'/>",
-    ] {
-        let f = java::read_for_test("WEB-INF/beans.xml", text);
-        assert_eq!(f.indicators.get(&JI::Cdi), Some(&1));
-        assert!(!f.indicators.contains_key(&JI::SpringXml));
+}
+
+#[test]
+fn beans_decision_covers_name_and_content() {
+    let spring_ns = "<beans xmlns='http://www.springframework.org/schema/beans'/>";
+    let spring_prefixed = "<b:beans xmlns:b='http://www.springframework.org/schema/beans'/>";
+    let dtd = "<!DOCTYPE beans PUBLIC \"-//SPRING//DTD BEAN 2.0//EN\" \
+               \"http://www.springframework.org/dtd/spring-beans-2.0.dtd\"><beans/>";
+    let javaee = "<beans xmlns='http://xmlns.jcp.org/xml/ns/javaee'/>";
+    let jakarta = "<beans xmlns='https://jakarta.ee/xml/ns/jakartaee'/>";
+    let none = "<beans/>";
+    let cases = [
+        (spring_ns, JI::SpringXml, JI::SpringXml),
+        (spring_prefixed, JI::SpringXml, JI::SpringXml),
+        (dtd, JI::SpringXml, JI::SpringXml),
+        (javaee, JI::Cdi, JI::Cdi),
+        (jakarta, JI::Cdi, JI::Cdi),
+        (none, JI::Cdi, JI::SpringXml),
+    ];
+    for (text, named, other) in cases {
+        for path in ["WEB-INF/beans.xml", "src/Beans.xml", "META-INF/BEANS.XML"] {
+            let f = java::read_for_test(path, text);
+            assert_eq!(f.indicators.len(), 1, "{path} {text}");
+            assert_eq!(f.indicators.get(&named), Some(&1), "{path} {text}");
+        }
+        for path in ["WEB-INF/dispatcher-servlet.xml", "conf/ctx.xml"] {
+            let f = java::read_for_test(path, text);
+            assert_eq!(f.indicators.len(), 1, "{path} {text}");
+            assert_eq!(f.indicators.get(&other), Some(&1), "{path} {text}");
+        }
+        let f = java::read_for_test("WEB-INF/applicationContext.xml", text);
+        assert_eq!(f.indicators.len(), 1, "applicationContext {text}");
     }
+    let f = java::read_for_test("WEB-INF/beans.xml", "");
+    assert_eq!(f.indicators.get(&JI::Cdi), Some(&1));
+    assert_eq!(f.indicators.len(), 1);
+}
+
+#[test]
+fn javax_inject_is_javax_ee_but_not_cdi() {
+    let f = java::read_for_test(
+        "A.java",
+        "import javax.inject.Inject;\nimport javax.mvc.Controller;\nclass A {}\n",
+    );
+    assert_eq!(f.namespaces[&JN::JavaxEe], 2);
+    assert!(!f.indicators.contains_key(&JI::Cdi));
+    let f = java::read_for_test(
+        "B.java",
+        "import javax.enterprise.context.RequestScoped;\nclass B {}\n",
+    );
+    assert_eq!(f.indicators.get(&JI::Cdi), Some(&1));
+}
+
+#[test]
+fn annotation_wildcard_counts_as_javax_only() {
+    let f = java::read_for_test("A.java", "import javax.annotation.*;\nclass A {}\n");
+    assert_eq!(f.namespaces[&JN::Javax], 1);
+    assert!(!f.namespaces.contains_key(&JN::JavaxEe));
+    let f = java::read_for_test(
+        "B.java",
+        "import javax.annotation.security.*;\nclass B {}\n",
+    );
+    assert_eq!(f.namespaces[&JN::JavaxEe], 1);
 }
 
 #[test]

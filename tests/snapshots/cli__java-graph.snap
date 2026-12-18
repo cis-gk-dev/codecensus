@@ -89,10 +89,6 @@ expression: report
       },
       "counts": {},
       "indicators": {
-        "cdi": {
-          "evidence": 1,
-          "files": 1
-        },
         "spring_framework": {
           "evidence": 1,
           "files": 1
