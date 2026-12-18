@@ -1,0 +1,810 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 3,
+    "failed": {},
+    "files": [
+      {
+        "id": "e81e6aae63b210c7",
+        "status": "counted_only"
+      },
+      {
+        "id": "c5932b3679d99f8c",
+        "status": "counted_only"
+      },
+      {
+        "id": "7a47b81e66cf5dec",
+        "status": "parsed"
+      },
+      {
+        "id": "256f07c46298a1ce",
+        "status": "counted_only"
+      },
+      {
+        "id": "14a20beb44815ecb",
+        "status": "parsed"
+      },
+      {
+        "id": "9a234d66c73fd67c",
+        "status": "parsed"
+      },
+      {
+        "id": "bcf98eb32a037ad4",
+        "status": "parsed"
+      },
+      {
+        "id": "668dee2cef6ad47e",
+        "status": "parsed",
+        "syntax_errors": true
+      }
+    ],
+    "files_total": 8,
+    "files_with_syntax_errors": 1,
+    "incomplete_first_party": 0,
+    "parsed": 5,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 8
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e81e6aae63b210c7",
+        "language": "Razor",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 111
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c5932b3679d99f8c",
+        "language": "ASP.NET",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 163
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7a47b81e66cf5dec",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 14,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 284
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "256f07c46298a1ce",
+        "language": "Razor",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 142
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "14a20beb44815ecb",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 8,
+          "code": 21,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 657
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "9a234d66c73fd67c",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 26,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 628
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "bcf98eb32a037ad4",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 11,
+          "code": 81,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 2327
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "668dee2cef6ad47e",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 125
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "ASP.NET": {
+        "blanks": 0,
+        "code": 6,
+        "comments": 0,
+        "files": 1
+      },
+      "C#": {
+        "blanks": 24,
+        "code": 148,
+        "comments": 0,
+        "files": 5
+      },
+      "Razor": {
+        "blanks": 2,
+        "code": 13,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 8
+    },
+    "origins": {
+      "first_party": 8
+    },
+    "roots": [
+      "feddbab1dc7c311b"
+    ],
+    "totals": {
+      "blanks": 26,
+      "code": 167,
+      "comments": 0,
+      "files": 8
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.6.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "7a47b81e66cf5dec",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 7,
+          "total_operands": 10,
+          "total_operators": 9
+        },
+        "id": "f25990a468efb445",
+        "kind": "method",
+        "length_lines": 7,
+        "max_nesting": 1,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "14a20beb44815ecb",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 3,
+          "total_operands": 4,
+          "total_operators": 3
+        },
+        "id": "adb87c880b84650b",
+        "kind": "accessor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "14a20beb44815ecb",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 7,
+          "total_operands": 6,
+          "total_operators": 7
+        },
+        "id": "6642b62acb3c0beb",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "14a20beb44815ecb",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 4,
+          "total_operands": 5,
+          "total_operators": 4
+        },
+        "id": "e4c8853d85265151",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "14a20beb44815ecb",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 3,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "35acea9528bf8ddd",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "14a20beb44815ecb",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 10,
+          "total_operands": 14,
+          "total_operators": 14
+        },
+        "id": "6fe19fa1e4a11a81",
+        "kind": "method",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 6,
+        "file": "9a234d66c73fd67c",
+        "halstead": {
+          "distinct_operands": 20,
+          "distinct_operators": 11,
+          "total_operands": 24,
+          "total_operators": 19
+        },
+        "id": "ec49eb084292d9e8",
+        "kind": "method",
+        "length_lines": 9,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 3,
+        "cyclomatic": 5,
+        "file": "9a234d66c73fd67c",
+        "halstead": {
+          "distinct_operands": 16,
+          "distinct_operators": 13,
+          "total_operands": 19,
+          "total_operators": 23
+        },
+        "id": "67bfd62403878318",
+        "kind": "method",
+        "length_lines": 13,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 4,
+          "total_operands": 5,
+          "total_operators": 4
+        },
+        "id": "f8eec01f9e8a7d51",
+        "kind": "constructor",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 2,
+          "total_operands": 3,
+          "total_operators": 2
+        },
+        "id": "9774e3fa0ff7d9f5",
+        "kind": "accessor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 1,
+          "distinct_operators": 3,
+          "total_operands": 1,
+          "total_operators": 3
+        },
+        "id": "d6e401cce2ca6453",
+        "kind": "accessor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 4,
+          "total_operands": 2,
+          "total_operators": 4
+        },
+        "id": "38862776cf73ad17",
+        "kind": "accessor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 11,
+          "distinct_operators": 14,
+          "total_operands": 14,
+          "total_operators": 19
+        },
+        "id": "cf5e99e025debede",
+        "kind": "method",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 17,
+          "distinct_operators": 14,
+          "total_operands": 22,
+          "total_operators": 29
+        },
+        "id": "a592d1b65cec271b",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 3,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 7,
+          "total_operands": 13,
+          "total_operators": 11
+        },
+        "id": "c1df975d7bba2ab6",
+        "kind": "method",
+        "length_lines": 6,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 12,
+          "total_operands": 16,
+          "total_operators": 13
+        },
+        "id": "c517c8cc08cba81f",
+        "kind": "method",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 15,
+        "cyclomatic": 8,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 23,
+          "distinct_operators": 24,
+          "total_operands": 42,
+          "total_operators": 55
+        },
+        "id": "e8c579f19bf0386d",
+        "kind": "method",
+        "length_lines": 38,
+        "max_nesting": 3,
+        "parameters": 3
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "bcf98eb32a037ad4",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 7,
+          "total_operands": 12,
+          "total_operators": 8
+        },
+        "id": "7742f597d7554c6e",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "668dee2cef6ad47e",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 4,
+          "total_operands": 3,
+          "total_operators": 4
+        },
+        "id": "c1105263935476c3",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "C#": {
+        "files": 5,
+        "functions": {
+          "cognitive": {
+            "count": 19,
+            "max": 15,
+            "min": 0,
+            "p50": 0,
+            "p90": 3,
+            "p99": 15,
+            "sum": 25
+          },
+          "count": 19,
+          "cyclomatic": {
+            "count": 19,
+            "max": 8,
+            "min": 1,
+            "p50": 1,
+            "p90": 6,
+            "p99": 8,
+            "sum": 42
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 19,
+              "max": 23,
+              "min": 1,
+              "p50": 5,
+              "p90": 20,
+              "p99": 23,
+              "sum": 160
+            },
+            "distinct_operators": {
+              "count": 19,
+              "max": 24,
+              "min": 2,
+              "p50": 7,
+              "p90": 14,
+              "p99": 24,
+              "sum": 153
+            },
+            "total_operands": {
+              "count": 19,
+              "max": 42,
+              "min": 1,
+              "p50": 10,
+              "p90": 24,
+              "p99": 42,
+              "sum": 219
+            },
+            "total_operators": {
+              "count": 19,
+              "max": 55,
+              "min": 2,
+              "p50": 8,
+              "p90": 29,
+              "p99": 55,
+              "sum": 236
+            }
+          },
+          "length_lines": {
+            "count": 19,
+            "max": 38,
+            "min": 1,
+            "p50": 4,
+            "p90": 13,
+            "p99": 38,
+            "sum": 109
+          },
+          "max_nesting": {
+            "count": 19,
+            "max": 3,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 3,
+            "sum": 7
+          },
+          "parameters": {
+            "count": 19,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 3,
+            "sum": 18
+          }
+        },
+        "types": {
+          "count": 7,
+          "fields": {
+            "count": 7,
+            "max": 5,
+            "min": 0,
+            "p50": 0,
+            "p90": 5,
+            "p99": 5,
+            "sum": 11
+          },
+          "length_lines": {
+            "count": 7,
+            "max": 85,
+            "min": 1,
+            "p50": 8,
+            "p90": 85,
+            "p99": 85,
+            "sum": 142
+          },
+          "methods": {
+            "count": 7,
+            "max": 5,
+            "min": 0,
+            "p50": 1,
+            "p90": 5,
+            "p99": 5,
+            "sum": 12
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "7a47b81e66cf5dec",
+        "id": "4c3d277955259ba0",
+        "kind": "class",
+        "length_lines": 10,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "14a20beb44815ecb",
+        "id": "21b3ec10365ea71d",
+        "kind": "enum",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 4,
+        "file": "14a20beb44815ecb",
+        "id": "a87ce31c36365fe5",
+        "kind": "record",
+        "length_lines": 6,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "14a20beb44815ecb",
+        "id": "cf5ac84413d797d5",
+        "kind": "interface",
+        "length_lines": 6,
+        "methods": 2
+      },
+      {
+        "fields": 2,
+        "file": "14a20beb44815ecb",
+        "id": "22d3a220cd9d53a7",
+        "kind": "struct",
+        "length_lines": 8,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "9a234d66c73fd67c",
+        "id": "e100f255ef5313be",
+        "kind": "class",
+        "length_lines": 26,
+        "methods": 2
+      },
+      {
+        "fields": 5,
+        "file": "bcf98eb32a037ad4",
+        "id": "36d407bbc0e6dfa3",
+        "kind": "class",
+        "length_lines": 85,
+        "methods": 5
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 111,
+        "chars": 111,
+        "id": "e81e6aae63b210c7",
+        "tokens": 31
+      },
+      {
+        "bytes": 163,
+        "chars": 163,
+        "id": "c5932b3679d99f8c",
+        "tokens": 53
+      },
+      {
+        "bytes": 284,
+        "chars": 284,
+        "id": "7a47b81e66cf5dec",
+        "tokens": 59
+      },
+      {
+        "bytes": 142,
+        "chars": 142,
+        "id": "256f07c46298a1ce",
+        "tokens": 47
+      },
+      {
+        "bytes": 657,
+        "chars": 657,
+        "id": "14a20beb44815ecb",
+        "tokens": 148
+      },
+      {
+        "bytes": 628,
+        "chars": 628,
+        "id": "9a234d66c73fd67c",
+        "tokens": 157
+      },
+      {
+        "bytes": 2327,
+        "chars": 2327,
+        "id": "bcf98eb32a037ad4",
+        "tokens": 479
+      },
+      {
+        "bytes": 125,
+        "chars": 125,
+        "id": "668dee2cef6ad47e",
+        "tokens": 33
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "ASP.NET": {
+        "bytes": 163,
+        "chars": 163,
+        "files": 1,
+        "tokens": 53
+      },
+      "C#": {
+        "bytes": 4021,
+        "chars": 4021,
+        "files": 5,
+        "tokens": 876
+      },
+      "Razor": {
+        "bytes": 253,
+        "chars": 253,
+        "files": 2,
+        "tokens": 78
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 4437,
+      "chars": 4437,
+      "files": 8,
+      "tokens": 1007
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

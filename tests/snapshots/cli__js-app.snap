@@ -1,0 +1,621 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "5d8850dbbeb7d256",
+        "status": "parsed",
+        "syntax_errors": true
+      },
+      {
+        "id": "b080b086e9cdbb03",
+        "status": "parsed"
+      },
+      {
+        "id": "3d1edbda8007f144",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 3,
+    "files_with_syntax_errors": 1,
+    "incomplete_first_party": 0,
+    "parsed": 3,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 3
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5d8850dbbeb7d256",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 59
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b080b086e9cdbb03",
+        "language": "JSX",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 6,
+          "code": 23,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 678
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3d1edbda8007f144",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 8,
+          "code": 41,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 1048
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "JSX": {
+        "blanks": 6,
+        "code": 23,
+        "comments": 0,
+        "files": 1
+      },
+      "JavaScript": {
+        "blanks": 9,
+        "code": 46,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 3
+    },
+    "origins": {
+      "first_party": 3
+    },
+    "roots": [
+      "13c4db66a86313d9"
+    ],
+    "totals": {
+      "blanks": 15,
+      "code": 69,
+      "comments": 0,
+      "files": 3
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.6.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "5d8850dbbeb7d256",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 4,
+          "total_operands": 2,
+          "total_operators": 4
+        },
+        "id": "adc2bacc0b0b29f7",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "b080b086e9cdbb03",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 5,
+          "total_operands": 8,
+          "total_operators": 7
+        },
+        "id": "b9dc6047051ff62e",
+        "kind": "constructor",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "b080b086e9cdbb03",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 7,
+          "total_operands": 11,
+          "total_operators": 14
+        },
+        "id": "4b72f233b1d5023c",
+        "kind": "accessor",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "b080b086e9cdbb03",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 5,
+          "total_operands": 7,
+          "total_operators": 9
+        },
+        "id": "3d495c95cf79c9cb",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "b080b086e9cdbb03",
+        "halstead": {
+          "distinct_operands": 13,
+          "distinct_operators": 12,
+          "total_operands": 22,
+          "total_operators": 34
+        },
+        "id": "b2ac118233b002a0",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "b080b086e9cdbb03",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 10,
+          "total_operands": 9,
+          "total_operators": 13
+        },
+        "id": "ca78e3857fc69de0",
+        "kind": "function",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 6,
+        "cyclomatic": 7,
+        "file": "3d1edbda8007f144",
+        "halstead": {
+          "distinct_operands": 11,
+          "distinct_operators": 12,
+          "total_operands": 20,
+          "total_operators": 29
+        },
+        "id": "01169807b78af31c",
+        "kind": "function",
+        "length_lines": 11,
+        "max_nesting": 1,
+        "parameters": 2
+      },
+      {
+        "cognitive": 2,
+        "cyclomatic": 3,
+        "file": "3d1edbda8007f144",
+        "halstead": {
+          "distinct_operands": 15,
+          "distinct_operators": 13,
+          "total_operands": 24,
+          "total_operators": 31
+        },
+        "id": "a9611c9ae1a8a4e4",
+        "kind": "function",
+        "length_lines": 9,
+        "max_nesting": 1,
+        "parameters": 2
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "3d1edbda8007f144",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 9,
+          "total_operands": 16,
+          "total_operators": 16
+        },
+        "id": "65e4339f598f56f1",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "3d1edbda8007f144",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 4,
+          "total_operands": 9,
+          "total_operators": 8
+        },
+        "id": "39a7feadeb83950a",
+        "kind": "function",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 6,
+        "cyclomatic": 4,
+        "file": "3d1edbda8007f144",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 15,
+          "total_operands": 14,
+          "total_operators": 23
+        },
+        "id": "178d84e6720cb8a4",
+        "kind": "function",
+        "length_lines": 11,
+        "max_nesting": 3,
+        "parameters": 2
+      }
+    ],
+    "languages": {
+      "JSX": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "count": 5,
+          "cyclomatic": {
+            "count": 5,
+            "max": 2,
+            "min": 1,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 7
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 5,
+              "max": 13,
+              "min": 6,
+              "p50": 7,
+              "p90": 13,
+              "p99": 13,
+              "sum": 40
+            },
+            "distinct_operators": {
+              "count": 5,
+              "max": 12,
+              "min": 5,
+              "p50": 7,
+              "p90": 12,
+              "p99": 12,
+              "sum": 39
+            },
+            "total_operands": {
+              "count": 5,
+              "max": 22,
+              "min": 7,
+              "p50": 9,
+              "p90": 22,
+              "p99": 22,
+              "sum": 57
+            },
+            "total_operators": {
+              "count": 5,
+              "max": 34,
+              "min": 7,
+              "p50": 13,
+              "p90": 34,
+              "p99": 34,
+              "sum": 77
+            }
+          },
+          "length_lines": {
+            "count": 5,
+            "max": 8,
+            "min": 1,
+            "p50": 3,
+            "p90": 8,
+            "p99": 8,
+            "sum": 19
+          },
+          "max_nesting": {
+            "count": 5,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 3
+          }
+        },
+        "types": {
+          "count": 1,
+          "fields": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 25,
+            "min": 25,
+            "p50": 25,
+            "p90": 25,
+            "p99": 25,
+            "sum": 25
+          },
+          "methods": {
+            "count": 1,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 3
+          }
+        }
+      },
+      "JavaScript": {
+        "files": 2,
+        "functions": {
+          "cognitive": {
+            "count": 6,
+            "max": 6,
+            "min": 0,
+            "p50": 1,
+            "p90": 6,
+            "p99": 6,
+            "sum": 15
+          },
+          "count": 6,
+          "cyclomatic": {
+            "count": 6,
+            "max": 7,
+            "min": 1,
+            "p50": 2,
+            "p90": 7,
+            "p99": 7,
+            "sum": 18
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 6,
+              "max": 15,
+              "min": 2,
+              "p50": 7,
+              "p90": 15,
+              "p99": 15,
+              "sum": 53
+            },
+            "distinct_operators": {
+              "count": 6,
+              "max": 15,
+              "min": 4,
+              "p50": 9,
+              "p90": 15,
+              "p99": 15,
+              "sum": 57
+            },
+            "total_operands": {
+              "count": 6,
+              "max": 24,
+              "min": 2,
+              "p50": 14,
+              "p90": 24,
+              "p99": 24,
+              "sum": 85
+            },
+            "total_operators": {
+              "count": 6,
+              "max": 31,
+              "min": 4,
+              "p50": 16,
+              "p90": 31,
+              "p99": 31,
+              "sum": 111
+            }
+          },
+          "length_lines": {
+            "count": 6,
+            "max": 11,
+            "min": 1,
+            "p50": 4,
+            "p90": 11,
+            "p99": 11,
+            "sum": 39
+          },
+          "max_nesting": {
+            "count": 6,
+            "max": 3,
+            "min": 0,
+            "p50": 0,
+            "p90": 3,
+            "p99": 3,
+            "sum": 5
+          },
+          "parameters": {
+            "count": 6,
+            "max": 2,
+            "min": 0,
+            "p50": 2,
+            "p90": 2,
+            "p99": 2,
+            "sum": 9
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 1,
+        "file": "b080b086e9cdbb03",
+        "id": "e23f37527cc2a49a",
+        "kind": "class",
+        "length_lines": 25,
+        "methods": 3
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 59,
+        "chars": 59,
+        "id": "5d8850dbbeb7d256",
+        "tokens": 17
+      },
+      {
+        "bytes": 678,
+        "chars": 678,
+        "id": "b080b086e9cdbb03",
+        "tokens": 184
+      },
+      {
+        "bytes": 1048,
+        "chars": 1048,
+        "id": "3d1edbda8007f144",
+        "tokens": 299
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "JSX": {
+        "bytes": 678,
+        "chars": 678,
+        "files": 1,
+        "tokens": 184
+      },
+      "JavaScript": {
+        "bytes": 1107,
+        "chars": 1107,
+        "files": 2,
+        "tokens": 316
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 1785,
+      "chars": 1785,
+      "files": 3,
+      "tokens": 500
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

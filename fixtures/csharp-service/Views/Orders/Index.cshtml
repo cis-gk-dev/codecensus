@@ -1,0 +1,9 @@
+@model IEnumerable<Acme.Orders.Order>
+
+<h1>Open orders</h1>
+<ul>
+@foreach (var order in Model)
+{
+    <li>@order.Id: @order.Total</li>
+}
+</ul>
