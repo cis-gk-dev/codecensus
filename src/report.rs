@@ -45,8 +45,8 @@ mod ecosystems_web;
 mod git;
 mod invisible;
 mod manifests;
-mod verification;
 mod touchpoints;
+mod verification;
 
 pub use touchpoints::{
     AppServer, BaseImageFamily, CiSystem, CloudKind, ConfigKey, DatabaseKind, DeploymentKind,
@@ -64,7 +64,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.17.0";
+pub const SCHEMA_VERSION: &str = "0.18.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");

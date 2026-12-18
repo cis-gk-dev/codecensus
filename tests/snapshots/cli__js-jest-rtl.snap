@@ -544,6 +544,20 @@ expression: report
       }
     ]
   },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
   "inventory": {
     "encodings": {
       "utf8": 6
@@ -707,7 +721,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.17.0"
+    "schema_version": "0.18.0"
   },
   "metrics": {
     "functions": [
@@ -1189,5 +1203,19 @@ expression: report
       "files": 0,
       "tokens": 0
     }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {},
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {},
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
   }
 }

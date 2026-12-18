@@ -70,6 +70,14 @@ expression: report
     ],
     "files_total": 5,
     "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
     "incomplete_first_party": 0,
     "parsed": 2,
     "skipped": {},
@@ -251,6 +259,28 @@ expression: report
       "source_files": 0,
       "superglobals": {}
     }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
   },
   "graph": {
     "edges": [
@@ -616,6 +646,19 @@ expression: report
       "files": 0
     }
   },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
   "meta": {
     "collector_version": "0.1.0",
     "duration_ms": 0,
@@ -626,7 +669,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.14.0"
+    "schema_version": "0.18.0"
   },
   "metrics": {
     "functions": [
@@ -795,6 +838,84 @@ expression: report
         "version": "8.0"
       }
     ]
+  },
+  "secrets": {
+    "files_scanned": 5,
+    "files_with_secrets": 3,
+    "kinds": {
+      "connection_string_password": {
+        "files": 3,
+        "occurrences": 4
+      },
+      "password_assignment": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "total": 5
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {
+      "csharp": {
+        "production_files": 1,
+        "production_lines": 23,
+        "test_files": 0,
+        "test_lines": 0
+      }
+    },
+    "mocking": {},
+    "production_lines": 23,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": 0
+  },
+  "text": {
+    "languages": {
+      "csharp": {
+        "comment_chars": 83,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 1,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 1,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 40,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 0,
+      "comment_chars_non_ascii_permille": 0,
+      "comments_japanese_permille": 0,
+      "comments_non_ascii_permille": 0,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 83,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 1,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 1,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 40,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
   },
   "tokens": {
     "files": [

@@ -987,6 +987,24 @@ expression: report
       }
     ]
   },
+  "infra": {
+    "application_platforms": {
+      "iis": 1
+    },
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {
+      "iis_config": 1
+    },
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
   "inventory": {
     "encodings": {
       "utf8": 33
@@ -1665,7 +1683,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.17.0"
+    "schema_version": "0.18.0"
   },
   "metrics": {
     "functions": [
@@ -2766,6 +2784,38 @@ expression: report
       "chars": 0,
       "files": 0,
       "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {
+      "mysql": {
+        "evidence": 1,
+        "files": 1
+      },
+      "other_jdbc": {
+        "evidence": 1,
+        "files": 1
+      },
+      "sql_server": {
+        "evidence": 2,
+        "files": 1
+      }
+    },
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {},
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {
+      "wsdl_file": {
+        "evidence": 1,
+        "files": 1
+      }
     }
   }
 }
