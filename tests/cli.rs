@@ -1083,7 +1083,7 @@ fn php_graph_covers_use_inheritance_traits_and_literal_includes() {
     assert_eq!(php["files"], 9);
     assert_eq!(
         php["edges"]["by_status"],
-        serde_json::json!({"internal": 15, "external": 4, "unresolved": 6})
+        serde_json::json!({"internal": 18, "external": 4, "unresolved": 6})
     );
     let index = "public/index.php";
     // Literal includes, relative to the including file, also `__DIR__ .` and

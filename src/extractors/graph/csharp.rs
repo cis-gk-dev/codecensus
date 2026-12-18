@@ -132,18 +132,18 @@ fn type_names_at(node: Node<'_>, source: &[u8], out: &mut Vec<String>, depth: us
         return;
     }
     match node.kind() {
-        "identifier" | "qualified_name" | "alias_qualified_name" => {
+        "identifier" | "alias_qualified_name" => {
             out.extend(type_name(node, source));
+        }
+        "qualified_name" => {
+            out.extend(type_name(node, source));
+            if let Some(name) = node.child_by_field_name("name") {
+                type_arguments(name, source, out, depth + 1);
+            }
         }
         "generic_name" => {
             out.extend(type_name(node, source));
-            for child in children(node) {
-                if child.kind() == "type_argument_list" {
-                    for argument in children(child).into_iter().filter(Node::is_named) {
-                        type_names_at(argument, source, out, depth + 1);
-                    }
-                }
-            }
+            type_arguments(node, source, out, depth);
         }
         "array_type" | "nullable_type" => {
             for child in children(node).into_iter().filter(Node::is_named) {
@@ -151,6 +151,20 @@ fn type_names_at(node: Node<'_>, source: &[u8], out: &mut Vec<String>, depth: us
             }
         }
         _ => {}
+    }
+}
+
+/// The names in the type arguments of a `generic_name`; nothing for any other node.
+fn type_arguments(node: Node<'_>, source: &[u8], out: &mut Vec<String>, depth: usize) {
+    if node.kind() != "generic_name" {
+        return;
+    }
+    for child in children(node) {
+        if child.kind() == "type_argument_list" {
+            for argument in children(child).into_iter().filter(Node::is_named) {
+                type_names_at(argument, source, out, depth + 1);
+            }
+        }
     }
 }
 

@@ -20,6 +20,10 @@
 //!   ns` then `ns.Base`, `const { Base } = require(...)`) is a reference to a
 //!   member of that module.
 //!
+//! A base class that is a JavaScript global (`extends Error`, `extends Array`)
+//! and is not declared or imported in the file is `external`, reported as the
+//! package `global`.
+//!
 //! # How a module resolves
 //!
 //! A relative specifier (`./x`, `../x`) is looked up through the engine,
@@ -33,7 +37,7 @@
 //!
 //! A bare specifier is tried, in order:
 //!
-//! 1. `node:` specifiers are `external`.
+//! 1. `node:` specifiers are `external`, reported as the package `node`.
 //! 2. A `#name` specifier is an entry of the nearest `package.json`'s
 //!    `imports`. A match whose target file is missing, or no match, is
 //!    `unresolved`.

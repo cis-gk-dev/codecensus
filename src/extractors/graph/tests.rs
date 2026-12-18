@@ -355,7 +355,8 @@ fn csharp_injection_needs_an_interface_of_the_scan() {
         "a.cs",
         "namespace A;\nusing Microsoft.Logging;\npublic interface IRepo {}\npublic interface IHandler {}\npublic class Plain {}\n\
          public class Svc {\n  public Svc(IRepo r, ILogger<Svc> l, Plain p, IEnumerable<IHandler> h, int n, string s) {}\n}\n\
-         public class Wired(IRepo repo, Plain plain);",
+         public class Wired(IRepo repo, Plain plain);\n\
+         public class Q(System.Collections.Generic.IEnumerable<IRepo> q);",
     )]);
     let injected: Vec<&Resolution> = edges
         .iter()
@@ -373,7 +374,9 @@ fn csharp_injection_needs_an_interface_of_the_scan() {
             &skip,
             &ty(0, 1),
             &ty(0, 0),
-            &skip
+            &skip,
+            &skip,
+            &ty(0, 0)
         ]
     );
 }
@@ -701,7 +704,7 @@ fn php_includes_resolve_literal_paths_and_never_evaluate_the_rest() {
     let edges = php_files(&[
         (
             "web/index.php",
-            "<?php\nrequire_once 'lib.php';\ninclude __DIR__ . '/../inc/x.php';\nrequire dirname(__FILE__) . '/lib.php';\ninclude $page;\nrequire \"p/{$a}.php\";\ninclude 'missing.php';\ninclude '/etc/abs.php';\ninclude 'a' . 'b';\nif ($x) { include('lib.php'); }",
+            "<?php\nrequire_once 'lib.php';\ninclude __DIR__ . '/../inc/x.php';\nrequire dirname(__FILE__) . '/lib.php';\ninclude $page;\nrequire \"p/{$a}.php\";\ninclude 'missing.php';\ninclude '/etc/abs.php';\ninclude 'a' . 'b';\nif ($x) { include('lib.php'); }\ninclude \"lib.php\";\ninclude_once(\"lib.php\");\nrequire_once __DIR__ . \"/lib.php\";\ninclude \"a\\\\b.php\";",
         ),
         ("web/lib.php", "<?php"),
         ("inc/x.php", "<?php"),
@@ -719,6 +722,10 @@ fn php_includes_resolve_literal_paths_and_never_evaluate_the_rest() {
             &Resolution::Unresolved,
             &Resolution::Unresolved,
             &file(1),
+            &file(1),
+            &file(1),
+            &file(1),
+            &Resolution::Unresolved,
         ]
     );
 }

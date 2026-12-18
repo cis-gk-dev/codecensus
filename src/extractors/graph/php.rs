@@ -143,8 +143,11 @@ fn is_include(kind: &str) -> bool {
 }
 
 /// The path a string literal holds, or `None` when it is not a plain literal.
+/// A single-quoted literal is a `string`; a double-quoted one is an
+/// `encapsed_string`, which is plain when it holds only text. An escape
+/// sequence or an interpolation makes it not plain.
 fn literal(node: Node<'_>, source: &[u8]) -> Option<String> {
-    if !matches!(node.kind(), "string" | "string_value") {
+    if !matches!(node.kind(), "string" | "string_value" | "encapsed_string") {
         return None;
     }
     let mut value = String::new();

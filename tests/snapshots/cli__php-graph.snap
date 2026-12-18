@@ -185,6 +185,24 @@ expression: report
       {
         "from": "a12fb0653661a3a2",
         "kind": "import",
+        "status": "internal",
+        "to": "1de0dd4d74f51879"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "1de0dd4d74f51879"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "0ee858b91b56adce"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
         "status": "unresolved",
         "to": null
       },
@@ -313,16 +331,16 @@ expression: report
             },
             "import": {
               "external": 1,
-              "internal": 9,
+              "internal": 12,
               "unresolved": 5
             }
           },
           "by_status": {
             "external": 4,
-            "internal": 15,
+            "internal": 18,
             "unresolved": 6
           },
-          "total": 25
+          "total": 28
         },
         "file_level": {
           "cycles": {
@@ -579,11 +597,11 @@ expression: report
         "line_endings": "lf",
         "lines": {
           "blanks": 1,
-          "code": 9,
+          "code": 12,
           "comments": 0
         },
         "origin": "first_party",
-        "size_bytes": 277
+        "size_bytes": 393
       },
       {
         "encoding": "utf8",
@@ -714,7 +732,7 @@ expression: report
       },
       "PHP": {
         "blanks": 11,
-        "code": 48,
+        "code": 51,
         "comments": 0,
         "files": 9
       }
@@ -730,7 +748,7 @@ expression: report
     ],
     "totals": {
       "blanks": 11,
-      "code": 53,
+      "code": 56,
       "comments": 0,
       "files": 10
     },
@@ -1011,10 +1029,10 @@ expression: report
         "tokens": 57
       },
       {
-        "bytes": 277,
-        "chars": 277,
+        "bytes": 393,
+        "chars": 393,
         "id": "a12fb0653661a3a2",
-        "tokens": 70
+        "tokens": 97
       },
       {
         "bytes": 93,
@@ -1079,18 +1097,18 @@ expression: report
         "tokens": 57
       },
       "PHP": {
-        "bytes": 1138,
-        "chars": 1138,
+        "bytes": 1254,
+        "chars": 1254,
         "files": 9,
-        "tokens": 271
+        "tokens": 298
       }
     },
     "tokenizer": "o200k_base",
     "totals": {
-      "bytes": 1277,
-      "chars": 1277,
+      "bytes": 1393,
+      "chars": 1393,
       "files": 10,
-      "tokens": 328
+      "tokens": 355
     },
     "vendored": {
       "bytes": 0,
