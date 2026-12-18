@@ -168,6 +168,18 @@ impl Scan {
         self.minter
             .coordinate(system, namespace, name, declared_in_scan)
     }
+
+    /// Mints the [`Coordinate`] of a dependency whose version points at a
+    /// source other than the public registry (an alias, a git URL, a path).
+    /// The key is then only a local name: never public.
+    pub fn foreign_coordinate(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+    ) -> Coordinate {
+        self.minter.foreign_coordinate(system, namespace, name)
+    }
 }
 
 pub trait Extractor: Send + Sync + 'static {

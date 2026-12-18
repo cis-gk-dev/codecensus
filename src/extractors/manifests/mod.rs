@@ -28,11 +28,11 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::extract::PrivacyLevel;
 use crate::extract::{
     target_framework, Coordinate, Depth, Extractor, Failure, FileInput, FileKey, Framework, Ident,
     PackageSystem, Scan, Spec, Version, Visibility,
 };
+use crate::extract::{Dialect, PrivacyLevel};
 use crate::report::{
     Artifact, ArtifactKind, BuildSystem, Dependency, DependencyRole, Distribution, Lockfile,
     Manifest, ModuleStats, Origin, Platform, Registry, RuntimeKind, RuntimeTarget, Sections,
@@ -368,6 +368,19 @@ impl<'a> Builder<'a> {
         let group = dep.group.as_deref().map(resolve);
         let name = resolve(&dep.name);
         let declared = self.declared_in_scan(dep.system, group.as_deref(), &name);
+        // An npm alias, git, file or tarball source is not the public package
+        // its key spells.
+        if !declared
+            && dep.system == PackageSystem::Npm
+            && matches!(
+                dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),
+                Some(Spec::External | Spec::Local)
+            )
+        {
+            return self
+                .scan
+                .foreign_coordinate(dep.system, group.as_deref(), &name);
+        }
         self.scan
             .coordinate(dep.system, group.as_deref(), &name, declared)
     }

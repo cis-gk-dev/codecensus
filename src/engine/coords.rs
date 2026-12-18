@@ -142,7 +142,30 @@ impl Coordinate {
         name: &str,
         declared_in_scan: bool,
     ) -> Self {
-        let entry = if declared_in_scan {
+        Self::mint_as(ids, system, namespace, name, declared_in_scan, false)
+    }
+
+    /// Like `mint`, for a dependency whose declaration points elsewhere than the
+    /// public registry (an npm alias, a git or file source): the key names no
+    /// public package, so the catalog is not consulted and it is `not_public`.
+    pub(in crate::engine) fn mint_foreign(
+        ids: &Identifiers,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+    ) -> Self {
+        Self::mint_as(ids, system, namespace, name, false, true)
+    }
+
+    fn mint_as(
+        ids: &Identifiers,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+        foreign: bool,
+    ) -> Self {
+        let entry = if declared_in_scan || foreign {
             None
         } else {
             catalog_entry(system, namespace, name)

@@ -213,6 +213,15 @@ impl ScanMinter {
     ) -> Coordinate {
         Coordinate::mint(&self.ids, system, namespace, name, declared_in_scan)
     }
+
+    pub(crate) fn foreign_coordinate(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+    ) -> Coordinate {
+        Coordinate::mint_foreign(&self.ids, system, namespace, name)
+    }
 }
 
 #[derive(Debug, Clone)]
