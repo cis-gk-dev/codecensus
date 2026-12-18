@@ -185,11 +185,7 @@ impl Identifiers {
     /// when languages could share names). `None` in `aggregate`. In `hashed`
     /// the name is salted into the hash and never appears in the Report; in
     /// `plain` it reads `kind:name`.
-    pub(in crate::engine) fn scan_entity(
-        &self,
-        kind: ScanEntityKind,
-        name: &str,
-    ) -> Option<Ident> {
+    pub(in crate::engine) fn scan_entity(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
         let tag = kind.tag();
         match self.level {
             PrivacyLevel::Aggregate => None,

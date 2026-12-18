@@ -2,7 +2,8 @@
 
 use tokei::LanguageType;
 
-use super::*;
+use super::{java, FileGraph, Index, Language, Resolution, Target};
+use crate::report::EdgeKind;
 use crate::report::EdgeKind::{Extends, Implements, Import, Injects};
 
 /// The edges of a scan of `sources`, as `(file index, kind, resolution)`.
@@ -23,7 +24,11 @@ fn resolve_all(sources: &[&str]) -> Vec<(usize, EdgeKind, Resolution)> {
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
-            out.push((f, usage.kind, java::Java.resolve(&index, &file.facts, usage)));
+            out.push((
+                f,
+                usage.kind,
+                java::Java.resolve(&index, &file.facts, usage),
+            ));
         }
     }
     out
@@ -152,8 +157,7 @@ fn interfaces_extend_interfaces_and_enums_implement() {
 
 #[test]
 fn injection_is_read_from_annotated_fields_constructors_and_setters() {
-    let edges = resolve_all(&[
-        "package a;\n\
+    let edges = resolve_all(&["package a;\n\
          import java.util.List;\n\
          class Wired {\n\
            @Autowired private Repo repo;\n\
@@ -165,8 +169,7 @@ fn injection_is_read_from_annotated_fields_constructors_and_setters() {
          }\n\
          class Repo {}\n\
          class Handler {}\n\
-         class Plain {}",
-    ]);
+         class Plain {}"]);
     let injected: Vec<&Resolution> = edges
         .iter()
         .filter(|(_, k, _)| *k == Injects)

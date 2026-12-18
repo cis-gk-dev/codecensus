@@ -92,7 +92,10 @@ fn component_sizes(successors: &[Vec<usize>]) -> Vec<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::collections::BTreeSet;
+
+    use super::level;
+    use crate::report::LevelStats;
 
     fn edges(list: &[(usize, usize)]) -> BTreeSet<(usize, usize)> {
         list.iter().copied().collect()

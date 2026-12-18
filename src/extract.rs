@@ -32,6 +32,11 @@
 //! ```
 //!
 //! ```compile_fail
+//! // Only the engine can build the minter behind `Scan::entity_id`.
+//! let _ = codecensus::extract::ScanMinter::new;
+//! ```
+//!
+//! ```compile_fail
 //! // `FileInput` has no public constructor and no public fields.
 //! let _ = codecensus::extract::FileInput { name: String::new() };
 //! ```

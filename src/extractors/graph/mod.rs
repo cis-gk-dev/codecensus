@@ -230,7 +230,8 @@ struct Built {
 impl Built {
     fn new(reader: &dyn Language, language: LanguageKey, files: &[FileGraph], scan: &Scan) -> Self {
         let index = Index::new(files);
-        let unit_id = |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));
+        let unit_id =
+            |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));
 
         let units: BTreeSet<&str> = files.iter().map(|f| f.facts.unit.as_str()).collect();
         let unit_number: HashMap<&str, usize> =
@@ -262,7 +263,11 @@ impl Built {
                 };
                 edge_summary.total += 1;
                 edge_summary.by_status.add(status);
-                edge_summary.by_kind.entry(usage.kind).or_default().add(status);
+                edge_summary
+                    .by_kind
+                    .entry(usage.kind)
+                    .or_default()
+                    .add(status);
 
                 let source_unit = unit_number[file.facts.unit.as_str()];
                 let target_unit = match resolution {
@@ -299,9 +304,7 @@ impl Built {
                     Resolution::Internal(Target::Unit(unit)) => {
                         unit_id(ScanEntityKind::Package, unit).map(Some)
                     }
-                    Resolution::External(unit) => {
-                        unit_id(ScanEntityKind::External, unit).map(Some)
-                    }
+                    Resolution::External(unit) => unit_id(ScanEntityKind::External, unit).map(Some),
                 };
                 if let (Some(from), Some(to)) = (from, to) {
                     edges.push(GraphEdge {
