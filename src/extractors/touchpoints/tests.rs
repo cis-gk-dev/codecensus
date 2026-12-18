@@ -119,3 +119,87 @@ fn manifests_report_cloud_and_driver_families_only() {
     assert_eq!(found[&Hit::Db(D::Postgresql)], 1);
     assert_eq!(found.len(), 2);
 }
+
+#[test]
+fn js_fetch_calls_respect_local_names() {
+    let fetch = Hit::Http(H::Fetch);
+    for declaration in [
+        "const fetch = (u) => u;",
+        "let fetch = function (u) {};",
+        "import fetch from './myfetch';",
+        "import { fetch } from './myfetch';",
+        "import { other as fetch } from './myfetch';",
+        "const { fetch } = require('./myfetch');",
+        "const { other: { get: fetch } } = require('./myfetch');",
+        "const { fetch = other } = require('./myfetch');",
+    ] {
+        let source = format!("{declaration} fetch('/a');");
+        assert_eq!(hit("a.js", &source, fetch), 0, "{declaration}");
+    }
+    for declaration in [
+        "const { fetch: other } = require('./myfetch');",
+        "import { fetch as other } from './myfetch';",
+        "import type { fetch } from './myfetch';",
+        "import { type fetch } from './myfetch';",
+        "import { fetch } from 'undici';",
+        "const { fetch } = require('undici');",
+    ] {
+        let source = format!("{declaration} fetch('/a'); fetch('/b');");
+        assert_eq!(hit("a.ts", &source, fetch), 2, "{declaration}");
+    }
+}
+
+#[test]
+fn js_module_names_do_not_match_php_imports_or_composer_dependencies() {
+    assert!(evidence("a.php", "<?php use Request; use Cron; use Ftp;").is_empty());
+    assert!(evidence(
+        "composer.json",
+        r#"{"require":{"request":"1","cron":"1","ftp":"1"}}"#,
+    )
+    .is_empty());
+    let packages = evidence(
+        "package.json",
+        r#"{"dependencies":{"request":"1","cron":"1","ftp":"1"}}"#,
+    );
+    assert_eq!(packages[&Hit::Http(H::OtherJs)], 1);
+    assert_eq!(packages[&Hit::Sched(ScheduleKind::JsScheduler)], 1);
+    assert_eq!(packages[&Hit::Proto(ProtocolKind::Ftp)], 1);
+}
+
+#[test]
+fn file_io_requires_a_known_module_or_type() {
+    assert!(evidence("a.js", "import lib from 'fs-minipass';").is_empty());
+    assert_eq!(
+        hit("a.js", "import fs from 'node:fs/promises';", Hit::FileIo),
+        1,
+    );
+    assert_eq!(
+        hit(
+            "a.cs",
+            r#"class C { void F() { System.IO.File.ReadAllText("a"); } }"#,
+            Hit::FileIo,
+        ),
+        1,
+    );
+}
+
+#[test]
+fn only_the_activemq_key_classifies_a_tcp_url_as_activemq() {
+    let activemq = Hit::Queue(QueueKind::Activemq);
+    assert_eq!(
+        hit(
+            "application.properties",
+            "spring.activemq.broker-url=tcp://host.example:61616",
+            activemq,
+        ),
+        1,
+    );
+    assert_eq!(
+        hit(
+            "application.properties",
+            "broker.url=tcp://host.example:80",
+            activemq
+        ),
+        0,
+    );
+}
