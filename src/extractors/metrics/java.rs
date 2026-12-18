@@ -142,12 +142,13 @@ fn parent_skipping_parentheses(node: Node<'_>) -> Option<Node<'_>> {
     parent
 }
 
-fn structural(cyclomatic: u32) -> Effects {
+fn structural(cyclomatic: u32, headers: &'static [&'static str]) -> Effects {
     Effects {
         cyclomatic,
         structural: true,
         nests: true,
         deepens: true,
+        headers,
         ..Effects::default()
     }
 }
@@ -195,19 +196,21 @@ impl Syntax for Java {
                     Effects {
                         cyclomatic: 1,
                         cognitive: 1 + u32::from(final_else),
+                        headers: &["condition"],
+                        continues_chain: true,
                         ..Effects::default()
                     }
                 } else {
                     Effects {
                         cognitive: u32::from(final_else),
-                        ..structural(1)
+                        ..structural(1, &["condition"])
                     }
                 }
             }
-            "for_statement" | "enhanced_for_statement" | "while_statement" | "do_statement" => {
-                structural(1)
-            }
-            "switch_expression" | "switch_statement" => structural(0),
+            "for_statement" => structural(1, &["init", "condition", "update"]),
+            "enhanced_for_statement" => structural(1, &["value"]),
+            "while_statement" | "do_statement" => structural(1, &["condition"]),
+            "switch_expression" | "switch_statement" => structural(0, &["condition"]),
             "switch_label" => Effects {
                 cyclomatic: u32::from(node.child(0).is_some_and(|c| c.kind() == "case")),
                 ..Effects::default()
