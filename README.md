@@ -70,3 +70,7 @@ Extractors get no paths. A `FileInput` carries an `Ident` (`None` in `aggregate`
 Types and functions inside a file get their identifier from `FileInput::entity_id(kind, qualified_local_name)`. The engine mints it with the same salt (`plain` reads `path#function:Outer.method(int)`), so a class or method name never appears in `hashed` output, and it is `None` in `aggregate`.
 
 The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for tests only.
+
+## Dependency graph
+
+`graph` holds the dependency graph per language. Nodes are files, types, packages and external dependency targets. Edges are `import`, `extends`, `implements` and `injects` (injection declared by annotation, such as `@Autowired` or `@Inject`), each with a resolution status: `internal` (declared in the scan), `external` (its package is not declared in the scan) or `unresolved` (not found). Resolution is best-effort and syntax-based, by package and type name. In `aggregate` the section holds summary statistics only: counts by kind and status, in and out degree, and strongly connected components, at file and package level. `hashed` and `plain` add the node and edge lists. Java is implemented in `src/extractors/graph/java.rs`, whose module docs state what is read and how a name resolves. A language is one `Language` implementation and one line in `language_for`.
