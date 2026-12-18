@@ -12,7 +12,7 @@ pub(super) type Found =
     super::Found<CsharpIndicator, CsharpAttribute, CsharpNamespace, CsharpCount>;
 
 /// Page and service files that have a code-behind `.cs`.
-const PAGE_EXTENSIONS: &[&str] = &["aspx", "ascx", "master", "asmx", "svc"];
+const PAGE_EXTENSIONS: &[&str] = &["aspx", "ascx", "master", "asmx", "svc", "asax"];
 
 pub(super) fn wants(file: &FileInput) -> bool {
     is_source(file)

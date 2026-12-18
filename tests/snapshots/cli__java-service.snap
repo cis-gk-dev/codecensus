@@ -67,6 +67,29 @@ expression: report
       "registries": {}
     }
   },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {
+        "method_mapping": 2,
+        "other": 1,
+        "override": 1,
+        "request_mapping": 1,
+        "rest_controller": 1,
+        "service": 1
+      },
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 6
+    }
+  },
   "graph": {
     "edges": [
       {
@@ -441,7 +464,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.10.0"
+    "schema_version": "0.11.0"
   },
   "metrics": {
     "functions": [

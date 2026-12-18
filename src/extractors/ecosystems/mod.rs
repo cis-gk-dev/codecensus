@@ -25,7 +25,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::extract::{Depth, Extractor, Failure, FileInput, Scan};
+use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{Origin, Sections, Tally};
 
 mod csharp;
@@ -126,10 +126,6 @@ impl Extractor for EcosystemsExtractor {
 
     fn name(&self) -> &'static str {
         "ecosystems"
-    }
-
-    fn depth(&self) -> Depth {
-        Depth::Parses
     }
 
     fn wants(&self, file: &FileInput) -> bool {

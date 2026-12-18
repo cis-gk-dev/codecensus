@@ -96,6 +96,7 @@ pub enum JavaIndicator {
     /// `org.hibernate` imports, `hibernate.cfg.xml`, `*.hbm.xml`.
     Hibernate,
     /// MyBatis or iBATIS imports, mapper XML, `mybatis-config.xml`.
+    #[serde(rename = "mybatis")]
     MyBatis,
     /// `lombok` imports.
     Lombok,
@@ -227,26 +228,32 @@ pub enum CsharpIndicator {
     /// `.aspx`, `.ascx`, `.master` files and `System.Web.UI` imports.
     WebForms,
     /// `System.Web.Mvc` imports.
+    #[serde(rename = "aspnet_mvc")]
     AspNetMvc,
     /// `System.Web.Http` imports.
+    #[serde(rename = "aspnet_web_api")]
     AspNetWebApi,
     /// Other `System.Web` imports.
     SystemWeb,
     /// `Microsoft.AspNetCore` imports.
+    #[serde(rename = "aspnet_core")]
     AspNetCore,
     /// `WebApplication.CreateBuilder`, `Host.CreateDefaultBuilder`, `UseStartup`.
+    #[serde(rename = "aspnet_core_startup")]
     AspNetCoreStartup,
     /// `System.ServiceModel` imports, `[ServiceContract]`, `.svc`, a
     /// `system.serviceModel` config element.
     Wcf,
     /// `.asmx` files.
     Asmx,
+    #[serde(rename = "winforms")]
     WinForms,
     /// `System.Windows` imports (not Forms) and `.xaml` files.
     Wpf,
     /// `[ComImport]`, `Interop.*` and `Microsoft.Office.Interop` imports.
     ComInterop,
     /// `[DllImport]` and `[LibraryImport]`.
+    #[serde(rename = "pinvoke")]
     PInvoke,
     /// `web.config`, `applicationHost.config`, or a `system.webServer` element.
     IisConfig,
@@ -318,8 +325,8 @@ pub enum CsharpCount {
     XamlFiles,
     /// `.cshtml` and `.razor` files.
     RazorFiles,
-    /// `.cs` files that sit behind a `.aspx`, `.ascx`, `.master`, `.asmx` or
-    /// `.svc` file (`Page.aspx.cs`, `Page.aspx.designer.cs`).
+    /// `.cs` files that sit behind a `.aspx`, `.ascx`, `.master`, `.asmx`,
+    /// `.svc` or `.asax` file (`Page.aspx.cs`, `Global.asax.cs`).
     CodeBehindFiles,
     /// `<% ... %>` code blocks in `.aspx`, `.ascx` and `.master` files.
     InlineCodeBlocks,

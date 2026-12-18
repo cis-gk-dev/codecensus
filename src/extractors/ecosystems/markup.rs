@@ -73,7 +73,7 @@ impl<'a> Xml<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{blocks, Blocks};
 
     #[test]
     fn counts_each_kind_of_block_and_skips_comments() {
