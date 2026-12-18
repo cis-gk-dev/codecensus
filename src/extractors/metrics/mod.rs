@@ -6,6 +6,15 @@
 //! own file, listed in [`syntax_for`]. Output is raw numbers: no thresholds,
 //! scores or labels.
 //!
+//! Languages: Java (`java.rs`), C# (`csharp.rs`) and JavaScript, JSX,
+//! TypeScript and TSX (`ecma.rs`). Each file documents its own counting
+//! policy. The one policy that spans them: an anonymous callback (a Java or C#
+//! lambda, a JS/TS anonymous arrow or function expression inside a function)
+//! is not a function. Its body counts toward the function around it and adds
+//! one cognitive nesting level. A named function (a C# local function, a JS/TS
+//! declaration or a function bound to a name, which covers React function
+//! components) is a function of its own and is not added to the one around it.
+//!
 //! Why it is our own code and not the `rust-code-analysis` crate: that crate
 //! pins `tree-sitter` 0.20 and its own old copies of the Java and
 //! TypeScript grammars, has no C# or PHP grammar, and pulls in `walkdir`,
