@@ -503,14 +503,14 @@ expression: report
         "gitignored": false,
         "id": "78b22d83d1ee80fb",
         "language": "Visual Studio Solution",
-        "line_endings": "crlf",
+        "line_endings": "lf",
         "lines": {
           "blanks": 1,
           "code": 10,
           "comments": 0
         },
         "origin": "first_party",
-        "size_bytes": 670
+        "size_bytes": 659
       },
       {
         "encoding": "utf8",
@@ -645,8 +645,7 @@ expression: report
       }
     },
     "line_endings": {
-      "crlf": 1,
-      "lf": 9
+      "lf": 10
     },
     "origins": {
       "first_party": 10
@@ -908,10 +907,10 @@ expression: report
         "tokens": 178
       },
       {
-        "bytes": 670,
-        "chars": 670,
+        "bytes": 659,
+        "chars": 659,
         "id": "78b22d83d1ee80fb",
-        "tokens": 260
+        "tokens": 257
       },
       {
         "bytes": 500,
@@ -982,18 +981,18 @@ expression: report
         "tokens": 145
       },
       "Visual Studio Solution": {
-        "bytes": 670,
-        "chars": 670,
+        "bytes": 659,
+        "chars": 659,
         "files": 1,
-        "tokens": 260
+        "tokens": 257
       }
     },
     "tokenizer": "o200k_base",
     "totals": {
-      "bytes": 3645,
-      "chars": 3645,
+      "bytes": 3634,
+      "chars": 3634,
       "files": 10,
-      "tokens": 1081
+      "tokens": 1078
     },
     "vendored": {
       "bytes": 0,
