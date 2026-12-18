@@ -2,7 +2,10 @@
 //!
 //! Code in this folder is the untrusted side of the privacy boundary: it may
 //! import `crate::extract` and `crate::report` and nothing from the engine,
-//! `std::fs` or `std::path`. `tests/boundary.rs` enforces that.
+//! `std::fs` or `std::path`, `Privacy` or `crate::scan`, and may not use
+//! `unsafe` (the module forbids it). `tests/boundary.rs` enforces that.
+
+#![forbid(unsafe_code)]
 
 use crate::extract::Registry;
 
