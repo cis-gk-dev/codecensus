@@ -269,7 +269,7 @@ fn process(
             if input.origin == Origin::FirstParty && classify::has_generated_header(&text) {
                 input.origin = Origin::Generated;
             }
-            input.content = if classify::is_minified(&text) {
+            input.content = if classify::is_minified(&entry.name, &text) {
                 Content::Skipped(SkipReason::Minified)
             } else {
                 Content::Text(text)

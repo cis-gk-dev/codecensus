@@ -1273,6 +1273,19 @@ expression: report
       "files": 0
     }
   },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
   "meta": {
     "collector_version": "0.1.0",
     "duration_ms": 0,
@@ -1283,7 +1296,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.13.0"
+    "schema_version": "0.14.0"
   },
   "metrics": {
     "functions": [

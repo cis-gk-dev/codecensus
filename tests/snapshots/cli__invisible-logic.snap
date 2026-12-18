@@ -3,8 +3,94 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "c6bba8e6fa056730",
+        "tokens": 204
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "dd0649030be67827",
+        "tokens": 206
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "7c101cce040ad6a7",
+        "tokens": 19
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "e10adfa52d7f96e9",
+        "tokens": 64
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "2b89d56920ba2121",
+        "tokens": 140
+      }
+    ],
+    "languages": {
+      "C#": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 204
+      },
+      "Java": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 2,
+        "tokens": 225
+      },
+      "JavaScript": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 64
+      },
+      "PHP": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 140
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 5,
+      "tokens": 633
+    }
+  },
   "coverage": {
-    "counted_only": 27,
+    "counted_only": 28,
     "failed": {},
     "files": [
       {
@@ -25,6 +111,10 @@ expression: report
       },
       {
         "id": "f932ed81f91ff163",
+        "status": "counted_only"
+      },
+      {
+        "id": "450733c7cb104133",
         "status": "counted_only"
       },
       {
@@ -136,7 +226,7 @@ expression: report
         "status": "counted_only"
       }
     ],
-    "files_total": 32,
+    "files_total": 33,
     "files_with_syntax_errors": 0,
     "incomplete_first_party": 0,
     "parsed": 5,
@@ -869,7 +959,7 @@ expression: report
   },
   "inventory": {
     "encodings": {
-      "utf8": 32
+      "utf8": 33
     },
     "files": [
       {
@@ -929,6 +1019,20 @@ expression: report
         },
         "origin": "first_party",
         "size_bytes": 137
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "450733c7cb104133",
+        "language": "JSON",
+        "line_endings": "no_break",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 2264
       },
       {
         "encoding": "utf8",
@@ -1331,9 +1435,9 @@ expression: report
       },
       "JSON": {
         "blanks": 0,
-        "code": 3,
+        "code": 4,
         "comments": 0,
-        "files": 1
+        "files": 2
       },
       "Java": {
         "blanks": 7,
@@ -1385,10 +1489,11 @@ expression: report
       }
     },
     "line_endings": {
-      "lf": 32
+      "lf": 32,
+      "no_break": 1
     },
     "origins": {
-      "first_party": 31,
+      "first_party": 32,
       "generated": 1
     },
     "roots": [
@@ -1396,9 +1501,9 @@ expression: report
     ],
     "totals": {
       "blanks": 10,
-      "code": 168,
+      "code": 169,
       "comments": 6,
-      "files": 22
+      "files": 23
     },
     "unrecognized_files": 9,
     "vendored": {
@@ -1472,7 +1577,7 @@ expression: report
       "grpc_services": 1,
       "jaxb_bindings": 1,
       "mybatis_generator_configs": 1,
-      "openapi_documents": 1,
+      "openapi_documents": 2,
       "openapi_generator_configs": 1,
       "proto_files": 1,
       "t4_templates": 1,
@@ -1530,7 +1635,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.13.0"
+    "schema_version": "0.14.0"
   },
   "metrics": {
     "functions": [
@@ -2221,6 +2326,12 @@ expression: report
         "tokens": 45
       },
       {
+        "bytes": 2264,
+        "chars": 2264,
+        "id": "450733c7cb104133",
+        "tokens": 654
+      },
+      {
         "bytes": 98,
         "chars": 98,
         "id": "03b324b808dad6aa",
@@ -2427,10 +2538,10 @@ expression: report
         "tokens": 7
       },
       "JSON": {
-        "bytes": 46,
-        "chars": 46,
-        "files": 1,
-        "tokens": 19
+        "bytes": 2310,
+        "chars": 2310,
+        "files": 2,
+        "tokens": 673
       },
       "Java": {
         "bytes": 1286,
@@ -2483,10 +2594,10 @@ expression: report
     },
     "tokenizer": "o200k_base",
     "totals": {
-      "bytes": 7731,
-      "chars": 7731,
-      "files": 31,
-      "tokens": 1943
+      "bytes": 9995,
+      "chars": 9995,
+      "files": 32,
+      "tokens": 2597
     },
     "vendored": {
       "bytes": 0,

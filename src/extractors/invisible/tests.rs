@@ -122,6 +122,60 @@ class A {
 }
 
 #[test]
+fn csharp_json_get_property_is_not_reflection() {
+    let json = run(
+        "A.cs",
+        "using System.Text.Json;\nclass A { void M(JsonElement e, Action f) { var x = e.GetProperty(\"a\"); f.Invoke(x, null); } }",
+    );
+    assert_eq!(dynamic(&json, L::Csharp, D::MemberLookup), 0);
+    assert_eq!(dynamic(&json, L::Csharp, D::MemberInvoke), 0);
+    let typed = run(
+        "B.cs",
+        "class B { void M() { var p = typeof(B).GetProperty(\"a\"); } }",
+    );
+    assert_eq!(dynamic(&typed, L::Csharp, D::MemberLookup), 1);
+}
+
+#[test]
+fn csharp_instance_assembly_get_type_counts_but_object_get_type_does_not() {
+    let out = run(
+        "A.cs",
+        "class A { void M(Assembly asm, object o) { var a = asm.GetType(\"X.Y\"); var b = o.GetType(); var c = asm.GetType(n); } }",
+    );
+    assert_eq!(dynamic(&out, L::Csharp, D::ClassLookup), 2);
+    assert_eq!(dynamic(&out, L::Csharp, D::StringBuiltClassName), 1);
+}
+
+#[test]
+fn openapi_json_any_layout() {
+    for text in [
+        "{\"openapi\":\"3.0.0\",\"info\":{\"title\":\"x\"}}",
+        "{\n  \"openapi\" : \"3.0.0\"\n}\n",
+        "{\"info\":{},\"paths\":{},\"swagger\":\"2.0\"}",
+        "\u{feff}{\"openapi\": \"3.1.0\"}",
+    ] {
+        assert_eq!(
+            run("api.json", text).generators[&G::OpenapiDocuments],
+            1,
+            "{text}"
+        );
+    }
+    for text in [
+        "{\"info\":{\"openapi\":\"3.0.0\"}}",
+        "{\"openapi\":true}",
+        "[{\"openapi\":\"3.0.0\"}]",
+        "not json",
+    ] {
+        assert!(
+            !run("api.json", text)
+                .generators
+                .contains_key(&G::OpenapiDocuments),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn csharp_execute_without_dapper_is_not_dapper() {
     let out = run("A.cs", "class A { void M() { cmd.Execute(); x.Query(); } }");
     assert_eq!(api(&out, L::Csharp, Q::Dapper), 0);

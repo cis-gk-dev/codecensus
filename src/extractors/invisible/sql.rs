@@ -47,6 +47,7 @@ fn tokenize(text: &str) -> Vec<Token> {
     let mut out = Vec::new();
     let mut i = 0;
     let mut line_start = true;
+    let mut executable_depth = 0usize;
     while i < b.len() {
         let c = b[i];
         if c == b'\n' {
@@ -66,9 +67,25 @@ fn tokenize(text: &str) -> Vec<Token> {
             }
             continue;
         } else if c == b'/' && b.get(i + 1) == Some(&b'*') {
-            i = text[i + 2..]
-                .find("*/")
-                .map_or(b.len(), |close| i + 2 + close + 2);
+            if let Some(opener) = executable_comment_opener(&b[i..]) {
+                // MySQL and MariaDB run the body of `/*!NNNNN ... */`; so
+                // does mysqldump's output for triggers and views.
+                i += opener;
+                executable_depth += 1;
+            } else {
+                i = text[i + 2..]
+                    .find("*/")
+                    .map_or(b.len(), |close| i + 2 + close + 2);
+            }
+            continue;
+        } else if c == b'*' && executable_depth > 0 && b.get(i + 1) == Some(&b'/') {
+            executable_depth -= 1;
+            i += 2;
+            continue;
+        } else if c == b'#' && !prev_word && is_hash_comment(&out, line_start, b.get(i + 1)) {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
             continue;
         } else if c == b'\'' {
             i = skip_quoted(b, i, b'\'');
@@ -128,6 +145,56 @@ fn tokenize(text: &str) -> Vec<Token> {
         line_start = false;
     }
     out
+}
+
+/// The length of the `/*!`, `/*!NNNNN` or `/*M!NNNNN` opener at the start of
+/// `b`, if it is one. A `/*+` hint and a plain comment are not.
+fn executable_comment_opener(b: &[u8]) -> Option<usize> {
+    let mut i = 2;
+    if b.get(i) == Some(&b'M') {
+        i += 1;
+    }
+    if b.get(i) != Some(&b'!') {
+        return None;
+    }
+    i += 1;
+    while b.get(i).is_some_and(u8::is_ascii_digit) {
+        i += 1;
+    }
+    Some(i)
+}
+
+/// Words after which a `#` starts a T-SQL temporary name (`#tmp`), not a
+/// MySQL line comment.
+const BEFORE_TEMP_NAME: &[&str] = &[
+    "TABLE",
+    "INTO",
+    "FROM",
+    "JOIN",
+    "UPDATE",
+    "EXISTS",
+    "PROC",
+    "PROCEDURE",
+    "FUNCTION",
+    "VIEW",
+    "EXEC",
+    "EXECUTE",
+    "ON",
+    "TRUNCATE",
+    "DELETE",
+    "INDEX",
+    "TRIGGER",
+];
+
+/// A `#` outside a word is a MySQL line comment, except where it begins a
+/// T-SQL temporary name: right after one of the words that take a name,
+/// on the same line, and followed by a name character.
+fn is_hash_comment(out: &[Token], line_start: bool, next: Option<&u8>) -> bool {
+    let name_follows = next.is_some_and(|&n| is_word_char(n));
+    let after_name_keyword = !line_start
+        && matches!(out.last().map(|t| &t.tok),
+            Some(Tok::Word(w)) if BEFORE_TEMP_NAME.contains(&w.as_str()));
+    !(name_follows && after_name_keyword)
 }
 
 /// The index after the closing quote. A doubled quote is an escaped one.
@@ -356,12 +423,16 @@ fn dialect(
     }
     let mut depth = 0i32;
     let mut on_seen = false;
+    let mut referencing = false;
     let mut end = kind_at + 1;
     let mut terminator = None;
     while end < tokens.len() && end < kind_at + HEADER_LIMIT {
         let t = &tokens[end];
         if end > kind_at + 1 && is_word(tokens, end, "CREATE") && depth == 0 {
             break;
+        }
+        if matches!(word(t), Some("FOR" | "WHEN" | "EXECUTE")) {
+            referencing = false;
         }
         match &t.tok {
             Tok::Sym('(') => depth += 1,
@@ -372,14 +443,22 @@ fn dialect(
             Tok::Backtick => m.mysql = true,
             Tok::Dollar => m.pg = true,
             Tok::Word(w) => match w.as_str() {
+                "AS" if referencing => {}
                 "AS" | "IS" | "BEGIN" | "DECLARE" if depth <= 0 => {
                     terminator = Some(w.clone());
                     break;
                 }
                 "DBO" | "SCHEMABINDING" | "RECOMPILE" | "ENCRYPTION" | "NOCOUNT" => m.tsql = true,
                 "LANGUAGE" => m.pg = true,
-                "AUTHID" | "VARCHAR2" | "NUMBER" | "PLS_INTEGER" | "BINARY_INTEGER"
-                | "REFERENCING" => m.plsql = true,
+                "REFERENCING" => {
+                    // `REFERENCING NEW TABLE AS n`: those `AS` are aliases,
+                    // not the start of the body.
+                    referencing = true;
+                    m.plsql = true;
+                }
+                "AUTHID" | "VARCHAR2" | "NUMBER" | "PLS_INTEGER" | "BINARY_INTEGER" => {
+                    m.plsql = true;
+                }
                 "TRIGGER" if is_word(tokens, end - 1, "RETURNS") => m.pg = true,
                 "EXECUTE"
                     if is_word(tokens, end + 1, "FUNCTION")
@@ -557,6 +636,49 @@ mod tests {
                      CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW BEGIN SET NEW.a = 1; END//\nDELIMITER ;\n");
         assert_eq!(routines(&f, SqlDialect::Mysql, RoutineKind::Procedure), 1);
         assert_eq!(routines(&f, SqlDialect::Mysql, RoutineKind::Trigger), 1);
+    }
+
+    #[test]
+    fn mysql_hash_comments_are_comments_but_tsql_temp_names_are_not() {
+        let f = run("CREATE TABLE a (x int); # CREATE TABLE trailing_comment\n\
+                     #CREATE VIEW v AS SELECT 1;\n  # CREATE PROCEDURE p() BEGIN END\n\
+                     CREATE TABLE #tmp (x int);\nCREATE TABLE ##g (x int);\n");
+        assert_eq!(f.ddl[&DdlKind::CreateTable], 3);
+        assert_eq!(f.ddl.len(), 1);
+        assert!(f.routines.is_empty());
+    }
+
+    #[test]
+    fn mysqldump_executable_comments_are_code() {
+        let f = run("-- MySQL dump 10.13\n/*!40101 SET @OLD=@@SQL_MODE */;\n\
+                     /* plain CREATE TABLE hidden */\nCREATE TABLE `zebra` (`id` int) ENGINE=InnoDB;\n\
+                     INSERT INTO `zebra` VALUES (1),(2);\n\
+                     /*!50003 SET @saved_cs_client = @@character_set_client */ ;\n\
+                     DELIMITER ;;\n\
+                     /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `t` BEFORE INSERT ON `zebra` FOR EACH ROW BEGIN SET NEW.id = 1; END */;;\n\
+                     DELIMITER ;\n\
+                     /*!50001 CREATE ALGORITHM=UNDEFINED */\n\
+                     /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */\n\
+                     /*!50001 VIEW `v` AS select 1 */;\n\
+                     /*!50003 CREATE*/ /*!50020 DEFINER=`root`@`localhost`*/ /*!50003 PROCEDURE `p`() BEGIN SELECT 1; END */;;\n\
+                     /*! CREATE INDEX i ON zebra(id) */;\n");
+        assert_eq!(f.ddl[&DdlKind::CreateTable], 1);
+        assert_eq!(f.ddl[&DdlKind::CreateView], 1);
+        assert_eq!(f.ddl[&DdlKind::CreateIndex], 1);
+        assert_eq!(routines(&f, SqlDialect::Mysql, RoutineKind::Trigger), 1);
+        assert_eq!(routines(&f, SqlDialect::Mysql, RoutineKind::Procedure), 1);
+    }
+
+    #[test]
+    fn pgsql_trigger_with_referencing_is_pl_pgsql() {
+        let f = run("CREATE TRIGGER t AFTER INSERT ON z REFERENCING NEW TABLE AS newtab FOR EACH STATEMENT EXECUTE FUNCTION f();\n\
+                     CREATE TRIGGER u AFTER UPDATE ON z REFERENCING OLD TABLE AS o NEW TABLE AS n FOR EACH STATEMENT EXECUTE PROCEDURE f();\n");
+        assert_eq!(routines(&f, SqlDialect::PlPgsql, RoutineKind::Trigger), 2);
+        let oracle = run("CREATE OR REPLACE TRIGGER t BEFORE INSERT ON x REFERENCING NEW AS n FOR EACH ROW BEGIN :n.a := 1; END;\n/\n");
+        assert_eq!(
+            routines(&oracle, SqlDialect::PlSql, RoutineKind::Trigger),
+            1
+        );
     }
 
     #[test]

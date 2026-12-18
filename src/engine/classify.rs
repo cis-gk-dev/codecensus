@@ -143,10 +143,22 @@ pub(super) fn line_ending(text: &str) -> LineEnding {
     }
 }
 
+/// Formats whose long lines are the format, not minification: a mysqldump
+/// `INSERT` holds thousands of rows on one line, and a committed API dump is
+/// one line of JSON. Their facts are still wanted.
+fn is_line_shape_exempt(file_name: &str) -> bool {
+    file_name
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("sql") || ext.eq_ignore_ascii_case("json"))
+}
+
 /// Minified or machine-flattened text: a kilobyte or more at an average line
-/// length no human editor produces.
-pub(super) fn is_minified(text: &str) -> bool {
+/// length no human editor produces. `.sql` and `.json` are exempt.
+pub(super) fn is_minified(file_name: &str, text: &str) -> bool {
     const MIN_BYTES: usize = 1024;
+    if is_line_shape_exempt(file_name) {
+        return false;
+    }
     const MAX_AVERAGE_LINE: usize = 200;
     if text.len() < MIN_BYTES {
         return false;
@@ -223,8 +235,10 @@ mod tests {
     #[test]
     fn minified_needs_size_and_long_lines() {
         let flat = "a=1;".repeat(600);
-        assert!(is_minified(&flat));
-        assert!(!is_minified("a=1;"));
-        assert!(!is_minified(&"var x = 1;\n".repeat(500)));
+        assert!(is_minified("a.js", &flat));
+        assert!(!is_minified("a.js", "a=1;"));
+        assert!(!is_minified("a.js", &"var x = 1;\n".repeat(500)));
+        assert!(!is_minified("dump.sql", &flat));
+        assert!(!is_minified("api.JSON", &flat));
     }
 }
