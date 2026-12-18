@@ -49,7 +49,7 @@ mod csharp;
 mod java;
 mod js;
 mod js_config;
-mod php;
+pub(in crate::extractors) mod php;
 mod stats;
 
 #[cfg(test)]

@@ -126,8 +126,108 @@ fn aspnet_core_fixture_shows_core_startup_ef_core_and_async() {
 }
 
 #[test]
+fn cra_class_component_fixture_shows_classes_jquery_commonjs_and_cra() {
+    let js = &ecosystems("react-cra-classes", "hashed")["js"];
+    for indicator in ["react", "jquery", "cra"] {
+        assert!(files(js, indicator) > 0, "no {indicator}: {js}");
+    }
+    for indicator in ["vite", "redux", "webpack"] {
+        assert_eq!(files(js, indicator), 0, "unexpected {indicator}");
+    }
+    assert_eq!(js["react_majors"]["16"], 1);
+    assert_eq!(js["counts"]["class_components"], 3);
+    assert_eq!(js["counts"]["function_components"], 1);
+    assert_eq!(js["counts"]["js_files"], 3);
+    assert!(js["counts"].get("ts_files").is_none());
+    assert_eq!(js["modules"]["commonjs"], 2);
+    assert_eq!(js["modules"]["esm"], 1);
+    // `$` and `jQuery` calls and an import in the sources, and the script tag.
+    assert_eq!(js["indicators"]["jquery"]["evidence"], 7);
+    assert!(js["hooks"].as_object().unwrap().is_empty());
+}
+
+#[test]
+fn vite_ts_fixture_shows_hooks_redux_toolkit_and_any() {
+    let js = &ecosystems("react-vite-ts", "hashed")["js"];
+    for indicator in ["react", "redux", "redux_toolkit", "vite"] {
+        assert!(files(js, indicator) > 0, "no {indicator}: {js}");
+    }
+    for indicator in ["cra", "jquery", "webpack"] {
+        assert_eq!(files(js, indicator), 0, "unexpected {indicator}");
+    }
+    assert_eq!(js["react_majors"]["18"], 1);
+    for (hook, n) in [
+        ("use_state", 1),
+        ("use_effect", 1),
+        ("use_memo", 1),
+        ("use_callback", 1),
+        ("use_ref", 1),
+        ("custom", 2),
+    ] {
+        assert_eq!(js["hooks"][hook], n, "{hook}");
+    }
+    assert_eq!(js["counts"]["ts_files"], 5);
+    assert_eq!(js["counts"]["any_types"], 4);
+    assert_eq!(js["counts"]["function_components"], 1);
+    assert!(js["counts"].get("class_components").is_none());
+    assert_eq!(js["modules"]["esm"], 5);
+    assert!(js["modules"].get("commonjs").is_none());
+}
+
+#[test]
+fn php5_procedural_fixture_shows_removed_apis_superglobals_and_no_framework() {
+    let php = &ecosystems("php5-procedural", "hashed")["php"];
+    assert!(php["indicators"].as_object().unwrap().is_empty());
+    for (api, n) in [
+        ("mysql", 5),
+        ("ereg", 1),
+        ("split", 1),
+        ("each", 1),
+        ("create_function", 1),
+        ("mcrypt", 1),
+        ("magic_quotes", 1),
+    ] {
+        assert_eq!(php["removed_apis"][api], n, "{api}");
+    }
+    for sg in ["get", "request", "cookie", "session", "server", "globals"] {
+        assert_eq!(php["superglobals"][sg], 1, "{sg}");
+    }
+    let counts = &php["counts"];
+    assert_eq!(counts["procedural_functions"], 8);
+    assert!(counts.get("methods").is_none());
+    assert_eq!(counts["eval"], 1);
+    assert_eq!(counts["dynamic_includes"], 1);
+    assert_eq!(counts["short_open_tags"], 1);
+    assert_eq!(counts["global_statements"], 1);
+}
+
+#[test]
+fn laravel_and_wordpress_fixtures_show_their_framework() {
+    let laravel = &ecosystems("laravel", "hashed")["php"];
+    assert_eq!(files(laravel, "laravel"), 2);
+    assert_eq!(laravel["counts"]["methods"], 2);
+    assert_eq!(laravel["counts"]["types"], 2);
+    assert!(laravel["removed_apis"].as_object().unwrap().is_empty());
+    for other in ["symfony", "wordpress", "codeigniter"] {
+        assert_eq!(files(laravel, other), 0, "unexpected {other}");
+    }
+    let wp = &ecosystems("php-wordpress", "hashed")["php"];
+    assert_eq!(files(wp, "wordpress"), 2);
+    assert_eq!(wp["indicators"]["wordpress"]["evidence"], 4);
+    assert_eq!(wp["superglobals"]["post"], 1);
+    assert_eq!(files(wp, "laravel"), 0);
+}
+
+#[test]
 fn the_section_is_the_same_at_every_privacy_level() {
-    for name in ["java-legacy-struts", "dotnet-legacy-wcf"] {
+    for name in [
+        "java-legacy-struts",
+        "dotnet-legacy-wcf",
+        "react-cra-classes",
+        "react-vite-ts",
+        "php5-procedural",
+        "php-wordpress",
+    ] {
         let hashed = ecosystems(name, "hashed");
         assert_eq!(hashed, ecosystems(name, "aggregate"), "{name}");
     }
@@ -150,6 +250,10 @@ fn ecosystems_hold_facts_not_verdicts() {
         "java-springboot",
         "dotnet-legacy-wcf",
         "aspnetcore-modern",
+        "react-cra-classes",
+        "react-vite-ts",
+        "php5-procedural",
+        "php-wordpress",
     ] {
         collect_keys(&ecosystems(name, "hashed"), &mut keys);
     }

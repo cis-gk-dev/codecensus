@@ -158,6 +158,33 @@ expression: report
       "indicators": {},
       "namespaces": {},
       "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {
+        "dynamic_includes": 2,
+        "methods": 2,
+        "procedural_functions": 1,
+        "types": 7
+      },
+      "indicators": {
+        "laravel": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "removed_apis": {},
+      "source_files": 9,
+      "superglobals": {
+        "get": 1
+      }
     }
   },
   "graph": {
@@ -786,7 +813,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.11.0"
+    "schema_version": "0.12.0"
   },
   "metrics": {
     "functions": [

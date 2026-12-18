@@ -17,7 +17,7 @@
 //! - `counts`: files of a markup kind and blocks inside them (JSP scriptlets,
 //!   `await`).
 //!
-//! To add an ecosystem (#19: JS/React and PHP), add a language struct of that
+//! To add an ecosystem, add a language struct of that
 //! shape with its own key enums, a field on [`Ecosystems`], and a reader under
 //! `extractors::ecosystems`. `Tally` and the section wiring do not change.
 
@@ -25,6 +25,8 @@ use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::Serialize;
+
+use super::ecosystems_web::{JsFacts, PhpFacts};
 
 /// How often a framework or product shows up.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
@@ -49,6 +51,8 @@ impl Tally {
 pub struct Ecosystems {
     pub java: JavaFacts,
     pub csharp: CsharpFacts,
+    pub js: JsFacts,
+    pub php: PhpFacts,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
