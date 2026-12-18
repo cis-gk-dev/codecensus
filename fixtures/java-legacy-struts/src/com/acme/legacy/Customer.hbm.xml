@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<hibernate-mapping>
+  <class name="com.acme.legacy.Customer" table="CUSTOMER">
+    <id name="id" column="ID"><generator class="native"/></id>
+    <property name="name" column="NAME"/>
+  </class>
+</hibernate-mapping>

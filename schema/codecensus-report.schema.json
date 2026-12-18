@@ -870,6 +870,54 @@
       ],
       "type": "object"
     },
+    "CsharpFacts": {
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "type": "object"
+        },
+        "namespaces": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.cs` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "attributes",
+        "namespaces",
+        "counts"
+      ],
+      "type": "object"
+    },
     "Cycles": {
       "description": "Strongly connected components (Tarjan). A component of more than one node\nholds a dependency cycle.",
       "properties": {
@@ -1200,6 +1248,22 @@
         "p50",
         "p90",
         "p99"
+      ],
+      "type": "object"
+    },
+    "Ecosystems": {
+      "description": "The `ecosystems` section. A language with no files has an all-empty entry.",
+      "properties": {
+        "csharp": {
+          "$ref": "#/$defs/CsharpFacts"
+        },
+        "java": {
+          "$ref": "#/$defs/JavaFacts"
+        }
+      },
+      "required": [
+        "java",
+        "csharp"
       ],
       "type": "object"
     },
@@ -3829,6 +3893,54 @@
       ],
       "type": "object"
     },
+    "JavaFacts": {
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "type": "object"
+        },
+        "namespaces": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.java` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "annotations",
+        "namespaces",
+        "counts"
+      ],
+      "type": "object"
+    },
     "LanguageGraph": {
       "description": "Summary of one language's graph. The `file_level` and `package_level`\ngraphs hold only internal edges between distinct nodes, collapsed so that\ntwo nodes have at most one edge per direction. An edge to a package (an\non-demand import) counts at package level only.",
       "properties": {
@@ -6145,6 +6257,28 @@
       ],
       "type": "object"
     },
+    "Tally": {
+      "description": "How often a framework or product shows up.",
+      "properties": {
+        "evidence": {
+          "description": "Pieces of evidence across those files: imports, annotation uses,\ndescriptors and builder calls each count one.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Files that show it.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "evidence"
+      ],
+      "type": "object"
+    },
     "TokenCounts": {
       "properties": {
         "bytes": {
@@ -7368,7 +7502,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.10.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.11.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
@@ -7377,6 +7511,9 @@
     },
     "dependencies": {
       "$ref": "#/$defs/Dependencies"
+    },
+    "ecosystems": {
+      "$ref": "#/$defs/Ecosystems"
     },
     "graph": {
       "$ref": "#/$defs/Graph"
@@ -7405,7 +7542,8 @@
     "metrics",
     "graph",
     "dependencies",
-    "runtimes"
+    "runtimes",
+    "ecosystems"
   ],
   "title": "Report",
   "type": "object"

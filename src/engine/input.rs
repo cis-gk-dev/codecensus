@@ -392,6 +392,12 @@ impl FileInput {
         self.name == name
     }
 
+    /// The file name in lowercase, for matching names that differ in case
+    /// (`Web.config`, `web.config`). Reading it is not emitting it.
+    pub fn name_lowercase(&self) -> String {
+        self.name.to_lowercase()
+    }
+
     /// True when the file extension equals `extension`, ignoring case and the
     /// leading dot (`has_extension("csproj")`).
     pub fn has_extension(&self, extension: &str) -> bool {

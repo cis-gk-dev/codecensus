@@ -17,7 +17,7 @@ use assert_cmd::Command;
 use serde_json::Value;
 
 const FIXED_CLOCK: &str = "2026-01-01T00:00:00Z";
-const TOKEN_COUNT: usize = 98;
+const TOKEN_COUNT: usize = 110;
 const ROOT_TOKEN: usize = 46;
 
 /// The token for the `n`th name. Distinct, and not a prefix of another.
@@ -143,6 +143,44 @@ const TREE: &[(&str, &str)] = &[
         "{c48}/lib/commons-lang-2.6.jar",
         "PK\u{3}\u{4}\0\0not text\0\0",
     ),
+    // Ecosystems: client-named custom annotations and attributes, annotation
+    // arguments, config element values, and JSP, aspx and svc file names.
+    // Tokens 98-109. Only counts and closed-vocabulary keys may reach the
+    // report.
+    (
+        "{c107}/{c100}.jsp",
+        "<%@ page import=\"{c98}\" %>\n<% String {c99} = \"{c99}\"; %>\n<%= {c99} %>\n",
+    ),
+    (
+        "{c107}/{c101}.aspx",
+        "<%@ Page Inherits=\"{c102}.{c101}\" %>\n<% {c99}(); %>\n",
+    ),
+    ("{c107}/{c108}.svc", "<%@ ServiceHost Service=\"{c102}.{c108}\" %>\n"),
+    (
+        "{c107}/WEB-INF/web.xml",
+        "<web-app><servlet><servlet-name>{c103}</servlet-name>\
+         <servlet-class>{c102}.{c98}</servlet-class></servlet></web-app>\n",
+    ),
+    (
+        "{c107}/applicationContext.xml",
+        "<beans xmlns=\"http://www.springframework.org/schema/beans\">\
+         <bean id=\"{c103}\" class=\"{c102}.{c109}\"/></beans>\n",
+    ),
+    (
+        "{c107}/Web.config",
+        "<configuration><system.serviceModel><services><service name=\"{c102}.{c108}\"/>\
+         </services></system.serviceModel></configuration>\n",
+    ),
+    (
+        "{c107}/{c104}.java",
+        "package {c102};\nimport org.apache.struts.action.Action;\nimport {c102}.{c109};\n\
+         @{c98}(\"{c99}\") @{c105}.{c98}\nclass {c104} extends Action {}\n",
+    ),
+    (
+        "{c107}/{c106}.cs",
+        "using System.Web.UI;\nusing {c102}.{c109};\n[{c98}(\"{c99}\")] [DllImport(\"{c99}.dll\")]\n\
+         class {c106} {}\n",
+    ),
 ];
 
 fn fill(template: &str, tokens: &[String]) -> String {
@@ -207,6 +245,52 @@ fn no_name_reaches_the_report_in_hashed_or_aggregate() {
                 !contains(&bytes, token.as_bytes()),
                 "{privacy}: the report leaks {token}"
             );
+        }
+    }
+}
+
+#[test]
+fn ecosystems_count_the_planted_files_and_hide_their_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = build(tmp.path(), &tokens());
+    for privacy in ["hashed", "aggregate"] {
+        let (_, report) = scan(&root, &["--privacy", privacy]);
+        let java = &report["ecosystems"]["java"];
+        assert_eq!(java["counts"]["jsp_files"], 1, "{privacy}");
+        assert_eq!(java["counts"]["jsp_scriptlets"], 1, "{privacy}");
+        assert_eq!(java["indicators"]["struts1"]["files"], 1, "{privacy}");
+        assert_eq!(java["indicators"]["spring_xml"]["files"], 1, "{privacy}");
+        assert_eq!(java["indicators"]["web_xml"]["files"], 1, "{privacy}");
+        // `@Name("x") @pkg.Name`: both custom annotations are `other`.
+        assert_eq!(java["annotations"]["other"], 2, "{privacy}");
+        let csharp = &report["ecosystems"]["csharp"];
+        assert_eq!(csharp["counts"]["aspx_files"], 1, "{privacy}");
+        assert_eq!(csharp["counts"]["svc_files"], 1, "{privacy}");
+        assert_eq!(csharp["indicators"]["wcf"]["files"], 2, "{privacy}");
+        assert_eq!(csharp["attributes"]["other"], 1, "{privacy}");
+        assert_eq!(csharp["attributes"]["dll_import"], 1, "{privacy}");
+        // Only closed vocabulary keys appear.
+        let allowed = |key: &str| {
+            key.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        };
+        for language in [java, csharp] {
+            for map in [
+                "indicators",
+                "annotations",
+                "attributes",
+                "namespaces",
+                "counts",
+            ] {
+                for key in language[map]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, _)| k)
+                {
+                    assert!(allowed(key), "{privacy}: odd key {key}");
+                }
+            }
         }
     }
 }

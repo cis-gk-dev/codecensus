@@ -307,6 +307,31 @@ expression: report
       }
     }
   },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {
+        "struts1": {
+          "evidence": 1,
+          "files": 1
+        },
+        "web_xml": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "namespaces": {},
+      "source_files": 1
+    }
+  },
   "graph": {
     "edges": [
       {
@@ -652,7 +677,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.10.0"
+    "schema_version": "0.11.0"
   },
   "metrics": {
     "functions": [],

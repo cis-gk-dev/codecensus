@@ -75,6 +75,36 @@ expression: report
       "registries": {}
     }
   },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {
+        "aspx_files": 1,
+        "async_functions": 2,
+        "await_expressions": 2,
+        "code_behind_files": 1,
+        "directives": 1,
+        "razor_files": 2
+      },
+      "indicators": {
+        "web_forms": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "namespaces": {
+        "system": 7
+      },
+      "source_files": 5
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    }
+  },
   "graph": {
     "edges": [
       {
@@ -535,7 +565,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.10.0"
+    "schema_version": "0.11.0"
   },
   "metrics": {
     "functions": [

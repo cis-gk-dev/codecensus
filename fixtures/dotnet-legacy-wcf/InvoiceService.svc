@@ -1,0 +1,1 @@
+<%@ ServiceHost Service="Contoso.Billing.InvoiceService" %>

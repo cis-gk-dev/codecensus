@@ -9,6 +9,7 @@
 
 use crate::extract::Registry;
 
+pub mod ecosystems;
 pub mod graph;
 pub mod inventory;
 pub mod manifests;
@@ -24,5 +25,6 @@ pub fn registry() -> Registry {
     registry.register(metrics::MetricsExtractor);
     registry.register(graph::GraphExtractor);
     registry.register(manifests::ManifestsExtractor);
+    registry.register(ecosystems::EcosystemsExtractor);
     registry
 }

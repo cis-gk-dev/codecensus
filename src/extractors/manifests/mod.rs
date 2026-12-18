@@ -45,7 +45,7 @@ mod lock;
 mod model;
 mod npm;
 mod resolve;
-mod xml;
+pub(in crate::extractors) mod xml;
 
 #[cfg(test)]
 mod tests;

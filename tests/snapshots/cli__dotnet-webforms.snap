@@ -293,6 +293,41 @@ expression: report
       "registries": {}
     }
   },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {
+        "aspx_files": 1,
+        "code_behind_files": 2,
+        "directives": 1
+      },
+      "indicators": {
+        "iis_config": {
+          "evidence": 1,
+          "files": 1
+        },
+        "system_web": {
+          "evidence": 1,
+          "files": 1
+        },
+        "web_forms": {
+          "evidence": 2,
+          "files": 2
+        }
+      },
+      "namespaces": {
+        "system": 4
+      },
+      "source_files": 3
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    }
+  },
   "graph": {
     "edges": [
       {
@@ -744,7 +779,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.10.0"
+    "schema_version": "0.11.0"
   },
   "metrics": {
     "functions": [
