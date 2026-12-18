@@ -172,6 +172,18 @@ abstract class AppLocalizations {
   /// **'分析できませんでした。もう一度お試しください。'**
   String get scanFailed;
 
+  /// No description provided for @scannerUnavailableTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析用のスキャナーを起動できません'**
+  String get scannerUnavailableTitle;
+
+  /// No description provided for @scannerUnavailableBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'このアプリに同梱されているスキャナーが見つからないか、アプリとバージョンが一致しません。アプリを再インストールしてください。'**
+  String get scannerUnavailableBody;
+
   /// No description provided for @collectorVersion.
   ///
   /// In ja, this message translates to:
