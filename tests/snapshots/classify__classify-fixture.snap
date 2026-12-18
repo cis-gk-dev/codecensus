@@ -136,6 +136,95 @@ expression: report
   "graph": {
     "edges": [],
     "languages": {
+      "C#": {
+        "edges": {
+          "by_kind": {},
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 0
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "file": 1,
+          "package": 1,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
       "Java": {
         "edges": {
           "by_kind": {},
@@ -224,9 +313,208 @@ expression: report
             "sum": 0
           }
         }
+      },
+      "JavaScript": {
+        "edges": {
+          "by_kind": {},
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 0
+        },
+        "file_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 3,
+        "nodes": {
+          "file": 3
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      },
+      "PHP": {
+        "edges": {
+          "by_kind": {},
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 0
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "file": 1,
+          "package": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
       }
     },
     "nodes": [
+      {
+        "id": "5dfd71d18e78e1b7",
+        "kind": "file",
+        "language": "C#",
+        "parent": "239f60608747d2d4"
+      },
+      {
+        "id": "a0938c284da21479",
+        "kind": "type",
+        "language": "C#",
+        "parent": "5dfd71d18e78e1b7"
+      },
+      {
+        "id": "1de52d3166f3a69c",
+        "kind": "type",
+        "language": "C#",
+        "parent": "5dfd71d18e78e1b7"
+      },
+      {
+        "id": "239f60608747d2d4",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
       {
         "id": "19b5914d0b41ede8",
         "kind": "file",
@@ -279,6 +567,36 @@ expression: report
         "id": "2519b3894dd2562d",
         "kind": "package",
         "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "849e43b1e51b3288",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "efb4331ee92651f5",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "dc378d369ef2caed",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "46d031862199c042",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "c0e200970a96cc3d",
+        "kind": "package",
+        "language": "PHP",
         "parent": null
       }
     ]

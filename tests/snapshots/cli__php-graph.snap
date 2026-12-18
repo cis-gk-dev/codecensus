@@ -1,0 +1,1120 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "3f70ebf3d4b13ee9",
+        "status": "parsed"
+      },
+      {
+        "id": "a12fb0653661a3a2",
+        "status": "parsed"
+      },
+      {
+        "id": "87b0ca0a9d3ee31c",
+        "status": "parsed"
+      },
+      {
+        "id": "924f2cb94d3a2eaf",
+        "status": "parsed"
+      },
+      {
+        "id": "0ee858b91b56adce",
+        "status": "parsed"
+      },
+      {
+        "id": "ae0cfa573f705b16",
+        "status": "parsed"
+      },
+      {
+        "id": "9d6783585ce18d5a",
+        "status": "parsed"
+      },
+      {
+        "id": "8e886c8aa8814445",
+        "status": "parsed"
+      },
+      {
+        "id": "5bfee56388734705",
+        "status": "parsed"
+      },
+      {
+        "id": "1de0dd4d74f51879",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 10,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 10,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "illuminate/database",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "11",
+          "min": "10.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "composer",
+        "children": 0,
+        "depth": 0,
+        "id": "3f70ebf3d4b13ee9",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 1
+      },
+      "by_scope": {
+        "compile": 1
+      },
+      "by_version_status": {
+        "range": 1
+      },
+      "by_visibility": {
+        "public": 1
+      },
+      "lockfiles": {},
+      "manifests": {
+        "composer": 1
+      },
+      "modules": {
+        "composer": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "5bfee56388734705"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "1de0dd4d74f51879"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "0ee858b91b56adce"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "1de0dd4d74f51879"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "1de0dd4d74f51879"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "internal",
+        "to": "0ee858b91b56adce"
+      },
+      {
+        "from": "a12fb0653661a3a2",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "0ee858b91b56adce",
+        "kind": "import",
+        "status": "internal",
+        "to": "ee6fd7e5efe0ba2c"
+      },
+      {
+        "from": "0ee858b91b56adce",
+        "kind": "import",
+        "status": "internal",
+        "to": "1de6d220de9ccaae"
+      },
+      {
+        "from": "0ee858b91b56adce",
+        "kind": "import",
+        "status": "internal",
+        "to": "9bcdc82ab9cbfe9e"
+      },
+      {
+        "from": "0ee858b91b56adce",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "0ee858b91b56adce",
+        "kind": "import",
+        "status": "external",
+        "to": "415682a86b1fe9b1"
+      },
+      {
+        "from": "0ee858b91b56adce",
+        "kind": "import",
+        "status": "internal",
+        "to": "f45aa5c59b73c96d"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "extends",
+        "status": "external",
+        "to": "415682a86b1fe9b1"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "implements",
+        "status": "internal",
+        "to": "ee6fd7e5efe0ba2c"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "implements",
+        "status": "internal",
+        "to": "1de6d220de9ccaae"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "implements",
+        "status": "external",
+        "to": "239a1bd2563bb827"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "implements",
+        "status": "external",
+        "to": "239a1bd2563bb827"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "extends",
+        "status": "internal",
+        "to": "9bcdc82ab9cbfe9e"
+      },
+      {
+        "from": "928c0ed6009585b1",
+        "kind": "extends",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "4f1c342d548fd607",
+        "kind": "extends",
+        "status": "internal",
+        "to": "928c0ed6009585b1"
+      },
+      {
+        "from": "899f4a4b52ffe270",
+        "kind": "extends",
+        "status": "internal",
+        "to": "a10db6f19cc97a89"
+      },
+      {
+        "from": "9d6783585ce18d5a",
+        "kind": "import",
+        "status": "internal",
+        "to": "899f4a4b52ffe270"
+      },
+      {
+        "from": "a10db6f19cc97a89",
+        "kind": "extends",
+        "status": "internal",
+        "to": "899f4a4b52ffe270"
+      },
+      {
+        "from": "5bfee56388734705",
+        "kind": "import",
+        "status": "internal",
+        "to": "1de0dd4d74f51879"
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 4,
+              "unresolved": 1
+            },
+            "implements": {
+              "external": 2,
+              "internal": 2,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 1,
+              "internal": 12,
+              "unresolved": 5
+            }
+          },
+          "by_status": {
+            "external": 4,
+            "internal": 18,
+            "unresolved": 6
+          },
+          "total": 28
+        },
+        "file_level": {
+          "cycles": {
+            "components": 8,
+            "cyclic_components": 1,
+            "cyclic_sizes": {
+              "count": 1,
+              "max": 2,
+              "min": 2,
+              "p50": 2,
+              "p90": 2,
+              "p99": 2,
+              "sum": 2
+            },
+            "nodes_in_cycles": 2
+          },
+          "edges": 9,
+          "in_degree": {
+            "count": 9,
+            "max": 2,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 9
+          },
+          "nodes": 9,
+          "out_degree": {
+            "count": 9,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 9
+          }
+        },
+        "files": 9,
+        "nodes": {
+          "external": 2,
+          "file": 9,
+          "package": 6,
+          "type": 7
+        },
+        "package_level": {
+          "cycles": {
+            "components": 6,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 5,
+          "in_degree": {
+            "count": 6,
+            "max": 2,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 5
+          },
+          "nodes": 6,
+          "out_degree": {
+            "count": 6,
+            "max": 3,
+            "min": 0,
+            "p50": 0,
+            "p90": 3,
+            "p99": 3,
+            "sum": 5
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "a12fb0653661a3a2",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "87b0ca0a9d3ee31c",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "3a79c1f0cbb4730a"
+      },
+      {
+        "id": "924f2cb94d3a2eaf",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "3a79c1f0cbb4730a"
+      },
+      {
+        "id": "0ee858b91b56adce",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "7f69de6702c8a86f"
+      },
+      {
+        "id": "ae0cfa573f705b16",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "d42caebba67e8cfd"
+      },
+      {
+        "id": "9d6783585ce18d5a",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "d42caebba67e8cfd"
+      },
+      {
+        "id": "8e886c8aa8814445",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "1f4654405afc31c9"
+      },
+      {
+        "id": "5bfee56388734705",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "1de0dd4d74f51879",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "f45aa5c59b73c96d"
+      },
+      {
+        "id": "ee6fd7e5efe0ba2c",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "87b0ca0a9d3ee31c"
+      },
+      {
+        "id": "1de6d220de9ccaae",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "924f2cb94d3a2eaf"
+      },
+      {
+        "id": "928c0ed6009585b1",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "0ee858b91b56adce"
+      },
+      {
+        "id": "4f1c342d548fd607",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "0ee858b91b56adce"
+      },
+      {
+        "id": "899f4a4b52ffe270",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "ae0cfa573f705b16"
+      },
+      {
+        "id": "a10db6f19cc97a89",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "9d6783585ce18d5a"
+      },
+      {
+        "id": "9bcdc82ab9cbfe9e",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "8e886c8aa8814445"
+      },
+      {
+        "id": "1f4654405afc31c9",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "3a79c1f0cbb4730a",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "7f69de6702c8a86f",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "c0e200970a96cc3d",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "d42caebba67e8cfd",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "f45aa5c59b73c96d",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "239a1bd2563bb827",
+        "kind": "external",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "415682a86b1fe9b1",
+        "kind": "external",
+        "language": "PHP",
+        "parent": null
+      }
+    ]
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 10
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3f70ebf3d4b13ee9",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 139
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a12fb0653661a3a2",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 12,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 393
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "87b0ca0a9d3ee31c",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 93
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "924f2cb94d3a2eaf",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 51
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0ee858b91b56adce",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 12,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 341
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ae0cfa573f705b16",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 61
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "9d6783585ce18d5a",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 93
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8e886c8aa8814445",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 100
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5bfee56388734705",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 45
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1de0dd4d74f51879",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 77
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 5,
+        "comments": 0,
+        "files": 1
+      },
+      "PHP": {
+        "blanks": 11,
+        "code": 51,
+        "comments": 0,
+        "files": 9
+      }
+    },
+    "line_endings": {
+      "lf": 10
+    },
+    "origins": {
+      "first_party": 10
+    },
+    "roots": [
+      "eea34288858e552c"
+    ],
+    "totals": {
+      "blanks": 11,
+      "code": 56,
+      "comments": 0,
+      "files": 10
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.10.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "87b0ca0a9d3ee31c",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 4,
+          "total_operands": 2,
+          "total_operators": 4
+        },
+        "id": "eedf10d4bdb4cfa4",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "8e886c8aa8814445",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 6,
+          "total_operands": 3,
+          "total_operators": 6
+        },
+        "id": "4b132f87bf98bb01",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "1de0dd4d74f51879",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 5,
+          "total_operands": 5,
+          "total_operators": 5
+        },
+        "id": "e945084e45e03abe",
+        "kind": "function",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "files": 9,
+        "functions": {
+          "cognitive": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 3,
+          "cyclomatic": {
+            "count": 3,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 3
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 3,
+              "max": 3,
+              "min": 2,
+              "p50": 3,
+              "p90": 3,
+              "p99": 3,
+              "sum": 8
+            },
+            "distinct_operators": {
+              "count": 3,
+              "max": 6,
+              "min": 4,
+              "p50": 5,
+              "p90": 6,
+              "p99": 6,
+              "sum": 15
+            },
+            "total_operands": {
+              "count": 3,
+              "max": 5,
+              "min": 2,
+              "p50": 3,
+              "p90": 5,
+              "p99": 5,
+              "sum": 10
+            },
+            "total_operators": {
+              "count": 3,
+              "max": 6,
+              "min": 4,
+              "p50": 5,
+              "p90": 6,
+              "p99": 6,
+              "sum": 15
+            }
+          },
+          "length_lines": {
+            "count": 3,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 3
+          },
+          "max_nesting": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "types": {
+          "count": 7,
+          "fields": {
+            "count": 7,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 7,
+            "max": 4,
+            "min": 1,
+            "p50": 1,
+            "p90": 4,
+            "p99": 4,
+            "sum": 16
+          },
+          "methods": {
+            "count": 7,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "87b0ca0a9d3ee31c",
+        "id": "ee6fd7e5efe0ba2c",
+        "kind": "interface",
+        "length_lines": 4,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "924f2cb94d3a2eaf",
+        "id": "1de6d220de9ccaae",
+        "kind": "interface",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "0ee858b91b56adce",
+        "id": "928c0ed6009585b1",
+        "kind": "class",
+        "length_lines": 4,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "0ee858b91b56adce",
+        "id": "4f1c342d548fd607",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "ae0cfa573f705b16",
+        "id": "899f4a4b52ffe270",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "9d6783585ce18d5a",
+        "id": "a10db6f19cc97a89",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "8e886c8aa8814445",
+        "id": "9bcdc82ab9cbfe9e",
+        "kind": "trait",
+        "length_lines": 4,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "php": {
+        "constraint_min": {
+          "8.1": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "3f70ebf3d4b13ee9",
+        "platform": "php",
+        "version": "8.1"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 139,
+        "chars": 139,
+        "id": "3f70ebf3d4b13ee9",
+        "tokens": 57
+      },
+      {
+        "bytes": 393,
+        "chars": 393,
+        "id": "a12fb0653661a3a2",
+        "tokens": 97
+      },
+      {
+        "bytes": 93,
+        "chars": 93,
+        "id": "87b0ca0a9d3ee31c",
+        "tokens": 20
+      },
+      {
+        "bytes": 51,
+        "chars": 51,
+        "id": "924f2cb94d3a2eaf",
+        "tokens": 10
+      },
+      {
+        "bytes": 341,
+        "chars": 341,
+        "id": "0ee858b91b56adce",
+        "tokens": 81
+      },
+      {
+        "bytes": 61,
+        "chars": 61,
+        "id": "ae0cfa573f705b16",
+        "tokens": 12
+      },
+      {
+        "bytes": 93,
+        "chars": 93,
+        "id": "9d6783585ce18d5a",
+        "tokens": 20
+      },
+      {
+        "bytes": 100,
+        "chars": 100,
+        "id": "8e886c8aa8814445",
+        "tokens": 25
+      },
+      {
+        "bytes": 45,
+        "chars": 45,
+        "id": "5bfee56388734705",
+        "tokens": 13
+      },
+      {
+        "bytes": 77,
+        "chars": 77,
+        "id": "1de0dd4d74f51879",
+        "tokens": 20
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 139,
+        "chars": 139,
+        "files": 1,
+        "tokens": 57
+      },
+      "PHP": {
+        "bytes": 1254,
+        "chars": 1254,
+        "files": 9,
+        "tokens": 298
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 1393,
+      "chars": 1393,
+      "files": 10,
+      "tokens": 355
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

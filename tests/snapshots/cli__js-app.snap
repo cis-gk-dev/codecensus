@@ -56,9 +56,172 @@ expression: report
     }
   },
   "graph": {
-    "edges": [],
-    "languages": {},
-    "nodes": []
+    "edges": [
+      {
+        "from": "b080b086e9cdbb03",
+        "kind": "import",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "e23f37527cc2a49a",
+        "kind": "extends",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "3d1edbda8007f144",
+        "kind": "import",
+        "status": "external",
+        "to": "e65284b7d2f55ef3"
+      },
+      {
+        "from": "3d1edbda8007f144",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      }
+    ],
+    "languages": {
+      "JavaScript": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 2,
+              "internal": 0,
+              "unresolved": 1
+            }
+          },
+          "by_status": {
+            "external": 3,
+            "internal": 0,
+            "unresolved": 1
+          },
+          "total": 4
+        },
+        "file_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 3,
+        "nodes": {
+          "external": 2,
+          "file": 3,
+          "type": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "5d8850dbbeb7d256",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "b080b086e9cdbb03",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "3d1edbda8007f144",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "e23f37527cc2a49a",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "b080b086e9cdbb03"
+      },
+      {
+        "id": "8972c79950e32462",
+        "kind": "external",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "e65284b7d2f55ef3",
+        "kind": "external",
+        "language": "JavaScript",
+        "parent": null
+      }
+    ]
   },
   "inventory": {
     "encodings": {

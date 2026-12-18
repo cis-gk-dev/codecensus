@@ -919,3 +919,294 @@ fn java_name_prefers_a_declaration_in_the_referencing_files_own_root() {
         assert_eq!(edge["to"], "z/BI.java#type:BI");
     }
 }
+
+fn graph_of(fixture: &str, level: &str) -> Value {
+    let args: Vec<&str> = match level {
+        "plain" => vec!["--privacy", "plain", "--confirm-plain"],
+        "hashed" => vec!["--fixed-salt", "test-salt"],
+        _ => vec!["--privacy", level],
+    };
+    json(&scan_with(&fixtures_dir().join(fixture), &args))["graph"].clone()
+}
+
+fn has_edge(graph: &Value, kind: &str, status: &str, from: &str, to: Option<&str>) -> bool {
+    edges_where(graph, kind, status)
+        .iter()
+        .any(|(f, t)| f == from && t.as_deref() == to)
+}
+
+#[test]
+fn csharp_graph_covers_usings_inheritance_partials_and_injection() {
+    let graph = graph_of("csharp-graph", "plain");
+    let cs = &graph["languages"]["C#"];
+    assert_eq!(cs["files"], 13);
+    assert_eq!(
+        cs["nodes"],
+        serde_json::json!({"file": 13, "type": 16, "package": 4, "external": 5})
+    );
+    assert_eq!(
+        cs["edges"]["by_status"],
+        serde_json::json!({"internal": 12, "external": 7, "unresolved": 2})
+    );
+    let billing = "src/Billing";
+    let invoice = format!("{billing}/Invoice.cs");
+    // Static and alias usings name the type; a global using reaches every file.
+    assert!(has_edge(
+        &graph,
+        "import",
+        "internal",
+        &invoice,
+        Some("src/Common/Strings.cs#type:Strings")
+    ));
+    assert!(has_edge(
+        &graph,
+        "import",
+        "internal",
+        &invoice,
+        Some("src/Common/Currency.cs#type:Currency")
+    ));
+    assert!(has_edge(
+        &graph,
+        "extends",
+        "internal",
+        &format!("{invoice}#type:Invoice"),
+        Some("src/Common/Auditable.cs#type:Auditable")
+    ));
+    // The two halves of a partial class are two type nodes; a reference from
+    // the second half stays in its own file.
+    assert!(has_edge(
+        &graph,
+        "extends",
+        "internal",
+        &format!("{billing}/Report.Totals.cs#type:SummaryReport"),
+        Some(&format!("{billing}/Report.Totals.cs#type:Report"))
+    ));
+    // Injection: an interface of the scan only. Not the logger, the class or
+    // the primitives.
+    let service = format!("{billing}/InvoiceService.cs#type:InvoiceService");
+    assert_eq!(
+        edges_where(&graph, "injects", "internal")
+            .iter()
+            .filter(|(f, _)| *f == service)
+            .count(),
+        1
+    );
+    assert_eq!(cs["edges"]["by_kind"]["injects"]["internal"], 3);
+    assert_eq!(cs["edges"]["by_kind"]["injects"]["external"], 0);
+    // A missing type in a declared namespace and an unknown base are unresolved.
+    assert_eq!(edges_where(&graph, "extends", "unresolved").len(), 2);
+    assert!(has_edge(
+        &graph,
+        "import",
+        "external",
+        &invoice,
+        Some("external:C#:System")
+    ));
+    // Cycle: Ping and Pong inject each other's interface.
+    assert_eq!(cs["file_level"]["cycles"]["cyclic_components"], 1);
+    assert_eq!(cs["file_level"]["cycles"]["nodes_in_cycles"], 2);
+    assert_eq!(cs["package_level"]["nodes"], 4);
+}
+
+#[test]
+fn js_graph_resolves_aliases_workspaces_and_never_evaluates_dynamic_imports() {
+    let graph = graph_of("js-graph", "plain");
+    let js = &graph["languages"]["JavaScript"];
+    assert_eq!(js["files"], 11);
+    assert_eq!(
+        js["nodes"],
+        serde_json::json!({"file": 11, "type": 4, "external": 5})
+    );
+    assert_eq!(
+        js["edges"]["by_status"],
+        serde_json::json!({"internal": 17, "external": 5, "unresolved": 3})
+    );
+    // Modules are files: no package level.
+    assert_eq!(js["package_level"]["nodes"], 0);
+    let index = "src/index.ts";
+    for target in [
+        "src/app/orders.ts",         // tsconfig paths, `@app/*`
+        "src/lib/index.ts",          // tsconfig paths, exact `@lib`
+        "src/lib/helper.ts",         // baseUrl
+        "src/util/strings.js",       // package.json imports, `#util/*`
+        "packages/ui/src/index.tsx", // workspace package
+        "packages/ui/src/icon.tsx",  // workspace package subpath
+        "src/legacy.cjs",            // require, and export-from
+        "src/lazy.ts",               // dynamic import with a literal
+    ] {
+        assert!(
+            has_edge(&graph, "import", "internal", index, Some(target)),
+            "{target}"
+        );
+    }
+    // Bare specifiers are external by package: a subpath does not make a new one.
+    let external: Vec<String> = edges_where(&graph, "import", "external")
+        .into_iter()
+        .filter_map(|(_, to)| to)
+        .collect();
+    for package in ["react", "lodash", "@acme/internal-kit", "node"] {
+        assert!(
+            external.contains(&format!("external:JavaScript:{package}")),
+            "{package}: {external:?}"
+        );
+    }
+    // A template with a substitution, `require(variable)` and a missing file.
+    assert_eq!(edges_where(&graph, "import", "unresolved").len(), 3);
+    // A stylesheet is not code: no edge to it.
+    assert!(!edges_where(&graph, "import", "internal")
+        .iter()
+        .any(|(_, to)| to.as_deref().is_some_and(|t| t.ends_with("styles.css"))));
+    // Base classes resolve to the type in the imported module.
+    assert!(has_edge(
+        &graph,
+        "extends",
+        "internal",
+        "src/app/orders.ts#type:Orders",
+        Some("src/app/base.ts#type:Base")
+    ));
+    assert!(has_edge(
+        &graph,
+        "extends",
+        "external",
+        "src/app/orders.ts#type:Failure",
+        Some("external:JavaScript:global")
+    ));
+    // `main.ts` and `orders.ts` import each other.
+    assert_eq!(js["file_level"]["cycles"]["cyclic_components"], 1);
+    assert_eq!(js["file_level"]["cycles"]["nodes_in_cycles"], 2);
+}
+
+#[test]
+fn php_graph_covers_use_inheritance_traits_and_literal_includes() {
+    let graph = graph_of("php-graph", "plain");
+    let php = &graph["languages"]["PHP"];
+    assert_eq!(php["files"], 9);
+    assert_eq!(
+        php["edges"]["by_status"],
+        serde_json::json!({"internal": 18, "external": 4, "unresolved": 6})
+    );
+    let index = "public/index.php";
+    // Literal includes, relative to the including file, also `__DIR__ .` and
+    // `dirname(__FILE__) .`.
+    for target in [
+        "src/bootstrap.php",
+        "src/helpers.php",
+        "src/Models/User.php",
+    ] {
+        assert!(
+            has_edge(&graph, "import", "internal", index, Some(target)),
+            "{target}"
+        );
+    }
+    // A variable, an interpolation, a missing file and an absolute path.
+    let unresolved_includes = edges_where(&graph, "import", "unresolved")
+        .iter()
+        .filter(|(f, _)| f == index)
+        .count();
+    assert_eq!(unresolved_includes, 4);
+    let user = "src/Models/User.php#type:User";
+    assert!(has_edge(
+        &graph,
+        "implements",
+        "internal",
+        user,
+        Some("src/Contracts/Auditable.php#type:Auditable")
+    ));
+    assert!(has_edge(
+        &graph,
+        "extends",
+        "internal",
+        user,
+        Some("src/Traits/HasAudit.php#type:HasAudit")
+    ));
+    assert!(has_edge(
+        &graph,
+        "extends",
+        "external",
+        user,
+        Some("external:PHP:Illuminate\\Database\\Eloquent")
+    ));
+    assert_eq!(php["file_level"]["cycles"]["cyclic_components"], 1);
+}
+
+#[test]
+fn the_graph_summary_is_the_same_at_every_privacy_level_for_every_language() {
+    for fixture in ["csharp-graph", "js-graph", "php-graph"] {
+        let plain = graph_of(fixture, "plain");
+        for level in ["hashed", "aggregate"] {
+            let other = graph_of(fixture, level);
+            assert_eq!(plain["languages"], other["languages"], "{fixture} {level}");
+        }
+        assert!(graph_of(fixture, "aggregate")["edges"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+    }
+}
+
+/// The same name declared in two roots: a reference stays in its own file,
+/// then its own root, and neither the file edges nor the summary depend on the
+/// order the roots are given in.
+#[test]
+fn duplicate_names_across_two_roots_resolve_locally_in_any_root_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let path = dir.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    // Root `a` declares the types. Root `c` declares them again, uses them in
+    // the same file, and in a second file that must reach its own root's copy.
+    write("a/p/IBase.cs", "namespace p;\npublic interface IBase {}\n");
+    write(
+        "c/p/IBase.cs",
+        "namespace p;\npublic interface IBase {}\npublic class Local : IBase {}\n",
+    );
+    write(
+        "c/p/User.cs",
+        "namespace p;\npublic class User : IBase {}\n",
+    );
+    write("a/p/Base.php", "<?php\nnamespace p;\ninterface IBase {}\n");
+    write(
+        "c/p/Base.php",
+        "<?php\nnamespace p;\ninterface IBase {}\nclass Local implements IBase {}\n",
+    );
+    write(
+        "c/p/User.php",
+        "<?php\nnamespace p;\nclass User implements IBase {}\n",
+    );
+    write("a/pkg/package.json", r#"{"name":"@x/lib"}"#);
+    write("a/pkg/index.ts", "export class L {}\n");
+    write("c/pkg/package.json", r#"{"name":"@x/lib"}"#);
+    write("c/pkg/index.ts", "export class L {}\n");
+    write("c/app/main.ts", "import '@x/lib';\nimport './util';\n");
+    write("c/app/util.ts", "export const u = 1;\n");
+    write("a/app/util.ts", "export const u = 2;\n");
+
+    let run = |first: &str, second: &str| -> Value {
+        let a = dir.path().join(first);
+        let c = dir.path().join(second);
+        let out = tempfile::tempdir().unwrap();
+        codecensus()
+            .arg("scan")
+            .arg(&a)
+            .arg(&c)
+            .arg("--out")
+            .arg(out.path())
+            .args(["--fixed-clock", FIXED_CLOCK, "--fixed-salt", "s"])
+            .assert()
+            .success();
+        json(&fs::read_to_string(out.path().join("codecensus-report.json")).unwrap())["graph"]
+            .clone()
+    };
+    let ac = run("a", "c");
+    let ca = run("c", "a");
+    assert_eq!(ac["languages"], ca["languages"], "root order");
+    // C# and PHP: `User` reaches its own root's interface and nothing else.
+    // JavaScript: `main.ts` reaches its own root's package and `util.ts`.
+    for (language, files, edges) in [("C#", 3, 1), ("PHP", 3, 1), ("JavaScript", 5, 2)] {
+        let summary = &ac["languages"][language];
+        assert_eq!(summary["files"], files, "{language}");
+        assert_eq!(summary["file_level"]["edges"], edges, "{language}");
+    }
+}

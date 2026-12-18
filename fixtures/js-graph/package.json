@@ -1,0 +1,9 @@
+{
+  "name": "shop-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "imports": {
+    "#util/*": "./src/util/*.js"
+  },
+  "dependencies": { "react": "^18.2.0", "lodash": "^4.17.21" }
+}
