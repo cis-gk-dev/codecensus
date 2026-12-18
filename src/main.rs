@@ -161,8 +161,28 @@ fn run(cli: Cli) -> Result<u8, String> {
             } else {
                 vec![(paths, out)]
             };
-            let mut worst = Outcome::Complete;
             let count = jobs.len();
+            if count > 1 {
+                for (_, dir) in &jobs {
+                    match fs::symlink_metadata(dir) {
+                        Ok(meta) if meta.file_type().is_dir() => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Ok(_) => {
+                            return Err(format!(
+                                "per-root output is not a regular directory: {}",
+                                dir.display()
+                            ))
+                        }
+                        Err(error) => {
+                            return Err(format!(
+                                "cannot check per-root output {}: {error}",
+                                dir.display()
+                            ))
+                        }
+                    }
+                }
+            }
+            let mut worst = Outcome::Complete;
             for (index, (roots, dir)) in jobs.into_iter().enumerate() {
                 let label = (count > 1).then(|| format!("root {}/{count}", index + 1));
                 if plan.run_one(roots, &dir, label.as_deref())? == Outcome::PartialCoverage {

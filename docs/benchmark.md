@@ -11,7 +11,7 @@ CORPUS=/path/to/tree scripts/bench.sh   # your own tree instead of the synthetic
 THREADS=4 scripts/bench.sh  # pass --threads
 ```
 
-The script measures one `codecensus scan <corpus> --out <dir>` with `/usr/bin/time` (`-l` on macOS, `-v` on Linux): wall-clock seconds and peak resident set size (maximum RSS). Corpus generation and the build are not timed. The tool has no git extractor yet, so the scan reads no git data.
+The script measures one `codecensus scan <corpus> --no-git --out <dir>` with `/usr/bin/time` (`-l` on macOS, `-v` on Linux): wall-clock seconds and peak resident set size (maximum RSS). Corpus generation and the build are not timed. Set `WORK` to an existing directory to choose where the script puts its temporary files.
 
 ## The corpus
 
