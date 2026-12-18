@@ -132,7 +132,7 @@ fn is_type_declaration(kind: &str) -> bool {
     )
 }
 
-fn is_include(kind: &str) -> bool {
+pub(in crate::extractors) fn is_include(kind: &str) -> bool {
     matches!(
         kind,
         "include_expression"
@@ -162,7 +162,7 @@ fn literal(node: Node<'_>, source: &[u8]) -> Option<String> {
 }
 
 /// The relative path an include argument names, when it is static.
-fn include_path(argument: Node<'_>, source: &[u8]) -> Option<String> {
+pub(in crate::extractors) fn include_path(argument: Node<'_>, source: &[u8]) -> Option<String> {
     let argument = if argument.kind() == "parenthesized_expression" {
         argument.named_child(0)?
     } else {

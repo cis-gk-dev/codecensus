@@ -5,6 +5,9 @@
 //! annotation counts and `javax` against `jakarta` imports. C#: WebForms, MVC,
 //! Web API, ASP.NET Core, WCF, WinForms, WPF, COM interop, P/Invoke, IIS
 //! config, `Global.asax`, Entity Framework 6 and Core, `async` and `await`.
+//! JS/TS: React components and hooks, state libraries, jQuery and legacy
+//! markers, build tools, module systems, `any`. PHP: frameworks, removed APIs,
+//! superglobals, procedural against OO, `eval`, dynamic includes.
 //! The `report::ecosystems` types document the output.
 //!
 //! Facts, not verdicts, and no text from the tree. Every key is a variant of a
@@ -30,7 +33,9 @@ use crate::report::{Origin, Sections, Tally};
 
 mod csharp;
 mod java;
+mod js;
 mod markup;
+mod php;
 
 pub struct EcosystemsExtractor;
 
@@ -119,6 +124,8 @@ fn fold<I: Ord, A: Ord, N: Ord, C: Ord>(
 pub struct Partial {
     java: Option<java::Found>,
     csharp: Option<csharp::Found>,
+    js: Option<js::Found>,
+    php: Option<php::Found>,
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -131,7 +138,7 @@ impl Extractor for EcosystemsExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (java::wants(file) || csharp::wants(file))
+            && (java::wants(file) || csharp::wants(file) || js::wants(file) || php::wants(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {
@@ -146,12 +153,29 @@ impl Extractor for EcosystemsExtractor {
         } else {
             None
         };
-        Ok(Partial { java, csharp })
+        let js = if js::wants(file) {
+            Some(js::read(file, text)?)
+        } else {
+            None
+        };
+        let php = if php::wants(file) {
+            Some(php::read(file, text)?)
+        } else {
+            None
+        };
+        Ok(Partial {
+            java,
+            csharp,
+            js,
+            php,
+        })
     }
 
     fn has_syntax_errors(&self, partial: &Partial) -> bool {
         partial.java.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.csharp.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.js.as_ref().is_some_and(js::Found::syntax_errors)
+            || partial.php.as_ref().is_some_and(|f| f.syntax_errors)
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
@@ -179,9 +203,17 @@ impl Extractor for EcosystemsExtractor {
                     &mut csharp.counts,
                 );
             }
+            if let Some(found) = partial.js.filter(|f| !f.is_empty()) {
+                js::fold(found, &mut section.js);
+            }
+            if let Some(found) = partial.php.filter(|f| !f.is_empty()) {
+                php::fold(found, &mut section.php);
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod web_tests;
