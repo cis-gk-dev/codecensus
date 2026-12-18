@@ -3,6 +3,7 @@
 use tokei::LanguageType;
 
 use super::{java, FileGraph, Index, Language, Resolution, Target};
+use crate::extract::PathOrder;
 use crate::report::EdgeKind;
 use crate::report::EdgeKind::{Extends, Implements, Import, Injects};
 
@@ -16,7 +17,7 @@ fn resolve_all(sources: &[&str]) -> Vec<(usize, EdgeKind, Resolution)> {
                 file: None,
                 language: LanguageType::Java,
                 root: 0,
-                rel_path: String::new(),
+                order: PathOrder::for_test(0),
                 type_ids: vec![None; facts.types.len()],
                 facts,
             }

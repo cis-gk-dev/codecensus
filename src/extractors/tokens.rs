@@ -13,7 +13,7 @@
 use tiktoken_rs::o200k_base_singleton;
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, Scan};
-use crate::report::{FileTokens, LanguageKey, Origin, Report, TokenCounts};
+use crate::report::{FileTokens, LanguageKey, Origin, Sections, TokenCounts};
 
 pub struct TokensExtractor;
 
@@ -51,7 +51,7 @@ impl Extractor for TokensExtractor {
         })
     }
 
-    fn finish(&self, partials: Vec<Counted>, _: &Scan, report: &mut Report) {
+    fn finish(&self, partials: Vec<Counted>, _: &Scan, report: &mut Sections) {
         let tokens = &mut report.tokens;
         for file in partials {
             match file.origin {

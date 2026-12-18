@@ -77,10 +77,14 @@ pub(crate) fn run(
     }
     let walked = walk::walk(&roots, exclude.as_deref());
 
+    let mut rels: Vec<String> = walked.entries.iter().map(|e| e.rel()).collect();
+    rels.sort_unstable();
+    rels.dedup();
+
     let mut processed: Vec<Processed> = walked
         .entries
         .par_iter()
-        .map(|entry| process(entry, settings, &ids, registry))
+        .map(|entry| process(entry, settings, &ids, registry, &rels))
         .collect();
 
     account(report, &processed, walked.unreadable);
@@ -98,7 +102,7 @@ pub(crate) fn run(
             .iter_mut()
             .filter_map(|p| p.partials[slot].take())
             .collect();
-        extractor.finish(partials, &scan, report);
+        extractor.finish(partials, &scan, &mut report.sections());
     }
     Ok(())
 }
@@ -197,8 +201,10 @@ fn process(
     settings: &Settings,
     ids: &Arc<Identifiers>,
     registry: &Registry,
+    rels: &[String],
 ) -> Processed {
     let rel = entry.rel();
+    let order = input::PathOrder::new(rels.binary_search(&rel).unwrap_or_default());
     let id = ids.file(entry.root_index, &rel);
     let language = match entry.kind {
         Kind::File => LanguageType::from_path(&entry.path, &Config::default()),
@@ -213,6 +219,7 @@ fn process(
             root_index: entry.root_index,
             rel,
         },
+        order,
         id: id.clone(),
         dirs: entry.dirs.clone(),
         name: entry.name.clone(),

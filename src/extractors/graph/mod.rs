@@ -28,11 +28,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use tokei::LanguageType;
 
 use crate::extract::{
-    Depth, EntityKind, Extractor, Failure, FileInput, Ident, Scan, ScanEntityKind,
+    Depth, EntityKind, Extractor, Failure, FileInput, Ident, PathOrder, Scan, ScanEntityKind,
 };
 use crate::report::{
     EdgeKind, EdgeSummary, GraphEdge, GraphNode, LanguageGraph, LanguageKey, NodeKind, Origin,
-    Report, ResolutionStatus,
+    ResolutionStatus, Sections,
 };
 
 mod java;
@@ -118,9 +118,9 @@ pub struct FileGraph {
     language: LanguageType,
     /// The index of the file's root among the scan roots.
     root: usize,
-    /// The file's path within its root. Orders duplicate declarations and
-    /// never reaches the report.
-    rel_path: String,
+    /// Where the file's path within its root sorts. Orders duplicate
+    /// declarations; it is a rank, not the path.
+    order: PathOrder,
     facts: Facts,
     /// One per entry of `facts.types`.
     type_ids: Vec<Option<Ident>>,
@@ -149,7 +149,7 @@ impl<'a> Index<'a> {
             }
         }
         for declarations in types.values_mut() {
-            declarations.sort_by_key(|&(f, t)| (&files[f].rel_path, files[f].root, f, t));
+            declarations.sort_by_key(|&(f, t)| (files[f].order, files[f].root, f, t));
         }
         Self {
             files,
@@ -233,7 +233,7 @@ impl Extractor for GraphExtractor {
             file: file.id().cloned(),
             language,
             root: file.root_index(),
-            rel_path: file.rel_path().to_string(),
+            order: file.path_order(),
             facts,
             type_ids,
         })
@@ -243,7 +243,7 @@ impl Extractor for GraphExtractor {
         partial.facts.syntax_errors
     }
 
-    fn finish(&self, partials: Vec<FileGraph>, scan: &Scan, report: &mut Report) {
+    fn finish(&self, partials: Vec<FileGraph>, scan: &Scan, report: &mut Sections) {
         let mut by_language: BTreeMap<LanguageKey, Vec<FileGraph>> = BTreeMap::new();
         for partial in partials {
             by_language

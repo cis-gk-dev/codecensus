@@ -49,6 +49,29 @@ impl Report {
             graph: Graph::default(),
         }
     }
+
+    /// The section fields, without `meta`. What extractors fold into.
+    pub fn sections(&mut self) -> Sections<'_> {
+        Sections {
+            coverage: &mut self.coverage,
+            inventory: &mut self.inventory,
+            tokens: &mut self.tokens,
+            metrics: &mut self.metrics,
+            graph: &mut self.graph,
+        }
+    }
+}
+
+/// The section fields of a [`Report`], and nothing else. Extractors fill their
+/// section through this borrow, so they cannot reach `meta` (its text fields
+/// are the one place free strings live) or replace the Report. Only
+/// [`Report::sections`] makes one.
+pub struct Sections<'a> {
+    pub coverage: &'a mut Coverage,
+    pub inventory: &'a mut Inventory,
+    pub tokens: &'a mut Tokens,
+    pub metrics: &'a mut Metrics,
+    pub graph: &'a mut Graph,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.

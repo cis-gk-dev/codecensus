@@ -20,6 +20,9 @@
 //!   file is [`FileInput::entity_id`], which the engine salts like every other
 //!   identifier (`None` in `aggregate`). [`Scan::entity_id`] does the same in
 //!   `finish` for entities no one file owns (packages, external targets).
+//! - It cannot reach `Report::meta`, the only free-text fields. `finish` gets
+//!   [`Sections`], a borrow of the section fields alone, and an extractor cannot
+//!   build one. The only path-derived value it can see is [`PathOrder`], a rank.
 //! - Report keys are closed vocabularies (`LanguageKey`, `Encoding`,
 //!   `ExtensionToken`, ...), not free strings.
 //!
@@ -37,6 +40,26 @@
 //! ```
 //!
 //! ```compile_fail
+//! // `Sections` has no `meta`, so `finish` cannot write free text there.
+//! fn leak(report: &mut codecensus::report::Sections) {
+//!     report.meta.generated_at = String::from("secret/path");
+//! }
+//! ```
+//!
+//! ```compile_fail
+//! // `Report::meta` is public, but an extractor never gets a `Report`, and
+//! // `Sections` cannot be built outside `Report::sections`.
+//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!(), meta: todo!() };
+//! ```
+//!
+//! ```compile_fail
+//! // `FileInput` has no path accessor.
+//! fn leak(file: &codecensus::extract::FileInput) -> String {
+//!     file.rel_path().to_string()
+//! }
+//! ```
+//!
+//! ```compile_fail
 //! // `FileInput` has no public constructor and no public fields.
 //! let _ = codecensus::extract::FileInput { name: String::new() };
 //! ```
@@ -44,10 +67,10 @@
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-pub use crate::engine::input::{FileInput, ScanMinter};
+pub use crate::engine::input::{FileInput, PathOrder, ScanMinter};
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
 pub use crate::engine::vocab::{EntityKind, ScanEntityKind};
-use crate::report::{FailureKind, Origin, Report};
+use crate::report::{FailureKind, Origin, Sections};
 
 /// A file-level failure. Only the kind is recorded; a message could carry a
 /// path or source text.
@@ -129,7 +152,7 @@ pub trait Extractor: Send + Sync + 'static {
 
     /// Fold the partials, in file order, into this extractor's section of
     /// `report`. Files whose `extract` failed are absent.
-    fn finish(&self, partials: Vec<Self::Partial>, scan: &Scan, report: &mut Report);
+    fn finish(&self, partials: Vec<Self::Partial>, scan: &Scan, report: &mut Sections);
 
     /// True when the file parsed but its tree holds error nodes, so the partial
     /// covers only what parsed. Recorded in coverage as a syntax error; the
@@ -147,7 +170,7 @@ pub(crate) trait Erased: Send + Sync {
     fn wants(&self, file: &FileInput) -> bool;
     /// The partial, and whether it came from a file with syntax errors.
     fn extract(&self, file: &FileInput) -> Result<(Box<dyn Any + Send>, bool), Failure>;
-    fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Report);
+    fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Sections);
 }
 
 impl<E: Extractor> Erased for E {
@@ -171,7 +194,7 @@ impl<E: Extractor> Erased for E {
         }
     }
 
-    fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Report) {
+    fn finish(&self, partials: Vec<Box<dyn Any + Send>>, scan: &Scan, report: &mut Sections) {
         let partials = partials
             .into_iter()
             .map(|boxed| {
