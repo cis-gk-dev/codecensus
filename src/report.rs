@@ -11,9 +11,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::privacy::{Ident, PrivacyLevel};
 
+pub use crate::engine::vocab::{
+    Encoding, ExtensionToken, FailureKind, LanguageKey, LineEnding, Origin, SkipReason,
+};
+
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.2.0";
+pub const SCHEMA_VERSION: &str = "0.3.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -26,6 +30,7 @@ pub const REPORT_FILE_NAME: &str = "codecensus-report.json";
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Report {
     pub meta: Meta,
+    pub coverage: Coverage,
     pub inventory: Inventory,
 }
 
@@ -34,6 +39,7 @@ impl Report {
     pub fn new(meta: Meta) -> Self {
         Self {
             meta,
+            coverage: Coverage::default(),
             inventory: Inventory::default(),
         }
     }
@@ -82,16 +88,92 @@ impl HostOsFamily {
 pub struct Options {
     /// Number of scan roots. The roots themselves are identifiers and are not recorded.
     pub root_count: u64,
+    /// Files larger than this many bytes are skipped as `oversized`.
+    pub max_file_size_bytes: u64,
 }
 
-/// File and line counts per language.
+/// What the collector saw, parsed, skipped or failed on. Every file under the
+/// scan roots is counted exactly once, so `files_total` equals `parsed` +
+/// `counted_only` + the sum of `skipped` + the sum of `failed`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct Coverage {
+    pub files_total: u64,
+    /// Read, and parsed by at least one extractor beyond counting.
+    pub parsed: u64,
+    /// Read and counted (lines, encoding), but no extractor parsed it.
+    pub counted_only: u64,
+    pub skipped: BTreeMap<SkipReason, u64>,
+    pub failed: BTreeMap<FailureKind, u64>,
+    /// Files with no recognized language, by extension. Only well-known
+    /// extensions appear by name; see `ExtensionToken`.
+    pub unknown_extensions: BTreeMap<ExtensionToken, u64>,
+    /// One record per file. Empty in `aggregate`.
+    pub files: Vec<FileCoverage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FileCoverage {
+    pub id: Ident,
+    #[serde(flatten)]
+    pub status: FileStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum FileStatus {
+    Parsed,
+    CountedOnly,
+    Skipped { reason: SkipReason },
+    Failed { error: FailureKind },
+}
+
+/// Files, line counts, encodings and origin. Counts in `totals` and
+/// `languages` cover first-party files only; generated and vendored files are
+/// counted in their own buckets.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Inventory {
     /// One identifier per scan root, in command-line order. Empty in `aggregate`.
     pub roots: Vec<Ident>,
+    /// First-party files with a recognized language and readable text.
     pub totals: LineCounts,
-    /// Counts keyed by language name, sorted by name.
-    pub languages: BTreeMap<String, LineCounts>,
+    /// First-party counts keyed by language name, sorted by name.
+    pub languages: BTreeMap<LanguageKey, LineCounts>,
+    /// Generated files with a recognized language and readable text.
+    pub generated: LineCounts,
+    /// Vendored files with a recognized language and readable text.
+    pub vendored: LineCounts,
+    /// All files, skipped ones included, by origin.
+    pub origins: BTreeMap<Origin, u64>,
+    /// Readable text files by detected encoding.
+    pub encodings: BTreeMap<Encoding, u64>,
+    /// Readable text files by line ending style.
+    pub line_endings: BTreeMap<LineEnding, u64>,
+    /// First-party readable text files with no recognized language.
+    pub unrecognized_files: u64,
+    /// Files matched by a `.gitignore`. They are counted like any other file.
+    pub gitignored_files: u64,
+    /// One record per file. Empty in `aggregate`.
+    pub files: Vec<FileFacts>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FileFacts {
+    pub id: Ident,
+    pub language: Option<LanguageKey>,
+    pub origin: Origin,
+    pub gitignored: bool,
+    pub size_bytes: u64,
+    /// `None` when the file was not read.
+    pub encoding: Option<Encoding>,
+    pub line_endings: Option<LineEnding>,
+    pub lines: Option<Lines>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Lines {
+    pub code: u64,
+    pub comments: u64,
+    pub blanks: u64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

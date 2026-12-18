@@ -1,0 +1,291 @@
+//! The scan engine: the only code that touches the file system or mints
+//! identifiers.
+//!
+//! One pass, in four steps:
+//!
+//! 1. `walk`: list every entry under the roots once, sorted.
+//! 2. Per file, in parallel (rayon): read, decode, classify, build a
+//!    [`FileInput`], run every extractor that wants it.
+//! 3. Account for each file exactly once in the `coverage` section.
+//! 4. Hand each extractor its partials in file order to fold into the Report.
+//!
+//! `rayon`'s ordered `collect` keeps file order, so the Report is the same on
+//! every run. Memory stays bounded: a file's bytes and text are dropped as
+//! soon as its extractors return; only the small partials are kept.
+//!
+//! The `engine` module is private to the crate and `FileInput`, `Identifiers`
+//! and `ExtensionToken` can be built only from inside it. That is the privacy
+//! boundary: extractors live outside it.
+
+mod classify;
+mod decode;
+pub mod input;
+pub mod privacy;
+pub mod vocab;
+mod walk;
+
+use std::any::Any;
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use rayon::prelude::*;
+use tokei::{Config, LanguageType};
+
+use crate::extract::{Depth, Registry, Scan};
+use crate::report::{FailureKind, FileCoverage, FileStatus, Report, SkipReason};
+use decode::Decoded;
+use input::{Content, FileInput};
+use privacy::{Identifiers, Privacy};
+use vocab::{ExtensionToken, Origin};
+use walk::{Entry, Kind, Root};
+
+pub(crate) struct Settings {
+    pub roots: Vec<PathBuf>,
+    /// The `--out` directory. Left out of the walk when it is inside a root.
+    pub out_dir: Option<PathBuf>,
+    pub max_file_size: u64,
+}
+
+type Partial = Option<Box<dyn Any + Send>>;
+
+/// The outcome of one file: its coverage status and each extractor's partial.
+struct Processed {
+    id: Option<privacy::Ident>,
+    status: FileStatus,
+    extension: Option<ExtensionToken>,
+    /// One slot per extractor, in registry order.
+    partials: Vec<Partial>,
+}
+
+pub(crate) fn run(
+    settings: &Settings,
+    privacy: Privacy,
+    registry: &Registry,
+    report: &mut Report,
+) -> Result<(), String> {
+    let ids = Identifiers::new(privacy);
+    let roots = canonical_roots(&settings.roots)?;
+    let exclude = settings.out_dir.as_deref().map(resolve_lenient);
+    let walked = walk::walk(&roots, exclude.as_deref());
+
+    let mut processed: Vec<Processed> = walked
+        .entries
+        .par_iter()
+        .map(|entry| process(entry, settings, &ids, registry))
+        .collect();
+
+    account(report, &processed, walked.unreadable);
+
+    let scan = Scan {
+        privacy: ids.level(),
+        roots: roots
+            .iter()
+            .filter_map(|root| ids.root(root.index, &root_name(&root.path)))
+            .collect(),
+    };
+    for (slot, extractor) in registry.extractors().iter().enumerate() {
+        let partials = processed
+            .iter_mut()
+            .filter_map(|p| p.partials[slot].take())
+            .collect();
+        extractor.finish(partials, &scan, report);
+    }
+    Ok(())
+}
+
+fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
+    paths
+        .iter()
+        .enumerate()
+        .map(|(index, path)| {
+            let path = path
+                .canonicalize()
+                .map_err(|e| format!("cannot open scan root {}: {e}", path.display()))?;
+            Ok(Root { index, path })
+        })
+        .collect()
+}
+
+fn root_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Canonical form of a path that may not exist yet: canonicalize the longest
+/// existing ancestor and append the rest.
+fn resolve_lenient(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut tail = Vec::new();
+    let mut head = absolute.as_path();
+    loop {
+        if let Ok(canonical) = head.canonicalize() {
+            return tail
+                .iter()
+                .rev()
+                .fold(canonical, |acc, part| acc.join(part));
+        }
+        match (head.parent(), head.file_name()) {
+            (Some(parent), Some(name)) => {
+                tail.push(name.to_os_string());
+                head = parent;
+            }
+            _ => return absolute,
+        }
+    }
+}
+
+/// What reading one entry gave.
+enum Fetched {
+    Failed,
+    Skipped(SkipReason),
+    Text {
+        encoding: vocab::Encoding,
+        text: String,
+    },
+}
+
+fn read(entry: &Entry, max_file_size: u64) -> Fetched {
+    match entry.kind {
+        Kind::Symlink => Fetched::Skipped(SkipReason::Symlink),
+        Kind::Special => Fetched::Skipped(SkipReason::Special),
+        Kind::File if entry.size > max_file_size => Fetched::Skipped(SkipReason::Oversized),
+        Kind::File => match read_bounded(&entry.path, max_file_size) {
+            Err(_) => Fetched::Failed,
+            Ok(bytes) => match decode::decode(&bytes) {
+                Decoded::Binary => Fetched::Skipped(SkipReason::Binary),
+                Decoded::Text { encoding, text } => Fetched::Text { encoding, text },
+            },
+        },
+    }
+}
+
+fn process(
+    entry: &Entry,
+    settings: &Settings,
+    ids: &Identifiers,
+    registry: &Registry,
+) -> Processed {
+    let id = ids.file(entry.root_index, &entry.rel());
+    let language = match entry.kind {
+        Kind::File => LanguageType::from_path(&entry.path, &Config::default()),
+        _ => None,
+    };
+    let extension = (entry.kind == Kind::File && language.is_none())
+        .then(|| ExtensionToken::from_file_name(&entry.name));
+
+    let mut input = FileInput {
+        id: id.clone(),
+        dirs: entry.dirs.clone(),
+        name: entry.name.clone(),
+        language,
+        encoding: None,
+        line_endings: None,
+        origin: classify::origin_from_path(&entry.dirs, &entry.name),
+        gitignored: entry.gitignored,
+        size_bytes: entry.size,
+        content: Content::Skipped(SkipReason::Special),
+    };
+    match read(entry, settings.max_file_size) {
+        Fetched::Failed => {
+            return Processed {
+                id,
+                status: FileStatus::Failed {
+                    error: FailureKind::Io,
+                },
+                extension,
+                partials: empty_slots(registry),
+            };
+        }
+        Fetched::Skipped(reason) => input.content = Content::Skipped(reason),
+        Fetched::Text { encoding, text } => {
+            input.encoding = Some(encoding);
+            input.line_endings = Some(classify::line_ending(&text));
+            if input.origin == Origin::FirstParty && classify::has_generated_header(&text) {
+                input.origin = Origin::Generated;
+            }
+            input.content = if classify::is_minified(&text) {
+                Content::Skipped(SkipReason::Minified)
+            } else {
+                Content::Text(text)
+            };
+        }
+    }
+
+    let (status, partials) = run_extractors(&input, registry);
+    Processed {
+        id,
+        status,
+        extension,
+        partials,
+    }
+}
+
+/// Reads at most `cap` bytes, so a file that grew since the walk cannot blow
+/// the memory bound.
+fn read_bounded(path: &Path, cap: u64) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)?.take(cap).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn empty_slots(registry: &Registry) -> Vec<Partial> {
+    registry.extractors().iter().map(|_| None).collect()
+}
+
+/// Runs every extractor that wants the file. The status is `failed` when any
+/// extractor failed, else the skip reason, else `parsed` when a parsing
+/// extractor ran, else `counted_only`.
+fn run_extractors(input: &FileInput, registry: &Registry) -> (FileStatus, Vec<Partial>) {
+    let mut partials = empty_slots(registry);
+    let mut failure = None;
+    let mut parsed = false;
+    for (slot, extractor) in registry.extractors().iter().enumerate() {
+        if !extractor.wants(input) {
+            continue;
+        }
+        match extractor.extract(input) {
+            Ok(partial) => {
+                partials[slot] = Some(partial);
+                parsed |= extractor.depth() == Depth::Parses;
+            }
+            Err(failed) => failure = failure.or(Some(failed.0)),
+        }
+    }
+    let status = match (failure, input.skip_reason()) {
+        (Some(error), _) => FileStatus::Failed { error },
+        (None, Some(reason)) => FileStatus::Skipped { reason },
+        (None, None) if parsed => FileStatus::Parsed,
+        (None, None) => FileStatus::CountedOnly,
+    };
+    (status, partials)
+}
+
+/// Fills the `coverage` section: each file once, by status.
+fn account(report: &mut Report, processed: &[Processed], unreadable_entries: u64) {
+    let coverage = &mut report.coverage;
+    for file in processed {
+        coverage.files_total += 1;
+        match file.status {
+            FileStatus::Parsed => coverage.parsed += 1,
+            FileStatus::CountedOnly => coverage.counted_only += 1,
+            FileStatus::Skipped { reason } => *coverage.skipped.entry(reason).or_default() += 1,
+            FileStatus::Failed { error } => *coverage.failed.entry(error).or_default() += 1,
+        }
+        if let Some(extension) = file.extension {
+            *coverage.unknown_extensions.entry(extension).or_default() += 1;
+        }
+        if let Some(id) = &file.id {
+            coverage.files.push(FileCoverage {
+                id: id.clone(),
+                status: file.status,
+            });
+        }
+    }
+    // Entries the walker could not even list still count, once each.
+    coverage.files_total += unreadable_entries;
+    if unreadable_entries > 0 {
+        *coverage.failed.entry(FailureKind::Io).or_default() += unreadable_entries;
+    }
+}

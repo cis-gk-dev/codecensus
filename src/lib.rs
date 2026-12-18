@@ -1,7 +1,8 @@
 //! codecensus: offline collector of code and orchestration facts.
 
+mod engine;
 pub mod extract;
-pub mod inventory;
+pub mod extractors;
 pub mod privacy;
 pub mod report;
 pub mod scan;

@@ -1,0 +1,321 @@
+//! Closed vocabularies for Report keys and categories.
+//!
+//! Nothing here holds a string taken from the scanned tree. Every value is a
+//! variant of an enum, a name from tokei's fixed language table, or an entry of
+//! a fixed extension list. A Report map keyed by one of these types therefore
+//! cannot carry a client identifier, in any privacy level.
+
+use std::cmp::Ordering;
+
+use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
+use serde::{Serialize, Serializer};
+use tokei::LanguageType;
+
+/// Text encoding detected for a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Encoding {
+    Utf8,
+    Utf8Bom,
+    ShiftJis,
+    EucJp,
+    Utf16Le,
+    Utf16Be,
+    /// No supported encoding decoded the bytes cleanly.
+    Unknown,
+}
+
+/// Line terminator style of a text file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LineEnding {
+    Lf,
+    Crlf,
+    Cr,
+    /// More than one terminator style in one file.
+    Mixed,
+    /// The file has no line break.
+    NoBreak,
+}
+
+/// Where a file's code comes from. Only `first_party` counts in main totals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    FirstParty,
+    /// Written by a tool: header marker, generator file name or output directory.
+    Generated,
+    /// Third-party code committed into the tree: `node_modules`, `vendor`, bundles.
+    Vendored,
+}
+
+/// Why a file was recorded but not read for content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    Binary,
+    /// Larger than the `--max-file-size` cap. Not read at all.
+    Oversized,
+    Minified,
+    /// Symlinks are never followed.
+    Symlink,
+    /// A socket, device or other entry that is not a regular file.
+    Special,
+}
+
+/// Type of error that made a file fail. Messages are never recorded: they can
+/// carry paths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FailureKind {
+    /// The file or directory entry could not be read.
+    Io,
+    /// An extractor could not parse the content.
+    Parse,
+    /// An extractor panicked or hit an internal error.
+    Internal,
+}
+
+/// A language, as named by tokei's fixed table. Closed: only a `LanguageType`
+/// converts into one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LanguageKey(LanguageType);
+
+impl From<LanguageType> for LanguageKey {
+    fn from(language: LanguageType) -> Self {
+        Self(language)
+    }
+}
+
+impl LanguageKey {
+    pub fn name(self) -> &'static str {
+        self.0.name()
+    }
+}
+
+impl PartialOrd for LanguageKey {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for LanguageKey {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.name().cmp(other.name())
+    }
+}
+
+impl Serialize for LanguageKey {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.name())
+    }
+}
+
+impl JsonSchema for LanguageKey {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "LanguageKey".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        let mut names: Vec<&str> = LanguageType::list()
+            .iter()
+            .map(|(language, _)| language.name())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        json_schema!({
+            "description": "A language name from tokei's fixed language table.",
+            "type": "string",
+            "enum": names,
+        })
+    }
+}
+
+/// A file extension, as far as it is safe to report. Extensions are facts, but
+/// an arbitrary one (`.acme-billing`) can be a client identifier, so only
+/// entries of [`WELL_KNOWN_EXTENSIONS`] appear as text. Anything else is
+/// `<other>`, and a file with no extension is `<none>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ExtensionToken {
+    WellKnown(&'static str),
+    Other,
+    Missing,
+}
+
+impl ExtensionToken {
+    pub(in crate::engine) fn from_file_name(name: &str) -> Self {
+        let Some((stem, extension)) = name.rsplit_once('.') else {
+            return Self::Missing;
+        };
+        if stem.is_empty() || extension.is_empty() {
+            // `.gitignore`-style names and a trailing dot carry no extension.
+            return Self::Missing;
+        }
+        let lower = extension.to_ascii_lowercase();
+        match WELL_KNOWN_EXTENSIONS.iter().find(|known| **known == lower) {
+            Some(known) => Self::WellKnown(known),
+            None => Self::Other,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::WellKnown(text) => text,
+            Self::Other => "<other>",
+            Self::Missing => "<none>",
+        }
+    }
+}
+
+impl Serialize for ExtensionToken {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl JsonSchema for ExtensionToken {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "ExtensionToken".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        let mut names: Vec<&str> = WELL_KNOWN_EXTENSIONS.to_vec();
+        names.extend(["<other>", "<none>"]);
+        names.sort_unstable();
+        names.dedup();
+        json_schema!({
+            "description": "A well-known file extension, `<other>` for any other extension, or `<none>`.",
+            "type": "string",
+            "enum": names,
+        })
+    }
+}
+
+/// Extensions the Report may name. Lower case. Covers common binary, archive,
+/// media, document and config types, plus the legacy artifacts of the target
+/// stacks. Extend by adding to this list; a rename of an entry is a schema
+/// change.
+pub const WELL_KNOWN_EXTENSIONS: &[&str] = &[
+    "7z",
+    "a",
+    "abap",
+    "aspx",
+    "asmx",
+    "ashx",
+    "ascx",
+    "avi",
+    "bak",
+    "bas",
+    "bin",
+    "bmp",
+    "bz2",
+    "cbl",
+    "cer",
+    "cfg",
+    "class",
+    "cls",
+    "cob",
+    "conf",
+    "cpy",
+    "crt",
+    "csproj",
+    "dat",
+    "db",
+    "dfm",
+    "dll",
+    "doc",
+    "docx",
+    "dpr",
+    "dtd",
+    "dylib",
+    "ear",
+    "edmx",
+    "eot",
+    "exe",
+    "flac",
+    "fmb",
+    "frm",
+    "ftl",
+    "gif",
+    "gz",
+    "hbm",
+    "icns",
+    "ico",
+    "inc",
+    "jar",
+    "jcl",
+    "jks",
+    "jpeg",
+    "jpg",
+    "jspf",
+    "jspx",
+    "keystore",
+    "lib",
+    "lock",
+    "log",
+    "map",
+    "master",
+    "mdb",
+    "mkv",
+    "mov",
+    "mp3",
+    "mp4",
+    "nupkg",
+    "o",
+    "obj",
+    "odt",
+    "ogg",
+    "orig",
+    "otf",
+    "p12",
+    "pco",
+    "pdb",
+    "pdf",
+    "pem",
+    "pfx",
+    "phps",
+    "phtml",
+    "pli",
+    "png",
+    "ppt",
+    "pptx",
+    "properties",
+    "psd",
+    "pyc",
+    "rar",
+    "rej",
+    "resx",
+    "rpg",
+    "rtf",
+    "snk",
+    "so",
+    "sqlite",
+    "sln",
+    "swp",
+    "tag",
+    "tar",
+    "tgz",
+    "tif",
+    "tiff",
+    "tld",
+    "tmp",
+    "tpl",
+    "ttf",
+    "vbproj",
+    "vm",
+    "wav",
+    "war",
+    "webm",
+    "webp",
+    "whl",
+    "woff",
+    "woff2",
+    "wsdl",
+    "xls",
+    "xlsx",
+    "xsd",
+    "xsl",
+    "xslt",
+    "xz",
+    "zip",
+];

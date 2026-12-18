@@ -1,5 +1,863 @@
 {
   "$defs": {
+    "Coverage": {
+      "description": "What the collector saw, parsed, skipped or failed on. Every file under the\nscan roots is counted exactly once, so `files_total` equals `parsed` +\n`counted_only` + the sum of `skipped` + the sum of `failed`.",
+      "properties": {
+        "counted_only": {
+          "description": "Read and counted (lines, encoding), but no extractor parsed it.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "files": {
+          "description": "One record per file. Empty in `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/FileCoverage"
+          },
+          "type": "array"
+        },
+        "files_total": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parsed": {
+          "description": "Read, and parsed by at least one extractor beyond counting.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "skipped": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "unknown_extensions": {
+          "additionalProperties": false,
+          "description": "Files with no recognized language, by extension. Only well-known\nextensions appear by name; see `ExtensionToken`.",
+          "properties": {
+            "7z": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "<none>": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "<other>": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "a": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "abap": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ascx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ashx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "asmx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "aspx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "avi": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bak": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bas": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bin": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bmp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bz2": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cbl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cer": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cfg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "class": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cls": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cob": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "conf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cpy": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "crt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "csproj": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dat": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "db": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dfm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dll": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "doc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "docx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dpr": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dtd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dylib": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ear": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "edmx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "eot": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "exe": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "flac": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "fmb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "frm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ftl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gif": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gz": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "hbm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "icns": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ico": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "inc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jar": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jcl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jks": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jpeg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jpg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jspf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jspx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "keystore": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "lib": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "lock": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "log": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "map": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "master": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mdb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mkv": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mov": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mp3": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mp4": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nupkg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "o": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "obj": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "odt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ogg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "orig": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "otf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "p12": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pco": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pdb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pdf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pem": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pfx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "phps": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "phtml": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pli": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "png": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ppt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pptx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "properties": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "psd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pyc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rar": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rej": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "resx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rpg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rtf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sln": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "snk": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "so": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sqlite": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "swp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tag": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tar": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tgz": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tif": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tiff": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tld": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tmp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tpl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ttf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "vbproj": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "vm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "war": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wav": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "webm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "webp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "whl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "woff": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "woff2": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wsdl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "xls": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "xlsx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "xsd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "xsl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "xslt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "xz": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "zip": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "files_total",
+        "parsed",
+        "counted_only",
+        "skipped",
+        "failed",
+        "unknown_extensions",
+        "files"
+      ],
+      "type": "object"
+    },
+    "Encoding": {
+      "description": "Text encoding detected for a file.",
+      "oneOf": [
+        {
+          "enum": [
+            "utf8",
+            "utf8_bom",
+            "shift_jis",
+            "euc_jp",
+            "utf16_le",
+            "utf16_be"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "No supported encoding decoded the bytes cleanly.",
+          "type": "string"
+        }
+      ]
+    },
+    "FailureKind": {
+      "description": "Type of error that made a file fail. Messages are never recorded: they can\ncarry paths.",
+      "oneOf": [
+        {
+          "const": "io",
+          "description": "The file or directory entry could not be read.",
+          "type": "string"
+        },
+        {
+          "const": "parse",
+          "description": "An extractor could not parse the content.",
+          "type": "string"
+        },
+        {
+          "const": "internal",
+          "description": "An extractor panicked or hit an internal error.",
+          "type": "string"
+        }
+      ]
+    },
+    "FileCoverage": {
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "parsed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "counted_only",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "reason": {
+              "$ref": "#/$defs/SkipReason"
+            },
+            "status": {
+              "const": "skipped",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/FailureKind"
+            },
+            "status": {
+              "const": "failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "error"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Ident"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "FileFacts": {
+      "properties": {
+        "encoding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Encoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` when the file was not read."
+        },
+        "gitignored": {
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LanguageKey"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_endings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineEnding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lines"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "origin",
+        "gitignored",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
     "HostOsFamily": {
       "enum": [
         "linux",
@@ -14,13 +872,1056 @@
       "type": "string"
     },
     "Inventory": {
-      "description": "File and line counts per language.",
+      "description": "Files, line counts, encodings and origin. Counts in `totals` and\n`languages` cover first-party files only; generated and vendored files are\ncounted in their own buckets.",
       "properties": {
-        "languages": {
+        "encodings": {
           "additionalProperties": {
-            "$ref": "#/$defs/LineCounts"
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
           },
-          "description": "Counts keyed by language name, sorted by name.",
+          "description": "Readable text files by detected encoding.",
+          "type": "object"
+        },
+        "files": {
+          "description": "One record per file. Empty in `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/FileFacts"
+          },
+          "type": "array"
+        },
+        "generated": {
+          "$ref": "#/$defs/LineCounts",
+          "description": "Generated files with a recognized language and readable text."
+        },
+        "gitignored_files": {
+          "description": "Files matched by a `.gitignore`. They are counted like any other file.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "languages": {
+          "additionalProperties": false,
+          "description": "First-party counts keyed by language name, sorted by name.",
+          "properties": {
+            ".NET Resource": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "8th": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ABAP": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ABNF": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "APL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ASN.1": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ASP": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ASP.NET": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ATS": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "AWK": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "AXAML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ActionScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ada": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Agda": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Alex": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Alloy": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Apache Velocity": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Arduino C++": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ark TypeScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Arturo": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "AsciiDoc": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Assembly": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Astro": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "AutoHotKey": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Autoconf": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Autoit": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Automake": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "BASH": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "BQN": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ballerina": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Batch": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Bazel": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Bean": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Bicep": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Bitbake": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Blade": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "BrightScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C Header": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C Shell": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C#": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C++": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C++ Header": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C++ Module": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "C3": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CIL (SELinux)": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CMake": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "COBOL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CSS": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CUDA": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CUE": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Cabal": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Cairo": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Cangjie": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Cassius": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ceylon": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Chapel": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Circom": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Clojure": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ClojureC": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ClojureScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CodeQL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "CoffeeScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Cogent": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ColdFusion": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ColdFusion CFScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Common Lisp": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Coq": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Crystal": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Cython": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "D": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "D2": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "DAML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Dart": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Device Tree": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Dhall": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Djot": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Dockerfile": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Dream Maker": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Dust.js": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ebuild": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "EdgeDB Schema Definition": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "EdgeQL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Edn": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Elixir": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Elm": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Elvish": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Emacs Dev Env": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Emacs Lisp": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Emojicode": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Erlang": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "F#": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "F*": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "FEN": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "FORTRAN Legacy": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "FORTRAN Modern": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Factor": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Fennel": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Fish": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "FlatBuffers Schema": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Forge Config": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Forth": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "FreeMarker": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Futhark": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "GDB Script": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "GDScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "GDShader": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "GLSL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "GNU Style Assembly": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Gherkin (Cucumber)": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Gleam": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Glimmer JS": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Glimmer TS": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Gml": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Go": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Go HTML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Godot TextScene": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "GraphQL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Groovy": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Gwion": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "HCL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "HEX": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "HICAD": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "HLSL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "HTML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Haml": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Hamlet": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Handlebars": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Happy": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Haskell": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Haxe": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Headache": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Hex0": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Hex1": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Hex2": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "HolyC": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Hy": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "INI": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Idris": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Intel HEX": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Isabelle": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "JAI": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "JSLT": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "JSON": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "JSX": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Janet": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Java": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "JavaScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Jinja2": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Jsonnet": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Julia": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Julius": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Jupyter Notebooks": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Just": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "K": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "KV Language": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Kaem": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Kakoune script": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Koka": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Korn shell": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Kotlin": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "LALRPOP": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "LD Script": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "LESS": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "LLVM": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "LOLCODE": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Lauterbach PRACTICE Script": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Lean": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Lex": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Lingua Franca": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Liquid": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "LiveScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Logtalk": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Lua": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Lucius": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "M1 Assembly": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "M4": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "MDX": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "MSBuild": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Madlang": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Makefile": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Markdown": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Max": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Menhir": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Meson": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Metal Shading Language": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Mint": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Mlatu": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Modelica": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Module-Definition": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Mojo": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Monkey C": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "MoonBit": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "MoonScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Mustache": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Nextflow": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Nim": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Nix": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Not Quite Perl": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "NuGet Config": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Nushell": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "OCaml": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Objective-C": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Objective-C++": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Odin": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Open Policy Agent": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "OpenCL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "OpenQASM": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "OpenSCAD": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "OpenType Feature File": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Org": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Oz": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PHP": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PO File": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PRQL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PSL Assertion": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pacman's makepkg": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pan": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pascal": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Perl": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pest": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Phix": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Plain Text": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PlantUML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Poke": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Polly": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pony": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PostCSS": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PowerShell": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Processing": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Prolog": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Protocol Buffers": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pug": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Puppet": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "PureScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Pyret": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Python": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Q": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "QCL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "QML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "R": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "RPM Specfile": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Racket": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Rakefile": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Raku": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Razor": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ReScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ReStructuredText": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Redscript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ren'Py": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Roc": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ruby": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ruby HTML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Rust": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Rusty Object Notation": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SIL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SQF": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SQL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SRecode Template": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SVG": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SWIG": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Sass": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Scala": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Scheme": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Scons": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ShaderLab": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Shell": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Slang": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Slint": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Smalltalk": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Snakemake": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Solidity": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Specman e": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Spice Netlist": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Stan": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Standard ML (SML)": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Stata": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Stratego/XT": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Stylus": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Svelte": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Swift": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "SystemVerilog": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "TCL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "TOML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "TSX": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "TTCN-3": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Tact": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "TeX": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Templ": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Tera": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "The WenYan Programming Language": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Thrift": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Twig": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "TypeScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Typst": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "UMPL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Uiua": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unison": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unreal Markdown": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unreal Plugin": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unreal Project": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unreal Script": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unreal Shader": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Unreal Shader Header": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ur/Web": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Ur/Web Project": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "VB6/VBA": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "VBScript": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "VHDL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Vala": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Verilog": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Verilog Args File": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Vim Script": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Virgil": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Visual Basic": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Visual Studio Project": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Visual Studio Solution": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Vue": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "WebAssembly": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "WebGPU Shader Language": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Wolfram": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "XAML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "XML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "XSL": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Xcode Config": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Xtend": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "YAML": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ZenCode": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Zig": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "ZoKrates": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "Zsh": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "hledger": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "jq": {
+              "$ref": "#/$defs/LineCounts"
+            }
+          },
+          "type": "object"
+        },
+        "line_endings": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Readable text files by line ending style.",
+          "type": "object"
+        },
+        "origins": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "All files, skipped ones included, by origin.",
           "type": "object"
         },
         "roots": {
@@ -31,15 +1932,373 @@
           "type": "array"
         },
         "totals": {
-          "$ref": "#/$defs/LineCounts"
+          "$ref": "#/$defs/LineCounts",
+          "description": "First-party files with a recognized language and readable text."
+        },
+        "unrecognized_files": {
+          "description": "First-party readable text files with no recognized language.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vendored": {
+          "$ref": "#/$defs/LineCounts",
+          "description": "Vendored files with a recognized language and readable text."
         }
       },
       "required": [
         "roots",
         "totals",
-        "languages"
+        "languages",
+        "generated",
+        "vendored",
+        "origins",
+        "encodings",
+        "line_endings",
+        "unrecognized_files",
+        "gitignored_files",
+        "files"
       ],
       "type": "object"
+    },
+    "LanguageKey": {
+      "description": "A language name from tokei's fixed language table.",
+      "enum": [
+        ".NET Resource",
+        "8th",
+        "ABAP",
+        "ABNF",
+        "APL",
+        "ASN.1",
+        "ASP",
+        "ASP.NET",
+        "ATS",
+        "AWK",
+        "AXAML",
+        "ActionScript",
+        "Ada",
+        "Agda",
+        "Alex",
+        "Alloy",
+        "Apache Velocity",
+        "Arduino C++",
+        "Ark TypeScript",
+        "Arturo",
+        "AsciiDoc",
+        "Assembly",
+        "Astro",
+        "AutoHotKey",
+        "Autoconf",
+        "Autoit",
+        "Automake",
+        "BASH",
+        "BQN",
+        "Ballerina",
+        "Batch",
+        "Bazel",
+        "Bean",
+        "Bicep",
+        "Bitbake",
+        "Blade",
+        "BrightScript",
+        "C",
+        "C Header",
+        "C Shell",
+        "C#",
+        "C++",
+        "C++ Header",
+        "C++ Module",
+        "C3",
+        "CIL (SELinux)",
+        "CMake",
+        "COBOL",
+        "CSS",
+        "CUDA",
+        "CUE",
+        "Cabal",
+        "Cairo",
+        "Cangjie",
+        "Cassius",
+        "Ceylon",
+        "Chapel",
+        "Circom",
+        "Clojure",
+        "ClojureC",
+        "ClojureScript",
+        "CodeQL",
+        "CoffeeScript",
+        "Cogent",
+        "ColdFusion",
+        "ColdFusion CFScript",
+        "Common Lisp",
+        "Coq",
+        "Crystal",
+        "Cython",
+        "D",
+        "D2",
+        "DAML",
+        "Dart",
+        "Device Tree",
+        "Dhall",
+        "Djot",
+        "Dockerfile",
+        "Dream Maker",
+        "Dust.js",
+        "Ebuild",
+        "EdgeDB Schema Definition",
+        "EdgeQL",
+        "Edn",
+        "Elixir",
+        "Elm",
+        "Elvish",
+        "Emacs Dev Env",
+        "Emacs Lisp",
+        "Emojicode",
+        "Erlang",
+        "F#",
+        "F*",
+        "FEN",
+        "FORTRAN Legacy",
+        "FORTRAN Modern",
+        "Factor",
+        "Fennel",
+        "Fish",
+        "FlatBuffers Schema",
+        "Forge Config",
+        "Forth",
+        "FreeMarker",
+        "Futhark",
+        "GDB Script",
+        "GDScript",
+        "GDShader",
+        "GLSL",
+        "GNU Style Assembly",
+        "Gherkin (Cucumber)",
+        "Gleam",
+        "Glimmer JS",
+        "Glimmer TS",
+        "Gml",
+        "Go",
+        "Go HTML",
+        "Godot TextScene",
+        "GraphQL",
+        "Groovy",
+        "Gwion",
+        "HCL",
+        "HEX",
+        "HICAD",
+        "HLSL",
+        "HTML",
+        "Haml",
+        "Hamlet",
+        "Handlebars",
+        "Happy",
+        "Haskell",
+        "Haxe",
+        "Headache",
+        "Hex0",
+        "Hex1",
+        "Hex2",
+        "HolyC",
+        "Hy",
+        "INI",
+        "Idris",
+        "Intel HEX",
+        "Isabelle",
+        "JAI",
+        "JSLT",
+        "JSON",
+        "JSX",
+        "Janet",
+        "Java",
+        "JavaScript",
+        "Jinja2",
+        "Jsonnet",
+        "Julia",
+        "Julius",
+        "Jupyter Notebooks",
+        "Just",
+        "K",
+        "KV Language",
+        "Kaem",
+        "Kakoune script",
+        "Koka",
+        "Korn shell",
+        "Kotlin",
+        "LALRPOP",
+        "LD Script",
+        "LESS",
+        "LLVM",
+        "LOLCODE",
+        "Lauterbach PRACTICE Script",
+        "Lean",
+        "Lex",
+        "Lingua Franca",
+        "Liquid",
+        "LiveScript",
+        "Logtalk",
+        "Lua",
+        "Lucius",
+        "M1 Assembly",
+        "M4",
+        "MDX",
+        "MSBuild",
+        "Madlang",
+        "Makefile",
+        "Markdown",
+        "Max",
+        "Menhir",
+        "Meson",
+        "Metal Shading Language",
+        "Mint",
+        "Mlatu",
+        "Modelica",
+        "Module-Definition",
+        "Mojo",
+        "Monkey C",
+        "MoonBit",
+        "MoonScript",
+        "Mustache",
+        "Nextflow",
+        "Nim",
+        "Nix",
+        "Not Quite Perl",
+        "NuGet Config",
+        "Nushell",
+        "OCaml",
+        "Objective-C",
+        "Objective-C++",
+        "Odin",
+        "Open Policy Agent",
+        "OpenCL",
+        "OpenQASM",
+        "OpenSCAD",
+        "OpenType Feature File",
+        "Org",
+        "Oz",
+        "PHP",
+        "PO File",
+        "PRQL",
+        "PSL Assertion",
+        "Pacman's makepkg",
+        "Pan",
+        "Pascal",
+        "Perl",
+        "Pest",
+        "Phix",
+        "Plain Text",
+        "PlantUML",
+        "Poke",
+        "Polly",
+        "Pony",
+        "PostCSS",
+        "PowerShell",
+        "Processing",
+        "Prolog",
+        "Protocol Buffers",
+        "Pug",
+        "Puppet",
+        "PureScript",
+        "Pyret",
+        "Python",
+        "Q",
+        "QCL",
+        "QML",
+        "R",
+        "RPM Specfile",
+        "Racket",
+        "Rakefile",
+        "Raku",
+        "Razor",
+        "ReScript",
+        "ReStructuredText",
+        "Redscript",
+        "Ren'Py",
+        "Roc",
+        "Ruby",
+        "Ruby HTML",
+        "Rust",
+        "Rusty Object Notation",
+        "SIL",
+        "SQF",
+        "SQL",
+        "SRecode Template",
+        "SVG",
+        "SWIG",
+        "Sass",
+        "Scala",
+        "Scheme",
+        "Scons",
+        "ShaderLab",
+        "Shell",
+        "Slang",
+        "Slint",
+        "Smalltalk",
+        "Snakemake",
+        "Solidity",
+        "Specman e",
+        "Spice Netlist",
+        "Stan",
+        "Standard ML (SML)",
+        "Stata",
+        "Stratego/XT",
+        "Stylus",
+        "Svelte",
+        "Swift",
+        "SystemVerilog",
+        "TCL",
+        "TOML",
+        "TSX",
+        "TTCN-3",
+        "Tact",
+        "TeX",
+        "Templ",
+        "Tera",
+        "The WenYan Programming Language",
+        "Thrift",
+        "Twig",
+        "TypeScript",
+        "Typst",
+        "UMPL",
+        "Uiua",
+        "Unison",
+        "Unreal Markdown",
+        "Unreal Plugin",
+        "Unreal Project",
+        "Unreal Script",
+        "Unreal Shader",
+        "Unreal Shader Header",
+        "Ur/Web",
+        "Ur/Web Project",
+        "VB6/VBA",
+        "VBScript",
+        "VHDL",
+        "Vala",
+        "Verilog",
+        "Verilog Args File",
+        "Vim Script",
+        "Virgil",
+        "Visual Basic",
+        "Visual Studio Project",
+        "Visual Studio Solution",
+        "Vue",
+        "WebAssembly",
+        "WebGPU Shader Language",
+        "Wolfram",
+        "XAML",
+        "XML",
+        "XSL",
+        "Xcode Config",
+        "Xtend",
+        "YAML",
+        "ZenCode",
+        "Zig",
+        "ZoKrates",
+        "Zsh",
+        "hledger",
+        "jq"
+      ],
+      "type": "string"
     },
     "LineCounts": {
       "properties": {
@@ -66,6 +2325,54 @@
       },
       "required": [
         "files",
+        "code",
+        "comments",
+        "blanks"
+      ],
+      "type": "object"
+    },
+    "LineEnding": {
+      "description": "Line terminator style of a text file.",
+      "oneOf": [
+        {
+          "enum": [
+            "lf",
+            "crlf",
+            "cr"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "mixed",
+          "description": "More than one terminator style in one file.",
+          "type": "string"
+        },
+        {
+          "const": "no_break",
+          "description": "The file has no line break.",
+          "type": "string"
+        }
+      ]
+    },
+    "Lines": {
+      "properties": {
+        "blanks": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comments": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
         "code",
         "comments",
         "blanks"
@@ -119,6 +2426,12 @@
     },
     "Options": {
       "properties": {
+        "max_file_size_bytes": {
+          "description": "Files larger than this many bytes are skipped as `oversized`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "root_count": {
           "description": "Number of scan roots. The roots themselves are identifiers and are not recorded.",
           "format": "uint64",
@@ -127,9 +2440,31 @@
         }
       },
       "required": [
-        "root_count"
+        "root_count",
+        "max_file_size_bytes"
       ],
       "type": "object"
+    },
+    "Origin": {
+      "description": "Where a file's code comes from. Only `first_party` counts in main totals.",
+      "oneOf": [
+        {
+          "enum": [
+            "first_party"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "generated",
+          "description": "Written by a tool: header marker, generator file name or output directory.",
+          "type": "string"
+        },
+        {
+          "const": "vendored",
+          "description": "Third-party code committed into the tree: `node_modules`, `vendor`, bundles.",
+          "type": "string"
+        }
+      ]
     },
     "PrivacyLevel": {
       "oneOf": [
@@ -149,12 +2484,42 @@
           "type": "string"
         }
       ]
+    },
+    "SkipReason": {
+      "description": "Why a file was recorded but not read for content.",
+      "oneOf": [
+        {
+          "enum": [
+            "binary",
+            "minified"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "oversized",
+          "description": "Larger than the `--max-file-size` cap. Not read at all.",
+          "type": "string"
+        },
+        {
+          "const": "symlink",
+          "description": "Symlinks are never followed.",
+          "type": "string"
+        },
+        {
+          "const": "special",
+          "description": "A socket, device or other entry that is not a regular file.",
+          "type": "string"
+        }
+      ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.2.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.3.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
+    "coverage": {
+      "$ref": "#/$defs/Coverage"
+    },
     "inventory": {
       "$ref": "#/$defs/Inventory"
     },
@@ -164,6 +2529,7 @@
   },
   "required": [
     "meta",
+    "coverage",
     "inventory"
   ],
   "title": "Report",
