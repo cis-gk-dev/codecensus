@@ -35,11 +35,13 @@ One walker lists every file once (parallel, never follows symlinks, skips `.git`
 
 ## Metrics and tokens
 
-`metrics` holds raw per-function and per-type numbers for Java, C#, JavaScript, JSX, TypeScript and TSX (length, parameters, cyclomatic and cognitive complexity, nesting depth, Halstead base counts, method and field counts), plus distributions per language. `tokens` holds `o200k_base` token counts (an approximation: models differ), characters and bytes for every readable text file. Neither section holds a threshold, score or label. The metrics are computed in `src/extractors/metrics/` on `tree-sitter`; a language is one `Syntax` implementation (see `java.rs`) and one line in `syntax_for`. The definitions every language shares are in the module docs of `measure.rs`. Each language file documents its counting policy: what is a function (lambdas, local functions, accessors, anonymous callbacks, React components), what is a type, and what each count includes.
+`metrics` holds raw per-function and per-type numbers for Java, C#, JavaScript, JSX, TypeScript, TSX and PHP (length, parameters, cyclomatic and cognitive complexity, nesting depth, Halstead base counts, method and field counts), plus distributions per language. `tokens` holds `o200k_base` token counts (an approximation: models differ), characters and bytes for every readable text file. Neither section holds a threshold, score or label. The metrics are computed in `src/extractors/metrics/` on `tree-sitter`; a language is one `Syntax` implementation (see `java.rs`) and one line in `syntax_for`. The definitions every language shares are in the module docs of `measure.rs`. Each language file documents its counting policy: what is a function (lambdas, local functions, accessors, anonymous callbacks, React components), what is a type, and what each count includes.
 
 The condition of an `if`, `else if`, loop or `switch` is scored at the nesting level outside that statement, so `if (a ? x : y)` costs 2.
 
 Razor (`.cshtml`, `.razor`) and ASP.NET (`.aspx`) markup is not parsed. Those files are recorded in `coverage` as `counted_only`. Their `.cs` code-behind files are parsed like any other C#. A file the parser cannot read cleanly still gets numbers for what parsed and is listed in `coverage.files_with_syntax_errors`.
+
+PHP is parsed with the grammar that reads a file as HTML text with `<?php ... ?>` islands, so PHP 5 templates and modern classes both parse. HTML text is not code: it adds nothing to the complexity counts or to Halstead. Code outside a function, which is most of a procedural PHP 5 page, is not measured. Blade (`.blade.php`) is counted only, like Razor.
 
 ## Development
 
