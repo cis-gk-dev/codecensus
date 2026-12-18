@@ -1,0 +1,4 @@
+FROM registry.corp.example:5000/platform/billing-gateway-base:2024.01
+ARG RUNTIME=registry.corp.example/platform/runtime
+FROM ${RUNTIME}
+FROM mcr.microsoft.com/dotnet/aspnet:8.0

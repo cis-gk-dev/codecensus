@@ -1,0 +1,854 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 1,
+    "failed": {},
+    "files": [
+      {
+        "id": "89f19959dddd0c08",
+        "status": "counted_only"
+      },
+      {
+        "id": "6d8ebbbc4fce36d1",
+        "status": "parsed"
+      },
+      {
+        "id": "354541dc11cf330e",
+        "status": "parsed"
+      },
+      {
+        "id": "3f70ebf3d4b13ee9",
+        "status": "parsed"
+      },
+      {
+        "id": "5723702d93e884b1",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 5,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 4,
+    "skipped": {},
+    "unknown_extensions": {
+      "<none>": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "aws/aws-sdk-php",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "4",
+          "min": "3.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "id": "24c6f1869aac007e",
+          "system": "packagist",
+          "visibility": "not_public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "guzzlehttp/guzzle",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "3f70ebf3d4b13ee9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "8",
+          "min": "7.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "composer",
+        "children": 0,
+        "depth": 0,
+        "id": "3f70ebf3d4b13ee9",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 3
+      },
+      "by_scope": {
+        "compile": 3
+      },
+      "by_version_status": {
+        "range": 3
+      },
+      "by_visibility": {
+        "not_public": 1,
+        "public": 2
+      },
+      "lockfiles": {},
+      "manifests": {
+        "composer": 1
+      },
+      "modules": {
+        "composer": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 1,
+        "not_public_namespaces": 1
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {
+        "methods": 2,
+        "types": 2
+      },
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 3,
+      "superglobals": {}
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "354541dc11cf330e",
+        "kind": "import",
+        "status": "external",
+        "to": "ac072563f1f5d83b"
+      },
+      {
+        "from": "354541dc11cf330e",
+        "kind": "import",
+        "status": "external",
+        "to": "24d66128e2d1db7e"
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 2,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 2,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 2
+        },
+        "file_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 3,
+        "nodes": {
+          "external": 2,
+          "file": 3,
+          "package": 2,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "6d8ebbbc4fce36d1",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "db892a682699e60e"
+      },
+      {
+        "id": "354541dc11cf330e",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "5723702d93e884b1",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "57ca49db7139f25b",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "6d8ebbbc4fce36d1"
+      },
+      {
+        "id": "6b822c8e08d3cfd5",
+        "kind": "type",
+        "language": "PHP",
+        "parent": "354541dc11cf330e"
+      },
+      {
+        "id": "c0e200970a96cc3d",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "db892a682699e60e",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "24d66128e2d1db7e",
+        "kind": "external",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "ac072563f1f5d83b",
+        "kind": "external",
+        "language": "PHP",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "89f19959dddd0c08",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 300
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "6d8ebbbc4fce36d1",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 10,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 238
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "354541dc11cf330e",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 18,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 785
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3f70ebf3d4b13ee9",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 149
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5723702d93e884b1",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 18,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 581
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "PHP": {
+        "blanks": 5,
+        "code": 46,
+        "comments": 1,
+        "files": 3
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 5
+    },
+    "roots": [
+      "c7d8c5e05c9aa944"
+    ],
+    "totals": {
+      "blanks": 5,
+      "code": 47,
+      "comments": 1,
+      "files": 4
+    },
+    "unrecognized_files": 1,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.13.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "6d8ebbbc4fce36d1",
+        "halstead": {
+          "distinct_operands": 11,
+          "distinct_operators": 7,
+          "total_operands": 13,
+          "total_operators": 16
+        },
+        "id": "3888a335324598e5",
+        "kind": "method",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "354541dc11cf330e",
+        "halstead": {
+          "distinct_operands": 31,
+          "distinct_operators": 8,
+          "total_operands": 33,
+          "total_operators": 26
+        },
+        "id": "7a44080ed34c5452",
+        "kind": "method",
+        "length_lines": 12,
+        "max_nesting": 0,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "files": 3,
+        "functions": {
+          "cognitive": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 2,
+          "cyclomatic": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 2,
+              "max": 31,
+              "min": 11,
+              "p50": 11,
+              "p90": 31,
+              "p99": 31,
+              "sum": 42
+            },
+            "distinct_operators": {
+              "count": 2,
+              "max": 8,
+              "min": 7,
+              "p50": 7,
+              "p90": 8,
+              "p99": 8,
+              "sum": 15
+            },
+            "total_operands": {
+              "count": 2,
+              "max": 33,
+              "min": 13,
+              "p50": 13,
+              "p90": 33,
+              "p99": 33,
+              "sum": 46
+            },
+            "total_operators": {
+              "count": 2,
+              "max": 26,
+              "min": 16,
+              "p50": 16,
+              "p90": 26,
+              "p99": 26,
+              "sum": 42
+            }
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 12,
+            "min": 5,
+            "p50": 5,
+            "p90": 12,
+            "p99": 12,
+            "sum": 17
+          },
+          "max_nesting": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 15,
+            "min": 8,
+            "p50": 8,
+            "p90": 15,
+            "p99": 15,
+            "sum": 23
+          },
+          "methods": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "6d8ebbbc4fce36d1",
+        "id": "57ca49db7139f25b",
+        "kind": "class",
+        "length_lines": 8,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "354541dc11cf330e",
+        "id": "6b822c8e08d3cfd5",
+        "kind": "class",
+        "length_lines": 15,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "php": {
+        "constraint_min": {
+          "8.1": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "3f70ebf3d4b13ee9",
+        "platform": "php",
+        "version": "8.1"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 300,
+        "chars": 300,
+        "id": "89f19959dddd0c08",
+        "tokens": 91
+      },
+      {
+        "bytes": 238,
+        "chars": 238,
+        "id": "6d8ebbbc4fce36d1",
+        "tokens": 60
+      },
+      {
+        "bytes": 785,
+        "chars": 785,
+        "id": "354541dc11cf330e",
+        "tokens": 214
+      },
+      {
+        "bytes": 149,
+        "chars": 149,
+        "id": "3f70ebf3d4b13ee9",
+        "tokens": 55
+      },
+      {
+        "bytes": 581,
+        "chars": 581,
+        "id": "5723702d93e884b1",
+        "tokens": 160
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 149,
+        "chars": 149,
+        "files": 1,
+        "tokens": 55
+      },
+      "PHP": {
+        "bytes": 1604,
+        "chars": 1604,
+        "files": 3,
+        "tokens": 434
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 2053,
+      "chars": 2053,
+      "files": 5,
+      "tokens": 580
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {
+      "aws": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "config_keys": {
+      "aws_region": 1,
+      "database_driver": 1,
+      "database_password": 1,
+      "database_username": 1,
+      "mail_host": 1,
+      "mail_mailer": 1,
+      "queue_connection": 1
+    },
+    "databases": {
+      "mysql": {
+        "evidence": 3,
+        "files": 2
+      },
+      "other": {
+        "evidence": 1,
+        "files": 1
+      },
+      "postgresql": {
+        "evidence": 1,
+        "files": 1
+      },
+      "redis": {
+        "evidence": 1,
+        "files": 1
+      },
+      "sql_server": {
+        "evidence": 2,
+        "files": 1
+      }
+    },
+    "file_io": {
+      "evidence": 1,
+      "files": 1
+    },
+    "http_clients": {
+      "curl": {
+        "evidence": 1,
+        "files": 1
+      },
+      "guzzle": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "protocols": {
+      "ftp": {
+        "evidence": 1,
+        "files": 1
+      },
+      "ldap": {
+        "evidence": 2,
+        "files": 1
+      },
+      "smtp": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "queues": {
+      "sqs": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "schedules": {
+      "laravel_schedule": {
+        "evidence": 2,
+        "files": 1
+      }
+    },
+    "web_services": {
+      "soap_api": {
+        "evidence": 1,
+        "files": 1
+      }
+    }
+  }
+}

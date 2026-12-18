@@ -1,0 +1,7 @@
+version: 2.1
+jobs:
+  build-ledger-internal:
+    docker:
+      - image: registry.corp.example/platform/node:20
+    steps:
+      - checkout

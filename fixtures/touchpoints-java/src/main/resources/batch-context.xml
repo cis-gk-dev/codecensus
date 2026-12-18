@@ -1,0 +1,14 @@
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:batch="http://www.springframework.org/schema/batch">
+  <bean id="ledgerQueueFactory" class="org.apache.activemq.ActiveMQConnectionFactory">
+    <property name="brokerURL" value="tcp://mq-internal.corp.example:61616"/>
+  </bean>
+  <bean id="ledgerDataSource" class="org.apache.commons.dbcp.BasicDataSource">
+    <property name="url" value="jdbc:sqlserver://sql-ledger.corp.example;databaseName=LedgerDb"/>
+    <property name="username" value="sa_ledger"/>
+    <property name="password" value="SqlPassw0rd"/>
+  </bean>
+  <batch:job id="ledgerNightlyJob">
+    <batch:step id="ledgerStep"/>
+  </batch:job>
+</beans>

@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://pg-ledger.corp.example:5432/ledger_reporting?user=reporter&password=Rep0rt3rPw
+    username: reporter
+    password: Rep0rt3rPw
+  data:
+    mongodb:
+      uri: mongodb://mongo_user:MongoPw123@mongo-ledger.corp.example:27017/ledger_docs
+    redis:
+      host: redis-ledger.corp.example
+  rabbitmq:
+    host: rabbit-ledger.corp.example
+  profiles:
+    active: prod
+ledger:
+  service-name: ledger-svc
+  events-topic: invoice-events-topic
+  sqs: https://sqs.eu-west-1.amazonaws.com/123456789012/ledger-internal-queue

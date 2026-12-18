@@ -1,0 +1,4 @@
+pipeline {
+  agent { label 'ledger-internal-agent' }
+  stages { stage('Build') { steps { sh 'mvn -B verify' } } }
+}

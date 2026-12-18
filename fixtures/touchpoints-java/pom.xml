@@ -1,0 +1,29 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>corp.example.billing</groupId>
+  <artifactId>ledger-gateway</artifactId>
+  <version>1.0.0</version>
+  <packaging>war</packaging>
+  <dependencies>
+    <dependency>
+      <groupId>mysql</groupId>
+      <artifactId>mysql-connector-java</artifactId>
+      <version>8.0.33</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.activemq</groupId>
+      <artifactId>activemq-client</artifactId>
+      <version>5.18.3</version>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <version>2.20.0</version>
+    </dependency>
+    <dependency>
+      <groupId>corp.example.billing</groupId>
+      <artifactId>ledger-shared</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+  </dependencies>
+</project>

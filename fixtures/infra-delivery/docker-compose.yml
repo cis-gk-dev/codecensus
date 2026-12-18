@@ -1,0 +1,15 @@
+version: "3.8"
+services:
+  ledger-svc:
+    image: registry.corp.example:5000/platform/billing-gateway:1.4.2
+    environment:
+      DB_URL: jdbc:mysql://db-prod-01.corp.example:3306/billing_ledger
+      DB_PASSWORD: S3cretPassw0rd
+    depends_on:
+      - ledger-db
+  ledger-db:
+    image: mysql:8
+  invoice-queue:
+    image: registry.corp.example/mirror/rabbitmq:3-management
+  ledger-web:
+    build: ./web
