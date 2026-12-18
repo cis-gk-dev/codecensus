@@ -13,7 +13,8 @@
 //!   value of a variable, an assignment (`exports.handler = ...`), an object
 //!   property or a class field. React function components in their usual forms
 //!   (`function App() {}`, `const App = () => ...`) are therefore functions of
-//!   their own. A named function inside another function is also a function of
+//!   their own. A function bound to a class field (`handle = () => ...`) is a
+//!   method. A named function inside another function is also a function of
 //!   its own, like a local function in C#: a handler declared in a component
 //!   is not added to the component.
 //! - Anonymous function expressions and arrow functions follow Java's lambda
@@ -115,8 +116,9 @@ fn unquoted(s: &str) -> &str {
     s.trim_matches(|c| c == '"' || c == '\'')
 }
 
-/// The name a function value is bound to, if its parent gives it one.
-fn bound_name<'a>(node: Node<'_>, source: &'a [u8]) -> Option<&'a str> {
+/// The name a function value is bound to, if its parent gives it one, and
+/// what the function is: a method when the binding is a class field.
+fn bound_name<'a>(node: Node<'_>, source: &'a [u8]) -> Option<(&'a str, FunctionKind)> {
     let mut child = node;
     let mut parent = node.parent()?;
     while TRANSPARENT.contains(&parent.kind()) {
@@ -124,23 +126,29 @@ fn bound_name<'a>(node: Node<'_>, source: &'a [u8]) -> Option<&'a str> {
         parent = parent.parent()?;
     }
     let value = |field: &str| is(child, parent.child_by_field_name(field));
+    let function = |name| (name, FunctionKind::Function);
+    let method = |name| (name, FunctionKind::Method);
     match parent.kind() {
         "variable_declarator" if value("value") => {
             let name = parent.child_by_field_name("name")?;
-            (name.kind() == "identifier").then(|| text(name, source))
+            (name.kind() == "identifier").then(|| function(text(name, source)))
         }
         "assignment_expression" if value("right") => {
             let left = parent.child_by_field_name("left")?;
             match left.kind() {
-                "identifier" => Some(text(left, source)),
-                "member_expression" => Some(text_of_field(left, "property", source)),
+                "identifier" => Some(function(text(left, source))),
+                "member_expression" => Some(function(text_of_field(left, "property", source))),
                 _ => None,
             }
         }
-        "pair" if value("value") => Some(unquoted(text_of_field(parent, "key", source))),
-        "field_definition" if value("value") => Some(text_of_field(parent, "property", source)),
-        "public_field_definition" if value("value") => Some(text_of_field(parent, "name", source)),
-        "export_statement" if value("value") => Some("default"),
+        "pair" if value("value") => Some(function(unquoted(text_of_field(parent, "key", source)))),
+        "field_definition" if value("value") => {
+            Some(method(text_of_field(parent, "property", source)))
+        }
+        "public_field_definition" if value("value") => {
+            Some(method(text_of_field(parent, "name", source)))
+        }
+        "export_statement" if value("value") => Some(function("default")),
         _ => None,
     }
 }
@@ -258,10 +266,10 @@ impl Syntax for Ecma {
                 let name = if own.is_empty() {
                     bound_name(node, source)
                 } else {
-                    Some(own)
+                    Some((own, FunctionKind::Function))
                 };
                 match name {
-                    Some(name) => function(node, FunctionKind::Function, name, name.to_string()),
+                    Some((name, kind)) => function(node, kind, name, name.to_string()),
                     None if inside_a_function(node) => return None,
                     None => function(
                         node,

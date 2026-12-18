@@ -213,7 +213,7 @@ fn class_members_are_methods_constructors_and_accessors() {
     assert_eq!(
         kinds,
         [
-            FunctionKind::Function,
+            FunctionKind::Method,
             FunctionKind::Constructor,
             FunctionKind::Accessor,
             FunctionKind::Accessor,
