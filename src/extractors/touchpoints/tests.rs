@@ -130,6 +130,7 @@ fn js_fetch_calls_respect_local_names() {
         "import { fetch } from './myfetch';",
         "import { other as fetch } from './myfetch';",
         "const { fetch } = require('./myfetch');",
+        "const fetch = require('./myfetch').fetch;",
         "const { other: { get: fetch } } = require('./myfetch');",
         "const { fetch = other } = require('./myfetch');",
     ] {
@@ -143,6 +144,8 @@ fn js_fetch_calls_respect_local_names() {
         "import { type fetch } from './myfetch';",
         "import { fetch } from 'undici';",
         "const { fetch } = require('undici');",
+        "const fetch = require('undici').fetch;",
+        "const fetch = require('node-fetch').default;",
     ] {
         let source = format!("{declaration} fetch('/a'); fetch('/b');");
         assert_eq!(hit("a.ts", &source, fetch), 2, "{declaration}");
