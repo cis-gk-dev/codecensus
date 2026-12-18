@@ -1,0 +1,96 @@
+//! Public coordinates a manifest declares, sorted by the same tables as
+//! imports. Only the closed kinds of `names` come out; a package name that no
+//! row matches is dropped. Cloud SDKs, drivers and client libraries a build
+//! file declares show here even when no source imports them.
+
+use serde_json::Value;
+
+use crate::extract::FileInput;
+use crate::extractors::manifests::xml;
+
+use super::names::name_hits;
+use super::Seen;
+
+pub(super) fn wants(file: &FileInput) -> bool {
+    file.has_name("package.json")
+        || file.has_name("composer.json")
+        || file.has_name("pom.xml")
+        || file.has_name("packages.config")
+        || file.has_extension("csproj")
+        || file.has_extension("props")
+}
+
+pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
+    let names = if file.has_name("package.json") {
+        json_keys(
+            text,
+            &[
+                "dependencies",
+                "devDependencies",
+                "peerDependencies",
+                "optionalDependencies",
+            ],
+        )
+    } else if file.has_name("composer.json") {
+        json_keys(text, &["require", "require-dev"])
+    } else {
+        xml_names(text)
+    };
+    for name in names {
+        for hit in name_hits(&name) {
+            seen.import_of(hit);
+        }
+    }
+}
+
+fn json_keys(text: &str, sections: &[&str]) -> Vec<String> {
+    let Ok(Value::Object(root)) =
+        serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}'))
+    else {
+        return Vec::new();
+    };
+    sections
+        .iter()
+        .filter_map(|section| root.get(*section)?.as_object())
+        .flat_map(|map| map.keys().cloned())
+        .collect()
+}
+
+/// Maven `groupId` and `groupId.artifactId`, NuGet `Include` and
+/// `packages.config` `id`.
+fn xml_names(text: &str) -> Vec<String> {
+    let Some(doc) = xml::parse(text) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for node in doc.descendants().filter(|n| n.is_element()) {
+        match node.tag_name().name() {
+            "dependency" | "plugin" => {
+                let child = |name: &str| {
+                    node.children()
+                        .find(|c| c.is_element() && c.tag_name().name() == name)
+                        .and_then(|c| c.text())
+                        .map(|t| t.trim().to_string())
+                };
+                if let Some(group) = child("groupId") {
+                    if let Some(artifact) = child("artifactId") {
+                        out.push(format!("{group}.{artifact}"));
+                    }
+                    out.push(group);
+                }
+            }
+            "PackageReference" | "PackageVersion" => {
+                if let Some(include) = node.attribute("Include") {
+                    out.push(include.to_string());
+                }
+            }
+            "package" => {
+                if let Some(id) = node.attribute("id") {
+                    out.push(id.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}

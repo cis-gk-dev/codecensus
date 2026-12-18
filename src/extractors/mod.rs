@@ -21,6 +21,7 @@ pub mod secrets;
 pub mod testing;
 pub mod text;
 pub mod tokens;
+pub mod touchpoints;
 
 /// All extractors, in finish order.
 pub fn registry() -> Registry {
@@ -36,5 +37,6 @@ pub fn registry() -> Registry {
     registry.register(testing::TestingExtractor);
     registry.register(text::TextExtractor);
     registry.register(secrets::SecretsExtractor);
+    registry.register(touchpoints::TouchpointsExtractor);
     registry
 }
