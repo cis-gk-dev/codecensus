@@ -11,6 +11,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::privacy::{Ident, PrivacyLevel};
 
+pub use manifests::{
+    Artifact, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
+    DependencySummary, Manifest, ModuleStats, Platform, PrivateIndicators, Registry,
+    RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, VersionStatus,
+};
+
+mod manifests;
+
+pub use crate::engine::coords::{
+    Coordinate, PackageSystem, PublicName, RegistryKind, Version, Visibility,
+};
 pub use crate::engine::vocab::{
     Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LineEnding, Origin,
     SkipReason,
@@ -18,7 +29,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.8.0";
+pub const SCHEMA_VERSION: &str = "0.9.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -36,6 +47,8 @@ pub struct Report {
     pub tokens: Tokens,
     pub metrics: Metrics,
     pub graph: Graph,
+    pub dependencies: Dependencies,
+    pub runtimes: Runtimes,
 }
 
 impl Report {
@@ -48,6 +61,8 @@ impl Report {
             tokens: Tokens::default(),
             metrics: Metrics::default(),
             graph: Graph::default(),
+            dependencies: Dependencies::default(),
+            runtimes: Runtimes::default(),
         }
     }
 
@@ -60,6 +75,8 @@ impl Report {
             tokens: &mut self.tokens,
             metrics: &mut self.metrics,
             graph: &mut self.graph,
+            dependencies: &mut self.dependencies,
+            runtimes: &mut self.runtimes,
         }
     }
 }
@@ -76,6 +93,8 @@ pub struct Sections<'a> {
     pub tokens: &'a mut Tokens,
     pub metrics: &'a mut Metrics,
     pub graph: &'a mut Graph,
+    pub dependencies: &'a mut Dependencies,
+    pub runtimes: &'a mut Runtimes,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.
