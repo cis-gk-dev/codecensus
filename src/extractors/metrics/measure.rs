@@ -32,16 +32,10 @@
 //! points are not added to the outer one.
 
 use std::collections::{HashMap, HashSet};
-use std::ops::ControlFlow;
-use std::time::{Duration, Instant};
+use tree_sitter::Node;
 
-use tree_sitter::{Node, ParseOptions, Parser};
-
+use crate::extractors::parse::parse;
 use crate::report::{FunctionKind, Halstead, TypeKind};
-
-/// Upper bound on parsing one file. Files are capped by `--max-file-size`;
-/// this stops a pathological one from stalling the scan.
-const PARSE_BUDGET: Duration = Duration::from_secs(10);
 
 /// A named thing in the source that gets its own record.
 pub(super) enum Entity {
@@ -157,22 +151,8 @@ struct Frame<'t> {
 /// the parser gives up (budget exhausted), which the caller records as a parse
 /// failure.
 pub(super) fn measure(syntax: &dyn Syntax, source: &str) -> Option<Measured> {
-    let mut parser = Parser::new();
-    parser.set_language(&syntax.grammar()).ok()?;
+    let tree = parse(&syntax.grammar(), source)?;
     let bytes = source.as_bytes();
-    let started = Instant::now();
-    let mut over_budget = |_: &tree_sitter::ParseState| {
-        if started.elapsed() > PARSE_BUDGET {
-            ControlFlow::Break(())
-        } else {
-            ControlFlow::Continue(())
-        }
-    };
-    let tree = parser.parse_with_options(
-        &mut |offset, _| &bytes[offset.min(bytes.len())..],
-        None,
-        Some(ParseOptions::new().progress_callback(&mut over_budget)),
-    )?;
     let root = tree.root_node();
 
     let mut walk = Walk {
