@@ -8,6 +8,16 @@
   "noFolderSelected": "フォルダーが選択されていません。",
   "selectedFolder": "選択したフォルダー",
   "localOnlyNotice": "分析はこのパソコン内で行います。結果は自動送信されません。",
+  "cancelScan": "分析を中止",
+  "cancelling": "中止しています",
+  "scanCancelled": "分析を中止しました。もう一度分析を開始できます。",
+  "scanProgress": "{done} / {total} ファイル",
+  "@scanProgress": {
+    "placeholders": {
+      "done": {"type": "int", "format": "decimalPattern"},
+      "total": {"type": "int", "format": "decimalPattern"}
+    }
+  },
   "scanFailed": "分析できませんでした。もう一度お試しください。",
   "collectorVersion": "スキャナーのバージョン",
   "schemaVersion": "レポート形式のバージョン",

@@ -1,12 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'cancelled_run.dart';
+import 'scan_progress.dart';
 import 'scan_request.dart';
 
-/// File name the scanner writes into `--out` (see `REPORT_FILE_NAME` in the
-/// Rust crate).
-const reportJsonFileName = 'codecensus-report.json';
+export 'cancelled_run.dart' show reportJsonFileName;
 
 sealed class ScanOutcome {
   const ScanOutcome();
@@ -26,14 +28,36 @@ class ScanFailed extends ScanOutcome {
   final int? exitCode;
 }
 
+/// The user stopped the scan and the scanner has exited. Whatever the
+/// scanner wrote is not a result.
+class ScanCancelled extends ScanOutcome {
+  const ScanCancelled();
+}
+
+/// What a running scan reports to its owner and listens for.
+class ScanControl {
+  const ScanControl({required this.reportProgress, required this.cancelled});
+
+  /// Called for each progress line that could be read.
+  final void Function(ScanProgress progress) reportProgress;
+
+  /// Completes when the user asks to stop.
+  final Future<void> cancelled;
+}
+
 /// The only place that starts the scanner. Runs the executable at
 /// [scannerPath] with an argument list and no shell, and looks nothing up on
 /// PATH.
 class ScannerProcess {
-  ScannerProcess(this.scannerPath)
-    : assert(p.isAbsolute(scannerPath), 'scanner path must be absolute');
+  ScannerProcess(
+    this.scannerPath, {
+    this.killGrace = const Duration(seconds: 5),
+  }) : assert(p.isAbsolute(scannerPath), 'scanner path must be absolute');
 
   final String scannerPath;
+
+  /// How long a stopped scanner gets to exit before it is killed outright.
+  final Duration killGrace;
 
   /// `scan <folder> --out <dir> --privacy <level>`.
   static List<String> arguments(ScanRequest request) => [
@@ -45,7 +69,10 @@ class ScannerProcess {
     request.privacy.cliValue,
   ];
 
-  Future<ScanOutcome> run(ScanRequest request) async {
+  /// Progress is read from stderr and never decides the outcome: only the
+  /// exit does. When [ScanControl.cancelled] completes the scanner is killed,
+  /// awaited, and the outcome is [ScanCancelled] whatever its exit code.
+  Future<ScanOutcome> run(ScanRequest request, ScanControl control) async {
     final Process process;
     try {
       process = await Process.start(
@@ -56,17 +83,45 @@ class ScannerProcess {
     } on ProcessException {
       return const ScanFailed(null);
     }
+    var exited = false;
+    var cancelRequested = false;
+    Timer? killTimer;
+    unawaited(
+      control.cancelled.then((_) {
+        if (exited) return; // the pid may be reused by now
+        cancelRequested = true;
+        process.kill();
+        killTimer = Timer(killGrace, () => process.kill(ProcessSignal.sigkill));
+      }),
+    );
     // A pipe nobody reads fills up and stalls the scanner, so both streams
-    // are drained until it exits. Their content is not used.
+    // are drained until it exits.
     final results = await Future.wait([
       process.stdout.drain<void>(),
-      process.stderr.drain<void>(),
+      _readProgress(process.stderr, control.reportProgress),
       process.exitCode,
     ]);
+    exited = true;
+    killTimer?.cancel();
+    if (cancelRequested) {
+      await discardCancelledRun(request.outDir);
+      return const ScanCancelled();
+    }
     final exitCode = results[2] as int;
     if (exitCode != 0) return ScanFailed(exitCode);
     return ScanSucceeded(p.join(request.outDir.path, reportJsonFileName));
   }
+
+  static Future<void> _readProgress(
+    Stream<List<int>> stderr,
+    void Function(ScanProgress) report,
+  ) => stderr
+      .transform(const Utf8Decoder(allowMalformed: true))
+      .transform(const LineSplitter())
+      .forEach((line) {
+        final progress = parseProgressLine(line);
+        if (progress != null) report(progress);
+      });
 }
 
 /// Where the bundled scanner sits relative to the running app executable.

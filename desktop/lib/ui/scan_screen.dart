@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/report_summary.dart';
 import '../scan/scan_controller.dart';
+import '../scan/scan_progress.dart';
 
 /// Returns the folder the user picked, or null when they cancelled.
 typedef FolderPicker = Future<String?> Function();
@@ -33,11 +34,13 @@ class ScanScreen extends StatelessWidget {
         listenable: controller,
         builder: (context, _) {
           final state = controller.state;
-          final scanning = state is Scanning;
+          final scanning = state is Scanning || state is Cancelling;
           final folder = switch (state) {
             Idle() => null,
             FolderChosen(:final folder) ||
             Scanning(:final folder) ||
+            Cancelling(:final folder) ||
+            Cancelled(:final folder) ||
             Succeeded(:final folder) ||
             Failed(:final folder) => folder,
           };
@@ -59,6 +62,11 @@ class ScanScreen extends StatelessWidget {
                           : controller.start,
                       child: Text(l10n.startScan),
                     ),
+                    if (scanning)
+                      OutlinedButton(
+                        onPressed: state is Scanning ? controller.cancel : null,
+                        child: Text(l10n.cancelScan),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -70,16 +78,12 @@ class ScanScreen extends StatelessWidget {
                 const SizedBox(height: 24),
                 switch (state) {
                   Idle() || FolderChosen() => const SizedBox.shrink(),
-                  Scanning() => Row(
-                    children: [
-                      const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(l10n.scanning),
-                    ],
+                  Scanning(:final progress) => _Working(
+                    label: l10n.scanning,
+                    progress: progress,
                   ),
+                  Cancelling() => _Working(label: l10n.cancelling),
+                  Cancelled() => Text(l10n.scanCancelled),
                   Succeeded(:final summary) => _Result(summary: summary),
                   Failed() => Text(
                     l10n.scanFailed,
@@ -95,6 +99,49 @@ class ScanScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// An activity indicator that always spins, so a scan whose progress lines
+/// stop still looks alive, plus the counts once a line has arrived.
+class _Working extends StatelessWidget {
+  const _Working({
+    required this.label,
+    this.progress = const ProgressUnknown(),
+  });
+
+  final String label;
+  final ScanProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Text(label),
+            if (progress case ProgressCounted(:final done, :final total)) ...[
+              const SizedBox(width: 12),
+              Text(
+                l10n.scanProgress(done, total),
+                key: const ValueKey('scan-progress'),
+              ),
+            ],
+          ],
+        ),
+        if (progress case ProgressCounted(:final done, :final total)) ...[
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: done / total),
+        ],
+      ],
     );
   }
 }

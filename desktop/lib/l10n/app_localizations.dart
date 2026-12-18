@@ -142,6 +142,30 @@ abstract class AppLocalizations {
   /// **'分析はこのパソコン内で行います。結果は自動送信されません。'**
   String get localOnlyNotice;
 
+  /// No description provided for @cancelScan.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析を中止'**
+  String get cancelScan;
+
+  /// No description provided for @cancelling.
+  ///
+  /// In ja, this message translates to:
+  /// **'中止しています'**
+  String get cancelling;
+
+  /// No description provided for @scanCancelled.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析を中止しました。もう一度分析を開始できます。'**
+  String get scanCancelled;
+
+  /// No description provided for @scanProgress.
+  ///
+  /// In ja, this message translates to:
+  /// **'{done} / {total} ファイル'**
+  String scanProgress(int done, int total);
+
   /// No description provided for @scanFailed.
   ///
   /// In ja, this message translates to:
