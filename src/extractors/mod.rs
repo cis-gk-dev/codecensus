@@ -11,6 +11,7 @@ use crate::extract::Registry;
 
 pub mod graph;
 pub mod inventory;
+pub mod manifests;
 pub mod metrics;
 mod parse;
 pub mod tokens;
@@ -22,5 +23,6 @@ pub fn registry() -> Registry {
     registry.register(tokens::TokensExtractor);
     registry.register(metrics::MetricsExtractor);
     registry.register(graph::GraphExtractor);
+    registry.register(manifests::ManifestsExtractor);
     registry
 }

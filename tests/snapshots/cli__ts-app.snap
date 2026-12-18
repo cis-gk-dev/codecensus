@@ -29,6 +29,30 @@ expression: report
     "unknown_extensions": {},
     "unreadable_directories": 0
   },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [],
+    "manifests": [],
+    "registries": [],
+    "summary": {
+      "by_role": {},
+      "by_scope": {},
+      "by_version_status": {},
+      "by_visibility": {},
+      "manifests": {},
+      "modules": {},
+      "private_dependency_indicators": {
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
   "graph": {
     "edges": [],
     "languages": {},
@@ -136,7 +160,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.8.0"
+    "schema_version": "0.9.0"
   },
   "metrics": {
     "functions": [
@@ -519,6 +543,10 @@ expression: report
         "methods": 2
       }
     ]
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
   },
   "tokens": {
     "files": [

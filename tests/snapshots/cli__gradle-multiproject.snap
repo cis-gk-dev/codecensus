@@ -1,0 +1,1110 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "f7a558d12e63dcaf",
+        "status": "parsed"
+      },
+      {
+        "id": "6bbb78328282811e",
+        "status": "parsed"
+      },
+      {
+        "id": "de2f031910107c63",
+        "status": "parsed"
+      },
+      {
+        "id": "85d74cb1429f79a3",
+        "status": "parsed"
+      },
+      {
+        "id": "505d1c2f702cc2bc",
+        "status": "parsed"
+      },
+      {
+        "id": "331b12acf0ed896d",
+        "status": "parsed"
+      },
+      {
+        "id": "e00fed916e5ff6cf",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 7,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 7,
+    "skipped": {},
+    "unknown_extensions": {
+      "<other>": 3,
+      "properties": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "java",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "org.springframework.boot",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "3.1.5"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "io.spring.dependency-management",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "1.1.3"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "org.jetbrains.kotlin.jvm",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "1.9.10"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "spring-boot-dependencies",
+          "namespace": "org.springframework.boot",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "bom",
+        "scope": "import",
+        "version": {
+          "status": "literal",
+          "value": "3.1.5"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "spring-boot-starter-web",
+          "namespace": "org.springframework.boot",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "resilience4j-spring-boot3",
+          "namespace": "io.github.resilience4j",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "from_property",
+          "value": "2.1.0"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "id": "3e652d56a49262ae",
+          "system": "maven",
+          "visibility": "not_public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "4.2.0"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "postgresql",
+          "namespace": "org.postgresql",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "dependency",
+        "scope": "runtime",
+        "version": {
+          "status": "literal",
+          "value": "42.6.0"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "spring-boot-starter-test",
+          "namespace": "org.springframework.boot",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "lombok",
+          "namespace": "org.projectlombok",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "f7a558d12e63dcaf",
+        "role": "dependency",
+        "scope": "annotation_processor",
+        "version": {
+          "status": "literal",
+          "value": "1.18.30"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "spring-boot-gradle-plugin",
+          "namespace": "org.springframework.boot",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "build_script",
+        "scope": "other",
+        "version": {
+          "status": "from_property",
+          "value": "3.1.5"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "java-library",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "maven-publish",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "commons-lang3",
+          "namespace": "org.apache.commons",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "3.13.0"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "guava",
+          "namespace": "com.google.guava",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "32.1.3-jre"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "id": "0ad15f3a6a2d2d4a",
+          "system": "maven",
+          "visibility": "not_public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "lombok",
+          "namespace": "org.projectlombok",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "dependency",
+        "scope": "provided",
+        "version": {
+          "status": "literal",
+          "value": "1.18.30"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "junit",
+          "namespace": "junit",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "505d1c2f702cc2bc",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "status": "literal",
+          "value": "4.13.2"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "gradle_kotlin",
+        "children": 0,
+        "depth": 1,
+        "id": "f7a558d12e63dcaf",
+        "parent": "de2f031910107c63"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "children": 2,
+        "depth": 0,
+        "id": "de2f031910107c63",
+        "parent": null
+      },
+      {
+        "build_system": "gradle_groovy",
+        "children": 0,
+        "depth": 1,
+        "id": "505d1c2f702cc2bc",
+        "parent": "de2f031910107c63"
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "gradle_kotlin",
+        "kind": "maven_central",
+        "manifest": "f7a558d12e63dcaf",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "kind": "custom",
+        "manifest": "f7a558d12e63dcaf",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "maven_central",
+        "manifest": "de2f031910107c63",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "maven_central",
+        "manifest": "de2f031910107c63",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "jcenter",
+        "manifest": "de2f031910107c63",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "custom",
+        "manifest": "de2f031910107c63",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "local",
+        "manifest": "de2f031910107c63",
+        "source": "project"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "gradle_plugin_portal",
+        "manifest": "e00fed916e5ff6cf",
+        "source": "settings"
+      },
+      {
+        "build_system": "gradle_groovy",
+        "kind": "custom",
+        "manifest": "e00fed916e5ff6cf",
+        "source": "settings"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "bom": 1,
+        "build_script": 1,
+        "dependency": 11,
+        "plugin": 6
+      },
+      "by_scope": {
+        "annotation_processor": 1,
+        "compile": 6,
+        "provided": 1,
+        "runtime": 1,
+        "test": 2
+      },
+      "by_version_status": {
+        "absent": 5,
+        "from_property": 2,
+        "literal": 11,
+        "range": 1
+      },
+      "by_visibility": {
+        "not_public": 2,
+        "public": 17
+      },
+      "manifests": {
+        "gradle_groovy": 2,
+        "gradle_kotlin": 1
+      },
+      "modules": {
+        "gradle_groovy": {
+          "children": {
+            "count": 2,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "depth": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "max_depth": 1,
+          "projects": 2,
+          "with_parent": 1
+        },
+        "gradle_kotlin": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "max_depth": 1,
+          "projects": 1,
+          "with_parent": 1
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 3,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 1,
+        "not_public_dependencies": 2,
+        "not_public_namespaces": 2
+      },
+      "registries": {
+        "custom": 3,
+        "gradle_plugin_portal": 1,
+        "jcenter": 1,
+        "local": 1,
+        "maven_central": 3
+      }
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "6bbb78328282811e",
+        "kind": "import",
+        "status": "internal",
+        "to": "700a8ed13a564400"
+      }
+    ],
+    "languages": {
+      "Java": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 0,
+              "internal": 1,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 0,
+            "internal": 1,
+            "unresolved": 0
+          },
+          "total": 1
+        },
+        "file_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "files": 2,
+        "nodes": {
+          "file": 2,
+          "package": 2,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "6bbb78328282811e",
+        "kind": "file",
+        "language": "Java",
+        "parent": "40c41d1d4e0e45c2"
+      },
+      {
+        "id": "331b12acf0ed896d",
+        "kind": "file",
+        "language": "Java",
+        "parent": "95ce6ba7a7d152a0"
+      },
+      {
+        "id": "79e3344e2a067690",
+        "kind": "type",
+        "language": "Java",
+        "parent": "6bbb78328282811e"
+      },
+      {
+        "id": "700a8ed13a564400",
+        "kind": "type",
+        "language": "Java",
+        "parent": "331b12acf0ed896d"
+      },
+      {
+        "id": "40c41d1d4e0e45c2",
+        "kind": "package",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "95ce6ba7a7d152a0",
+        "kind": "package",
+        "language": "Java",
+        "parent": null
+      }
+    ]
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 7
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f7a558d12e63dcaf",
+        "language": "Kotlin",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 6,
+          "code": 30,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 1019
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "6bbb78328282811e",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 7,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 175
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "de2f031910107c63",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 542
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "85d74cb1429f79a3",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 69
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "505d1c2f702cc2bc",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 499
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "331b12acf0ed896d",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 133
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e00fed916e5ff6cf",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 193
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "Java": {
+        "blanks": 3,
+        "code": 13,
+        "comments": 0,
+        "files": 2
+      },
+      "Kotlin": {
+        "blanks": 6,
+        "code": 30,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 7
+    },
+    "origins": {
+      "first_party": 7
+    },
+    "roots": [
+      "cfe84b22d2e2cbfe"
+    ],
+    "totals": {
+      "blanks": 9,
+      "code": 43,
+      "comments": 0,
+      "files": 3
+    },
+    "unrecognized_files": 4,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.9.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "6bbb78328282811e",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 6,
+          "total_operands": 10,
+          "total_operators": 10
+        },
+        "id": "e6377d1d0ef7e067",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "331b12acf0ed896d",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 7,
+          "total_operands": 4,
+          "total_operators": 8
+        },
+        "id": "0d9b7da406d3af98",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "Java": {
+        "files": 2,
+        "functions": {
+          "cognitive": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 2,
+          "cyclomatic": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 2,
+              "max": 10,
+              "min": 3,
+              "p50": 3,
+              "p90": 10,
+              "p99": 10,
+              "sum": 13
+            },
+            "distinct_operators": {
+              "count": 2,
+              "max": 7,
+              "min": 6,
+              "p50": 6,
+              "p90": 7,
+              "p99": 7,
+              "sum": 13
+            },
+            "total_operands": {
+              "count": 2,
+              "max": 10,
+              "min": 4,
+              "p50": 4,
+              "p90": 10,
+              "p99": 10,
+              "sum": 14
+            },
+            "total_operators": {
+              "count": 2,
+              "max": 10,
+              "min": 8,
+              "p50": 8,
+              "p90": 10,
+              "p99": 10,
+              "sum": 18
+            }
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 6
+          },
+          "max_nesting": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 5,
+            "min": 5,
+            "p50": 5,
+            "p90": 5,
+            "p99": 5,
+            "sum": 10
+          },
+          "methods": {
+            "count": 2,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "6bbb78328282811e",
+        "id": "79e3344e2a067690",
+        "kind": "class",
+        "length_lines": 5,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "331b12acf0ed896d",
+        "id": "700a8ed13a564400",
+        "kind": "class",
+        "length_lines": 5,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "java": {
+        "release": {
+          "17": 1
+        },
+        "source": {
+          "1.8": 1
+        },
+        "target": {
+          "1.8": 1
+        },
+        "toolchain": {
+          "17": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "toolchain",
+        "manifest": "f7a558d12e63dcaf",
+        "platform": "java",
+        "version": "17"
+      },
+      {
+        "kind": "release",
+        "manifest": "f7a558d12e63dcaf",
+        "platform": "java",
+        "version": "17"
+      },
+      {
+        "kind": "source",
+        "manifest": "505d1c2f702cc2bc",
+        "platform": "java",
+        "version": "1.8"
+      },
+      {
+        "kind": "target",
+        "manifest": "505d1c2f702cc2bc",
+        "platform": "java",
+        "version": "1.8"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 1019,
+        "chars": 1019,
+        "id": "f7a558d12e63dcaf",
+        "tokens": 263
+      },
+      {
+        "bytes": 175,
+        "chars": 175,
+        "id": "6bbb78328282811e",
+        "tokens": 44
+      },
+      {
+        "bytes": 542,
+        "chars": 542,
+        "id": "de2f031910107c63",
+        "tokens": 110
+      },
+      {
+        "bytes": 69,
+        "chars": 69,
+        "id": "85d74cb1429f79a3",
+        "tokens": 26
+      },
+      {
+        "bytes": 499,
+        "chars": 499,
+        "id": "505d1c2f702cc2bc",
+        "tokens": 147
+      },
+      {
+        "bytes": 133,
+        "chars": 133,
+        "id": "331b12acf0ed896d",
+        "tokens": 31
+      },
+      {
+        "bytes": 193,
+        "chars": 193,
+        "id": "e00fed916e5ff6cf",
+        "tokens": 44
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Java": {
+        "bytes": 308,
+        "chars": 308,
+        "files": 2,
+        "tokens": 75
+      },
+      "Kotlin": {
+        "bytes": 1019,
+        "chars": 1019,
+        "files": 1,
+        "tokens": 263
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 2630,
+      "chars": 2630,
+      "files": 7,
+      "tokens": 665
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

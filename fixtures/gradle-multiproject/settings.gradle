@@ -1,0 +1,10 @@
+rootProject.name = 'ledger'
+
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url 'https://plugins.ledger.internal/releases' }
+    }
+}
+
+include ':app', ':lib'

@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+sourceCompatibility = '1.8'
+targetCompatibility = JavaVersion.VERSION_1_8
+
+dependencies {
+    api 'org.apache.commons:commons-lang3:3.13.0'
+    implementation group: 'com.google.guava', name: 'guava', version: '32.1.3-jre'
+    implementation 'com.ledgerco.core:ledger-core:+'
+    compileOnly 'org.projectlombok:lombok:1.18.30'
+    testImplementation 'junit:junit:4.13.2'
+    implementation fileTree(dir: 'vendor-libs', include: ['*.jar'])
+}

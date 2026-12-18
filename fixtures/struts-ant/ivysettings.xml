@@ -1,0 +1,9 @@
+<ivysettings>
+  <settings defaultResolver="chain"/>
+  <resolvers>
+    <chain name="chain">
+      <ibiblio name="central" m2compatible="true"/>
+      <ibiblio name="internal" root="https://ivy.legacyportal.internal/maven" m2compatible="true"/>
+    </chain>
+  </resolvers>
+</ivysettings>

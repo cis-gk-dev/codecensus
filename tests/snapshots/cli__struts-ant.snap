@@ -1,0 +1,871 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 1,
+    "failed": {},
+    "files": [
+      {
+        "id": "e868c021f027bcd2",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "3cf8a84875c6ac00",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "961fa2e2a789119e",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "e0d05b92ade3da69",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "02a4f13cd154cab2",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "8505347cfa2b14a4",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "a1553ff04a0a1c7a",
+        "reason": "binary",
+        "status": "skipped"
+      },
+      {
+        "id": "86787420ae075822",
+        "status": "counted_only"
+      },
+      {
+        "id": "3b62a4044f216a7f",
+        "status": "parsed"
+      },
+      {
+        "id": "cfb64b8ae9c1563b",
+        "status": "parsed"
+      },
+      {
+        "id": "2030a26a17645dc6",
+        "status": "parsed"
+      },
+      {
+        "id": "5042a08586914757",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 12,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 4,
+    "skipped": {
+      "binary": 7
+    },
+    "unknown_extensions": {
+      "jar": 7
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [
+      {
+        "coordinate": {
+          "name": "commons-lang",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "file": "e868c021f027bcd2",
+        "version": "2.6"
+      },
+      {
+        "coordinate": {
+          "name": "commons-logging",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "file": "3cf8a84875c6ac00",
+        "version": "1.1.1"
+      },
+      {
+        "coordinate": null,
+        "file": "961fa2e2a789119e",
+        "version": null
+      },
+      {
+        "coordinate": {
+          "name": "log4j",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "file": "e0d05b92ade3da69",
+        "version": "1.2.17"
+      },
+      {
+        "coordinate": null,
+        "file": "02a4f13cd154cab2",
+        "version": null
+      },
+      {
+        "coordinate": {
+          "id": "0cadfe6a8d92b59e",
+          "system": "maven",
+          "visibility": "not_public"
+        },
+        "file": "8505347cfa2b14a4",
+        "version": "2.1"
+      },
+      {
+        "coordinate": {
+          "name": "struts-core",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "file": "a1553ff04a0a1c7a",
+        "version": "1.3.10"
+      }
+    ],
+    "dependencies": [
+      {
+        "build_system": "ivy",
+        "coordinate": {
+          "name": "struts-core",
+          "namespace": "org.apache.struts",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "cfb64b8ae9c1563b",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.3.10"
+        }
+      },
+      {
+        "build_system": "ivy",
+        "coordinate": {
+          "id": "92d9bc50cda5fab1",
+          "system": "maven",
+          "visibility": "declared_in_scan"
+        },
+        "manifest": "cfb64b8ae9c1563b",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "3.2"
+        }
+      },
+      {
+        "build_system": "ivy",
+        "coordinate": {
+          "name": "junit",
+          "namespace": "junit",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "cfb64b8ae9c1563b",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "status": "literal",
+          "value": "4.4"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "ant",
+        "children": 0,
+        "depth": 0,
+        "id": "3b62a4044f216a7f",
+        "parent": null
+      },
+      {
+        "build_system": "ivy",
+        "children": 0,
+        "depth": 0,
+        "id": "cfb64b8ae9c1563b",
+        "parent": null
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "ivy",
+        "kind": "maven_central",
+        "manifest": "2030a26a17645dc6",
+        "source": "settings"
+      },
+      {
+        "build_system": "ivy",
+        "kind": "custom",
+        "manifest": "2030a26a17645dc6",
+        "source": "settings"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 3
+      },
+      "by_scope": {
+        "compile": 2,
+        "test": 1
+      },
+      "by_version_status": {
+        "literal": 3
+      },
+      "by_visibility": {
+        "declared_in_scan": 1,
+        "public": 2
+      },
+      "manifests": {
+        "ant": 1,
+        "ivy": 1
+      },
+      "modules": {
+        "ant": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "with_parent": 0
+        },
+        "ivy": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_jars": 7,
+        "committed_jars_with_version": 5,
+        "custom_registries": 1,
+        "declared_in_scan_dependencies": 1,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {
+        "custom": 1,
+        "maven_central": 1
+      }
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "5042a08586914757",
+        "kind": "import",
+        "status": "external",
+        "to": "fc4ec0a78e2d98e8"
+      },
+      {
+        "from": "dc05922f0ee7a060",
+        "kind": "extends",
+        "status": "external",
+        "to": "fc4ec0a78e2d98e8"
+      }
+    ],
+    "languages": {
+      "Java": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 2,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 2
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "external": 1,
+          "file": 1,
+          "package": 1,
+          "type": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "5042a08586914757",
+        "kind": "file",
+        "language": "Java",
+        "parent": "4179a309ae364afd"
+      },
+      {
+        "id": "dc05922f0ee7a060",
+        "kind": "type",
+        "language": "Java",
+        "parent": "5042a08586914757"
+      },
+      {
+        "id": "4179a309ae364afd",
+        "kind": "package",
+        "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "fc4ec0a78e2d98e8",
+        "kind": "external",
+        "language": "Java",
+        "parent": null
+      }
+    ]
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "e868c021f027bcd2",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "3cf8a84875c6ac00",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "961fa2e2a789119e",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "e0d05b92ade3da69",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "02a4f13cd154cab2",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "8505347cfa2b14a4",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": null,
+        "gitignored": false,
+        "id": "a1553ff04a0a1c7a",
+        "language": null,
+        "line_endings": null,
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 28
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "86787420ae075822",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 160
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3b62a4044f216a7f",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 16,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 523
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "cfb64b8ae9c1563b",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 409
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "2030a26a17645dc6",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 286
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5042a08586914757",
+        "language": "Java",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 116
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "Java": {
+        "blanks": 2,
+        "code": 4,
+        "comments": 0,
+        "files": 1
+      },
+      "XML": {
+        "blanks": 0,
+        "code": 39,
+        "comments": 0,
+        "files": 4
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 12
+    },
+    "roots": [
+      "aa507cf398809854"
+    ],
+    "totals": {
+      "blanks": 2,
+      "code": 43,
+      "comments": 0,
+      "files": 5
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.9.0"
+  },
+  "metrics": {
+    "functions": [],
+    "languages": {
+      "Java": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 0,
+          "cyclomatic": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "distinct_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            }
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_nesting": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 1,
+          "fields": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 2,
+            "min": 2,
+            "p50": 2,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "methods": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "5042a08586914757",
+        "id": "dc05922f0ee7a060",
+        "kind": "class",
+        "length_lines": 2,
+        "methods": 0
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "java": {
+        "source": {
+          "1.6": 1
+        },
+        "target": {
+          "1.6": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "source",
+        "manifest": "3b62a4044f216a7f",
+        "platform": "java",
+        "version": "1.6"
+      },
+      {
+        "kind": "target",
+        "manifest": "3b62a4044f216a7f",
+        "platform": "java",
+        "version": "1.6"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 160,
+        "chars": 160,
+        "id": "86787420ae075822",
+        "tokens": 47
+      },
+      {
+        "bytes": 523,
+        "chars": 523,
+        "id": "3b62a4044f216a7f",
+        "tokens": 148
+      },
+      {
+        "bytes": 409,
+        "chars": 409,
+        "id": "cfb64b8ae9c1563b",
+        "tokens": 117
+      },
+      {
+        "bytes": 286,
+        "chars": 286,
+        "id": "2030a26a17645dc6",
+        "tokens": 79
+      },
+      {
+        "bytes": 116,
+        "chars": 116,
+        "id": "5042a08586914757",
+        "tokens": 22
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Java": {
+        "bytes": 116,
+        "chars": 116,
+        "files": 1,
+        "tokens": 22
+      },
+      "XML": {
+        "bytes": 1378,
+        "chars": 1378,
+        "files": 4,
+        "tokens": 391
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 1494,
+      "chars": 1494,
+      "files": 5,
+      "tokens": 413
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

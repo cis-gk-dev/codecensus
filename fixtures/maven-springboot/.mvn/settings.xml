@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings>
+  <mirrors>
+    <mirror>
+      <id>acme-mirror</id>
+      <mirrorOf>*</mirrorOf>
+      <url>https://nexus.acme.internal/repository/maven-public</url>
+    </mirror>
+  </mirrors>
+  <servers>
+    <server>
+      <id>acme-releases</id>
+      <username>deployer</username>
+      <password>not-a-real-secret</password>
+    </server>
+  </servers>
+</settings>
