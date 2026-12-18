@@ -36,7 +36,7 @@ use tokei::{Config, LanguageType};
 use crate::extract::{Depth, Registry, Scan};
 use crate::report::{FailureKind, FileCoverage, FileStatus, Report, SkipReason};
 use decode::Decoded;
-use input::{Content, FileInput};
+use input::{Content, FileInput, ScanMinter};
 use privacy::{Identifiers, Privacy};
 use vocab::{ExtensionToken, Origin};
 use walk::{Entry, Kind, Root};
@@ -77,27 +77,32 @@ pub(crate) fn run(
     }
     let walked = walk::walk(&roots, exclude.as_deref());
 
+    let mut rels: Vec<String> = walked.entries.iter().map(|e| e.rel()).collect();
+    rels.sort_unstable();
+    rels.dedup();
+
     let mut processed: Vec<Processed> = walked
         .entries
         .par_iter()
-        .map(|entry| process(entry, settings, &ids, registry))
+        .map(|entry| process(entry, settings, &ids, registry, &rels))
         .collect();
 
     account(report, &processed, walked.unreadable);
 
-    let scan = Scan {
-        privacy: ids.level(),
-        roots: roots
+    let scan = Scan::new(
+        ids.level(),
+        roots
             .iter()
             .filter_map(|root| ids.root(root.index, &root_name(&root.path)))
             .collect(),
-    };
+        ScanMinter::new(Arc::clone(&ids)),
+    );
     for (slot, extractor) in registry.extractors().iter().enumerate() {
         let partials = processed
             .iter_mut()
             .filter_map(|p| p.partials[slot].take())
             .collect();
-        extractor.finish(partials, &scan, report);
+        extractor.finish(partials, &scan, &mut report.sections());
     }
     Ok(())
 }
@@ -196,8 +201,10 @@ fn process(
     settings: &Settings,
     ids: &Arc<Identifiers>,
     registry: &Registry,
+    rels: &[String],
 ) -> Processed {
     let rel = entry.rel();
+    let order = input::PathOrder::new(rels.binary_search(&rel).unwrap_or_default());
     let id = ids.file(entry.root_index, &rel);
     let language = match entry.kind {
         Kind::File => LanguageType::from_path(&entry.path, &Config::default()),
@@ -212,6 +219,7 @@ fn process(
             root_index: entry.root_index,
             rel,
         },
+        order,
         id: id.clone(),
         dirs: entry.dirs.clone(),
         name: entry.name.clone(),

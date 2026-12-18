@@ -32,7 +32,7 @@ use tokei::LanguageType;
 use crate::extract::{Depth, EntityKind, Extractor, Failure, FileInput, Ident, Scan};
 use crate::report::{
     Distribution, FunctionRecord, FunctionStats, HalsteadStats, LanguageKey, LanguageMetrics,
-    Report, TypeRecord, TypeStats,
+    Sections, TypeRecord, TypeStats,
 };
 
 mod common;
@@ -115,7 +115,7 @@ impl Extractor for MetricsExtractor {
         partial.syntax_errors
     }
 
-    fn finish(&self, partials: Vec<Parsed>, _: &Scan, report: &mut Report) {
+    fn finish(&self, partials: Vec<Parsed>, _: &Scan, report: &mut Sections) {
         let mut by_language: BTreeMap<LanguageKey, Values> = BTreeMap::new();
         for parsed in partials {
             let values = by_language.entry(parsed.language).or_default();

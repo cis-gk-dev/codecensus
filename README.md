@@ -61,7 +61,7 @@ To add an extractor, implement `Extractor` (`src/extract.rs`) in `src/extractors
 
 ## Privacy and identifiers
 
-Extractors get no paths. A `FileInput` carries an `Ident` (`None` in `aggregate`) and name predicates such as `has_name("pom.xml")`, and nothing that lets the extractor read a name back. Every identifier in the Report has type `Ident` (`src/engine/privacy.rs`), which only the engine's privacy layer can construct, and `FileInput` can be built only inside the engine. Report keys that group files (`LanguageKey`, `Encoding`, `ExtensionToken`, ...) are closed vocabularies, not free strings. `tests/boundary.rs` fails if extractor source imports `std::fs`, `std::path` or the engine. The `Ident` is:
+Extractors get no paths. A `FileInput` carries an `Ident` (`None` in `aggregate`) and name predicates such as `has_name("pom.xml")`, and nothing that lets the extractor read a name back. Every identifier in the Report has type `Ident` (`src/engine/privacy.rs`), which only the engine's privacy layer can construct, and `FileInput` can be built only inside the engine. Report keys that group files (`LanguageKey`, `Encoding`, `ExtensionToken`, ...) hold no free strings: each is a field-less enum or keeps its payload private to the engine (`ExtensionToken` holds an index into a fixed list). `tests/boundary.rs` fails if extractor source imports `std::fs`, `std::path` or the engine. The `Ident` is:
 
 - `hashed` (default): a truncated HMAC-SHA256 under a random per-scan salt that is never written anywhere.
 - `aggregate`: `None`. Emit distributions and totals only, and build per-entity records only from a `Some`.
@@ -70,3 +70,11 @@ Extractors get no paths. A `FileInput` carries an `Ident` (`None` in `aggregate`
 Types and functions inside a file get their identifier from `FileInput::entity_id(kind, qualified_local_name)`. The engine mints it with the same salt (`plain` reads `path#function:Outer.method(int)`), so a class or method name never appears in `hashed` output, and it is `None` in `aggregate`.
 
 The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for tests only.
+
+### Threat model for extractor code
+
+The type system makes it impossible for extractor code to emit raw path or name text through the Report types, by accident or through any safe public constructor. Out of scope, and left to code review: deliberately encoding data into numeric fields, `unsafe` code (forbidden in extractors), and reflection-like tricks. See the module doc of `src/extract.rs`.
+
+## Dependency graph
+
+`graph` holds the dependency graph per language. Nodes are files, types, packages and external dependency targets. Edges are `import`, `extends`, `implements` and `injects` (injection declared by annotation, such as `@Autowired` or `@Inject`), each with a resolution status: `internal` (declared in the scan), `external` (its package is not declared in the scan) or `unresolved` (not found). Resolution is best-effort and syntax-based, by package and type name. In `aggregate` the section holds summary statistics only: counts by kind and status, in and out degree, and strongly connected components, at file and package level. `hashed` and `plain` add the node and edge lists. Java is implemented in `src/extractors/graph/java.rs`, whose module docs state what is read and how a name resolves. A language is one `Language` implementation and one line in `language_for`.

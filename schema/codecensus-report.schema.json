@@ -703,6 +703,40 @@
       ],
       "type": "object"
     },
+    "Cycles": {
+      "description": "Strongly connected components (Tarjan). A component of more than one node\nholds a dependency cycle.",
+      "properties": {
+        "components": {
+          "description": "Every strongly connected component, single nodes included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cyclic_components": {
+          "description": "Components of more than one node: the cycles.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cyclic_sizes": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Sizes of the cyclic components only."
+        },
+        "nodes_in_cycles": {
+          "description": "Nodes that sit in a cyclic component.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "components",
+        "cyclic_components",
+        "nodes_in_cycles",
+        "cyclic_sizes"
+      ],
+      "type": "object"
+    },
     "Distribution": {
       "description": "Summary of a list of non-negative integers. Percentiles use the\nnearest-rank method, so each is a value that occurs in the list. All zero\nwhen `count` is zero.",
       "properties": {
@@ -750,6 +784,55 @@
         "p50",
         "p90",
         "p99"
+      ],
+      "type": "object"
+    },
+    "EdgeKind": {
+      "oneOf": [
+        {
+          "const": "import",
+          "description": "An import declaration: single-type, on-demand (`.*`) or static.",
+          "type": "string"
+        },
+        {
+          "const": "extends",
+          "description": "A class extends a class, or an interface extends interfaces.",
+          "type": "string"
+        },
+        {
+          "const": "implements",
+          "description": "A class, enum or record implements an interface.",
+          "type": "string"
+        },
+        {
+          "const": "injects",
+          "description": "Dependency injection declared by annotation on a field, a constructor\nparameter or a setter parameter.",
+          "type": "string"
+        }
+      ]
+    },
+    "EdgeSummary": {
+      "properties": {
+        "by_kind": {
+          "additionalProperties": {
+            "$ref": "#/$defs/StatusCounts"
+          },
+          "description": "Only the kinds that occur.",
+          "type": "object"
+        },
+        "by_status": {
+          "$ref": "#/$defs/StatusCounts"
+        },
+        "total": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "by_status",
+        "by_kind"
       ],
       "type": "object"
     },
@@ -1077,6 +1160,1094 @@
         "cognitive",
         "max_nesting",
         "halstead"
+      ],
+      "type": "object"
+    },
+    "Graph": {
+      "description": "The dependency graph: nodes, edges and summary statistics.\n\nNodes are files, types, packages and external dependency targets. Edges\nare `import`, `extends`, `implements` and `injects` references, each with a\nresolution status. Resolution is best-effort and syntax-based: it matches\nnames against what the scan declared, with no compiler or classpath.\n\n`languages` holds the summary statistics in every privacy level. `nodes`\nand `edges` hold one record per entity and are empty in `aggregate`. An\nedge record carries identifiers, its kind and its status; it never carries\na name.",
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "additionalProperties": false,
+          "properties": {
+            ".NET Resource": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "8th": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ABAP": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ABNF": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "APL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ASN.1": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ASP": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ASP.NET": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ATS": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "AWK": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "AXAML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ActionScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ada": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Agda": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Alex": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Alloy": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Apache Velocity": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Arduino C++": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ark TypeScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Arturo": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "AsciiDoc": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Assembly": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Astro": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "AutoHotKey": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Autoconf": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Autoit": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Automake": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "BASH": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "BQN": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ballerina": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Batch": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Bazel": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Bean": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Bicep": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Bitbake": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Blade": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "BrightScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C Header": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C Shell": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C#": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C++": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C++ Header": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C++ Module": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "C3": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CIL (SELinux)": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CMake": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "COBOL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CSS": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CUDA": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CUE": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Cabal": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Cairo": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Cangjie": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Cassius": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ceylon": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Chapel": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Circom": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Clojure": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ClojureC": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ClojureScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CodeQL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "CoffeeScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Cogent": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ColdFusion": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ColdFusion CFScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Common Lisp": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Coq": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Crystal": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Cython": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "D": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "D2": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "DAML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Dart": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Device Tree": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Dhall": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Djot": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Dockerfile": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Dream Maker": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Dust.js": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ebuild": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "EdgeDB Schema Definition": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "EdgeQL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Edn": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Elixir": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Elm": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Elvish": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Emacs Dev Env": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Emacs Lisp": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Emojicode": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Erlang": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "F#": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "F*": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "FEN": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "FORTRAN Legacy": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "FORTRAN Modern": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Factor": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Fennel": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Fish": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "FlatBuffers Schema": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Forge Config": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Forth": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "FreeMarker": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Futhark": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "GDB Script": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "GDScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "GDShader": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "GLSL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "GNU Style Assembly": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Gherkin (Cucumber)": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Gleam": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Glimmer JS": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Glimmer TS": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Gml": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Go": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Go HTML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Godot TextScene": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "GraphQL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Groovy": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Gwion": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "HCL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "HEX": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "HICAD": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "HLSL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "HTML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Haml": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Hamlet": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Handlebars": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Happy": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Haskell": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Haxe": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Headache": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Hex0": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Hex1": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Hex2": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "HolyC": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Hy": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "INI": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Idris": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Intel HEX": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Isabelle": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "JAI": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "JSLT": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "JSON": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "JSX": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Janet": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Java": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "JavaScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Jinja2": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Jsonnet": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Julia": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Julius": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Jupyter Notebooks": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Just": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "K": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "KV Language": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Kaem": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Kakoune script": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Koka": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Korn shell": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Kotlin": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "LALRPOP": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "LD Script": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "LESS": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "LLVM": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "LOLCODE": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Lauterbach PRACTICE Script": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Lean": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Lex": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Lingua Franca": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Liquid": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "LiveScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Logtalk": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Lua": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Lucius": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "M1 Assembly": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "M4": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "MDX": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "MSBuild": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Madlang": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Makefile": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Markdown": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Max": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Menhir": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Meson": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Metal Shading Language": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Mint": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Mlatu": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Modelica": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Module-Definition": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Mojo": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Monkey C": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "MoonBit": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "MoonScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Mustache": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Nextflow": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Nim": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Nix": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Not Quite Perl": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "NuGet Config": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Nushell": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "OCaml": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Objective-C": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Objective-C++": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Odin": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Open Policy Agent": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "OpenCL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "OpenQASM": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "OpenSCAD": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "OpenType Feature File": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Org": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Oz": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PHP": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PO File": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PRQL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PSL Assertion": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pacman's makepkg": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pan": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pascal": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Perl": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pest": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Phix": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Plain Text": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PlantUML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Poke": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Polly": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pony": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PostCSS": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PowerShell": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Processing": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Prolog": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Protocol Buffers": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pug": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Puppet": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "PureScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Pyret": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Python": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Q": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "QCL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "QML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "R": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "RPM Specfile": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Racket": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Rakefile": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Raku": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Razor": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ReScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ReStructuredText": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Redscript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ren'Py": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Roc": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ruby": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ruby HTML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Rust": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Rusty Object Notation": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SIL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SQF": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SQL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SRecode Template": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SVG": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SWIG": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Sass": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Scala": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Scheme": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Scons": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ShaderLab": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Shell": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Slang": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Slint": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Smalltalk": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Snakemake": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Solidity": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Specman e": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Spice Netlist": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Stan": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Standard ML (SML)": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Stata": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Stratego/XT": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Stylus": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Svelte": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Swift": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "SystemVerilog": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "TCL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "TOML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "TSX": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "TTCN-3": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Tact": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "TeX": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Templ": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Tera": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "The WenYan Programming Language": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Thrift": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Twig": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "TypeScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Typst": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "UMPL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Uiua": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unison": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unreal Markdown": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unreal Plugin": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unreal Project": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unreal Script": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unreal Shader": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Unreal Shader Header": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ur/Web": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Ur/Web Project": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "VB6/VBA": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "VBScript": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "VHDL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Vala": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Verilog": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Verilog Args File": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Vim Script": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Virgil": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Visual Basic": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Visual Studio Project": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Visual Studio Solution": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Vue": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "WebAssembly": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "WebGPU Shader Language": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Wolfram": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "XAML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "XML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "XSL": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Xcode Config": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Xtend": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "YAML": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ZenCode": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Zig": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "ZoKrates": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "Zsh": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "hledger": {
+              "$ref": "#/$defs/LanguageGraph"
+            },
+            "jq": {
+              "$ref": "#/$defs/LanguageGraph"
+            }
+          },
+          "type": "object"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/GraphNode"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "languages",
+        "nodes",
+        "edges"
+      ],
+      "type": "object"
+    },
+    "GraphEdge": {
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Ident"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "status": {
+          "$ref": "#/$defs/ResolutionStatus"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` when the target is unresolved: there is no node to point at."
+        }
+      },
+      "required": [
+        "from",
+        "kind",
+        "status"
+      ],
+      "type": "object"
+    },
+    "GraphNode": {
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        },
+        "language": {
+          "$ref": "#/$defs/LanguageKey"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The node that holds this one: a file's package, a type's file. `None`\nfor packages and external targets."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "language"
       ],
       "type": "object"
     },
@@ -2242,6 +3413,43 @@
       ],
       "type": "object"
     },
+    "LanguageGraph": {
+      "description": "Summary of one language's graph. The `file_level` and `package_level`\ngraphs hold only internal edges between distinct nodes, collapsed so that\ntwo nodes have at most one edge per direction. An edge to a package (an\non-demand import) counts at package level only.",
+      "properties": {
+        "edges": {
+          "$ref": "#/$defs/EdgeSummary"
+        },
+        "file_level": {
+          "$ref": "#/$defs/LevelStats"
+        },
+        "files": {
+          "description": "Files parsed for this language.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nodes": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Only the kinds that occur.",
+          "type": "object"
+        },
+        "package_level": {
+          "$ref": "#/$defs/LevelStats"
+        }
+      },
+      "required": [
+        "files",
+        "nodes",
+        "edges",
+        "file_level",
+        "package_level"
+      ],
+      "type": "object"
+    },
     "LanguageKey": {
       "description": "A language name from tokei's fixed language table.",
       "enum": [
@@ -2600,6 +3808,41 @@
         "files",
         "functions",
         "types"
+      ],
+      "type": "object"
+    },
+    "LevelStats": {
+      "description": "Degree and cycle statistics of one level of the graph.",
+      "properties": {
+        "cycles": {
+          "$ref": "#/$defs/Cycles"
+        },
+        "edges": {
+          "description": "Distinct edges between distinct nodes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_degree": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Edges entering each node, over every node of the level."
+        },
+        "nodes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "out_degree": {
+          "$ref": "#/$defs/Distribution",
+          "description": "Edges leaving each node, over every node of the level."
+        }
+      },
+      "required": [
+        "nodes",
+        "edges",
+        "out_degree",
+        "in_degree",
+        "cycles"
       ],
       "type": "object"
     },
@@ -3755,6 +4998,27 @@
       ],
       "type": "object"
     },
+    "NodeKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "file",
+            "type"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "package",
+          "description": "A package, namespace or module declared in the scan. Java packages\ntoday; other ecosystems map their namespaces onto it.",
+          "type": "string"
+        },
+        {
+          "const": "external",
+          "description": "A dependency target that the scan does not declare, at package level.",
+          "type": "string"
+        }
+      ]
+    },
     "Options": {
       "properties": {
         "max_file_size_bytes": {
@@ -3816,6 +5080,25 @@
         }
       ]
     },
+    "ResolutionStatus": {
+      "oneOf": [
+        {
+          "const": "internal",
+          "description": "The target is declared in the scan.",
+          "type": "string"
+        },
+        {
+          "const": "external",
+          "description": "The target is outside the scan: its package is not declared in it.",
+          "type": "string"
+        },
+        {
+          "const": "unresolved",
+          "description": "The target is not found: a simple name no import, package or\nbuilt-in explains, or a type missing from a package the scan declares.",
+          "type": "string"
+        }
+      ]
+    },
     "SkipReason": {
       "description": "Why a file was recorded but not read for content.",
       "oneOf": [
@@ -3842,6 +5125,32 @@
           "type": "string"
         }
       ]
+    },
+    "StatusCounts": {
+      "description": "Counts of edges by resolution status.",
+      "properties": {
+        "external": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "internal": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unresolved": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "internal",
+        "external",
+        "unresolved"
+      ],
+      "type": "object"
     },
     "TokenCounts": {
       "properties": {
@@ -4997,12 +6306,15 @@
       "type": "object"
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.7.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.8.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
     "coverage": {
       "$ref": "#/$defs/Coverage"
+    },
+    "graph": {
+      "$ref": "#/$defs/Graph"
     },
     "inventory": {
       "$ref": "#/$defs/Inventory"
@@ -5022,7 +6334,8 @@
     "coverage",
     "inventory",
     "tokens",
-    "metrics"
+    "metrics",
+    "graph"
   ],
   "title": "Report",
   "type": "object"

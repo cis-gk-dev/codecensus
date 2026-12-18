@@ -28,6 +28,120 @@ expression: report
     "unknown_extensions": {},
     "unreadable_directories": 0
   },
+  "graph": {
+    "edges": [],
+    "languages": {
+      "Java": {
+        "edges": {
+          "by_kind": {},
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 0
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "file": 1,
+          "package": 1,
+          "type": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "ab0dabe6d5777754",
+        "kind": "file",
+        "language": "Java",
+        "parent": "0cedb15179b99164"
+      },
+      {
+        "id": "cf4c0e190b4beecc",
+        "kind": "type",
+        "language": "Java",
+        "parent": "ab0dabe6d5777754"
+      },
+      {
+        "id": "0cedb15179b99164",
+        "kind": "package",
+        "language": "Java",
+        "parent": null
+      }
+    ]
+  },
   "inventory": {
     "encodings": {
       "utf8": 3
@@ -136,7 +250,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.7.0"
+    "schema_version": "0.8.0"
   },
   "metrics": {
     "functions": [

@@ -7,6 +7,9 @@
 //! supplies, so an extractor can ask "is this `pom.xml`?" but cannot read the
 //! name back and put it in the Report.
 //!
+//! The one thing it says about the path is a [`PathOrder`], an opaque sort
+//! key.
+//!
 //! Only the engine can build one: the fields are visible to `crate::engine`
 //! and nowhere else.
 
@@ -15,7 +18,7 @@ use tokei::LanguageType;
 use std::sync::Arc;
 
 use super::privacy::{Ident, Identifiers};
-use super::vocab::{Encoding, EntityKind, LineEnding, Origin, SkipReason};
+use super::vocab::{Encoding, EntityKind, LineEnding, Origin, ScanEntityKind, SkipReason};
 
 /// What the engine read from the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +27,51 @@ pub(in crate::engine) enum Content {
     Text(String),
     /// Recorded but not read for content.
     Skipped(SkipReason),
+}
+
+/// Where a file's path sorts among the paths of the scan, as a rank. Equal
+/// relative paths in different roots share a rank. It orders files and nothing
+/// else: it holds a number, not the path, and has no accessor, no `Display`
+/// and no `Serialize`, so an extractor cannot turn it back into text.
+///
+/// ```compile_fail
+/// // A `PathOrder` is not a string.
+/// fn leak(order: codecensus::extract::PathOrder) -> String {
+///     order.to_string()
+/// }
+/// ```
+///
+/// ```compile_fail
+/// // It has no constructor an extractor can call.
+/// let _ = codecensus::extract::PathOrder::new(0);
+/// ```
+///
+/// ```compile_fail
+/// // And it does not serialize into a Report.
+/// fn needs_serialize<T: serde::Serialize>(_: T) {}
+/// fn leak(order: codecensus::extract::PathOrder) {
+///     needs_serialize(order);
+/// }
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PathOrder(usize);
+
+impl PathOrder {
+    /// A rank for extractor unit tests, which have no engine.
+    #[cfg(test)]
+    pub(crate) fn for_test(rank: usize) -> Self {
+        Self(rank)
+    }
+
+    pub(in crate::engine) fn new(rank: usize) -> Self {
+        Self(rank)
+    }
+}
+
+impl std::fmt::Debug for PathOrder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PathOrder(..)")
+    }
 }
 
 /// What the engine needs to mint identifiers for entities inside one file.
@@ -35,9 +83,27 @@ pub(in crate::engine) struct Minter {
     pub(in crate::engine) rel: String,
 }
 
+/// Mints identifiers for entities that belong to no single file. Held by
+/// `Scan`; only the engine can build one.
+#[derive(Debug, Clone)]
+pub struct ScanMinter {
+    ids: Arc<Identifiers>,
+}
+
+impl ScanMinter {
+    pub(in crate::engine) fn new(ids: Arc<Identifiers>) -> Self {
+        Self { ids }
+    }
+
+    pub(crate) fn entity_id(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
+        self.ids.scan_entity(kind, name)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct FileInput {
     pub(in crate::engine) minter: Minter,
+    pub(in crate::engine) order: PathOrder,
     pub(in crate::engine) id: Option<Ident>,
     pub(in crate::engine) dirs: Vec<String>,
     pub(in crate::engine) name: String,
@@ -65,6 +131,18 @@ impl FileInput {
         let m = &self.minter;
         m.ids
             .entity(m.root_index, &m.rel, kind, qualified_local_name)
+    }
+
+    /// The index of the scan root the file is under, in the order the roots
+    /// were given. For resolving across roots; not an identifier.
+    pub fn root_index(&self) -> usize {
+        self.minter.root_index
+    }
+
+    /// Where the file's path relative to its root sorts among all files. An
+    /// opaque key for ordering; the path cannot be read back from it.
+    pub fn path_order(&self) -> PathOrder {
+        self.order
     }
 
     pub fn language(&self) -> Option<LanguageType> {
@@ -145,6 +223,7 @@ impl FileInput {
                 root_index: 0,
                 rel: path.to_string(),
             },
+            order: PathOrder::new(0),
             id: None,
             dirs,
             name,

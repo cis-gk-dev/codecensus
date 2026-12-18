@@ -9,8 +9,10 @@
 
 use crate::extract::Registry;
 
+pub mod graph;
 pub mod inventory;
 pub mod metrics;
+mod parse;
 pub mod tokens;
 
 /// All extractors, in finish order.
@@ -19,5 +21,6 @@ pub fn registry() -> Registry {
     registry.register(inventory::InventoryExtractor);
     registry.register(tokens::TokensExtractor);
     registry.register(metrics::MetricsExtractor);
+    registry.register(graph::GraphExtractor);
     registry
 }

@@ -11,7 +11,7 @@ use tokei::{Config, LanguageType};
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, Scan};
 use crate::report::{
-    Encoding, FileFacts, LanguageKey, LineCounts, LineEnding, Lines, Origin, Report,
+    Encoding, FileFacts, LanguageKey, LineCounts, LineEnding, Lines, Origin, Sections,
 };
 
 pub struct InventoryExtractor;
@@ -70,7 +70,7 @@ impl Extractor for InventoryExtractor {
         })
     }
 
-    fn finish(&self, partials: Vec<Facts>, scan: &Scan, report: &mut Report) {
+    fn finish(&self, partials: Vec<Facts>, scan: &Scan, report: &mut Sections) {
         let inventory = &mut report.inventory;
         inventory.roots = scan.roots.clone();
         for facts in partials {

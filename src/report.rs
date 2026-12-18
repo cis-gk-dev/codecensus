@@ -12,12 +12,13 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use crate::engine::vocab::{
-    Encoding, ExtensionToken, FailureKind, LanguageKey, LineEnding, Origin, SkipReason,
+    Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LineEnding, Origin,
+    SkipReason,
 };
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.7.0";
+pub const SCHEMA_VERSION: &str = "0.8.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -34,6 +35,7 @@ pub struct Report {
     pub inventory: Inventory,
     pub tokens: Tokens,
     pub metrics: Metrics,
+    pub graph: Graph,
 }
 
 impl Report {
@@ -45,8 +47,35 @@ impl Report {
             inventory: Inventory::default(),
             tokens: Tokens::default(),
             metrics: Metrics::default(),
+            graph: Graph::default(),
         }
     }
+
+    /// The section fields, without `meta`. What extractors fold into.
+    pub fn sections(&mut self) -> Sections<'_> {
+        Sections {
+            _seal: Seal,
+            coverage: &mut self.coverage,
+            inventory: &mut self.inventory,
+            tokens: &mut self.tokens,
+            metrics: &mut self.metrics,
+            graph: &mut self.graph,
+        }
+    }
+}
+
+/// The section fields of a [`Report`], and nothing else. Extractors fill their
+/// section through this borrow, so they cannot reach `meta` (its text fields
+/// are the one place free strings live) or replace the Report. Only
+/// [`Report::sections`] makes one: a private field seals the struct, so no code
+/// outside this module can write a struct literal for it.
+pub struct Sections<'a> {
+    _seal: Seal,
+    pub coverage: &'a mut Coverage,
+    pub inventory: &'a mut Inventory,
+    pub tokens: &'a mut Tokens,
+    pub metrics: &'a mut Metrics,
+    pub graph: &'a mut Graph,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.
@@ -417,3 +446,149 @@ pub struct TypeRecord {
     pub methods: u64,
     pub fields: u64,
 }
+
+/// The dependency graph: nodes, edges and summary statistics.
+///
+/// Nodes are files, types, packages and external dependency targets. Edges
+/// are `import`, `extends`, `implements` and `injects` references, each with a
+/// resolution status. Resolution is best-effort and syntax-based: it matches
+/// names against what the scan declared, with no compiler or classpath.
+///
+/// `languages` holds the summary statistics in every privacy level. `nodes`
+/// and `edges` hold one record per entity and are empty in `aggregate`. An
+/// edge record carries identifiers, its kind and its status; it never carries
+/// a name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct Graph {
+    pub languages: BTreeMap<LanguageKey, LanguageGraph>,
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeKind {
+    File,
+    Type,
+    /// A package, namespace or module declared in the scan. Java packages
+    /// today; other ecosystems map their namespaces onto it.
+    Package,
+    /// A dependency target that the scan does not declare, at package level.
+    External,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EdgeKind {
+    /// An import declaration: single-type, on-demand (`.*`) or static.
+    Import,
+    /// A class extends a class, or an interface extends interfaces.
+    Extends,
+    /// A class, enum or record implements an interface.
+    Implements,
+    /// Dependency injection declared by annotation on a field, a constructor
+    /// parameter or a setter parameter.
+    Injects,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResolutionStatus {
+    /// The target is declared in the scan.
+    Internal,
+    /// The target is outside the scan: its package is not declared in it.
+    External,
+    /// The target is not found: a simple name no import, package or
+    /// built-in explains, or a type missing from a package the scan declares.
+    Unresolved,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct GraphNode {
+    pub id: Ident,
+    pub kind: NodeKind,
+    pub language: LanguageKey,
+    /// The node that holds this one: a file's package, a type's file. `None`
+    /// for packages and external targets.
+    pub parent: Option<Ident>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct GraphEdge {
+    pub from: Ident,
+    /// `None` when the target is unresolved: there is no node to point at.
+    pub to: Option<Ident>,
+    pub kind: EdgeKind,
+    pub status: ResolutionStatus,
+}
+
+/// Counts of edges by resolution status.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct StatusCounts {
+    pub internal: u64,
+    pub external: u64,
+    pub unresolved: u64,
+}
+
+impl StatusCounts {
+    pub fn add(&mut self, status: ResolutionStatus) {
+        match status {
+            ResolutionStatus::Internal => self.internal += 1,
+            ResolutionStatus::External => self.external += 1,
+            ResolutionStatus::Unresolved => self.unresolved += 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct EdgeSummary {
+    pub total: u64,
+    pub by_status: StatusCounts,
+    /// Only the kinds that occur.
+    pub by_kind: BTreeMap<EdgeKind, StatusCounts>,
+}
+
+/// Summary of one language's graph. The `file_level` and `package_level`
+/// graphs hold only internal edges between distinct nodes, collapsed so that
+/// two nodes have at most one edge per direction. An edge to a package (an
+/// on-demand import) counts at package level only.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct LanguageGraph {
+    /// Files parsed for this language.
+    pub files: u64,
+    /// Only the kinds that occur.
+    pub nodes: BTreeMap<NodeKind, u64>,
+    pub edges: EdgeSummary,
+    pub file_level: LevelStats,
+    pub package_level: LevelStats,
+}
+
+/// Degree and cycle statistics of one level of the graph.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct LevelStats {
+    pub nodes: u64,
+    /// Distinct edges between distinct nodes.
+    pub edges: u64,
+    /// Edges leaving each node, over every node of the level.
+    pub out_degree: Distribution,
+    /// Edges entering each node, over every node of the level.
+    pub in_degree: Distribution,
+    pub cycles: Cycles,
+}
+
+/// Strongly connected components (Tarjan). A component of more than one node
+/// holds a dependency cycle.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct Cycles {
+    /// Every strongly connected component, single nodes included.
+    pub components: u64,
+    /// Components of more than one node: the cycles.
+    pub cyclic_components: u64,
+    /// Nodes that sit in a cyclic component.
+    pub nodes_in_cycles: u64,
+    /// Sizes of the cyclic components only.
+    pub cyclic_sizes: Distribution,
+}
+
+/// Private to this module, so only `Report::sections` can fill `Sections::_seal`.
+struct Seal;

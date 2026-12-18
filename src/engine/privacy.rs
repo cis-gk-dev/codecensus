@@ -22,7 +22,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
-use super::vocab::EntityKind;
+use super::vocab::{EntityKind, ScanEntityKind};
 
 /// Hex characters kept from the HMAC (64 bits).
 const HASH_HEX_LEN: usize = 16;
@@ -179,6 +179,21 @@ impl Identifiers {
         }
     }
 
+    /// Identifier for a scan-wide entity: one that belongs to no single file,
+    /// so it carries no root or path. `name` is whatever the extractor uses to
+    /// tell two such entities apart (a package name, prefixed by its language
+    /// when languages could share names). `None` in `aggregate`. In `hashed`
+    /// the name is salted into the hash and never appears in the Report; in
+    /// `plain` it reads `kind:name`.
+    pub(in crate::engine) fn scan_entity(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
+        let tag = kind.tag();
+        match self.level {
+            PrivacyLevel::Aggregate => None,
+            PrivacyLevel::Plain => Some(Ident(format!("{tag}:{name}"))),
+            PrivacyLevel::Hashed => Some(self.hash(&format!("scan:{tag}:{name}"))),
+        }
+    }
+
     fn hash(&self, text: &str) -> Ident {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.key).expect("HMAC takes any key length");
         mac.update(text.as_bytes());
@@ -251,6 +266,33 @@ mod tests {
                 .unwrap()
                 .as_str(),
             "src/A.java#type:A"
+        );
+    }
+
+    #[test]
+    fn scan_entity_ids_are_salted_and_keyed_by_kind_and_name() {
+        let i = ids(PrivacyLevel::Hashed, "s");
+        let a = i.scan_entity(ScanEntityKind::Package, "java:com.acme");
+        assert_eq!(a, i.scan_entity(ScanEntityKind::Package, "java:com.acme"));
+        assert_ne!(a, i.scan_entity(ScanEntityKind::External, "java:com.acme"));
+        assert_ne!(a, i.scan_entity(ScanEntityKind::Package, "java:com.other"));
+        let other_salt = ids(PrivacyLevel::Hashed, "t");
+        assert_ne!(
+            a,
+            other_salt.scan_entity(ScanEntityKind::Package, "java:com.acme")
+        );
+        assert!(!a.unwrap().as_str().contains("acme"));
+        assert_eq!(
+            ids(PrivacyLevel::Aggregate, "s").scan_entity(ScanEntityKind::Package, "p"),
+            None
+        );
+        let plain = ids(PrivacyLevel::Plain, "s");
+        assert_eq!(
+            plain
+                .scan_entity(ScanEntityKind::External, "java:java.util")
+                .unwrap()
+                .as_str(),
+            "external:java:java.util"
         );
     }
 
