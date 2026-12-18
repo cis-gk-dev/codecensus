@@ -8015,6 +8015,11 @@
           "const": "special",
           "description": "A socket, device or other entry that is not a regular file.",
           "type": "string"
+        },
+        {
+          "const": "excluded",
+          "description": "Left out by `--include` / `--exclude`. Not read at all.",
+          "type": "string"
         }
       ]
     },

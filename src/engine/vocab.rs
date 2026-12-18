@@ -63,6 +63,8 @@ pub enum SkipReason {
     Symlink,
     /// A socket, device or other entry that is not a regular file.
     Special,
+    /// Left out by `--include` / `--exclude`. Not read at all.
+    Excluded,
 }
 
 /// Type of error that made a file fail. Messages are never recorded: they can
