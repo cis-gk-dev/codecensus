@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:codecensus_desktop/main.dart';
+import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
@@ -143,6 +144,26 @@ void main() {
 
     exit.complete();
     expect(await response, AppExitResponse.exit);
+    expect(c.state, isA<Cancelled>());
+  });
+
+  test('cancelling while the report is being read ends Cancelled', () async {
+    final read = Completer<ReportSummary>();
+    final c = ScanController(
+      runScan: (_, _) async => const ScanSucceeded('/out/report.json'),
+      newOutDir: () async => Directory('/out'),
+      readReport: (_) => read.future,
+    );
+    c.chooseFolder(Directory('/data'));
+    final started = c.start();
+    await pumpEventQueue();
+    expect(c.state, isA<Scanning>());
+
+    final cancelled = c.cancel();
+    read.complete(summary);
+    await cancelled;
+    await started;
+
     expect(c.state, isA<Cancelled>());
   });
 

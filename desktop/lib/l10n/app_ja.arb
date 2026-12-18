@@ -55,6 +55,13 @@
   "failedGroupTitle": "読み取りや分析に失敗したファイル",
   "noOmissions": "すべてのファイルを読み取りました。",
   "unreadableDirectories": "読み取れなかったフォルダー",
+  "unreadableDirectoriesNote": "アクセス権限などの理由で開けなかったフォルダーです。中のファイルは数えていません。",
+  "folderCount": "{count}個",
+  "@folderCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
 
   "reasonUnknownExplanation": "この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。",
   "skipBinaryLabel": "バイナリファイル",

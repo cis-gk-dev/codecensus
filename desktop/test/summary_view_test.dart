@@ -87,6 +87,17 @@ void main() {
     );
   });
 
+  testWidgets('explains unreadable folders and counts them in folders', (
+    tester,
+  ) async {
+    final json = loadReport('omissions');
+    (json['coverage'] as Map<String, Object?>)['unreadable_directories'] = 3;
+    await pumpSummary(tester, ReportSummary.fromJson(json));
+
+    expect(find.text('読み取れなかったフォルダー: 3個'), findsOneWidget);
+    expect(find.textContaining('アクセス権限などの理由で開けなかった'), findsOneWidget);
+  });
+
   testWidgets('groups skips and failures by reason with Japanese text', (
     tester,
   ) async {

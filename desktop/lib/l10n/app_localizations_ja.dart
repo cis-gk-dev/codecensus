@@ -147,6 +147,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get unreadableDirectories => '読み取れなかったフォルダー';
 
   @override
+  String get unreadableDirectoriesNote =>
+      'アクセス権限などの理由で開けなかったフォルダーです。中のファイルは数えていません。';
+
+  @override
+  String folderCount(int count) {
+    return '$count個';
+  }
+
+  @override
   String get reasonUnknownExplanation =>
       'この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。';
 

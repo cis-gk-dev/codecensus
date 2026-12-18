@@ -245,9 +245,15 @@ class _OmissionsSection extends StatelessWidget {
         if (summary.unreadableDirectories > 0)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              '${l10n.unreadableDirectories}: '
-              '${l10n.fileCount(summary.unreadableDirectories)}',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${l10n.unreadableDirectories}: '
+                  '${l10n.folderCount(summary.unreadableDirectories)}',
+                ),
+                _Note(l10n.unreadableDirectoriesNote),
+              ],
             ),
           ),
       ],

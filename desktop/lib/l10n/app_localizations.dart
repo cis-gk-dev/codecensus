@@ -340,6 +340,18 @@ abstract class AppLocalizations {
   /// **'読み取れなかったフォルダー'**
   String get unreadableDirectories;
 
+  /// No description provided for @unreadableDirectoriesNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセス権限などの理由で開けなかったフォルダーです。中のファイルは数えていません。'**
+  String get unreadableDirectoriesNote;
+
+  /// No description provided for @folderCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}個'**
+  String folderCount(int count);
+
   /// No description provided for @reasonUnknownExplanation.
   ///
   /// In ja, this message translates to:

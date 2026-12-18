@@ -134,7 +134,11 @@ class ScanController extends ChangeNotifier {
       switch (outcome) {
         case ScanSucceeded(:final reportJsonPath):
           final summary = await readReport(reportJsonPath);
-          _set(Succeeded(folder, outDir, summary));
+          _set(
+            cancel.isCompleted
+                ? Cancelled(folder)
+                : Succeeded(folder, outDir, summary),
+          );
         case ScanFailed():
           _set(Failed(folder));
         case ScanCancelled():
