@@ -1,0 +1,561 @@
+//! Touchpoints in source: Java, C#, JS/TS and PHP, read with tree-sitter.
+//!
+//! A walk collects raw signals (imports, type and annotation names, calls,
+//! string literals) and [`decide`] is the one place they become hits, through
+//! the tables in `names`. Comments are skipped by the grammar, and a string is
+//! read only for the shape of a connection string or URL.
+
+use std::collections::BTreeSet;
+
+use tree_sitter::Node;
+
+use crate::extract::{Failure, FileInput};
+use crate::extractors::parse::parse;
+use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
+
+use super::names::{
+    driver_hit, function_hits, member_hit, name_hits, type_hits, value_hits, Hit, Lang,
+};
+use super::Seen;
+
+const JAVA: &[&str] = &["java"];
+const CSHARP: &[&str] = &["cs"];
+const JS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
+const PHP: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
+
+pub(super) fn lang(file: &FileInput) -> Option<Lang> {
+    let any = |list: &[&str]| list.iter().any(|e| file.has_extension(e));
+    if any(JAVA) {
+        Some(Lang::Java)
+    } else if any(CSHARP) {
+        Some(Lang::Csharp)
+    } else if any(JS) {
+        Some(Lang::Js)
+    } else if any(PHP) && !file.name_lowercase().ends_with(".blade.php") {
+        Some(Lang::Php)
+    } else {
+        None
+    }
+}
+
+/// Keys of a PHP config array whose string values may name a driver.
+const PHP_DRIVER_KEYS: &[&str] = &[
+    "driver",
+    "default",
+    "connection",
+    "db_connection",
+    "dbdriver",
+    "transport",
+    "mailer",
+];
+
+#[derive(Default)]
+struct Signals {
+    imports: Vec<String>,
+    /// Types, annotations and static call objects, by simple name.
+    types: Vec<String>,
+    /// Calls of a global function.
+    calls: Vec<String>,
+    /// `object.method(...)` with a plain identifier object.
+    members: Vec<(String, String)>,
+    strings: Vec<String>,
+    /// Names bound in the file. Calls to them are excluded from global calls.
+    declared: BTreeSet<String>,
+    /// String values under a PHP config key that names a driver.
+    driver_values: Vec<String>,
+    /// Uses decided in the walk itself.
+    direct: Vec<Hit>,
+}
+
+/// Reads one source file. True when the tree has error nodes.
+pub(super) fn read(
+    lang: Lang,
+    file: &FileInput,
+    text: &str,
+    seen: &mut Seen,
+) -> Result<bool, Failure> {
+    let grammar = match lang {
+        Lang::Java => tree_sitter_java::LANGUAGE.into(),
+        Lang::Csharp => tree_sitter_c_sharp::LANGUAGE.into(),
+        Lang::Js if file.has_extension("tsx") => tree_sitter_typescript::LANGUAGE_TSX.into(),
+        Lang::Js if ["ts", "mts", "cts"].iter().any(|e| file.has_extension(e)) => {
+            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
+        }
+        Lang::Js => tree_sitter_javascript::LANGUAGE.into(),
+        Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
+    };
+    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let root = tree.root_node();
+    let mut signals = Signals::default();
+    walk(lang, root, text.as_bytes(), &mut signals);
+    decide(lang, &signals, seen);
+    Ok(root.has_error())
+}
+
+fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
+    node.utf8_text(source).unwrap_or("")
+}
+
+/// A string literal's content with its quotes and prefixes removed.
+fn unquote(raw: &str) -> String {
+    raw.trim_start_matches(['@', '$', 'b', 'B'])
+        .trim_matches(['"', '\'', '`'])
+        .to_string()
+}
+
+/// `java.io.File`, `List<File>`, `Foo\Bar` and `File[]` as `File`, `List`,
+/// `Bar` and `File`.
+fn simple_type(raw: &str) -> String {
+    let head = raw.split(['<', '[', '?']).next().unwrap_or("");
+    let last = head.rsplit(['.', '\\', ':']).next().unwrap_or("");
+    last.trim().to_string()
+}
+
+fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
+    let kind = node.kind();
+    if matches!(kind, "comment" | "line_comment" | "block_comment") {
+        return;
+    }
+    let done = match lang {
+        Lang::Java => java_node(node, source, sig),
+        Lang::Csharp => csharp_node(node, source, sig),
+        Lang::Js => js_node(node, source, sig),
+        Lang::Php => php_node(node, source, sig),
+    };
+    if done {
+        return;
+    }
+    if lang != Lang::Php {
+        if let Some(ty) = node.child_by_field_name("type") {
+            sig.types.push(simple_type(text(ty, source)));
+        }
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        walk(lang, child, source, sig);
+    }
+}
+
+/// Handles the nodes with a meaning of their own. True when the node's
+/// children need no walk.
+fn java_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import_declaration" => {
+            let raw = text(node, source);
+            let name = raw
+                .trim_start_matches("import")
+                .trim()
+                .trim_start_matches("static")
+                .trim()
+                .trim_end_matches(';')
+                .trim()
+                .trim_end_matches('*')
+                .trim_end_matches('.');
+            sig.imports.push(name.replace(char::is_whitespace, ""));
+            true
+        }
+        "package_declaration" => true,
+        "string_literal" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        "method_invocation" => {
+            if let Some(object) = node.child_by_field_name("object") {
+                if object.kind() == "identifier" {
+                    sig.types.push(text(object, source).to_string());
+                }
+            }
+            false
+        }
+        "marker_annotation" | "annotation" => {
+            if let Some(name) = node.child_by_field_name("name") {
+                sig.types.push(simple_type(text(name, source)));
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+fn csharp_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "using_directive" => {
+            let raw = text(node, source);
+            let body = raw.trim_start_matches("global").trim();
+            let body = body.trim_start_matches("using").trim();
+            let body = body.trim_start_matches("static").trim();
+            let body = body.trim_end_matches(';').trim();
+            let body = body.rsplit('=').next().unwrap_or(body).trim();
+            sig.imports.push(body.replace(char::is_whitespace, ""));
+            true
+        }
+        "string_literal"
+        | "verbatim_string_literal"
+        | "raw_string_literal"
+        | "interpolated_string_expression" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        "attribute" => {
+            if let Some(name) = node.child_by_field_name("name") {
+                sig.types.push(simple_type(text(name, source)));
+            }
+            false
+        }
+        "member_access_expression" => {
+            if let Some(object) = node.child_by_field_name("expression") {
+                let name = text(object, source);
+                if object.kind() == "identifier" {
+                    sig.types.push(name.to_string());
+                } else if matches!(
+                    object.kind(),
+                    "member_access_expression" | "alias_qualified_name"
+                ) {
+                    let path = name.replace(char::is_whitespace, "");
+                    if matches!(path.as_str(), "System.IO.File" | "global::System.IO.File") {
+                        sig.direct.push(Hit::FileIo);
+                    }
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import_statement" | "export_statement" => {
+            if let Some(from) = node.child_by_field_name("source") {
+                let module = unquote(text(from, source));
+                if node.kind() == "import_statement"
+                    && !has_type_keyword(node)
+                    && !is_fetch_module(&module)
+                    && js_binds_fetch(node, source)
+                {
+                    sig.declared.insert("fetch".into());
+                }
+                sig.imports.push(module);
+            }
+            false
+        }
+        "variable_declarator" => {
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| js_binds_fetch(name, source))
+                && !node
+                    .child_by_field_name("value")
+                    .is_some_and(|value| js_requires_fetch(value, source))
+            {
+                sig.declared.insert("fetch".into());
+            }
+            false
+        }
+        "function_declaration" | "generator_function_declaration" => {
+            if let Some(name) = node.child_by_field_name("name") {
+                sig.declared.insert(text(name, source).to_string());
+            }
+            false
+        }
+        "call_expression" => {
+            if let Some(function) = node.child_by_field_name("function") {
+                match function.kind() {
+                    "identifier" => {
+                        let name = text(function, source);
+                        if name == "require" {
+                            if let Some(module) = js_required_module(node, source) {
+                                sig.imports.push(module);
+                            }
+                        } else {
+                            sig.calls.push(name.to_string());
+                        }
+                    }
+                    "member_expression" => {
+                        let object = function.child_by_field_name("object");
+                        let property = function.child_by_field_name("property");
+                        if let (Some(object), Some(property)) = (object, property) {
+                            if object.kind() == "identifier" {
+                                let object = text(object, source).to_string();
+                                sig.members
+                                    .push((object.clone(), text(property, source).to_string()));
+                                sig.types.push(object);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            false
+        }
+        "new_expression" => {
+            if let Some(constructor) = node.child_by_field_name("constructor") {
+                sig.types.push(simple_type(text(constructor, source)));
+            }
+            false
+        }
+        "string" | "template_string" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Only visit names introduced by a binding. A destructured property name,
+/// a default expression and the original name of an aliased import do not bind.
+fn js_binds_fetch(node: Node<'_>, source: &[u8]) -> bool {
+    let field = match node.kind() {
+        "identifier" | "shorthand_property_identifier_pattern" => {
+            return text(node, source) == "fetch";
+        }
+        "pair_pattern" => "value",
+        "assignment_pattern" | "object_assignment_pattern" => "left",
+        "import_specifier" => {
+            return !has_type_keyword(node)
+                && node
+                    .child_by_field_name("alias")
+                    .or_else(|| node.child_by_field_name("name"))
+                    .is_some_and(|name| js_binds_fetch(name, source));
+        }
+        "array_pattern" | "object_pattern" | "rest_pattern" | "import_statement"
+        | "import_clause" | "named_imports" | "namespace_import" => {
+            let mut cursor = node.walk();
+            let found = node
+                .named_children(&mut cursor)
+                .any(|child| js_binds_fetch(child, source));
+            return found;
+        }
+        _ => return false,
+    };
+    node.child_by_field_name(field)
+        .is_some_and(|name| js_binds_fetch(name, source))
+}
+
+fn has_type_keyword(node: Node<'_>) -> bool {
+    let mut cursor = node.walk();
+    let found = node
+        .children(&mut cursor)
+        .any(|child| child.kind() == "type");
+    found
+}
+
+fn is_fetch_module(module: &str) -> bool {
+    name_hits(Lang::Js, module).contains(&Hit::Http(HttpClientKind::Fetch))
+}
+
+fn js_requires_fetch(value: Node<'_>, source: &[u8]) -> bool {
+    let required = if value.kind() == "member_expression"
+        && value
+            .child_by_field_name("property")
+            .is_some_and(|property| matches!(text(property, source), "fetch" | "default"))
+    {
+        value.child_by_field_name("object")
+    } else {
+        Some(value)
+    };
+    required
+        .and_then(|call| js_required_module(call, source))
+        .is_some_and(|module| is_fetch_module(&module))
+}
+
+fn js_required_module(call: Node<'_>, source: &[u8]) -> Option<String> {
+    let function = call.child_by_field_name("function")?;
+    if call.kind() != "call_expression" || text(function, source) != "require" {
+        return None;
+    }
+    let arg = first_argument(call)?;
+    matches!(arg.kind(), "string" | "template_string").then(|| unquote(text(arg, source)))
+}
+
+fn first_argument(call: Node<'_>) -> Option<Node<'_>> {
+    let arguments = call.child_by_field_name("arguments")?;
+    let mut cursor = arguments.walk();
+    let first = arguments.children(&mut cursor).find(Node::is_named);
+    first
+}
+
+fn php_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "namespace_use_declaration" => {
+            for root in use_roots(text(node, source)) {
+                sig.imports.push(root);
+            }
+            true
+        }
+        "function_definition" => {
+            if let Some(name) = node.child_by_field_name("name") {
+                sig.declared.insert(text(name, source).to_ascii_lowercase());
+            }
+            false
+        }
+        "function_call_expression" => {
+            if let Some(function) = node.child_by_field_name("function") {
+                if matches!(function.kind(), "name" | "qualified_name") {
+                    let name = text(function, source);
+                    let name = name.strip_prefix('\\').unwrap_or(name);
+                    if !name.contains('\\') {
+                        sig.calls.push(name.to_ascii_lowercase());
+                    }
+                }
+            }
+            false
+        }
+        "object_creation_expression" => {
+            let mut cursor = node.walk();
+            let name = node
+                .children(&mut cursor)
+                .find(|c| matches!(c.kind(), "name" | "qualified_name"));
+            if let Some(name) = name {
+                let simple = simple_type(text(name, source));
+                if simple == "PDO" {
+                    if !first_argument_is_string(node) {
+                        sig.direct.push(Hit::Db(DatabaseKind::Other));
+                    }
+                } else {
+                    sig.types.push(simple);
+                }
+            }
+            false
+        }
+        "scoped_call_expression" => {
+            if let Some(scope) = node.child_by_field_name("scope") {
+                if scope.kind() == "name" {
+                    sig.types.push(text(scope, source).to_string());
+                }
+            }
+            false
+        }
+        "member_call_expression" => {
+            let object = node.child_by_field_name("object");
+            let name = node.child_by_field_name("name");
+            if let (Some(object), Some(name)) = (object, name) {
+                if text(object, source) == "$schedule"
+                    && matches!(text(name, source), "command" | "call" | "job" | "exec")
+                {
+                    sig.direct.push(Hit::Sched(ScheduleKind::LaravelSchedule));
+                }
+            }
+            false
+        }
+        "string" | "encapsed_string" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        "array_element_initializer" => {
+            php_config_pair(node, source, sig);
+            false
+        }
+        _ => false,
+    }
+}
+
+/// `'driver' => 'mysql'` and `'default' => env('X', 'sqs')`: the strings of
+/// the value, when the key is one of [`PHP_DRIVER_KEYS`].
+fn php_config_pair(node: Node<'_>, source: &[u8], sig: &mut Signals) {
+    let mut cursor = node.walk();
+    let parts: Vec<Node<'_>> = node.children(&mut cursor).filter(Node::is_named).collect();
+    let [key, value] = parts.as_slice() else {
+        return;
+    };
+    if !matches!(key.kind(), "string" | "encapsed_string") {
+        return;
+    }
+    let key = unquote(text(*key, source)).to_ascii_lowercase();
+    if PHP_DRIVER_KEYS.contains(&key.as_str()) {
+        collect_strings(*value, source, &mut sig.driver_values);
+    }
+}
+
+fn collect_strings(node: Node<'_>, source: &[u8], out: &mut Vec<String>) {
+    if matches!(node.kind(), "string" | "encapsed_string") {
+        out.push(unquote(text(node, source)));
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        collect_strings(child, source, out);
+    }
+}
+
+fn first_argument_is_string(creation: Node<'_>) -> bool {
+    let mut cursor = creation.walk();
+    let arguments = creation
+        .children(&mut cursor)
+        .find(|c| c.kind() == "arguments");
+    let Some(arguments) = arguments else {
+        return false;
+    };
+    let mut args = arguments.walk();
+    let first = arguments.children(&mut args).find(Node::is_named);
+    let Some(first) = first else {
+        return false;
+    };
+    let mut inner = first.walk();
+    let value = if first.kind() == "argument" {
+        first.children(&mut inner).find(Node::is_named)
+    } else {
+        Some(first)
+    };
+    value.is_some_and(|v| matches!(v.kind(), "string" | "encapsed_string"))
+}
+
+/// The namespaces a PHP `use` declaration imports, without aliases:
+/// `use A\B, C\D as E;` gives `A\B` and `C\D`; `use A\{B, C};` gives `A`.
+fn use_roots(declaration: &str) -> Vec<String> {
+    let body = declaration
+        .trim()
+        .trim_start_matches("use")
+        .trim()
+        .trim_end_matches(';');
+    let body = body
+        .strip_prefix("function ")
+        .or_else(|| body.strip_prefix("const "))
+        .unwrap_or(body);
+    if let Some((prefix, _)) = body.split_once('{') {
+        return vec![prefix.trim().trim_end_matches('\\').to_string()];
+    }
+    body.split(',')
+        .filter_map(|part| part.split_whitespace().next())
+        .map(|name| name.trim_start_matches('\\').to_string())
+        .collect()
+}
+
+/// The one place raw signals become hits.
+fn decide(lang: Lang, sig: &Signals, seen: &mut Seen) {
+    for import in &sig.imports {
+        for hit in name_hits(lang, import) {
+            seen.import_of(hit);
+        }
+    }
+    for ty in &sig.types {
+        if let Some(hit) = type_hits(lang, ty) {
+            seen.use_of(hit);
+        }
+    }
+    for call in &sig.calls {
+        if sig.declared.contains(call) {
+            continue;
+        }
+        if let Some(hit) = function_hits(lang, call) {
+            seen.use_of(hit);
+        }
+    }
+    for (object, method) in &sig.members {
+        if let Some(hit) = member_hit(lang, object, method) {
+            seen.use_of(hit);
+        }
+    }
+    for string in &sig.strings {
+        for hit in value_hits(string) {
+            seen.use_of(hit);
+        }
+    }
+    for value in &sig.driver_values {
+        if let Some(hit) = driver_hit(value) {
+            seen.use_of(hit);
+        }
+    }
+    for hit in &sig.direct {
+        seen.use_of(*hit);
+    }
+}

@@ -1,0 +1,1081 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "8c8b660d82764922",
+        "tokens": 138
+      }
+    ],
+    "languages": {
+      "C#": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 138
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 1,
+      "tokens": 138
+    }
+  },
+  "coverage": {
+    "counted_only": 3,
+    "failed": {},
+    "files": [
+      {
+        "id": "e3557ca7c658acae",
+        "status": "parsed"
+      },
+      {
+        "id": "8c8b660d82764922",
+        "status": "parsed"
+      },
+      {
+        "id": "f9f93732957ed493",
+        "status": "counted_only"
+      },
+      {
+        "id": "4cd25c9f87987aa6",
+        "status": "counted_only"
+      },
+      {
+        "id": "8a09a1a8af81a02c",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 5,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 2,
+    "skipped": {},
+    "unknown_extensions": {
+      "<other>": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Npgsql",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "e3557ca7c658acae",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "8.0.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "Azure.Storage.Blobs",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "e3557ca7c658acae",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "12.19.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "name": "AWSSDK.S3",
+          "system": "nuget",
+          "visibility": "public"
+        },
+        "manifest": "e3557ca7c658acae",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "3.7.0"
+        }
+      },
+      {
+        "build_system": "dotnet_sdk",
+        "coordinate": {
+          "id": "6bb9a90c53818eb6",
+          "system": "nuget",
+          "visibility": "not_public"
+        },
+        "manifest": "e3557ca7c658acae",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.0.0"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "dotnet_sdk",
+        "children": 0,
+        "depth": 0,
+        "id": "e3557ca7c658acae",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 4
+      },
+      "by_scope": {
+        "compile": 4
+      },
+      "by_version_status": {
+        "literal": 4
+      },
+      "by_visibility": {
+        "not_public": 1,
+        "public": 3
+      },
+      "lockfiles": {},
+      "manifests": {
+        "dotnet_sdk": 1
+      },
+      "modules": {
+        "dotnet_sdk": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 1,
+        "not_public_namespaces": 1
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {
+        "iis_config": {
+          "evidence": 1,
+          "files": 1
+        },
+        "wcf": {
+          "evidence": 2,
+          "files": 2
+        }
+      },
+      "namespaces": {
+        "system": 6
+      },
+      "source_files": 1
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "ff9c2cfa825a59fc"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "76ae549221a4371e"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "03ac20aadec1b241"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "2dd2ee401f630c1a"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "16cbc94046608b7b"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "4ba20503be0900d1"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "cceb9ce7334717ad"
+      },
+      {
+        "from": "8c8b660d82764922",
+        "kind": "import",
+        "status": "external",
+        "to": "a61333d773919366"
+      }
+    ],
+    "languages": {
+      "C#": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 8,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 8,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 8
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "external": 8,
+          "file": 1,
+          "package": 1,
+          "type": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "8c8b660d82764922",
+        "kind": "file",
+        "language": "C#",
+        "parent": "03284db780970f0d"
+      },
+      {
+        "id": "beaa7d4961f39589",
+        "kind": "type",
+        "language": "C#",
+        "parent": "8c8b660d82764922"
+      },
+      {
+        "id": "03284db780970f0d",
+        "kind": "package",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "03ac20aadec1b241",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "16cbc94046608b7b",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "2dd2ee401f630c1a",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "4ba20503be0900d1",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "76ae549221a4371e",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "a61333d773919366",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "cceb9ce7334717ad",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      },
+      {
+        "id": "ff9c2cfa825a59fc",
+        "kind": "external",
+        "language": "C#",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {
+      "iis": 1
+    },
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {
+      "iis_config": 1
+    },
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e3557ca7c658acae",
+        "language": "MSBuild",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 417
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8c8b660d82764922",
+        "language": "C#",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 23,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 931
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f9f93732957ed493",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 1080
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "4cd25c9f87987aa6",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 383
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8a09a1a8af81a02c",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 285
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "C#": {
+        "blanks": 2,
+        "code": 23,
+        "comments": 1,
+        "files": 1
+      },
+      "JSON": {
+        "blanks": 0,
+        "code": 9,
+        "comments": 0,
+        "files": 1
+      },
+      "MSBuild": {
+        "blanks": 0,
+        "code": 9,
+        "comments": 0,
+        "files": 1
+      },
+      "XML": {
+        "blanks": 0,
+        "code": 5,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 5
+    },
+    "roots": [
+      "9b32be5b32cf77f1"
+    ],
+    "totals": {
+      "blanks": 2,
+      "code": 46,
+      "comments": 1,
+      "files": 4
+    },
+    "unrecognized_files": 1,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.18.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 1,
+        "cyclomatic": 1,
+        "file": "8c8b660d82764922",
+        "halstead": {
+          "distinct_operands": 24,
+          "distinct_operators": 8,
+          "total_operands": 25,
+          "total_operators": 23
+        },
+        "id": "e5b31b66f2e637ff",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "C#": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 24,
+              "min": 24,
+              "p50": 24,
+              "p90": 24,
+              "p99": 24,
+              "sum": 24
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 8,
+              "min": 8,
+              "p50": 8,
+              "p90": 8,
+              "p99": 8,
+              "sum": 8
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 25,
+              "min": 25,
+              "p50": 25,
+              "p90": 25,
+              "p99": 25,
+              "sum": 25
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 23,
+              "min": 23,
+              "p50": 23,
+              "p90": 23,
+              "p99": 23,
+              "sum": 23
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 8,
+            "min": 8,
+            "p50": 8,
+            "p90": 8,
+            "p99": 8,
+            "sum": 8
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 1,
+          "fields": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 14,
+            "min": 14,
+            "p50": 14,
+            "p90": 14,
+            "p99": 14,
+            "sum": 14
+          },
+          "methods": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 1,
+        "file": "8c8b660d82764922",
+        "id": "beaa7d4961f39589",
+        "kind": "class",
+        "length_lines": 14,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "dotnet": {
+        "net": {
+          "8.0": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "net",
+        "manifest": "e3557ca7c658acae",
+        "platform": "dotnet",
+        "version": "8.0"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 5,
+    "files_with_secrets": 3,
+    "kinds": {
+      "connection_string_password": {
+        "files": 3,
+        "occurrences": 4
+      },
+      "password_assignment": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "total": 5
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {
+      "csharp": {
+        "production_files": 1,
+        "production_lines": 23,
+        "test_files": 0,
+        "test_lines": 0
+      }
+    },
+    "mocking": {},
+    "production_lines": 23,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": 0
+  },
+  "text": {
+    "languages": {
+      "csharp": {
+        "comment_chars": 83,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 1,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 1,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 40,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 0,
+      "comment_chars_non_ascii_permille": 0,
+      "comments_japanese_permille": 0,
+      "comments_non_ascii_permille": 0,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 83,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 1,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 1,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 40,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 417,
+        "chars": 417,
+        "id": "e3557ca7c658acae",
+        "tokens": 123
+      },
+      {
+        "bytes": 931,
+        "chars": 931,
+        "id": "8c8b660d82764922",
+        "tokens": 230
+      },
+      {
+        "bytes": 1080,
+        "chars": 1080,
+        "id": "f9f93732957ed493",
+        "tokens": 283
+      },
+      {
+        "bytes": 383,
+        "chars": 383,
+        "id": "4cd25c9f87987aa6",
+        "tokens": 124
+      },
+      {
+        "bytes": 285,
+        "chars": 285,
+        "id": "8a09a1a8af81a02c",
+        "tokens": 83
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "C#": {
+        "bytes": 931,
+        "chars": 931,
+        "files": 1,
+        "tokens": 230
+      },
+      "JSON": {
+        "bytes": 383,
+        "chars": 383,
+        "files": 1,
+        "tokens": 124
+      },
+      "MSBuild": {
+        "bytes": 417,
+        "chars": 417,
+        "files": 1,
+        "tokens": 123
+      },
+      "XML": {
+        "bytes": 285,
+        "chars": 285,
+        "files": 1,
+        "tokens": 83
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 3096,
+      "chars": 3096,
+      "files": 5,
+      "tokens": 843
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {
+      "aws": {
+        "evidence": 1,
+        "files": 1
+      },
+      "azure": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "config_keys": {
+      "aws_region": 1,
+      "connection_string": 5,
+      "kafka_bootstrap_servers": 1,
+      "mail_host": 1
+    },
+    "databases": {
+      "oracle": {
+        "evidence": 1,
+        "files": 1
+      },
+      "other": {
+        "evidence": 1,
+        "files": 1
+      },
+      "postgresql": {
+        "evidence": 2,
+        "files": 2
+      },
+      "redis": {
+        "evidence": 1,
+        "files": 1
+      },
+      "sql_server": {
+        "evidence": 3,
+        "files": 2
+      }
+    },
+    "file_io": {
+      "evidence": 1,
+      "files": 1
+    },
+    "http_clients": {
+      "dotnet_http_client": {
+        "evidence": 2,
+        "files": 1
+      }
+    },
+    "protocols": {
+      "smtp": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "queues": {
+      "azure_service_bus": {
+        "evidence": 1,
+        "files": 1
+      },
+      "msmq": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "schedules": {
+      "hangfire": {
+        "evidence": 1,
+        "files": 1
+      },
+      "windows_task": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "web_services": {
+      "soap_api": {
+        "evidence": 2,
+        "files": 2
+      }
+    }
+  }
+}

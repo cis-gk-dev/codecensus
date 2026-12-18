@@ -1,0 +1,5 @@
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" name="PaymentsInternalService">
+  <service name="PaymentsInternalService">
+    <port name="PaymentsPort"><address location="http://pay-internal.corp.example/ws"/></port>
+  </service>
+</definitions>

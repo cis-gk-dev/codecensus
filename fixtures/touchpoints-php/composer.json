@@ -1,0 +1,1 @@
+{"name":"corp-example/ledger-php","require":{"php":">=8.1","aws/aws-sdk-php":"^3.0","guzzlehttp/guzzle":"^7.0","corp-example/ledger-shared":"^1.0"}}

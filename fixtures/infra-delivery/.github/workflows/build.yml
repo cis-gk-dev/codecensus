@@ -1,0 +1,13 @@
+name: ledger-internal-build
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      cache:
+        image: redis
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./mvnw -B verify
+        env:
+          LEDGER_DB: jdbc:postgresql://pg-ci.corp.example/ledger_ci

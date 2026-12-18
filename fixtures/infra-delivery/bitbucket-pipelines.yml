@@ -1,0 +1,6 @@
+pipelines:
+  default:
+    - step:
+        name: ledger-internal build
+        script:
+          - mvn -B verify

@@ -45,7 +45,14 @@ mod ecosystems_web;
 mod git;
 mod invisible;
 mod manifests;
+mod touchpoints;
 mod verification;
+
+pub use touchpoints::{
+    AppServer, BaseImageFamily, CiSystem, CloudKind, ConfigKey, DatabaseKind, DeploymentKind,
+    HttpClientKind, IacKind, Infra, KubernetesKind, ProtocolKind, QueueKind, ScheduleKind,
+    Touchpoints, WebServiceKind,
+};
 
 pub use crate::engine::coords::{
     Coordinate, PackageSystem, PublicName, RegistryKind, Version, Visibility,
@@ -57,7 +64,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.17.0";
+pub const SCHEMA_VERSION: &str = "0.18.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -88,6 +95,8 @@ pub struct Report {
     pub tests: Tests,
     pub text: Text,
     pub secrets: Secrets,
+    pub touchpoints: Touchpoints,
+    pub infra: Infra,
 }
 
 impl Report {
@@ -109,6 +118,8 @@ impl Report {
             tests: Tests::default(),
             text: Text::default(),
             secrets: Secrets::default(),
+            touchpoints: Touchpoints::default(),
+            infra: Infra::default(),
         }
     }
 
@@ -129,6 +140,8 @@ impl Report {
             tests: &mut self.tests,
             text: &mut self.text,
             secrets: &mut self.secrets,
+            touchpoints: &mut self.touchpoints,
+            infra: &mut self.infra,
         }
     }
 }
@@ -153,6 +166,8 @@ pub struct Sections<'a> {
     pub tests: &'a mut Tests,
     pub text: &'a mut Text,
     pub secrets: &'a mut Secrets,
+    pub touchpoints: &'a mut Touchpoints,
+    pub infra: &'a mut Infra,
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.

@@ -1,0 +1,6 @@
+stages: [build]
+build-ledger-internal:
+  stage: build
+  image: registry.corp.example/platform/maven:3.9
+  script:
+    - mvn -B verify

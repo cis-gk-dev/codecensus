@@ -1,0 +1,9 @@
+FROM registry.corp.example:5000/platform/maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /src
+COPY . .
+RUN mvn -q package
+
+FROM --platform=linux/amd64 registry.corp.example:5000/platform/eclipse-temurin:17-jre
+COPY --from=build /src/target/ledger-gateway.jar /app/ledger-gateway.jar
+ENV DB_PASSWORD=S3cretPassw0rd
+ENTRYPOINT ["java", "-jar", "/app/ledger-gateway.jar"]

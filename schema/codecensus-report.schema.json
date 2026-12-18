@@ -4433,6 +4433,680 @@
       "description": "An identifier: a salted hash (hashed) or a path relative to the scan root (plain).",
       "type": "string"
     },
+    "Infra": {
+      "properties": {
+        "application_platforms": {
+          "additionalProperties": false,
+          "description": "Application and web servers whose config or descriptor files exist.",
+          "properties": {
+            "apache_httpd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "glassfish": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "iis": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jetty": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "liberty": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nginx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tomcat": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "weblogic": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "websphere": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wildfly": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "base_images": {
+          "additionalProperties": false,
+          "description": "`FROM` stages by base image family. A stage that builds on an earlier\nstage is not counted; an image outside the list is `other`, and a\nreference through a build argument is `unresolved`.",
+          "properties": {
+            "alpine": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "amazonlinux": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "busybox": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "centos": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "corretto": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "debian": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dotnet": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "golang": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gradle": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "httpd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ibm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jetty": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kafka": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "liberty": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mariadb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maven": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mongo": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mysql": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nginx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "node": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "openjdk": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "other": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "payara": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "php": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "postgres": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "python": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rabbitmq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "redis": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rhel": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ruby": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scratch": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "temurin": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tomcat": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ubuntu": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unresolved": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wildfly": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "ci": {
+          "additionalProperties": false,
+          "description": "CI configuration files by system.",
+          "properties": {
+            "azure_pipelines": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bitbucket": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "circleci": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "github_actions": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gitlab_ci": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jenkins": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "compose_files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "compose_images": {
+          "additionalProperties": false,
+          "description": "Compose `image:` entries by family.",
+          "properties": {
+            "alpine": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "amazonlinux": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "busybox": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "centos": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "corretto": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "debian": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dotnet": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "golang": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gradle": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "httpd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ibm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jetty": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kafka": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "liberty": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mariadb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maven": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mongo": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mysql": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nginx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "node": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "openjdk": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "other": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "payara": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "php": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "postgres": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "python": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rabbitmq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "redis": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rhel": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ruby": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scratch": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "temurin": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tomcat": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ubuntu": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unresolved": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wildfly": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "compose_services": {
+          "description": "Services across all compose files.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deployment": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Packaging and deployment descriptors, one per file or declaration.",
+          "type": "object"
+        },
+        "dockerfiles": {
+          "description": "Dockerfiles and Containerfiles.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "helm_charts": {
+          "description": "`Chart.yaml` files.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iac": {
+          "additionalProperties": false,
+          "description": "Infrastructure-as-code files by tool.",
+          "properties": {
+            "cloudformation": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "terraform": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "kubernetes_files": {
+          "description": "Files with at least one Kubernetes resource.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kubernetes_kinds": {
+          "additionalProperties": false,
+          "description": "Kubernetes resources by `kind`.",
+          "properties": {
+            "cluster_role": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cluster_role_binding": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "config_map": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cron_job": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "custom_resource_definition": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "daemon_set": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "deployment": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "horizontal_pod_autoscaler": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ingress": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "job": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kustomization": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "namespace": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "network_policy": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "other": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "persistent_volume": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "persistent_volume_claim": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pod": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "replica_set": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "role": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "role_binding": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "secret": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "service": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "service_account": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stateful_set": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "storage_class": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "dockerfiles",
+        "base_images",
+        "compose_files",
+        "compose_services",
+        "compose_images",
+        "kubernetes_files",
+        "kubernetes_kinds",
+        "helm_charts",
+        "iac",
+        "ci",
+        "deployment",
+        "application_platforms"
+      ],
+      "type": "object"
+    },
     "Inventory": {
       "description": "Files, line counts, encodings and origin. Counts in `totals` and\n`languages` cover first-party files only; generated and vendored files are\ncounted in their own buckets.",
       "properties": {
@@ -9773,6 +10447,224 @@
       ],
       "type": "object"
     },
+    "Touchpoints": {
+      "description": "What the code and configuration reach out to. Every `Tally` counts files\nand references: an import counts once for a file with no other use of the\nsame kind, and each use (a created or declared type, a call, a connection\nstring) counts one.",
+      "properties": {
+        "cloud": {
+          "additionalProperties": false,
+          "description": "Cloud SDKs, by package family, from imports and manifests.",
+          "properties": {
+            "aws": {
+              "$ref": "#/$defs/Tally"
+            },
+            "azure": {
+              "$ref": "#/$defs/Tally"
+            },
+            "gcp": {
+              "$ref": "#/$defs/Tally"
+            }
+          },
+          "type": "object"
+        },
+        "config_keys": {
+          "additionalProperties": false,
+          "description": "Configuration keys from a fixed allowlist, and how often they are set.\nValues are never read into the Report, only the key's name when it is\na variant of [`ConfigKey`].",
+          "properties": {
+            "active_profiles": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "aws_region": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "broker_url": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cache_driver": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "connection_string": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "context_path": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cron_expression": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "database_driver": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "database_password": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "database_url": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "database_username": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "hibernate_dialect": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jpa_ddl_auto": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kafka_bootstrap_servers": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ldap_url": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mail_host": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mail_mailer": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mail_port": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mongo_uri": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "quartz_job_store": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "queue_connection": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rabbitmq_host": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "redis_host": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "server_port": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "databases": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Database drivers and connection-string types.",
+          "type": "object"
+        },
+        "file_io": {
+          "$ref": "#/$defs/Tally",
+          "description": "Reads and writes by file path: `File`, `fs`, `fopen`."
+        },
+        "http_clients": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "REST and HTTP client libraries.",
+          "type": "object"
+        },
+        "protocols": {
+          "additionalProperties": false,
+          "description": "Mail, file transfer and directory protocols.",
+          "properties": {
+            "ftp": {
+              "$ref": "#/$defs/Tally"
+            },
+            "ldap": {
+              "$ref": "#/$defs/Tally"
+            },
+            "sftp": {
+              "$ref": "#/$defs/Tally"
+            },
+            "smtp": {
+              "$ref": "#/$defs/Tally"
+            }
+          },
+          "type": "object"
+        },
+        "queues": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Message queues and brokers.",
+          "type": "object"
+        },
+        "schedules": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Cron and batch definitions.",
+          "type": "object"
+        },
+        "web_services": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "SOAP, WCF and WSDL.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "databases",
+        "queues",
+        "http_clients",
+        "web_services",
+        "protocols",
+        "file_io",
+        "schedules",
+        "cloud",
+        "config_keys"
+      ],
+      "type": "object"
+    },
     "TypeKind": {
       "enum": [
         "class",
@@ -9918,7 +10810,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.17.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.18.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
@@ -9940,6 +10832,9 @@
     },
     "graph": {
       "$ref": "#/$defs/Graph"
+    },
+    "infra": {
+      "$ref": "#/$defs/Infra"
     },
     "inventory": {
       "$ref": "#/$defs/Inventory"
@@ -9967,6 +10862,9 @@
     },
     "tokens": {
       "$ref": "#/$defs/Tokens"
+    },
+    "touchpoints": {
+      "$ref": "#/$defs/Touchpoints"
     }
   },
   "required": [
@@ -9984,7 +10882,9 @@
     "invisible_logic",
     "tests",
     "text",
-    "secrets"
+    "secrets",
+    "touchpoints",
+    "infra"
   ],
   "title": "Report",
   "type": "object"

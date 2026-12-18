@@ -1,0 +1,6 @@
+[Unit]
+Description=Ledger nightly export
+[Timer]
+OnCalendar=*-*-* 02:00:00
+[Install]
+WantedBy=timers.target

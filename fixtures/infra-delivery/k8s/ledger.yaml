@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-gateway-internal
+  namespace: billing-prod
+spec:
+  replicas: 3
+  template:
+    spec:
+      containers:
+        - name: ledger-gateway
+          image: registry.corp.example:5000/platform/billing-gateway:1.4.2
+          env:
+            - name: DATABASE_URL
+              value: postgres://svc:Pw123@pg-ledger.corp.example/ledger
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger-gateway-svc
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ledger-nightly-export
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ledger-secrets
+data:
+  password: UzNjcmV0

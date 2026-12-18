@@ -1,0 +1,6 @@
+[Unit]
+Description=Ledger gateway internal
+[Service]
+ExecStart=/usr/bin/java -jar /opt/ledger/ledger-gateway.jar
+[Install]
+WantedBy=multi-user.target
