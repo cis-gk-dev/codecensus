@@ -401,7 +401,14 @@ fn dot_git_is_excluded() {
     write(&root, ".git/HEAD", b"ref: refs/heads/main\n");
     write(&root, ".git/objects/ab/cdef", b"\x00\x01binary");
     write(&root, "src/nested/.git", b"gitdir: ../../.git/modules/x\n");
-    assert_eq!(plain(&root).report["coverage"], before["coverage"]);
+    // `.git` is not walked, so the file accounting is unchanged. Its own
+    // history coverage differs: this one is now a (fake, empty) repository.
+    let without_git = |report: &Value| {
+        let mut coverage = report["coverage"].clone();
+        coverage.as_object_mut().unwrap().remove("git");
+        coverage
+    };
+    assert_eq!(without_git(&plain(&root).report), without_git(&before));
 }
 
 #[cfg(unix)]
