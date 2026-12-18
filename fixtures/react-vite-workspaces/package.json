@@ -1,0 +1,1 @@
+{"name":"@zenith/monorepo","private":true,"workspaces":["apps/*","packages/*"],"devDependencies":{"typescript":"~5.4.5","eslint":"^8.57.0"},"engines":{"node":"^18.17.0 || >=20.0.0"}}

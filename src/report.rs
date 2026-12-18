@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use manifests::{
-    Artifact, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
-    DependencySummary, Manifest, ModuleStats, Platform, PrivateIndicators, Registry,
-    RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, VersionStatus,
+    Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
+    DependencySummary, Lockfile, LockfileKind, Manifest, ModuleStats, Platform, PrivateIndicators,
+    Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, VersionStatus,
 };
 
 mod manifests;
@@ -29,7 +29,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.9.0";
+pub const SCHEMA_VERSION: &str = "0.10.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");

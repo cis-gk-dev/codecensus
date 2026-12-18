@@ -1,0 +1,542 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "d2c37ad5dc08be8e",
+        "status": "parsed"
+      },
+      {
+        "id": "de7fb74326016271",
+        "status": "parsed"
+      },
+      {
+        "id": "d59a2ce89f791496",
+        "status": "parsed"
+      },
+      {
+        "id": "1c5b6478086c5c22",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 4,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 4,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "@testing-library/react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "14",
+          "min": "13.4.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "19",
+          "min": "18.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react-dom",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "19",
+          "min": "18.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react-scripts",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "5.0.1"
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "web-vitals",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.1.4",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 0,
+        "id": "de7fb74326016271",
+        "lockfiles": [
+          {
+            "kind": "npm",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 5
+      },
+      "by_scope": {
+        "compile": 5
+      },
+      "by_version_status": {
+        "literal": 1,
+        "range": 4
+      },
+      "by_visibility": {
+        "public": 5
+      },
+      "lockfiles": {
+        "npm": 1
+      },
+      "manifests": {
+        "npm": 1
+      },
+      "modules": {
+        "npm": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 4
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d2c37ad5dc08be8e",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "generated",
+        "size_bytes": 287
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "de7fb74326016271",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 344
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d59a2ce89f791496",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 91
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1c5b6478086c5c22",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 161
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 1,
+      "comments": 0,
+      "files": 1
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "JavaScript": {
+        "blanks": 2,
+        "code": 8,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 4
+    },
+    "origins": {
+      "first_party": 3,
+      "generated": 1
+    },
+    "roots": [
+      "c378edc1fd116e03"
+    ],
+    "totals": {
+      "blanks": 2,
+      "code": 9,
+      "comments": 0,
+      "files": 3
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.10.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "d59a2ce89f791496",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 7,
+          "total_operands": 4,
+          "total_operators": 8
+        },
+        "id": "1423270976679908",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "JavaScript": {
+        "files": 2,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 3,
+              "min": 3,
+              "p50": 3,
+              "p90": 3,
+              "p99": 3,
+              "sum": 3
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 7,
+              "min": 7,
+              "p50": 7,
+              "p90": 7,
+              "p99": 7,
+              "sum": 7
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 4,
+              "min": 4,
+              "p50": 4,
+              "p90": 4,
+              "p99": 4,
+              "sum": 4
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 8,
+              "min": 8,
+              "p50": 8,
+              "p90": 8,
+              "p99": 8,
+              "sum": 8
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 3
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": []
+  },
+  "runtimes": {
+    "summary": {
+      "node": {
+        "constraint_min": {
+          "16.0.0": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "de7fb74326016271",
+        "platform": "node",
+        "version": "16.0.0"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 287,
+        "chars": 287,
+        "id": "d2c37ad5dc08be8e",
+        "tokens": 83
+      },
+      {
+        "bytes": 344,
+        "chars": 344,
+        "id": "de7fb74326016271",
+        "tokens": 118
+      },
+      {
+        "bytes": 91,
+        "chars": 91,
+        "id": "d59a2ce89f791496",
+        "tokens": 24
+      },
+      {
+        "bytes": 161,
+        "chars": 161,
+        "id": "1c5b6478086c5c22",
+        "tokens": 37
+      }
+    ],
+    "generated": {
+      "bytes": 287,
+      "chars": 287,
+      "files": 1,
+      "tokens": 83
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 344,
+        "chars": 344,
+        "files": 1,
+        "tokens": 118
+      },
+      "JavaScript": {
+        "bytes": 252,
+        "chars": 252,
+        "files": 2,
+        "tokens": 61
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 596,
+      "chars": 596,
+      "files": 3,
+      "tokens": 179
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

@@ -1,0 +1,11 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Fabrikam.Orders.Api", "src\Fabrikam.Orders.Api\Fabrikam.Orders.Api.csproj", "{AAAAAAAA-0000-0000-0000-000000000001}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Fabrikam.Orders.Core", "src\Fabrikam.Orders.Core\Fabrikam.Orders.Core.csproj", "{AAAAAAAA-0000-0000-0000-000000000002}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Fabrikam.Orders.Tests", "tests\Fabrikam.Orders.Tests\Fabrikam.Orders.Tests.csproj", "{AAAAAAAA-0000-0000-0000-000000000003}"
+EndProject
+Global
+EndGlobal

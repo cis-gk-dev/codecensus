@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Artifact": {
-      "description": "A jar in the tree. The name and version are read from the file name.",
+      "description": "A jar or assembly in the tree. The name and version are read from the file\nname.",
       "properties": {
         "coordinate": {
           "anyOf": [
@@ -12,7 +12,7 @@
               "type": "null"
             }
           ],
-          "description": "`None` when the name gave no version."
+          "description": "A jar: `None` when the name gave no version. A DLL: the NuGet package\nwhen the file name is exactly a catalog id, else `None`."
         },
         "file": {
           "anyOf": [
@@ -23,6 +23,9 @@
               "type": "null"
             }
           ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ArtifactKind"
         },
         "version": {
           "anyOf": [
@@ -35,7 +38,17 @@
           ]
         }
       },
+      "required": [
+        "kind"
+      ],
       "type": "object"
+    },
+    "ArtifactKind": {
+      "enum": [
+        "jar",
+        "dll"
+      ],
+      "type": "string"
     },
     "BuildSystem": {
       "description": "A build or dependency-management system, told apart by the file it reads.",
@@ -56,6 +69,51 @@
         {
           "const": "gradle_kotlin",
           "description": "`build.gradle.kts`.",
+          "type": "string"
+        },
+        {
+          "const": "dotnet_sdk",
+          "description": "An SDK-style `.csproj`, `.vbproj` or `.fsproj` (root `Sdk` attribute).",
+          "type": "string"
+        },
+        {
+          "const": "dotnet_legacy",
+          "description": "A legacy (pre-SDK, verbose) `.csproj`, `.vbproj` or `.fsproj`.",
+          "type": "string"
+        },
+        {
+          "const": "dotnet_solution",
+          "description": "A Visual Studio `.sln`: the projects it lists are its children.",
+          "type": "string"
+        },
+        {
+          "const": "dotnet_props",
+          "description": "`Directory.Build.props` or `Directory.Packages.props` (central package\nmanagement): properties and versions that projects below it inherit.",
+          "type": "string"
+        },
+        {
+          "const": "packages_config",
+          "description": "A legacy `packages.config`, a child of the project beside it.",
+          "type": "string"
+        },
+        {
+          "const": "nuget_config",
+          "description": "A `nuget.config`: package sources.",
+          "type": "string"
+        },
+        {
+          "const": "npm",
+          "description": "A `package.json`.",
+          "type": "string"
+        },
+        {
+          "const": "npm_config",
+          "description": "An `.npmrc` or `.yarnrc.yml`: registries.",
+          "type": "string"
+        },
+        {
+          "const": "composer",
+          "description": "A `composer.json`.",
           "type": "string"
         }
       ]
@@ -848,6 +906,31 @@
     },
     "DeclaredVersion": {
       "properties": {
+        "max": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For `range`: the highest version the constraint names, exclusive unless\n`max_inclusive`. Absent when the range has no ceiling."
+        },
+        "max_inclusive": {
+          "type": "boolean"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For `range`: the lowest version the constraint names. An exclusive lower\nbound (`>1.2`) is reported as written."
+        },
         "status": {
           "$ref": "#/$defs/VersionStatus"
         },
@@ -1019,6 +1102,15 @@
           "description": "Declarations of every role, by how the coordinate may be written.",
           "type": "object"
         },
+        "lockfiles": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Lockfiles in the tree by kind, whether or not a manifest sits beside them.",
+          "type": "object"
+        },
         "manifests": {
           "additionalProperties": {
             "format": "uint64",
@@ -1056,6 +1148,7 @@
         "by_visibility",
         "by_version_status",
         "registries",
+        "lockfiles",
         "private_dependency_indicators"
       ],
       "type": "object"
@@ -4248,6 +4341,55 @@
       ],
       "type": "object"
     },
+    "Lockfile": {
+      "description": "A lockfile beside a manifest.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/LockfileKind"
+        },
+        "packages": {
+          "description": "Packages the lockfile pins, counted without reading what they are. 0\nwhen the file could not be read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "packages"
+      ],
+      "type": "object"
+    },
+    "LockfileKind": {
+      "description": "A lockfile kind, told apart by the file it reads.",
+      "oneOf": [
+        {
+          "const": "npm",
+          "description": "`package-lock.json` or `npm-shrinkwrap.json`.",
+          "type": "string"
+        },
+        {
+          "const": "yarn_classic",
+          "description": "A Yarn 1 `yarn.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "yarn_berry",
+          "description": "A Yarn 2 or later (berry) `yarn.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "pnpm",
+          "description": "`pnpm-lock.yaml`.",
+          "type": "string"
+        },
+        {
+          "const": "composer",
+          "description": "`composer.lock`.",
+          "type": "string"
+        }
+      ]
+    },
     "Manifest": {
       "properties": {
         "build_system": {
@@ -4267,6 +4409,13 @@
         "id": {
           "$ref": "#/$defs/Ident"
         },
+        "lockfiles": {
+          "description": "Lockfiles beside this manifest.",
+          "items": {
+            "$ref": "#/$defs/Lockfile"
+          },
+          "type": "array"
+        },
         "parent": {
           "anyOf": [
             {
@@ -4277,6 +4426,13 @@
             }
           ],
           "description": "The parent or aggregating manifest, when it is in the scan."
+        },
+        "references": {
+          "description": "Projects in the scan this one references (.NET `ProjectReference`).",
+          "items": {
+            "$ref": "#/$defs/Ident"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -5383,6 +5539,18 @@
           "minimum": 0,
           "type": "integer"
         },
+        "references": {
+          "description": "Project-to-project references the manifests declare: .NET\n`ProjectReference`, and the projects a solution lists. 0 for the others.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "references_in_scan": {
+          "description": "Those references whose target is a project in the scan.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "with_parent": {
           "description": "Projects whose parent or aggregator is a project in the scan.",
           "format": "uint64",
@@ -5395,7 +5563,9 @@
         "with_parent",
         "max_depth",
         "depth",
-        "children"
+        "children",
+        "references",
+        "references_in_scan"
       ],
       "type": "object"
     },
@@ -5474,13 +5644,31 @@
           "const": "gradle_plugin",
           "description": "A Gradle plugin id.",
           "type": "string"
+        },
+        {
+          "const": "nuget",
+          "description": "A NuGet package id (`Newtonsoft.Json`). Ids are case-insensitive.",
+          "type": "string"
+        },
+        {
+          "const": "npm",
+          "description": "An npm package name; a scoped one is `@scope/name`, kept as the\nnamespace `@scope` and the name.",
+          "type": "string"
+        },
+        {
+          "const": "packagist",
+          "description": "A Packagist package, `vendor/name`: the vendor is the namespace.",
+          "type": "string"
         }
       ]
     },
     "Platform": {
       "description": "A language platform a runtime target is for.",
       "enum": [
-        "java"
+        "java",
+        "dotnet",
+        "node",
+        "php"
       ],
       "type": "string"
     },
@@ -5506,6 +5694,12 @@
     "PrivateIndicators": {
       "description": "Counts that show where a build may need something that is not public.",
       "properties": {
+        "committed_dlls": {
+          "description": ".NET assemblies (`.dll`) committed in the tree, outside `obj`, `.vs`\nand ignored build output.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "committed_jars": {
           "description": "Jars committed in the tree.",
           "format": "uint64",
@@ -5531,7 +5725,7 @@
           "type": "integer"
         },
         "local_file_dependencies": {
-          "description": "`files(...)` and `fileTree(...)` dependencies in Gradle.",
+          "description": "`files(...)` and `fileTree(...)` dependencies in Gradle, and .NET\n`Reference` elements whose `HintPath` is outside `packages`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -5552,6 +5746,7 @@
       "required": [
         "custom_registries",
         "committed_jars",
+        "committed_dlls",
         "committed_jars_with_version",
         "declared_in_scan_dependencies",
         "not_public_dependencies",
@@ -5637,6 +5832,31 @@
           "type": "string"
         },
         {
+          "const": "nuget",
+          "description": "nuget.org.",
+          "type": "string"
+        },
+        {
+          "const": "npmjs",
+          "description": "The public npm registry (npmjs.org, and the Yarn mirror of it).",
+          "type": "string"
+        },
+        {
+          "const": "github_packages",
+          "description": "GitHub Packages (Maven, npm, NuGet): a registry of an organization's\nown packages.",
+          "type": "string"
+        },
+        {
+          "const": "packagist",
+          "description": "packagist.org.",
+          "type": "string"
+        },
+        {
+          "const": "vcs",
+          "description": "A composer repository of type `vcs`, `git`, `github`, `svn` and the\nlike: a dependency fetched from a source repository, not a registry.",
+          "type": "string"
+        },
+        {
           "const": "custom",
           "description": "Any other repository: a company or third-party server.",
           "type": "string"
@@ -5703,6 +5923,36 @@
           "const": "java_version_property",
           "description": "The `java.version` property, as Spring Boot parents read it.",
           "type": "string"
+        },
+        {
+          "const": "net_framework",
+          "description": ".NET Framework (`net48`, `TargetFrameworkVersion v4.5.2`).",
+          "type": "string"
+        },
+        {
+          "const": "net_core",
+          "description": ".NET Core (`netcoreapp3.1`).",
+          "type": "string"
+        },
+        {
+          "const": "net_standard",
+          "description": ".NET Standard (`netstandard2.0`).",
+          "type": "string"
+        },
+        {
+          "const": "net",
+          "description": ".NET 5 and later (`net8.0`).",
+          "type": "string"
+        },
+        {
+          "const": "constraint_min",
+          "description": "The lowest version an engine constraint names (`engines.node`,\ncomposer `require.php`): `>=18` and `^18` give 18.",
+          "type": "string"
+        },
+        {
+          "const": "constraint_max",
+          "description": "The highest version an engine constraint names: `^18` gives 19\n(exclusive), `<=20` gives 20. Absent when the constraint has no ceiling.",
+          "type": "string"
         }
       ]
     },
@@ -5742,7 +5992,40 @@
           "additionalProperties": false,
           "description": "Declarations by platform, kind and version.",
           "properties": {
+            "dotnet": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
             "java": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "node": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "php": {
               "additionalProperties": {
                 "additionalProperties": {
                   "format": "uint64",
@@ -5785,6 +6068,21 @@
         {
           "const": "annotation_processor",
           "description": "A Gradle annotation processor configuration.",
+          "type": "string"
+        },
+        {
+          "const": "dev",
+          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`).",
+          "type": "string"
+        },
+        {
+          "const": "peer",
+          "description": "`peerDependencies`.",
+          "type": "string"
+        },
+        {
+          "const": "optional",
+          "description": "`optionalDependencies`.",
           "type": "string"
         },
         {
@@ -7024,7 +7322,17 @@
         },
         {
           "const": "range",
-          "description": "A range or dynamic version (`[1.0,2.0)`, `1.+`, `latest.release`).",
+          "description": "A range or dynamic version (`[1.0,2.0)`, `1.+`, `latest.release`,\n`^1.2.3`, `>=7.4`). The numbers a constraint names are in `min` and `max`.",
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A path, link or workspace reference (`file:../x`, `workspace:*`): the\ndependency is a project in or beside the tree, not a published version.",
+          "type": "string"
+        },
+        {
+          "const": "external",
+          "description": "A source or archive URL, or a git shorthand, instead of a published\nversion.",
           "type": "string"
         },
         {
@@ -7060,7 +7368,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.9.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.10.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

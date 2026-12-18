@@ -1,0 +1,784 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "399cee479823645d",
+        "status": "parsed"
+      },
+      {
+        "id": "097c2d2601e72c7c",
+        "status": "parsed"
+      },
+      {
+        "id": "9163f6cf958bf4fd",
+        "status": "parsed"
+      },
+      {
+        "id": "de7fb74326016271",
+        "status": "parsed"
+      },
+      {
+        "id": "3d5d60c4ed92ffed",
+        "status": "parsed"
+      },
+      {
+        "id": "422e106c48cafc29",
+        "status": "parsed"
+      },
+      {
+        "id": "350c43ccd9718ebe",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 7,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 7,
+    "skipped": {},
+    "unknown_extensions": {
+      "<none>": 1,
+      "lock": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "id": "f7463f42eace5cd1",
+          "system": "npm",
+          "visibility": "not_public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "4",
+          "min": "3.4.1",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "id": "c7194ec24e9bc863",
+          "system": "npm",
+          "visibility": "declared_in_scan"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "local",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "19",
+          "min": "18.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react-dom",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "19",
+          "min": "18.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "@types/react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "19",
+          "min": "18.2.66",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "@vitejs/plugin-react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "5",
+          "min": "4.2.1",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "vite",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "6",
+          "min": "5.2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "id": "be67260720a4460e",
+          "system": "npm",
+          "visibility": "not_public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "peer",
+        "version": {
+          "max": "4",
+          "min": "2",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "id": "22111f82de060740",
+          "system": "npm",
+          "visibility": "not_public"
+        },
+        "manifest": "097c2d2601e72c7c",
+        "role": "dependency",
+        "scope": "optional",
+        "version": {
+          "max": "2.4",
+          "min": "2.3.3",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "eslint",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "9",
+          "min": "8.57.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "typescript",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "5.5",
+          "min": "5.4.5",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "id": "0439029d6b22f620",
+          "system": "npm",
+          "visibility": "not_public"
+        },
+        "manifest": "3d5d60c4ed92ffed",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "local",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "3d5d60c4ed92ffed",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "19",
+          "min": "18.2.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 1,
+        "id": "097c2d2601e72c7c",
+        "parent": "de7fb74326016271"
+      },
+      {
+        "build_system": "npm",
+        "children": 2,
+        "depth": 0,
+        "id": "de7fb74326016271",
+        "lockfiles": [
+          {
+            "kind": "yarn_classic",
+            "packages": 2
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 1,
+        "id": "3d5d60c4ed92ffed",
+        "parent": "de7fb74326016271"
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "npm",
+        "kind": "custom",
+        "manifest": "3d5d60c4ed92ffed",
+        "source": "project"
+      },
+      {
+        "build_system": "npm_config",
+        "kind": "npmjs",
+        "manifest": "399cee479823645d",
+        "source": "settings"
+      },
+      {
+        "build_system": "npm_config",
+        "kind": "custom",
+        "manifest": "399cee479823645d",
+        "source": "settings"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 13
+      },
+      "by_scope": {
+        "compile": 6,
+        "dev": 5,
+        "optional": 1,
+        "peer": 1
+      },
+      "by_version_status": {
+        "local": 2,
+        "range": 11
+      },
+      "by_visibility": {
+        "declared_in_scan": 1,
+        "not_public": 4,
+        "public": 8
+      },
+      "lockfiles": {
+        "yarn_classic": 1
+      },
+      "manifests": {
+        "npm": 3
+      },
+      "modules": {
+        "npm": {
+          "children": {
+            "count": 3,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "depth": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "max_depth": 1,
+          "projects": 3,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 2
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 2,
+        "declared_in_scan_dependencies": 1,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 4,
+        "not_public_namespaces": 4
+      },
+      "registries": {
+        "custom": 2,
+        "npmjs": 1
+      }
+    }
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 7
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "399cee479823645d",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 176
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "097c2d2601e72c7c",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 367
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "9163f6cf958bf4fd",
+        "language": "TSX",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 191
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "de7fb74326016271",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 183
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3d5d60c4ed92ffed",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 189
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "422e106c48cafc29",
+        "language": "TSX",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 122
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "350c43ccd9718ebe",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 291
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 3,
+        "comments": 0,
+        "files": 3
+      },
+      "TSX": {
+        "blanks": 2,
+        "code": 8,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 7
+    },
+    "origins": {
+      "first_party": 6,
+      "generated": 1
+    },
+    "roots": [
+      "fd8835bc2582afb4"
+    ],
+    "totals": {
+      "blanks": 2,
+      "code": 11,
+      "comments": 0,
+      "files": 5
+    },
+    "unrecognized_files": 1,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.10.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "422e106c48cafc29",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 9,
+          "total_operands": 8,
+          "total_operators": 13
+        },
+        "id": "dfaf490269c19243",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "TSX": {
+        "files": 2,
+        "functions": {
+          "cognitive": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 1,
+          "cyclomatic": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 1,
+              "max": 5,
+              "min": 5,
+              "p50": 5,
+              "p90": 5,
+              "p99": 5,
+              "sum": 5
+            },
+            "distinct_operators": {
+              "count": 1,
+              "max": 9,
+              "min": 9,
+              "p50": 9,
+              "p90": 9,
+              "p99": 9,
+              "sum": 9
+            },
+            "total_operands": {
+              "count": 1,
+              "max": 8,
+              "min": 8,
+              "p50": 8,
+              "p90": 8,
+              "p99": 8,
+              "sum": 8
+            },
+            "total_operators": {
+              "count": 1,
+              "max": 13,
+              "min": 13,
+              "p50": 13,
+              "p90": 13,
+              "p99": 13,
+              "sum": 13
+            }
+          },
+          "length_lines": {
+            "count": 1,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 3
+          },
+          "max_nesting": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 1,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": []
+  },
+  "runtimes": {
+    "summary": {
+      "node": {
+        "constraint_min": {
+          "18.17.0": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "de7fb74326016271",
+        "platform": "node",
+        "version": "18.17.0"
+      }
+    ]
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 176,
+        "chars": 176,
+        "id": "399cee479823645d",
+        "tokens": 49
+      },
+      {
+        "bytes": 367,
+        "chars": 367,
+        "id": "097c2d2601e72c7c",
+        "tokens": 134
+      },
+      {
+        "bytes": 191,
+        "chars": 191,
+        "id": "9163f6cf958bf4fd",
+        "tokens": 46
+      },
+      {
+        "bytes": 183,
+        "chars": 183,
+        "id": "de7fb74326016271",
+        "tokens": 67
+      },
+      {
+        "bytes": 189,
+        "chars": 189,
+        "id": "3d5d60c4ed92ffed",
+        "tokens": 58
+      },
+      {
+        "bytes": 122,
+        "chars": 122,
+        "id": "422e106c48cafc29",
+        "tokens": 28
+      },
+      {
+        "bytes": 291,
+        "chars": 291,
+        "id": "350c43ccd9718ebe",
+        "tokens": 112
+      }
+    ],
+    "generated": {
+      "bytes": 291,
+      "chars": 291,
+      "files": 1,
+      "tokens": 112
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 739,
+        "chars": 739,
+        "files": 3,
+        "tokens": 259
+      },
+      "TSX": {
+        "bytes": 313,
+        "chars": 313,
+        "files": 2,
+        "tokens": 74
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 1228,
+      "chars": 1228,
+      "files": 6,
+      "tokens": 382
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

@@ -23,22 +23,25 @@ pub(super) fn parse(text: &str) -> Option<Document<'_>> {
     .ok()
 }
 
-fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+pub(super) fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
     node.children()
         .find(|c| c.is_element() && c.tag_name().name() == name)
 }
 
-fn children<'a, 'i>(node: Node<'a, 'i>, name: &'a str) -> impl Iterator<Item = Node<'a, 'i>> {
+pub(super) fn children<'a, 'i>(
+    node: Node<'a, 'i>,
+    name: &'a str,
+) -> impl Iterator<Item = Node<'a, 'i>> {
     node.children()
         .filter(move |c| c.is_element() && c.tag_name().name() == name)
 }
 
-fn text_of(node: Node<'_, '_>) -> Option<String> {
+pub(super) fn text_of(node: Node<'_, '_>) -> Option<String> {
     let text: String = node.text()?.trim().to_string();
     (!text.is_empty()).then_some(text)
 }
 
-fn child_text(node: Node<'_, '_>, name: &str) -> Option<String> {
+pub(super) fn child_text(node: Node<'_, '_>, name: &str) -> Option<String> {
     child(node, name).and_then(text_of)
 }
 

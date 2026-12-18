@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;netstandard2.0</TargetFrameworks>
+    <PackageId>Fabrikam.Orders.Core</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Polly" />
+    <PackageReference Include="Fabrikam.Platform.Messaging" />
+  </ItemGroup>
+</Project>
