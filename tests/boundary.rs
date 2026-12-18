@@ -272,7 +272,14 @@ fn check_tree(dir: &Path) -> Vec<String> {
     let mut found = Vec::new();
     for file in &files {
         let source = fs::read_to_string(file).unwrap();
-        let name = file.strip_prefix(dir).unwrap().display();
+        // `/` on every OS, so a message names the same file everywhere.
+        let name = file
+            .strip_prefix(dir)
+            .unwrap()
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
         found.extend(
             violations(&source)
                 .into_iter()

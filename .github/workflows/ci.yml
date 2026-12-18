@@ -1,12 +1,14 @@
 name: CI
 
-# Linux on every PR. Windows and macOS only on pushes to main and release
-# tags, to save private-repo Actions minutes.
+# Linux on every PR. Windows and macOS only on pushes to main, release tags
+# and manual runs (`gh workflow run ci.yml --ref <branch>`), to save
+# private-repo Actions minutes.
 on:
   pull_request:
   push:
     branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,7 +39,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked
+      # --no-fail-fast: one failing test binary must not hide the others.
+      - run: cargo test --locked --no-fail-fast
         env:
           INSTA_UPDATE: no
 
