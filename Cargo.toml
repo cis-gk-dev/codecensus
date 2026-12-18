@@ -1,0 +1,26 @@
+[package]
+name = "codecensus"
+version = "0.1.0"
+edition = "2021"
+description = "Offline collector that extracts code and orchestration facts from a codebase"
+license = "Apache-2.0"
+repository = "https://github.com/rafazafar/codecensus"
+publish = false
+
+[[bin]]
+name = "codecensus"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+schemars = "1.2.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+time = { version = "0.3.55", features = ["formatting"] }
+tokei = "15.0.0"
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
+insta = { version = "1.49.0", features = ["json"] }
+jsonschema = { version = "0.66.1", default-features = false }
+tempfile = "3.27.0"
