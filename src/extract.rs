@@ -71,7 +71,7 @@
 //!
 //! ```compile_fail
 //! // `Sections` has a private field: no struct literal outside `Report::sections`.
-//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!(), dependencies: todo!(), runtimes: todo!(), ecosystems: todo!(), clones: todo!(), invisible_logic: todo!() };
+//! let _ = codecensus::report::Sections { coverage: todo!(), inventory: todo!(), tokens: todo!(), metrics: todo!(), graph: todo!(), dependencies: todo!(), runtimes: todo!(), ecosystems: todo!(), clones: todo!(), invisible_logic: todo!(), tests: todo!(), text: todo!(), secrets: todo!() };
 //! ```
 //!
 //! ```compile_fail
