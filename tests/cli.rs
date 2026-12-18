@@ -210,7 +210,8 @@ fn walk_files(dir: &Path) -> Vec<(PathBuf, String)> {
         if path.is_dir() {
             files.extend(walk_files(&path));
         } else {
-            let content = fs::read_to_string(&path).unwrap();
+            // Not every fixture is UTF-8: one is Shift-JIS.
+            let content = String::from_utf8_lossy(&fs::read(&path).unwrap()).into_owned();
             files.push((path, content));
         }
     }

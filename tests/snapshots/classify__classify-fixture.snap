@@ -1663,6 +1663,138 @@ expression: report
     "summary": {},
     "targets": []
   },
+  "secrets": {
+    "files_scanned": 13,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {
+      "csharp": {
+        "production_files": 1,
+        "production_lines": 2,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "java": {
+        "production_files": 4,
+        "production_lines": 4,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "javascript": {
+        "production_files": 3,
+        "production_lines": 5,
+        "test_files": 0,
+        "test_lines": 0
+      },
+      "php": {
+        "production_files": 1,
+        "production_lines": 2,
+        "test_files": 0,
+        "test_lines": 0
+      }
+    },
+    "mocking": {},
+    "production_lines": 13,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": 0
+  },
+  "text": {
+    "languages": {
+      "csharp": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 1,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 2,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "java": {
+        "comment_chars": 72,
+        "comment_chars_japanese": 63,
+        "comment_chars_non_ascii": 63,
+        "comments": 3,
+        "comments_japanese": 3,
+        "comments_non_ascii": 3,
+        "files": 4,
+        "files_with_japanese_comments": 3,
+        "files_with_non_ascii_comments": 3,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 4,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "javascript": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 3,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 6,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      },
+      "php": {
+        "comment_chars": 24,
+        "comment_chars_japanese": 21,
+        "comment_chars_non_ascii": 21,
+        "comments": 1,
+        "comments_japanese": 1,
+        "comments_non_ascii": 1,
+        "files": 1,
+        "files_with_japanese_comments": 1,
+        "files_with_non_ascii_comments": 1,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 0,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 875,
+      "comment_chars_non_ascii_permille": 875,
+      "comments_japanese_permille": 1000,
+      "comments_non_ascii_permille": 1000,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 96,
+      "comment_chars_japanese": 84,
+      "comment_chars_non_ascii": 84,
+      "comments": 4,
+      "comments_japanese": 4,
+      "comments_non_ascii": 4,
+      "files": 9,
+      "files_with_japanese_comments": 4,
+      "files_with_non_ascii_comments": 4,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 12,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
   "tokens": {
     "files": [
       {

@@ -1192,6 +1192,84 @@ expression: report
       }
     ]
   },
+  "secrets": {
+    "files_scanned": 10,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {
+      "true": 1
+    },
+    "assertions_total": 1,
+    "e2e": {},
+    "frameworks": {
+      "xunit": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "functions": {
+      "xunit": 1
+    },
+    "languages": {
+      "csharp": {
+        "production_files": 2,
+        "production_lines": 9,
+        "test_files": 1,
+        "test_lines": 8
+      }
+    },
+    "mocking": {},
+    "production_lines": 9,
+    "test_files": 1,
+    "test_functions": 1,
+    "test_lines": 8,
+    "test_to_production_permille": 888
+  },
+  "text": {
+    "languages": {
+      "csharp": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 3,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 33,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 3,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 33,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
   "tokens": {
     "files": [
       {
