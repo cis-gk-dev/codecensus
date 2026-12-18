@@ -747,3 +747,22 @@ fn php_duplicate_classes_resolve_in_the_same_file_then_root_then_path() {
         assert_eq!(of(&edges, 2), [(Implements, &ty(own, 0))]);
     }
 }
+
+#[test]
+fn csharp_deep_nesting_does_not_overflow_the_stack() {
+    let depth = 4000;
+    let namespaces = format!(
+        "{}class C {{}}{}",
+        "namespace N {".repeat(depth),
+        "}".repeat(depth)
+    );
+    let generics = format!(
+        "class D : {}X{} {{}}",
+        "G<".repeat(depth),
+        ">".repeat(depth)
+    );
+    let qualified = format!("class E : {}X {{}}", "a.".repeat(depth));
+    for source in [namespaces, generics, qualified] {
+        let _ = csharp::CSharp.facts(&FileInput::for_test("A.cs", &source), &source);
+    }
+}

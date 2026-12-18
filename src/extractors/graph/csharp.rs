@@ -70,6 +70,9 @@ use crate::report::EdgeKind;
 
 pub(super) struct CSharp;
 
+/// Nesting followed in a name, a type or a namespace; deeper is ignored.
+const MAX_DEPTH: usize = 128;
+
 fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
@@ -93,6 +96,13 @@ fn is_type_declaration(kind: &str) -> bool {
 /// The name a type reference spells: `A.B.C` for a qualified name, the base
 /// name for a generic, the name without `global::` for an aliased one.
 fn type_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+    type_name_at(node, source, 0)
+}
+
+fn type_name_at(node: Node<'_>, source: &[u8], depth: usize) -> Option<String> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
     match node.kind() {
         "identifier" => Some(text(node, source).to_string()),
         "generic_name" => children(node)
@@ -100,17 +110,27 @@ fn type_name(node: Node<'_>, source: &[u8]) -> Option<String> {
             .find(|c| c.kind() == "identifier")
             .map(|c| text(c, source).to_string()),
         "qualified_name" => {
-            let qualifier = type_name(node.child_by_field_name("qualifier")?, source)?;
-            let name = type_name(node.child_by_field_name("name")?, source)?;
+            let qualifier =
+                type_name_at(node.child_by_field_name("qualifier")?, source, depth + 1)?;
+            let name = type_name_at(node.child_by_field_name("name")?, source, depth + 1)?;
             Some(format!("{qualifier}.{name}"))
         }
-        "alias_qualified_name" => type_name(node.child_by_field_name("name")?, source),
+        "alias_qualified_name" => {
+            type_name_at(node.child_by_field_name("name")?, source, depth + 1)
+        }
         _ => None,
     }
 }
 
 /// Every name a type mentions, type arguments included.
 fn type_names(node: Node<'_>, source: &[u8], out: &mut Vec<String>) {
+    type_names_at(node, source, out, 0);
+}
+
+fn type_names_at(node: Node<'_>, source: &[u8], out: &mut Vec<String>, depth: usize) {
+    if depth > MAX_DEPTH {
+        return;
+    }
     match node.kind() {
         "identifier" | "qualified_name" | "alias_qualified_name" => {
             out.extend(type_name(node, source));
@@ -120,14 +140,14 @@ fn type_names(node: Node<'_>, source: &[u8], out: &mut Vec<String>) {
             for child in children(node) {
                 if child.kind() == "type_argument_list" {
                     for argument in children(child).into_iter().filter(Node::is_named) {
-                        type_names(argument, source, out);
+                        type_names_at(argument, source, out, depth + 1);
                     }
                 }
             }
         }
         "array_type" | "nullable_type" => {
             for child in children(node).into_iter().filter(Node::is_named) {
-                type_names(child, source, out);
+                type_names_at(child, source, out, depth + 1);
             }
         }
         _ => {}
@@ -184,7 +204,10 @@ impl Reader<'_> {
     }
 
     /// Declares one type and visits its member types.
-    fn declare(&mut self, node: Node<'_>, parent: &str, unit: &str) {
+    fn declare(&mut self, node: Node<'_>, parent: &str, unit: &str, depth: usize) {
+        if depth > MAX_DEPTH {
+            return;
+        }
         let Some(name) = node.child_by_field_name("name") else {
             return;
         };
@@ -263,17 +286,20 @@ impl Reader<'_> {
 
         for member in members {
             if is_type_declaration(member.kind()) {
-                self.declare(member, &qualified, unit);
+                self.declare(member, &qualified, unit, depth + 1);
             }
         }
     }
 
     /// Visits a namespace body or the compilation unit.
-    fn visit(&mut self, container: Node<'_>, unit: &str) {
+    fn visit(&mut self, container: Node<'_>, unit: &str, depth: usize) {
+        if depth > MAX_DEPTH {
+            return;
+        }
         for node in children(container) {
             match node.kind() {
                 "using_directive" => self.using(node),
-                kind if is_type_declaration(kind) => self.declare(node, "", unit),
+                kind if is_type_declaration(kind) => self.declare(node, "", unit, depth),
                 "namespace_declaration" | "file_scoped_namespace_declaration" => {
                     let Some(name) = node.child_by_field_name("name") else {
                         continue;
@@ -288,8 +314,8 @@ impl Reader<'_> {
                         self.first_unit = Some(nested.clone());
                     }
                     match node.child_by_field_name("body") {
-                        Some(body) => self.visit(body, &nested),
-                        None => self.visit(node, &nested),
+                        Some(body) => self.visit(body, &nested, depth + 1),
+                        None => self.visit(node, &nested, depth + 1),
                     }
                 }
                 _ => {}
@@ -312,7 +338,7 @@ impl Language for CSharp {
             first_unit: None,
             used: std::collections::HashMap::new(),
         };
-        reader.visit(root, "");
+        reader.visit(root, "", 0);
         let mut facts = reader.facts;
         facts.unit = reader
             .first_type_unit
