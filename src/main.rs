@@ -8,7 +8,10 @@ use std::time::Duration;
 use clap::{Parser, Subcommand};
 use codecensus::html::render_html;
 use codecensus::privacy::{Privacy, PrivacyLevel};
-use codecensus::report::{COLLECTOR_VERSION, HTML_FILE_NAME, REPORT_FILE_NAME, SCHEMA_VERSION};
+use codecensus::report::{
+    COLLECTOR_VERSION, HTML_FILE_NAME, REPORT_FILE_NAME, REPORT_TEMP_PREFIX,
+    REPORT_TEMP_TOKEN_BYTES, SCHEMA_VERSION,
+};
 use codecensus::scan::{
     scan, to_json, FixedClock, GitOptions, Outcome, Progress, ScanOptions, DEFAULT_MAX_FILE_SIZE,
 };
@@ -182,6 +185,11 @@ fn run(cli: Cli) -> Result<u8, String> {
                     }
                 }
             }
+            for (_, dir) in &jobs {
+                for name in [REPORT_FILE_NAME, HTML_FILE_NAME] {
+                    check_report_destination(&dir.join(name))?;
+                }
+            }
             let mut worst = Outcome::Complete;
             for (index, (roots, dir)) in jobs.into_iter().enumerate() {
                 let label = (count > 1).then(|| format!("root {}/{count}", index + 1));
@@ -299,38 +307,39 @@ impl Plan {
     }
 }
 
-/// Writes `bytes` to `target` without ever following a link at `target`: it
-/// refuses anything that is not a regular file, writes a new temp file beside
-/// it (`create_new` does not follow links) and renames it into place.
+fn check_report_destination(target: &Path) -> Result<(), String> {
+    let reason = match fs::symlink_metadata(target) {
+        Ok(meta) if !meta.file_type().is_file() => {
+            "destination exists and is not a regular file (symlink or directory)".into()
+        }
+        Ok(meta) if cfg!(windows) && meta.permissions().readonly() => {
+            "destination is read-only".into()
+        }
+        Ok(_) => return Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => e.to_string(),
+    };
+    Err(format!("cannot write {}: {reason}", target.display()))
+}
+
+/// Replace a report only after its new contents are written to a temporary file.
 fn write_report_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
+
+    check_report_destination(target)?;
     let fail = |e: &dyn std::fmt::Display| format!("cannot write {}: {e}", target.display());
-    match fs::symlink_metadata(target) {
-        Ok(meta) if !meta.file_type().is_file() => {
-            return Err(fail(
-                &"destination exists and is not a regular file (symlink or directory)",
-            ));
-        }
-        Ok(_) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(fail(&e)),
-    }
-    let name = target
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let temp = target.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
-    let result = (|| -> std::io::Result<()> {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&temp, target)
-    })();
-    if let Err(e) = result {
+    let mut random = [0; REPORT_TEMP_TOKEN_BYTES];
+    getrandom::fill(&mut random).map_err(|e| fail(&e))?;
+    let token = u128::from_ne_bytes(random);
+    let temp = target.with_file_name(format!("{REPORT_TEMP_PREFIX}{token:032x}"));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .map_err(|e| fail(&e))?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(e) = written.and_then(|()| fs::rename(&temp, target)) {
         let _ = fs::remove_file(&temp);
         return Err(fail(&e));
     }

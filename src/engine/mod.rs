@@ -177,8 +177,8 @@ fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
 
 /// The walk leaves the `--out` directory out, so an existing directory of
 /// source files there would silently vanish from the scan. A directory holding
-/// at most a previous report (JSON and HTML), plus subdirectories that hold
-/// only regular report files (`--per-root` output), is fine: that is a re-run.
+/// previous reports and their temporary files supports retries. The same files
+/// can also be in subdirectories from a previous `--per-root` scan.
 fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), String> {
     if !roots.iter().any(|root| out.starts_with(&root.path)) {
         return Ok(());
@@ -189,8 +189,8 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
     let foreign = entries.flatten().any(|entry| {
         let path = entry.path();
         match fs::symlink_metadata(&path).map(|m| m.file_type()) {
-            Ok(t) if t.is_dir() => !holds_only_reports(&path),
-            Ok(t) if t.is_file() => !is_report_file(&entry.file_name()),
+            Ok(t) if t.is_dir() => !holds_only_report_output(&path),
+            Ok(t) if t.is_file() => !is_report_output(&entry.file_name()),
             _ => true,
         }
     });
@@ -207,11 +207,38 @@ fn is_report_file(name: &std::ffi::OsStr) -> bool {
     name == crate::report::REPORT_FILE_NAME || name == crate::report::HTML_FILE_NAME
 }
 
-fn holds_only_reports(dir: &Path) -> bool {
+fn is_report_output(name: &std::ffi::OsStr) -> bool {
+    use crate::report::{REPORT_TEMP_PREFIX, REPORT_TEMP_TOKEN_BYTES};
+
+    if is_report_file(name) {
+        return true;
+    }
+    let Some(name) = name.to_str() else {
+        return false;
+    };
+    if let Some(token) = name.strip_prefix(REPORT_TEMP_PREFIX) {
+        return token.len() == 2 * REPORT_TEMP_TOKEN_BYTES
+            && token
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    }
+    // Older versions used .<report name>.<PID>.tmp.
+    name.strip_prefix('.')
+        .and_then(|name| name.strip_suffix(".tmp"))
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(report, pid)| {
+            is_report_file(report.as_ref())
+                && pid.bytes().all(|b| b.is_ascii_digit())
+                && !pid.starts_with('0')
+                && pid.parse::<u32>().is_ok()
+        })
+}
+
+fn holds_only_report_output(dir: &Path) -> bool {
     fs::read_dir(dir)
         .map(|entries| {
             entries.flatten().all(|e| {
-                is_report_file(&e.file_name())
+                is_report_output(&e.file_name())
                     && fs::symlink_metadata(e.path()).is_ok_and(|m| m.file_type().is_file())
             })
         })

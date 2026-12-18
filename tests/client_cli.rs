@@ -490,3 +490,99 @@ fn a_per_root_output_symlink_is_refused_before_any_write() {
     assert_eq!(fs::read_to_string(sentinel).unwrap(), "keep this");
     assert!(!victim.join("codecensus-report.html").exists());
 }
+
+#[test]
+fn a_report_directory_is_refused_before_the_other_report_is_written() {
+    let (parent, a, _) = parent_with_two_roots();
+    for out in [a.join("out"), parent.path().join("out")] {
+        fs::create_dir_all(out.join("codecensus-report.html")).unwrap();
+
+        scan_cmd(&[&a], &out, &[]).assert().code(1);
+
+        assert!(!out.join("codecensus-report.json").exists());
+        assert!(out.join("codecensus-report.html").is_dir());
+    }
+}
+
+#[test]
+fn a_report_directory_in_a_later_job_is_refused_before_any_write() {
+    let (parent, a, b) = parent_with_two_roots();
+    let out = parent.path().join("out");
+    fs::create_dir_all(out.join("root-2/codecensus-report.html")).unwrap();
+
+    scan_cmd(&[&a, &b], &out, &["--per-root"]).assert().code(1);
+
+    assert!(!out.join("root-1").exists());
+    assert!(!out.join("root-2/codecensus-report.json").exists());
+}
+
+#[test]
+fn stale_report_temps_do_not_block_retries_inside_a_root() {
+    let (_parent, a, b) = parent_with_two_roots();
+    for (out, args, report_dir) in [
+        (a.join("combined"), &[][..], ""),
+        (a.join("separate"), &["--per-root"][..], "root-2"),
+    ] {
+        let dir = out.join(report_dir);
+        fs::create_dir_all(&dir).unwrap();
+        let old_temp = dir.join(".codecensus-report.html.1234.tmp");
+        let random_temp = dir.join(".codecensus-report.tmp-0123456789abcdef0123456789abcdef");
+        fs::write(&old_temp, "keep old temp").unwrap();
+        fs::write(&random_temp, "keep random temp").unwrap();
+
+        for _ in 0..2 {
+            scan_cmd(&[&a, &b], &out, args).assert().success();
+            assert!(dir.join("codecensus-report.json").is_file());
+            assert!(dir.join("codecensus-report.html").is_file());
+            assert_eq!(fs::read_to_string(&old_temp).unwrap(), "keep old temp");
+            assert_eq!(
+                fs::read_to_string(&random_temp).unwrap(),
+                "keep random temp"
+            );
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 4);
+        }
+    }
+}
+
+#[test]
+fn a_temp_lookalike_does_not_bypass_the_in_root_output_guard() {
+    let (_parent, a, _) = parent_with_two_roots();
+    let out = a.join("out");
+    fs::create_dir(&out).unwrap();
+    let unrelated = out.join(".codecensus-report.json.planted.tmp");
+    fs::write(&unrelated, "keep me").unwrap();
+
+    scan_cmd(&[&a], &out, &[]).assert().code(1);
+
+    assert_eq!(fs::read_to_string(unrelated).unwrap(), "keep me");
+    assert!(!out.join("codecensus-report.json").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_read_only_report_leaves_both_previous_reports_intact() {
+    let (parent, a, _) = parent_with_two_roots();
+    let out = parent.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let json = out.join("codecensus-report.json");
+    let html = out.join("codecensus-report.html");
+    fs::write(&json, "old json").unwrap();
+    fs::write(&html, "old html").unwrap();
+    let writable = fs::metadata(&html).unwrap().permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&html, read_only).unwrap();
+
+    let result = scan_cmd(&[&a], &out, &[]).assert();
+    let remained_read_only = fs::metadata(&html).unwrap().permissions().readonly();
+    fs::set_permissions(&html, writable).unwrap();
+
+    assert!(remained_read_only);
+
+    let result = result.code(1);
+    let stderr = String::from_utf8_lossy(&result.get_output().stderr);
+    assert!(stderr.contains("read-only") && stderr.contains("codecensus-report.html"));
+    assert_eq!(fs::read_to_string(json).unwrap(), "old json");
+    assert_eq!(fs::read_to_string(html).unwrap(), "old html");
+    assert_eq!(fs::read_dir(out).unwrap().count(), 2);
+}
