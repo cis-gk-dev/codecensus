@@ -1,0 +1,525 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "35bbf7c7e11b7191",
+        "status": "parsed"
+      },
+      {
+        "id": "1a16c74ccd0c6065",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 2,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 2,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [],
+    "manifests": [],
+    "registries": [],
+    "summary": {
+      "by_role": {},
+      "by_scope": {},
+      "by_version_status": {},
+      "by_visibility": {},
+      "lockfiles": {},
+      "manifests": {},
+      "modules": {},
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {
+        "dynamic_includes": 1,
+        "procedural_functions": 3
+      },
+      "indicators": {
+        "wordpress": {
+          "evidence": 4,
+          "files": 2
+        }
+      },
+      "removed_apis": {},
+      "source_files": 2,
+      "superglobals": {
+        "post": 1
+      }
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "1a16c74ccd0c6065",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 0,
+              "internal": 0,
+              "unresolved": 1
+            }
+          },
+          "by_status": {
+            "external": 0,
+            "internal": 0,
+            "unresolved": 1
+          },
+          "total": 1
+        },
+        "file_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 2,
+        "nodes": {
+          "file": 2,
+          "package": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "35bbf7c7e11b7191",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "1a16c74ccd0c6065",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
+        "id": "c0e200970a96cc3d",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      }
+    ]
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 2
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "35bbf7c7e11b7191",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 12,
+          "comments": 3
+        },
+        "origin": "first_party",
+        "size_bytes": 403
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1a16c74ccd0c6065",
+        "language": "PHP",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 129
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "PHP": {
+        "blanks": 3,
+        "code": 17,
+        "comments": 3,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 2
+    },
+    "origins": {
+      "first_party": 2
+    },
+    "roots": [
+      "e134f16307b4ff04"
+    ],
+    "totals": {
+      "blanks": 3,
+      "code": 17,
+      "comments": 3,
+      "files": 2
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.12.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "35bbf7c7e11b7191",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 3,
+          "total_operands": 6,
+          "total_operators": 5
+        },
+        "id": "395f9f5eb9abf81a",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "35bbf7c7e11b7191",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 5,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "e06b52bcc6ac61e1",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "35bbf7c7e11b7191",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 4,
+          "total_operands": 5,
+          "total_operators": 5
+        },
+        "id": "9fd4671018e0a43e",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "files": 2,
+        "functions": {
+          "cognitive": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 3,
+          "cyclomatic": {
+            "count": 3,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 3
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 3,
+              "max": 6,
+              "min": 3,
+              "p50": 5,
+              "p90": 6,
+              "p99": 6,
+              "sum": 14
+            },
+            "distinct_operators": {
+              "count": 3,
+              "max": 5,
+              "min": 3,
+              "p50": 4,
+              "p90": 5,
+              "p99": 5,
+              "sum": 12
+            },
+            "total_operands": {
+              "count": 3,
+              "max": 6,
+              "min": 4,
+              "p50": 5,
+              "p90": 6,
+              "p99": 6,
+              "sum": 15
+            },
+            "total_operators": {
+              "count": 3,
+              "max": 5,
+              "min": 5,
+              "p50": 5,
+              "p90": 5,
+              "p99": 5,
+              "sum": 15
+            }
+          },
+          "length_lines": {
+            "count": 3,
+            "max": 3,
+            "min": 3,
+            "p50": 3,
+            "p90": 3,
+            "p99": 3,
+            "sum": 9
+          },
+          "max_nesting": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": []
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 403,
+        "chars": 403,
+        "id": "35bbf7c7e11b7191",
+        "tokens": 97
+      },
+      {
+        "bytes": 129,
+        "chars": 129,
+        "id": "1a16c74ccd0c6065",
+        "tokens": 36
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "PHP": {
+        "bytes": 532,
+        "chars": 532,
+        "files": 2,
+        "tokens": 133
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 532,
+      "chars": 532,
+      "files": 2,
+      "tokens": 133
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

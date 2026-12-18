@@ -1,0 +1,908 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "coverage": {
+    "counted_only": 1,
+    "failed": {},
+    "files": [
+      {
+        "id": "de7fb74326016271",
+        "status": "parsed"
+      },
+      {
+        "id": "b2e272333450db04",
+        "status": "counted_only"
+      },
+      {
+        "id": "d59a2ce89f791496",
+        "status": "parsed"
+      },
+      {
+        "id": "1c5b6478086c5c22",
+        "status": "parsed"
+      },
+      {
+        "id": "edd1b825dd5393b3",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 5,
+    "files_with_syntax_errors": 0,
+    "incomplete_first_party": 0,
+    "parsed": 4,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "jquery",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "4",
+          "min": "3.5.1",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "17",
+          "min": "16.14.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react-dom",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "17",
+          "min": "16.14.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "react-scripts",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "de7fb74326016271",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "3.4.1"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 0,
+        "id": "de7fb74326016271",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 4
+      },
+      "by_scope": {
+        "compile": 4
+      },
+      "by_version_status": {
+        "literal": 1,
+        "range": 3
+      },
+      "by_visibility": {
+        "public": 4
+      },
+      "lockfiles": {},
+      "manifests": {
+        "npm": 1
+      },
+      "modules": {
+        "npm": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {
+        "class_components": 3,
+        "function_components": 1,
+        "js_files": 3
+      },
+      "hooks": {},
+      "indicators": {
+        "cra": {
+          "evidence": 1,
+          "files": 1
+        },
+        "jquery": {
+          "evidence": 7,
+          "files": 3
+        },
+        "react": {
+          "evidence": 3,
+          "files": 2
+        }
+      },
+      "modules": {
+        "commonjs": 2,
+        "esm": 1
+      },
+      "react_majors": {
+        "16": 1
+      },
+      "source_files": 3
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    }
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "d59a2ce89f791496",
+        "kind": "import",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "d59a2ce89f791496",
+        "kind": "import",
+        "status": "external",
+        "to": "d46c5bcc9495b335"
+      },
+      {
+        "from": "990656c9b760615a",
+        "kind": "extends",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "c65ca0ec0c4ee171",
+        "kind": "extends",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "f77f0a499bc9c626",
+        "kind": "extends",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "1c5b6478086c5c22",
+        "kind": "import",
+        "status": "external",
+        "to": "8972c79950e32462"
+      },
+      {
+        "from": "1c5b6478086c5c22",
+        "kind": "import",
+        "status": "external",
+        "to": "5eab2a19f7b41756"
+      },
+      {
+        "from": "1c5b6478086c5c22",
+        "kind": "import",
+        "status": "internal",
+        "to": "d59a2ce89f791496"
+      },
+      {
+        "from": "edd1b825dd5393b3",
+        "kind": "import",
+        "status": "external",
+        "to": "d46c5bcc9495b335"
+      }
+    ],
+    "languages": {
+      "JavaScript": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 3,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 5,
+              "internal": 1,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 8,
+            "internal": 1,
+            "unresolved": 0
+          },
+          "total": 9
+        },
+        "file_level": {
+          "cycles": {
+            "components": 3,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 3,
+          "out_degree": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        },
+        "files": 3,
+        "nodes": {
+          "external": 3,
+          "file": 3,
+          "type": 3
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "d59a2ce89f791496",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "1c5b6478086c5c22",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "edd1b825dd5393b3",
+        "kind": "file",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "990656c9b760615a",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "d59a2ce89f791496"
+      },
+      {
+        "id": "c65ca0ec0c4ee171",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "d59a2ce89f791496"
+      },
+      {
+        "id": "f77f0a499bc9c626",
+        "kind": "type",
+        "language": "JavaScript",
+        "parent": "d59a2ce89f791496"
+      },
+      {
+        "id": "5eab2a19f7b41756",
+        "kind": "external",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "8972c79950e32462",
+        "kind": "external",
+        "language": "JavaScript",
+        "parent": null
+      },
+      {
+        "id": "d46c5bcc9495b335",
+        "kind": "external",
+        "language": "JavaScript",
+        "parent": null
+      }
+    ]
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "de7fb74326016271",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 228
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b2e272333450db04",
+        "language": "HTML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 7,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 159
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d59a2ce89f791496",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 6,
+          "code": 29,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 575
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1c5b6478086c5c22",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 178
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "edd1b825dd5393b3",
+        "language": "JavaScript",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 212
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "HTML": {
+        "blanks": 0,
+        "code": 7,
+        "comments": 0,
+        "files": 1
+      },
+      "JSON": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "JavaScript": {
+        "blanks": 9,
+        "code": 41,
+        "comments": 0,
+        "files": 3
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 5
+    },
+    "roots": [
+      "ba9f6206ef769f86"
+    ],
+    "totals": {
+      "blanks": 9,
+      "code": 49,
+      "comments": 0,
+      "files": 5
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.12.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "d59a2ce89f791496",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 7,
+          "total_operands": 8,
+          "total_operators": 14
+        },
+        "id": "222565277964ff9f",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "d59a2ce89f791496",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 3,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "5078d86ff417cbf8",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "d59a2ce89f791496",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 8,
+          "total_operands": 6,
+          "total_operators": 11
+        },
+        "id": "66e5a84145b1aee9",
+        "kind": "method",
+        "length_lines": 7,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "d59a2ce89f791496",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 5,
+          "total_operands": 2,
+          "total_operators": 5
+        },
+        "id": "7349a484af206b04",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "d59a2ce89f791496",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 7,
+          "total_operands": 4,
+          "total_operators": 8
+        },
+        "id": "04afe4ce905226cf",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "edd1b825dd5393b3",
+        "halstead": {
+          "distinct_operands": 11,
+          "distinct_operators": 5,
+          "total_operands": 12,
+          "total_operators": 16
+        },
+        "id": "eb85573ce7b68a8c",
+        "kind": "function",
+        "length_lines": 6,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "JavaScript": {
+        "files": 3,
+        "functions": {
+          "cognitive": {
+            "count": 6,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 6,
+          "cyclomatic": {
+            "count": 6,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 6
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 6,
+              "max": 11,
+              "min": 2,
+              "p50": 4,
+              "p90": 11,
+              "p99": 11,
+              "sum": 31
+            },
+            "distinct_operators": {
+              "count": 6,
+              "max": 8,
+              "min": 3,
+              "p50": 5,
+              "p90": 8,
+              "p99": 8,
+              "sum": 35
+            },
+            "total_operands": {
+              "count": 6,
+              "max": 12,
+              "min": 2,
+              "p50": 4,
+              "p90": 12,
+              "p99": 12,
+              "sum": 36
+            },
+            "total_operators": {
+              "count": 6,
+              "max": 16,
+              "min": 5,
+              "p50": 8,
+              "p90": 16,
+              "p99": 16,
+              "sum": 59
+            }
+          },
+          "length_lines": {
+            "count": 6,
+            "max": 7,
+            "min": 3,
+            "p50": 3,
+            "p90": 7,
+            "p99": 7,
+            "sum": 25
+          },
+          "max_nesting": {
+            "count": 6,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 6,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 3,
+          "fields": {
+            "count": 3,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 3,
+            "max": 13,
+            "min": 5,
+            "p50": 5,
+            "p90": 13,
+            "p99": 13,
+            "sum": 23
+          },
+          "methods": {
+            "count": 3,
+            "max": 2,
+            "min": 1,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 4
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "d59a2ce89f791496",
+        "id": "990656c9b760615a",
+        "kind": "class",
+        "length_lines": 5,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "d59a2ce89f791496",
+        "id": "c65ca0ec0c4ee171",
+        "kind": "class",
+        "length_lines": 13,
+        "methods": 2
+      },
+      {
+        "fields": 0,
+        "file": "d59a2ce89f791496",
+        "id": "f77f0a499bc9c626",
+        "kind": "class",
+        "length_lines": 5,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 228,
+        "chars": 228,
+        "id": "de7fb74326016271",
+        "tokens": 77
+      },
+      {
+        "bytes": 159,
+        "chars": 159,
+        "id": "b2e272333450db04",
+        "tokens": 52
+      },
+      {
+        "bytes": 575,
+        "chars": 575,
+        "id": "d59a2ce89f791496",
+        "tokens": 143
+      },
+      {
+        "bytes": 178,
+        "chars": 178,
+        "id": "1c5b6478086c5c22",
+        "tokens": 40
+      },
+      {
+        "bytes": 212,
+        "chars": 212,
+        "id": "edd1b825dd5393b3",
+        "tokens": 55
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "HTML": {
+        "bytes": 159,
+        "chars": 159,
+        "files": 1,
+        "tokens": 52
+      },
+      "JSON": {
+        "bytes": 228,
+        "chars": 228,
+        "files": 1,
+        "tokens": 77
+      },
+      "JavaScript": {
+        "bytes": 965,
+        "chars": 965,
+        "files": 3,
+        "tokens": 238
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 1352,
+      "chars": 1352,
+      "files": 5,
+      "tokens": 367
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  }
+}

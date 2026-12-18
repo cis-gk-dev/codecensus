@@ -1259,11 +1259,19 @@
         },
         "java": {
           "$ref": "#/$defs/JavaFacts"
+        },
+        "js": {
+          "$ref": "#/$defs/JsFacts"
+        },
+        "php": {
+          "$ref": "#/$defs/PhpFacts"
         }
       },
       "required": [
         "java",
-        "csharp"
+        "csharp",
+        "js",
+        "php"
       ],
       "type": "object"
     },
@@ -3941,6 +3949,69 @@
       ],
       "type": "object"
     },
+    "JsFacts": {
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "hooks": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Calls of a hook, by name from a fixed list. See [`JsHook`].",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "type": "object"
+        },
+        "modules": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Files by module system. A file that has both counts in both.",
+          "type": "object"
+        },
+        "react_majors": {
+          "additionalProperties": false,
+          "description": "The major version a `package.json` declares for `react`, and how many\n`package.json` files declare it. The key is a number of at most three\ndigits read from the version range; nothing else of the range is kept.",
+          "patternProperties": {
+            "^\\d+$": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party JavaScript and TypeScript source files read (`js_files` plus\n`ts_files`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "hooks",
+        "modules",
+        "counts",
+        "react_majors"
+      ],
+      "type": "object"
+    },
     "LanguageGraph": {
       "description": "Summary of one language's graph. The `file_level` and `package_level`\ngraphs hold only internal edges between distinct nodes, collapsed so that\ntwo nodes have at most one edge per direction. An edge to a package (an\non-demand import) counts at package level only.",
       "properties": {
@@ -5774,6 +5845,99 @@
         }
       ]
     },
+    "PhpFacts": {
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "type": "object"
+        },
+        "removed_apis": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Calls of a removed or deprecated function, by family. See [`PhpRemovedApi`].",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party PHP source files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "superglobals": {
+          "additionalProperties": false,
+          "description": "Reads of a superglobal.",
+          "properties": {
+            "cookie": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "env": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "files": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "get": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "globals": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "post": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "request": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "server": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "session": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "removed_apis",
+        "superglobals",
+        "counts"
+      ],
+      "type": "object"
+    },
     "Platform": {
       "description": "A language platform a runtime target is for.",
       "enum": [
@@ -7502,7 +7666,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.11.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.12.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

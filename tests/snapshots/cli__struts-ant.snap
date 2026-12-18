@@ -330,6 +330,21 @@ expression: report
       },
       "namespaces": {},
       "source_files": 1
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
     }
   },
   "graph": {
@@ -677,7 +692,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.11.0"
+    "schema_version": "0.12.0"
   },
   "metrics": {
     "functions": [],
