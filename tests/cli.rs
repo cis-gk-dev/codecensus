@@ -564,3 +564,223 @@ fn metrics_and_tokens_hold_facts_not_verdicts() {
         }
     }
 }
+
+const GRAPH_FIXTURE: &str = "java-graph";
+
+fn graph_root() -> PathBuf {
+    fixtures_dir().join(GRAPH_FIXTURE)
+}
+
+fn graph_at(level: &str) -> Value {
+    let args: Vec<&str> = match level {
+        "plain" => vec!["--privacy", "plain", "--confirm-plain"],
+        "hashed" => vec!["--fixed-salt", "test-salt"],
+        _ => vec!["--privacy", level],
+    };
+    json(&scan_with(&graph_root(), &args))["graph"].clone()
+}
+
+fn edges_where(graph: &Value, kind: &str, status: &str) -> Vec<(String, Option<String>)> {
+    graph["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == kind && e["status"] == status)
+        .map(|e| {
+            (
+                e["from"].as_str().unwrap().to_string(),
+                e["to"].as_str().map(String::from),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn java_graph_resolves_each_edge_kind_and_records_its_status() {
+    let graph = graph_at("plain");
+    let java = &graph["languages"]["Java"];
+    assert_eq!(java["files"], 8);
+    assert_eq!(
+        java["nodes"],
+        serde_json::json!({"file": 8, "type": 8, "package": 3, "external": 3})
+    );
+    assert_eq!(java["edges"]["total"], 13);
+    assert_eq!(
+        java["edges"]["by_status"],
+        serde_json::json!({"internal": 8, "external": 4, "unresolved": 1})
+    );
+    assert_eq!(
+        java["edges"]["by_kind"]["injects"],
+        serde_json::json!({"internal": 2, "external": 0, "unresolved": 0})
+    );
+
+    let orders = "src/main/java/com/acme/orders";
+    let service = format!("{orders}/OrderService.java#type:OrderService");
+    // Same-package extends, on-demand import, annotation-declared injection.
+    assert_eq!(
+        edges_where(&graph, "extends", "internal"),
+        [(
+            service.clone(),
+            Some(format!("{orders}/BaseService.java#type:BaseService"))
+        )]
+    );
+    assert!(edges_where(&graph, "import", "internal").contains(&(
+        format!("{orders}/OrderService.java"),
+        Some("package:Java:com.acme.common".to_string())
+    )));
+    assert!(edges_where(&graph, "injects", "internal").contains(&(
+        service.clone(),
+        Some(format!(
+            "{orders}/OrderRepository.java#type:OrderRepository"
+        ))
+    )));
+    // A name nothing explains has no target.
+    assert_eq!(
+        edges_where(&graph, "implements", "unresolved"),
+        [(service, None)]
+    );
+    // An external dependency points at a node of its own, in its own package.
+    let external: Vec<String> = edges_where(&graph, "import", "external")
+        .into_iter()
+        .filter_map(|(_, to)| to)
+        .collect();
+    assert!(external.contains(&"external:Java:java.util".to_string()));
+    assert!(external.contains(&"external:Java:javax.inject".to_string()));
+}
+
+#[test]
+fn java_graph_has_a_known_file_cycle_and_package_cycle() {
+    let graph = graph_at("plain");
+    let java = &graph["languages"]["Java"];
+    for level in ["file_level", "package_level"] {
+        let cycles = &java[level]["cycles"];
+        assert_eq!(cycles["cyclic_components"], 1, "{level}");
+        assert_eq!(cycles["nodes_in_cycles"], 2, "{level}");
+        assert_eq!(cycles["cyclic_sizes"]["max"], 2, "{level}");
+    }
+    assert_eq!(java["file_level"]["cycles"]["components"], 7);
+    assert_eq!(java["package_level"]["cycles"]["components"], 2);
+    assert_eq!(java["package_level"]["edges"], 4);
+    assert_eq!(java["package_level"]["out_degree"]["max"], 2);
+    assert_eq!(java["file_level"]["edges"], 7);
+}
+
+#[test]
+fn graph_nodes_form_a_tree_and_edges_point_at_nodes() {
+    let report = json(&scan_text(&graph_root()));
+    let graph = &report["graph"];
+    let nodes = graph["nodes"].as_array().unwrap();
+    let ids: std::collections::BTreeSet<&str> =
+        nodes.iter().map(|n| n["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(), nodes.len(), "node ids collide");
+    for id in &ids {
+        assert_eq!(id.len(), 16, "{id}");
+        assert!(id.chars().all(|c| c.is_ascii_hexdigit()), "{id}");
+    }
+    for node in nodes {
+        if let Some(parent) = node["parent"].as_str() {
+            assert!(ids.contains(parent));
+        }
+    }
+    for edge in graph["edges"].as_array().unwrap() {
+        assert!(ids.contains(edge["from"].as_str().unwrap()));
+        match edge["to"].as_str() {
+            Some(to) => assert!(ids.contains(to)),
+            None => assert_eq!(edge["status"], "unresolved"),
+        }
+    }
+    // A type node has the same identifier as its metrics record.
+    let type_nodes: Vec<&str> = nodes
+        .iter()
+        .filter(|n| n["kind"] == "type")
+        .map(|n| n["id"].as_str().unwrap())
+        .collect();
+    let metric_types: Vec<&str> = report["metrics"]["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(type_nodes.len(), 8);
+    for id in type_nodes {
+        assert!(metric_types.contains(&id));
+    }
+    // A file node has the same identifier as its inventory record.
+    let file_ids: Vec<&str> = report["inventory"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["id"].as_str().unwrap())
+        .collect();
+    for node in nodes.iter().filter(|n| n["kind"] == "file") {
+        assert!(file_ids.contains(&node["id"].as_str().unwrap()));
+    }
+}
+
+#[test]
+fn aggregate_graph_is_summary_statistics_only_and_matches_the_other_levels() {
+    let aggregate = graph_at("aggregate");
+    assert_eq!(aggregate["nodes"], serde_json::json!([]));
+    assert_eq!(aggregate["edges"], serde_json::json!([]));
+    assert_eq!(aggregate["languages"], graph_at("hashed")["languages"]);
+    assert_eq!(aggregate["languages"], graph_at("plain")["languages"]);
+    assert_eq!(aggregate["languages"]["Java"]["edges"]["total"], 13);
+}
+
+#[test]
+fn hashed_and_aggregate_graphs_leak_no_package_or_class_name() {
+    let names = [
+        "acme",
+        "orders",
+        "billing",
+        "common",
+        "Invoice",
+        "OrderService",
+        "OrderRepository",
+        "BaseService",
+        "Auditable",
+        "Archivable",
+        "Strings",
+        "springframework",
+        "javax",
+        "java.util",
+        "Autowired",
+    ];
+    for level in ["hashed", "aggregate"] {
+        let text = scan_with(&graph_root(), &["--privacy", level]);
+        for name in names {
+            assert!(!text.contains(name), "{level}: leaked {name}");
+        }
+    }
+}
+
+#[test]
+fn hashed_scan_wide_ids_are_stable_per_salt_and_differ_across_salts() {
+    let ids = |salt: &str| -> Vec<String> {
+        let report = json(&scan_with(&graph_root(), &["--fixed-salt", salt]));
+        report["graph"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["kind"] == "package" || n["kind"] == "external")
+            .map(|n| n["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(ids("one"), ids("one"));
+    assert_eq!(ids("one").len(), 6);
+    assert!(ids("one").iter().all(|id| !ids("two").contains(id)));
+}
+
+#[test]
+fn graph_holds_facts_not_verdicts() {
+    let report = json(&scan_text(&graph_root()));
+    let mut keys = Vec::new();
+    collect_keys(&report["graph"], &mut keys);
+    for key in &keys {
+        for word in [
+            "score", "grade", "rating", "severity", "risk", "smell", "bad",
+        ] {
+            assert!(!key.contains(word), "verdict-like key `{key}`");
+        }
+    }
+}
