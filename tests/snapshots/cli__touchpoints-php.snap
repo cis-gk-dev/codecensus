@@ -3,6 +3,60 @@ source: tests/cli.rs
 expression: report
 ---
 {
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "6d8ebbbc4fce36d1",
+        "tokens": 50
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "354541dc11cf330e",
+        "tokens": 111
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "5723702d93e884b1",
+        "tokens": 73
+      }
+    ],
+    "languages": {
+      "PHP": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 3,
+        "tokens": 234
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 3,
+      "tokens": 234
+    }
+  },
   "coverage": {
     "counted_only": 1,
     "failed": {},
@@ -505,7 +559,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.13.0"
+    "schema_version": "0.14.0"
   },
   "metrics": {
     "functions": [
