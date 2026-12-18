@@ -75,6 +75,11 @@ pub const REPORT_FILE_NAME: &str = "codecensus-report.json";
 /// File name of the self-contained HTML report, written next to the JSON.
 pub const HTML_FILE_NAME: &str = "codecensus-report.html";
 
+#[doc(hidden)]
+pub const REPORT_TEMP_PREFIX: &str = ".codecensus-report.tmp-";
+#[doc(hidden)]
+pub const REPORT_TEMP_TOKEN_BYTES: usize = 16;
+
 /// A codecensus Report. New sections are added as fields; each section is
 /// filled by one or more extractors.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
