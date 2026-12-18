@@ -40,3 +40,40 @@ jobs:
       - run: cargo test --locked
         env:
           INSTA_UPDATE: no
+
+  deny:
+    # Fails if a network-capable crate, a disallowed license or a known
+    # advisory enters the dependency tree. Policy lives in deny.toml.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+  offline-scan:
+    # Proves the scan works with no network at all, and that the binary
+    # carries no socket code.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Binary imports no socket or DNS symbols
+        run: |
+          nm -D --undefined-only target/release/codecensus > imports.txt
+          if grep -wE 'socket|connect|bind|getaddrinfo|gethostbyname|getnameinfo|sendto|recvfrom' imports.txt; then
+            echo "::error::binary imports network symbols"
+            exit 1
+          fi
+      - name: Scan inside an empty network namespace
+        run: |
+          # `unshare -n` gives the child a namespace with only a down loopback.
+          # Prove it is isolated, then run a real scan inside it.
+          sudo unshare -n -- bash -c '
+            set -eu
+            if (exec 3<>/dev/tcp/1.1.1.1/53) 2>/dev/null; then echo "network still reachable"; exit 1; fi
+            ./target/release/codecensus scan fixtures --out "$RUNNER_TEMP/offline-out"
+          '
+          test -s "$RUNNER_TEMP/offline-out/codecensus-report.json"
