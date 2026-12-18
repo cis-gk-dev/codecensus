@@ -194,6 +194,19 @@ impl Identifiers {
         }
     }
 
+    /// Identifier for a commit author, keyed by the lowercased email (or the
+    /// name when there is none). A salted hash in `hashed` and also in `plain`:
+    /// an author name or email is never written at any level. `None` in
+    /// `aggregate`.
+    pub(in crate::engine) fn author(&self, key: &[u8]) -> Option<Ident> {
+        match self.level {
+            PrivacyLevel::Aggregate => None,
+            PrivacyLevel::Plain | PrivacyLevel::Hashed => {
+                Some(self.hash(&format!("author:{}", String::from_utf8_lossy(key))))
+            }
+        }
+    }
+
     fn hash(&self, text: &str) -> Ident {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.key).expect("HMAC takes any key length");
         mac.update(text.as_bytes());

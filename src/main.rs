@@ -5,7 +5,9 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use codecensus::privacy::{Privacy, PrivacyLevel};
 use codecensus::report::{COLLECTOR_VERSION, REPORT_FILE_NAME, SCHEMA_VERSION};
-use codecensus::scan::{scan, to_json, FixedClock, Outcome, ScanOptions, DEFAULT_MAX_FILE_SIZE};
+use codecensus::scan::{
+    scan, to_json, FixedClock, GitOptions, Outcome, ScanOptions, DEFAULT_MAX_FILE_SIZE,
+};
 use codecensus::schema::report_schema_pretty;
 
 #[derive(Parser)]
@@ -39,6 +41,18 @@ enum Command {
         /// Skip files larger than this many bytes (recorded as `oversized`)
         #[arg(long, default_value_t = DEFAULT_MAX_FILE_SIZE, value_name = "BYTES")]
         max_file_size: u64,
+        /// Do not read git history
+        #[arg(long)]
+        no_git: bool,
+        /// Stop reading git history after this many seconds (partial results are recorded in coverage)
+        #[arg(long, default_value_t = 60, value_name = "SECONDS")]
+        git_timeout: u64,
+        /// Read at most this many commits per scan (partial results are recorded in coverage)
+        #[arg(long, default_value_t = 100_000, value_name = "N")]
+        git_max_commits: u64,
+        /// List files as changing together when they share at least this many commits
+        #[arg(long, default_value_t = 3, value_name = "N")]
+        git_min_support: u64,
         /// Test-only: use this salt instead of a random one
         #[arg(long, hide = true, value_name = "SALT")]
         fixed_salt: Option<String>,
@@ -84,6 +98,10 @@ fn run(cli: Cli) -> Result<u8, String> {
             privacy,
             confirm_plain,
             max_file_size,
+            no_git,
+            git_timeout,
+            git_max_commits,
+            git_min_support,
             fixed_salt,
             fixed_clock,
         } => {
@@ -100,6 +118,12 @@ fn run(cli: Cli) -> Result<u8, String> {
                 out_dir: Some(out.clone()),
                 max_file_size,
                 privacy,
+                git: GitOptions {
+                    enabled: !no_git,
+                    timeout: std::time::Duration::from_secs(git_timeout),
+                    max_commits: git_max_commits,
+                    min_support: git_min_support,
+                },
                 fixed_clock: fixed_clock.map(|generated_at| FixedClock { generated_at }),
             })
             .map_err(|e| e.to_string())?;

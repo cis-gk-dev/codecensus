@@ -20,6 +20,10 @@ pub use ecosystems_web::{
     JsCount, JsFacts, JsHook, JsIndicator, JsModule, PhpCount, PhpFacts, PhpIndicator,
     PhpRemovedApi, PhpSuperglobal,
 };
+pub use git::{
+    AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
+    GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
+};
 pub use manifests::{
     Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
     DependencySummary, Lockfile, LockfileKind, Manifest, ModuleStats, Platform, PrivateIndicators,
@@ -29,6 +33,7 @@ pub use manifests::{
 mod clones;
 mod ecosystems;
 mod ecosystems_web;
+mod git;
 mod manifests;
 
 pub use crate::engine::coords::{
@@ -41,7 +46,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.13.0";
+pub const SCHEMA_VERSION: &str = "0.14.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -63,6 +68,8 @@ pub struct Report {
     pub runtimes: Runtimes,
     pub ecosystems: Ecosystems,
     pub clones: Clones,
+    /// History facts, read by the engine from a repository at a scan root.
+    pub git: Git,
 }
 
 impl Report {
@@ -79,6 +86,7 @@ impl Report {
             runtimes: Runtimes::default(),
             ecosystems: Ecosystems::default(),
             clones: Clones::default(),
+            git: Git::default(),
         }
     }
 
@@ -195,6 +203,8 @@ pub struct Coverage {
     pub unknown_extensions: BTreeMap<ExtensionToken, u64>,
     /// One record per file. Empty in `aggregate`.
     pub files: Vec<FileCoverage>,
+    /// What the git history walk saw. See `git`.
+    pub git: GitCoverage,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

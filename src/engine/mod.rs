@@ -22,6 +22,7 @@ mod catalog_pkg;
 mod classify;
 pub mod coords;
 mod decode;
+mod git;
 pub mod input;
 pub mod privacy;
 pub mod ranges;
@@ -45,11 +46,16 @@ use privacy::{Identifiers, Privacy};
 use vocab::{ExtensionToken, Origin};
 use walk::{Entry, Kind, Root};
 
+pub use git::GitOptions;
+
 pub(crate) struct Settings {
     pub roots: Vec<PathBuf>,
     /// The `--out` directory. Left out of the walk when it is inside a root.
     pub out_dir: Option<PathBuf>,
     pub max_file_size: u64,
+    pub git: GitOptions,
+    /// Unix time the scan counts ages from.
+    pub now_unix: i64,
 }
 
 type Partial = Option<Box<dyn Any + Send>>;
@@ -102,6 +108,19 @@ pub(crate) fn run(
         .collect();
 
     account(report, &processed, walked.unreadable);
+
+    let scanned: Vec<git::ScannedFile> = walked
+        .entries
+        .iter()
+        .map(|e| git::ScannedFile {
+            root_index: e.root_index,
+            rel: e.rel(),
+        })
+        .collect();
+    let (history, coverage) =
+        git::collect(&roots, &scanned, &ids, &settings.git, settings.now_unix);
+    report.git = history;
+    report.coverage.git = coverage;
 
     let scan = Scan::new(
         ids.level(),

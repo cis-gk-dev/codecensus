@@ -50,6 +50,52 @@
       ],
       "type": "string"
     },
+    "AuthorCommits": {
+      "properties": {
+        "commits": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A salted hash, never a name or email. Absent in `aggregate`."
+        }
+      },
+      "required": [
+        "commits"
+      ],
+      "type": "object"
+    },
+    "Authors": {
+      "properties": {
+        "commits": {
+          "description": "Commits per author, most first. Each entry is one author; `id` is\nabsent in `aggregate`.",
+          "items": {
+            "$ref": "#/$defs/AuthorCommits"
+          },
+          "type": "array"
+        },
+        "count": {
+          "description": "Distinct authors (by email, case-insensitive). The only author figure\nthat survives in `aggregate`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "commits"
+      ],
+      "type": "object"
+    },
     "BuildSystem": {
       "description": "A build or dependency-management system, told apart by the file it reads.",
       "oneOf": [
@@ -1297,6 +1343,70 @@
       ],
       "type": "object"
     },
+    "CoChange": {
+      "description": "Files changed together. A commit that touches more than\n`max_files_per_commit` files (a bulk rename, a reformat) is left out.",
+      "properties": {
+        "bulk_commits_skipped": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_files_per_commit": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_support": {
+          "description": "Pairs are listed when they changed together in at least this many commits.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pairs": {
+          "description": "The pairs listed. At most `MAX_PAIRS`, highest support first.",
+          "items": {
+            "$ref": "#/$defs/CoChangePair"
+          },
+          "type": "array"
+        },
+        "pairs_total": {
+          "description": "Pairs at or above `min_support`. In `aggregate` this is all that remains.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min_support",
+        "max_files_per_commit",
+        "bulk_commits_skipped",
+        "pairs_total",
+        "pairs"
+      ],
+      "type": "object"
+    },
+    "CoChangePair": {
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Ident"
+        },
+        "b": {
+          "$ref": "#/$defs/Ident"
+        },
+        "commits": {
+          "description": "Commits in which both files changed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "commits"
+      ],
+      "type": "object"
+    },
     "Coordinate": {
       "description": "A dependency, plugin or artifact coordinate as the Report shows it. Built\nonly by the engine (`Scan::coordinate`), so an extractor cannot give it a\nname to print.\n\n```compile_fail\n// The fields are private; an extractor cannot build a `Coordinate`.\nlet _ = codecensus::report::Coordinate { system: todo!(), visibility: todo!(), namespace: None, name: None, id: None };\n```",
       "properties": {
@@ -1380,6 +1490,10 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "git": {
+          "$ref": "#/$defs/GitCoverage",
+          "description": "What the git history walk saw. See `git`."
         },
         "incomplete_first_party": {
           "description": "First-party files, not matched by a `.gitignore`, that failed or were\nskipped as `oversized`. A subset of `failed` and `skipped.oversized`.\nNon-zero (or non-zero `unreadable_directories`) means partial coverage.",
@@ -2045,7 +2159,8 @@
         "unreadable_directories",
         "incomplete_first_party",
         "unknown_extensions",
-        "files"
+        "files",
+        "git"
       ],
       "type": "object"
     },
@@ -2544,6 +2659,23 @@
         }
       ]
     },
+    "FileAuthor": {
+      "properties": {
+        "author": {
+          "$ref": "#/$defs/Ident"
+        },
+        "commits": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "author",
+        "commits"
+      ],
+      "type": "object"
+    },
     "FileClones": {
       "description": "Token counts of a set of files.",
       "properties": {
@@ -2722,6 +2854,64 @@
       ],
       "type": "object"
     },
+    "FileHistory": {
+      "properties": {
+        "authors": {
+          "description": "Commits per author for this file, most first. Ties by identifier.",
+          "items": {
+            "$ref": "#/$defs/FileAuthor"
+          },
+          "type": "array"
+        },
+        "commits": {
+          "description": "Non-merge commits that touched the file.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "distinct_authors": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_change_age_days": {
+          "description": "Days since the file's first and latest change read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Ident"
+        },
+        "last_change_age_days": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lines_added": {
+          "description": "Lines added and removed over those commits. Binary files and blobs over\n1 MiB count zero lines.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lines_removed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "commits",
+        "lines_added",
+        "lines_removed",
+        "first_change_age_days",
+        "last_change_age_days",
+        "distinct_authors",
+        "authors"
+      ],
+      "type": "object"
+    },
     "FileTokens": {
       "properties": {
         "bytes": {
@@ -2868,6 +3058,195 @@
         "halstead"
       ],
       "type": "object"
+    },
+    "Git": {
+      "description": "History facts. Counts cover non-merge commits reachable from `HEAD` that\nthe walk reached; `coverage.git` says whether a limit cut it short.",
+      "properties": {
+        "authors": {
+          "$ref": "#/$defs/Authors"
+        },
+        "authors_per_file": {
+          "additionalProperties": false,
+          "description": "Files by number of distinct authors: key is the author count, value\nthe number of files. A bus-factor input that holds in `aggregate`.",
+          "patternProperties": {
+            "^\\d+$": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "changes_to_unscanned_paths": {
+          "description": "Changes to paths that are not in the scan (deleted, renamed away or\noutside the scanned files). Rename tracking is not done.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "co_change": {
+          "$ref": "#/$defs/CoChange"
+        },
+        "commits": {
+          "description": "Non-merge commits read, across all repositories.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "One record per file with history, sorted by identifier. Empty in\n`aggregate`.",
+          "items": {
+            "$ref": "#/$defs/FileHistory"
+          },
+          "type": "array"
+        },
+        "files_with_history": {
+          "description": "Files with at least one commit in the history read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_commit_age_days": {
+          "description": "Days since the oldest commit read, at scan time. `None` without commits.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_commit_age_days": {
+          "description": "Days since the newest commit read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "merge_commits": {
+          "description": "Merge commits seen. They count in no other field.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeline": {
+          "description": "Commits per calendar month (UTC, author date), oldest first. Months\nwith no commits are left out.",
+          "items": {
+            "$ref": "#/$defs/MonthCommits"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "commits",
+        "merge_commits",
+        "timeline",
+        "authors",
+        "files_with_history",
+        "authors_per_file",
+        "changes_to_unscanned_paths",
+        "files",
+        "co_change"
+      ],
+      "type": "object"
+    },
+    "GitCoverage": {
+      "description": "What the history walk saw, recorded under `coverage.git`.",
+      "properties": {
+        "commits_analyzed": {
+          "description": "Non-merge commits read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commits_unreadable": {
+          "description": "Commits that could not be read (missing or corrupt objects).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "repositories_analyzed": {
+          "description": "Repositories that were read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "repositories_found": {
+          "description": "Scan roots that hold a repository.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shallow_repositories": {
+          "description": "Repositories with a `shallow` file: history stops at the boundary.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/GitStatus"
+        },
+        "stopped": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GitLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present when a limit ended the walk, so facts cover the newest\ncommits reached and the older history is missing."
+        }
+      },
+      "required": [
+        "status",
+        "repositories_found",
+        "repositories_analyzed",
+        "shallow_repositories",
+        "commits_analyzed",
+        "commits_unreadable"
+      ],
+      "type": "object"
+    },
+    "GitLimit": {
+      "description": "The limit that ended the history walk early.",
+      "oneOf": [
+        {
+          "const": "timeout",
+          "description": "`--git-timeout` ran out.",
+          "type": "string"
+        },
+        {
+          "const": "max_commits",
+          "description": "`--git-max-commits` was reached.",
+          "type": "string"
+        }
+      ]
+    },
+    "GitStatus": {
+      "description": "Why git facts are absent, or that they were read.",
+      "oneOf": [
+        {
+          "const": "no_repository",
+          "description": "No scan root has a `.git` at its top. The history of a parent\ndirectory's repository is not read.",
+          "type": "string"
+        },
+        {
+          "const": "disabled",
+          "description": "`--no-git`.",
+          "type": "string"
+        },
+        {
+          "const": "unreadable",
+          "description": "A repository was found but none could be read.",
+          "type": "string"
+        },
+        {
+          "const": "analyzed",
+          "description": "At least one repository was read. See `stopped` for a partial read.",
+          "type": "string"
+        }
+      ]
     },
     "Graph": {
       "description": "The dependency graph: nodes, edges and summary statistics.\n\nNodes are files, types, packages and external dependency targets. Edges\nare `import`, `extends`, `implements` and `injects` references, each with a\nresolution status. Resolution is best-effort and syntax-based: it matches\nnames against what the scan declared, with no compiler or classpath.\n\n`languages` holds the summary statistics in every privacy level. `nodes`\nand `edges` hold one record per entity and are empty in `aggregate`. An\nedge record carries identifiers, its kind and its status; it never carries\na name.",
@@ -6970,6 +7349,32 @@
       ],
       "type": "object"
     },
+    "MonthCommits": {
+      "properties": {
+        "commits": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "month": {
+          "description": "1 to 12.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "year": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "year",
+        "month",
+        "commits"
+      ],
+      "type": "object"
+    },
     "NodeKind": {
       "oneOf": [
         {
@@ -8884,7 +9289,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.13.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.14.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
@@ -8899,6 +9304,10 @@
     },
     "ecosystems": {
       "$ref": "#/$defs/Ecosystems"
+    },
+    "git": {
+      "$ref": "#/$defs/Git",
+      "description": "History facts, read by the engine from a repository at a scan root."
     },
     "graph": {
       "$ref": "#/$defs/Graph"
@@ -8929,7 +9338,8 @@
     "dependencies",
     "runtimes",
     "ecosystems",
-    "clones"
+    "clones",
+    "git"
   ],
   "title": "Report",
   "type": "object"

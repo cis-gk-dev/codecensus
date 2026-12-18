@@ -1,0 +1,127 @@
+---
+source: tests/git.rs
+expression: "serde_json::json!({\"git\": report[\"git\"], \"coverage\":\n    report[\"coverage\"][\"git\"]})"
+---
+{
+  "coverage": {
+    "commits_analyzed": 5,
+    "commits_unreadable": 0,
+    "repositories_analyzed": 1,
+    "repositories_found": 1,
+    "shallow_repositories": 0,
+    "status": "analyzed"
+  },
+  "git": {
+    "authors": {
+      "commits": [
+        {
+          "commits": 3,
+          "id": "fb1a4bfcbb9fa994"
+        },
+        {
+          "commits": 2,
+          "id": "06d2a71d6806c59b"
+        }
+      ],
+      "count": 2
+    },
+    "authors_per_file": {
+      "2": 3
+    },
+    "changes_to_unscanned_paths": 2,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [
+        {
+          "a": "1bb7070f6f41da3b",
+          "b": "6b84b940899f27e1",
+          "commits": 3
+        }
+      ],
+      "pairs_total": 1
+    },
+    "commits": 5,
+    "files": [
+      {
+        "authors": [
+          {
+            "author": "fb1a4bfcbb9fa994",
+            "commits": 3
+          },
+          {
+            "author": "06d2a71d6806c59b",
+            "commits": 1
+          }
+        ],
+        "commits": 4,
+        "distinct_authors": 2,
+        "first_change_age_days": 355,
+        "id": "1bb7070f6f41da3b",
+        "last_change_age_days": 305,
+        "lines_added": 5,
+        "lines_removed": 1
+      },
+      {
+        "authors": [
+          {
+            "author": "fb1a4bfcbb9fa994",
+            "commits": 2
+          },
+          {
+            "author": "06d2a71d6806c59b",
+            "commits": 1
+          }
+        ],
+        "commits": 3,
+        "distinct_authors": 2,
+        "first_change_age_days": 329,
+        "id": "6b84b940899f27e1",
+        "last_change_age_days": 305,
+        "lines_added": 3,
+        "lines_removed": 0
+      },
+      {
+        "authors": [
+          {
+            "author": "06d2a71d6806c59b",
+            "commits": 1
+          },
+          {
+            "author": "fb1a4bfcbb9fa994",
+            "commits": 1
+          }
+        ],
+        "commits": 2,
+        "distinct_authors": 2,
+        "first_change_age_days": 355,
+        "id": "d161a436b02e3378",
+        "last_change_age_days": 328,
+        "lines_added": 2,
+        "lines_removed": 0
+      }
+    ],
+    "files_with_history": 3,
+    "first_commit_age_days": 355,
+    "last_commit_age_days": 305,
+    "merge_commits": 1,
+    "timeline": [
+      {
+        "commits": 1,
+        "month": 1,
+        "year": 2025
+      },
+      {
+        "commits": 3,
+        "month": 2,
+        "year": 2025
+      },
+      {
+        "commits": 1,
+        "month": 3,
+        "year": 2025
+      }
+    ]
+  }
+}

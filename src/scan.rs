@@ -8,6 +8,7 @@ use std::time::Instant;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+pub use crate::engine::GitOptions;
 use crate::engine::{self, Settings};
 use crate::extractors::registry;
 use crate::privacy::Privacy;
@@ -29,13 +30,20 @@ pub struct ScanOptions {
     pub max_file_size: u64,
     pub fixed_clock: Option<FixedClock>,
     pub privacy: Privacy,
+    pub git: GitOptions,
 }
 
 pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>> {
     let started = Instant::now();
-    let generated_at = match &options.fixed_clock {
-        Some(clock) => clock.generated_at.clone(),
-        None => OffsetDateTime::now_utc().format(&Rfc3339)?,
+    let (generated_at, now) = match &options.fixed_clock {
+        Some(clock) => (
+            clock.generated_at.clone(),
+            OffsetDateTime::parse(&clock.generated_at, &Rfc3339)?,
+        ),
+        None => {
+            let now = OffsetDateTime::now_utc();
+            (now.format(&Rfc3339)?, now)
+        }
     };
 
     let meta = Meta {
@@ -56,6 +64,8 @@ pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>
         roots: options.roots,
         out_dir: options.out_dir,
         max_file_size: options.max_file_size,
+        git: options.git,
+        now_unix: now.unix_timestamp(),
     };
     engine::run(&settings, options.privacy, &registry(), &mut report)?;
 

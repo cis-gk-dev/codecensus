@@ -1,0 +1,404 @@
+//! Git history facts at the CLI seam. Every repository is built at test time
+//! from scripted commits (see `support`), so no test needs the `git` binary.
+
+mod support;
+
+use std::fs;
+use std::path::Path;
+
+use assert_cmd::Command;
+use serde_json::Value;
+use support::{Repo, Who};
+
+const FIXED_CLOCK: &str = "2026-01-01T00:00:00Z";
+/// 2025-01-01T00:00:00Z and 2026-01-01T00:00:00Z, in Unix seconds.
+const BASE: i64 = 1_735_689_600;
+const NOW: i64 = 1_767_225_600;
+const DAY: i64 = 86_400;
+
+const ALICE: Who = Who {
+    name: "Alice Anderson",
+    email: "Alice.Anderson@corp-example.test",
+};
+const BOB: Who = Who {
+    name: "Bob Brown",
+    email: "bob.brown@corp-example.test",
+};
+const CAROL: Who = Who {
+    name: "Carol Clark",
+    email: "carol.clark@corp-example.test",
+};
+
+/// Strings that must never reach the report.
+const SECRETS: &[&str] = &[
+    "Alice Anderson",
+    "Anderson",
+    "alice.anderson",
+    "Bob Brown",
+    "bob.brown",
+    "Carol Clark",
+    "carol.clark",
+    "corp-example",
+    "SECRETMSG",
+    "secret-branch-name",
+    "secret-tag-name",
+    "git.corp-example.test",
+];
+
+fn day(n: i64) -> i64 {
+    BASE + n * DAY + 12 * 3600
+}
+
+/// Five commits and a merge:
+///
+/// ```text
+/// c1 alice Jan 10   add README.md, src/app.txt, old.txt
+/// c2 bob   Feb  5   edit src/app.txt, add src/util.txt, delete old.txt
+/// c3 alice Feb 20   edit src/app.txt, src/util.txt
+/// c4 alice Mar  1   edit src/app.txt, src/util.txt
+/// c5 bob   Feb  6   edit README.md (on a side branch from c2)
+/// m  carol Mar  2   merge of c4 and c5
+/// ```
+fn history() -> tempfile::TempDir {
+    let dir = tempfile::Builder::new()
+        .prefix("ZzRootCanary")
+        .tempdir()
+        .unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("README.md", "r\n");
+    repo.put("src/app.txt", "a\nb\n");
+    repo.put("old.txt", "x\n");
+    let c1 = repo.commit(&ALICE, day(9), "SECRETMSG one", &[]);
+
+    repo.put("src/app.txt", "a\nb\nc\n");
+    repo.put("src/util.txt", "u1\n");
+    repo.remove("old.txt");
+    let c2 = repo.commit(&BOB, day(35), "SECRETMSG two", &[c1]);
+
+    repo.put("src/app.txt", "a\nB\nc\n");
+    repo.put("src/util.txt", "u1\nu2\n");
+    let c3 = repo.commit(&ALICE, day(50), "SECRETMSG three", &[c2]);
+
+    repo.put("src/app.txt", "a\nB\nc\nd\n");
+    repo.put("src/util.txt", "u1\nu2\nu3\n");
+    let c4 = repo.commit(&ALICE, day(59), "SECRETMSG four", &[c3]);
+
+    // The side commit is c2's tree with README edited.
+    repo.put("README.md", "r\nr2\n");
+    let merged_files = repo.files.clone();
+    repo.files = [
+        ("README.md", "r\nr2\n"),
+        ("src/app.txt", "a\nb\nc\n"),
+        ("src/util.txt", "u1\n"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect();
+    let c5 = repo.commit(&BOB, day(36), "SECRETMSG five", &[c2]);
+
+    repo.files = merged_files;
+    let merge = repo.commit(&CAROL, day(60), "SECRETMSG merge", &[c4, c5]);
+
+    repo.set_branch("main", merge);
+    repo.set_branch("secret-branch-name", c5);
+    repo.set_tag("secret-tag-name", c1);
+    repo.set_remote("https://git.corp-example.test/secret/repo.git");
+    dir
+}
+
+fn scan_text(root: &Path, args: &[&str]) -> String {
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(root)
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-salt", "test-salt", "--fixed-clock", FIXED_CLOCK])
+        .args(args)
+        .assert()
+        .success();
+    fs::read_to_string(out.path().join("codecensus-report.json")).unwrap()
+}
+
+fn scan(root: &Path, args: &[&str]) -> Value {
+    serde_json::from_str(&scan_text(root, args)).unwrap()
+}
+
+fn file<'a>(git: &'a Value, id: &str) -> &'a Value {
+    git["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == id)
+        .unwrap_or_else(|| panic!("no history for {id}"))
+}
+
+#[test]
+fn plain_report_states_every_fact_of_the_scripted_history() {
+    let dir = history();
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let git = &report["git"];
+    let age = |t: i64| (NOW - t) / DAY;
+
+    assert_eq!(git["commits"], 5);
+    assert_eq!(git["merge_commits"], 1);
+    assert_eq!(git["first_commit_age_days"], age(day(9)));
+    assert_eq!(git["last_commit_age_days"], age(day(59)));
+    assert_eq!(
+        git["timeline"],
+        serde_json::json!([
+            {"year": 2025, "month": 1, "commits": 1},
+            {"year": 2025, "month": 2, "commits": 3},
+            {"year": 2025, "month": 3, "commits": 1},
+        ])
+    );
+    // The merge by Carol counts for no author. Alice has 3 commits, Bob 2.
+    assert_eq!(git["authors"]["count"], 2);
+    let counts: Vec<u64> = git["authors"]["commits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["commits"].as_u64().unwrap())
+        .collect();
+    assert_eq!(counts, [3, 2]);
+
+    let app = file(git, "src/app.txt");
+    assert_eq!(app["commits"], 4);
+    assert_eq!(app["lines_added"], 5);
+    assert_eq!(app["lines_removed"], 1);
+    assert_eq!(app["distinct_authors"], 2);
+    assert_eq!(app["first_change_age_days"], age(day(9)));
+    assert_eq!(app["last_change_age_days"], age(day(59)));
+    let util = file(git, "src/util.txt");
+    assert_eq!(util["commits"], 3);
+    assert_eq!(util["lines_added"], 3);
+    assert_eq!(util["lines_removed"], 0);
+    assert_eq!(util["distinct_authors"], 2);
+    let readme = file(git, "README.md");
+    assert_eq!(readme["commits"], 2);
+    assert_eq!(readme["last_change_age_days"], age(day(36)));
+
+    // old.txt was added then deleted: two changes to a path not in the scan.
+    assert_eq!(git["changes_to_unscanned_paths"], 2);
+    assert_eq!(git["files_with_history"], 3);
+    assert_eq!(git["authors_per_file"], serde_json::json!({"2": 3}));
+
+    // app and util changed together in c2, c3 and c4; nothing else reaches 3.
+    let co = &git["co_change"];
+    assert_eq!(co["min_support"], 3);
+    assert_eq!(co["pairs_total"], 1);
+    assert_eq!(
+        co["pairs"],
+        serde_json::json!([{"a": "src/app.txt", "b": "src/util.txt", "commits": 3}])
+    );
+
+    let coverage = &report["coverage"]["git"];
+    assert_eq!(coverage["status"], "analyzed");
+    assert_eq!(coverage["repositories_found"], 1);
+    assert_eq!(coverage["commits_analyzed"], 5);
+    assert!(coverage.get("stopped").is_none());
+}
+
+#[test]
+fn hashed_report_snapshot() {
+    let dir = history();
+    let report = scan(dir.path(), &[]);
+    insta::assert_json_snapshot!(
+        "git-hashed",
+        serde_json::json!({"git": report["git"], "coverage": report["coverage"]["git"]})
+    );
+}
+
+#[test]
+fn aggregate_keeps_totals_and_drops_every_identifier() {
+    let dir = history();
+    let report = scan(dir.path(), &["--privacy", "aggregate"]);
+    let git = &report["git"];
+    assert_eq!(git["commits"], 5);
+    assert_eq!(git["authors"]["count"], 2);
+    assert_eq!(git["files"], serde_json::json!([]));
+    assert_eq!(git["authors_per_file"], serde_json::json!({"2": 3}));
+    assert_eq!(git["co_change"]["pairs_total"], 1);
+    assert_eq!(git["co_change"]["pairs"], serde_json::json!([]));
+    for author in git["authors"]["commits"].as_array().unwrap() {
+        assert!(author.get("id").is_none());
+    }
+}
+
+#[test]
+fn no_author_name_email_message_branch_tag_or_remote_in_any_privacy_level() {
+    let dir = history();
+    for args in [
+        &["--privacy", "aggregate"][..],
+        &[][..],
+        &["--privacy", "plain", "--confirm-plain"][..],
+    ] {
+        let text = scan_text(dir.path(), args);
+        for secret in SECRETS {
+            assert!(
+                !text.contains(secret),
+                "{secret:?} leaked with args {args:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn hashed_ids_do_not_reveal_paths_and_authors_are_hashed_even_in_plain() {
+    let dir = history();
+    let hashed = scan_text(dir.path(), &[]);
+    assert!(!hashed.contains("src/app.txt"));
+    let plain: Value = serde_json::from_str(&scan_text(
+        dir.path(),
+        &["--privacy", "plain", "--confirm-plain"],
+    ))
+    .unwrap();
+    for author in plain["git"]["authors"]["commits"].as_array().unwrap() {
+        let id = author["id"].as_str().unwrap();
+        assert_eq!(id.len(), 16);
+        assert!(id.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+}
+
+#[test]
+fn same_salt_gives_the_same_report() {
+    let dir = history();
+    assert_eq!(scan_text(dir.path(), &[]), scan_text(dir.path(), &[]));
+}
+
+#[test]
+fn no_git_skips_the_history() {
+    let dir = history();
+    let report = scan(dir.path(), &["--no-git"]);
+    assert_eq!(report["coverage"]["git"]["status"], "disabled");
+    assert_eq!(report["git"]["commits"], 0);
+    assert_eq!(report["git"]["files"], serde_json::json!([]));
+}
+
+#[test]
+fn a_directory_without_a_repository_is_skipped_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.txt"), "x\n").unwrap();
+    let report = scan(dir.path(), &[]);
+    assert_eq!(report["coverage"]["git"]["status"], "no_repository");
+    assert_eq!(report["git"]["commits"], 0);
+}
+
+#[test]
+fn a_subdirectory_of_a_repository_does_not_read_the_parent_history() {
+    let dir = history();
+    let report = scan(&dir.path().join("src"), &[]);
+    assert_eq!(report["coverage"]["git"]["status"], "no_repository");
+}
+
+#[test]
+fn an_empty_repository_is_analyzed_with_no_commits() {
+    let dir = tempfile::tempdir().unwrap();
+    Repo::init(dir.path());
+    let report = scan(dir.path(), &[]);
+    assert_eq!(report["coverage"]["git"]["status"], "analyzed");
+    assert_eq!(report["coverage"]["git"]["commits_analyzed"], 0);
+    assert_eq!(report["git"]["first_commit_age_days"], Value::Null);
+}
+
+#[test]
+fn a_corrupt_repository_is_recorded_as_unreadable() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join(".git")).unwrap();
+    fs::write(dir.path().join("a.txt"), "x\n").unwrap();
+    let report = scan(dir.path(), &[]);
+    assert_eq!(report["coverage"]["git"]["status"], "unreadable");
+}
+
+#[test]
+fn max_commits_stops_the_walk_and_records_it() {
+    let dir = history();
+    let report = scan(dir.path(), &["--git-max-commits", "2"]);
+    let coverage = &report["coverage"]["git"];
+    assert_eq!(coverage["status"], "analyzed");
+    assert_eq!(coverage["stopped"], "max_commits");
+    assert_eq!(coverage["commits_analyzed"], 2);
+    assert_eq!(report["git"]["commits"], 2);
+}
+
+#[test]
+fn a_zero_timeout_stops_before_the_first_commit() {
+    let dir = history();
+    let report = scan(dir.path(), &["--git-timeout", "0"]);
+    assert_eq!(report["coverage"]["git"]["stopped"], "timeout");
+    assert_eq!(report["git"]["commits"], 0);
+}
+
+#[test]
+fn min_support_is_configurable() {
+    let dir = history();
+    let report = scan(
+        dir.path(),
+        &[
+            "--privacy",
+            "plain",
+            "--confirm-plain",
+            "--git-min-support",
+            "1",
+        ],
+    );
+    let co = &report["git"]["co_change"];
+    assert_eq!(co["min_support"], 1);
+    // c1: README+app (old.txt is unscanned), c2: app+util, c3, c4: app+util.
+    assert_eq!(co["pairs_total"], 2);
+    assert_eq!(co["pairs"][0]["commits"], 3);
+    assert_eq!(co["pairs"][1]["commits"], 1);
+}
+
+#[test]
+fn a_shallow_clone_stops_at_its_boundary_without_blaming_it_for_every_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("a.txt", "1\n");
+    let c1 = repo.commit(&ALICE, day(1), "SECRETMSG", &[]);
+    repo.put("a.txt", "1\n2\n");
+    repo.put("b.txt", "b\n");
+    let c2 = repo.commit(&BOB, day(2), "SECRETMSG", &[c1]);
+    repo.put("a.txt", "1\n2\n3\n");
+    let c3 = repo.commit(&BOB, day(3), "SECRETMSG", &[c2]);
+    repo.set_branch("main", c3);
+    fs::write(dir.path().join(".git/shallow"), format!("{c2}\n")).unwrap();
+
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let coverage = &report["coverage"]["git"];
+    assert_eq!(coverage["shallow_repositories"], 1);
+    assert_eq!(coverage["commits_analyzed"], 2);
+    // c2 is the boundary: counted for the timeline, but its changes are skipped.
+    assert_eq!(file(&report["git"], "a.txt")["commits"], 1);
+    assert!(report["git"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["id"] != "b.txt"));
+}
+
+#[test]
+fn several_roots_each_with_a_repository_are_combined() {
+    let one = history();
+    let two = history();
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(one.path())
+        .arg(two.path())
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-salt", "s", "--fixed-clock", FIXED_CLOCK])
+        .assert()
+        .success();
+    let report: Value = serde_json::from_str(
+        &fs::read_to_string(out.path().join("codecensus-report.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(report["coverage"]["git"]["repositories_analyzed"], 2);
+    assert_eq!(report["git"]["commits"], 10);
+    // The same authors in both repositories are the same two people.
+    assert_eq!(report["git"]["authors"]["count"], 2);
+}
