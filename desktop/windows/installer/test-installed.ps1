@@ -1,20 +1,21 @@
 # CI approximation of the clean-machine test for the Windows installer.
 #
 # Installs silently into a directory that does not exist yet, then, with
-# Windows Firewall blocking outbound traffic for the installed app and scanner
-# and logging every dropped packet:
+# Windows Firewall blocking outbound traffic for the installed app and scanner,
+# and the Windows Filtering Platform auditing every blocked connection (Security
+# event 5157, which names the program):
 #   - scans a fixture with the installed scanner and compares it with a scan by
 #     the CLI release's own codecensus.exe,
 #   - starts the installed app and checks it stays up with no network sockets,
 #   - starts the app with the scanner missing and with a scanner that is not
 #     codecensus, and checks it does not crash,
-#   - asserts the firewall log has no dropped outbound packet from any of them,
+#   - asserts no blocked-connection event was recorded for any of them,
 #   - uninstalls and checks the folder is gone.
 # A copy of curl.exe under a blocked path is the positive control: it must
-# produce a DROP entry, so an empty log means "no attempts", not "no logging".
+# produce a 5157 event, so an empty audit means "no attempts", not "no auditing".
 #
-# It needs an administrator (netsh, New-NetFirewallRule) and changes the
-# firewall of the machine it runs on. Run it on a disposable CI runner or VM.
+# It needs an administrator (auditpol, New-NetFirewallRule) and changes the
+# firewall and audit policy of the machine it runs on. Run it on a disposable CI runner or VM.
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][string]$Installer,
@@ -31,7 +32,8 @@ $InstallDir = [IO.Path]::GetFullPath($InstallDir)
 $WorkDir = [IO.Path]::GetFullPath($WorkDir)
 
 $ruleGroup = 'codecensus-offline-test'
-$fwLog = Join-Path $env:SystemRoot 'System32\LogFiles\Firewall\pfirewall.log'
+# Audit subcategory "Filtering Platform Connection", by GUID so locale does not matter.
+$auditSubcategory = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 
 function Step([string]$message) { Write-Host "`n=== $message" }
 function Assert([bool]$condition, [string]$message) { if (-not $condition) { throw "FAILED: $message" } }
@@ -41,13 +43,20 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
   if ($LASTEXITCODE -ne 0) { throw "$exe exited with $LASTEXITCODE" }
 }
 
-function Read-FirewallLog {
-  $stream = [IO.File]::Open($fwLog, 'Open', 'Read', 'ReadWrite,Delete')
-  $reader = [IO.StreamReader]::new($stream)
-  try { $reader.ReadToEnd() -split "`r?`n" | Where-Object { $_ } } finally { $reader.Dispose() }
+# Connections the firewall blocked since $auditStart: one object per 5157 event.
+function Get-BlockedConnections {
+  $records = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 5157; StartTime = $auditStart } -ErrorAction SilentlyContinue)
+  foreach ($record in $records) {
+    $data = @{}
+    foreach ($item in ([xml]$record.ToXml()).Event.EventData.Data) { $data[$item.Name] = $item.'#text' }
+    [pscustomobject]@{
+      Time = $record.TimeCreated
+      Application = $data['Application']
+      Destination = "$($data['DestAddress']):$($data['DestPort'])"
+      Direction = $data['Direction']
+    }
+  }
 }
-
-function Get-OutboundDrops { @(Read-FirewallLog | Where-Object { $_ -match ' DROP .* SEND\s*$' }) }
 
 function Start-AppFor([string]$exe, [int]$seconds) {
   $process = Start-Process -FilePath $exe -PassThru
@@ -94,11 +103,10 @@ try {
   Invoke-Native $ReleaseScanner @('scan', $Fixture, '--privacy', 'hashed', '--out', $refOut)
   $ref = Get-Content -Raw (Join-Path $refOut 'codecensus-report.json') | ConvertFrom-Json
 
-  Step 'Block outbound traffic and log drops'
+  Step 'Block outbound traffic and audit blocked connections'
   Invoke-Native netsh @('advfirewall', 'set', 'allprofiles', 'state', 'on')
-  Invoke-Native netsh @('advfirewall', 'set', 'allprofiles', 'logging', 'filename', $fwLog)
-  Invoke-Native netsh @('advfirewall', 'set', 'allprofiles', 'logging', 'maxfilesize', '16384')
-  Invoke-Native netsh @('advfirewall', 'set', 'allprofiles', 'logging', 'droppedconnections', 'enable')
+  Invoke-Native auditpol @('/set', "/subcategory:$auditSubcategory", '/failure:enable')
+  $auditStart = Get-Date
   New-Item -ItemType Directory -Force $probeDir | Out-Null
   Copy-Item (Join-Path $env:SystemRoot 'System32\curl.exe') $probe
   foreach ($program in $app, $scanner, $probe) {
@@ -106,19 +114,22 @@ try {
       -Direction Outbound -Action Block -Program $program -Profile Any | Out-Null
   }
 
-  Step 'Positive control: the blocked probe must fail and appear in the log'
+  Step 'Positive control: the blocked probe must fail and be audited'
   & $probe --silent --max-time 10 --output NUL http://1.1.1.1/
   Assert ($LASTEXITCODE -ne 0) 'the blocked probe reached the network'
-  $deadline = (Get-Date).AddSeconds(90)
+  $deadline = (Get-Date).AddSeconds(60)
   do {
-    $control = @(Get-OutboundDrops | Where-Object { $_ -match ' DROP TCP \S+ 1\.1\.1\.1 ' })
+    $control = @(Get-BlockedConnections | Where-Object { $_.Application -like '*curl-probe.exe' })
     if ($control.Count -gt 0) { break }
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 2
   } while ((Get-Date) -lt $deadline)
-  Assert ($control.Count -gt 0) "no DROP entry for the blocked probe in $fwLog; the firewall log cannot show attempts"
-  Write-Host "control: $($control.Count) DROP entries, for example: $($control[0])"
-  Start-Sleep -Seconds 5
-  $baseline = @(Get-OutboundDrops).Count
+  if ($control.Count -eq 0) {
+    auditpol /get "/subcategory:$auditSubcategory"
+    Get-NetFirewallRule -Group $ruleGroup | Format-Table DisplayName, Enabled, Direction, Action
+    Write-Host "all 5157 events since the start: $(@(Get-BlockedConnections).Count)"
+  }
+  Assert ($control.Count -gt 0) 'no 5157 event for the blocked probe; the audit cannot show attempts'
+  Write-Host "control: $($control.Count) blocked-connection events, for example: $($control[0] | Out-String)"
 
   Step 'Scan the fixture with the installed scanner'
   $out = Join-Path $WorkDir 'installed-scan'
@@ -144,12 +155,11 @@ try {
   Copy-Item (Join-Path $env:SystemRoot 'System32\whoami.exe') (Join-Path $wrong 'codecensus.exe') -Force
   Start-AppFor (Join-Path $wrong 'codecensus_desktop.exe') 8
 
-  Step 'No outbound packet was dropped for the app or the scanner'
-  Start-Sleep -Seconds 10
-  $drops = @(Get-OutboundDrops)
-  $new = @($drops | Select-Object -Skip $baseline)
-  Assert ($new.Count -eq 0) "outbound drops after the control: $($new -join "`n")"
-  Write-Host "firewall log: 0 outbound drops from the app and scanner; control produced $($control.Count)"
+  Step 'No connection was blocked for the app or the scanner'
+  Start-Sleep -Seconds 5
+  $others = @(Get-BlockedConnections | Where-Object { $_.Application -notlike '*curl-probe.exe' })
+  Assert ($others.Count -eq 0) "blocked connection attempts after the control: $($others | Out-String)"
+  Write-Host "audit: 0 blocked connections from the app and scanner; the control produced $($control.Count)"
 
   Step 'Uninstall'
   Invoke-Native (Join-Path $InstallDir 'unins000.exe') @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
