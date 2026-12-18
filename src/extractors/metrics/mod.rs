@@ -25,6 +25,7 @@ use crate::report::{
     Report, TypeRecord, TypeStats,
 };
 
+mod common;
 mod java;
 mod measure;
 
