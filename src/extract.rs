@@ -14,7 +14,11 @@
 //! # What an extractor cannot do
 //!
 //! - It gets no path, no file handle and no `Privacy`. `FileInput` has no
-//!   public constructor and exposes only an [`Ident`] and name predicates.
+//!   public constructor and exposes only an [`Ident`], name predicates, the
+//!   file stem (to read data a name encodes, such as `log4j-1.2.17`) and
+//!   [`FileInput::resolve_relative`], which answers with an opaque [`FileKey`]
+//!   for a file that exists, never a path. Reading a name is not emitting it:
+//!   the Report types still cannot hold it.
 //! - It cannot mint an `Ident` directly: the minting type is private to the
 //!   engine. The one way to get an identifier for a type or function inside a
 //!   file is [`FileInput::entity_id`], which the engine salts like every other
@@ -23,6 +27,10 @@
 //! - It cannot reach `Report::meta`, the only free-text fields. `finish` gets
 //!   [`Sections`], a borrow of the section fields alone, and an extractor cannot
 //!   build one. The only path-derived value it can see is [`PathOrder`], a rank.
+//! - A package coordinate is a [`Coordinate`], built only by
+//!   [`Scan::coordinate`]: named in clear when the engine's catalog says it is
+//!   public (or in `plain`), else an [`Ident`]. A [`Version`] passes a strict
+//!   grammar and a repository URL reduces to a [`RegistryKind`].
 //! - Every type reachable from `Sections` is built from numbers, field-less
 //!   enums, an [`Ident`], or a vocabulary type whose payload sits in a private
 //!   field (`LanguageKey` wraps a tokei `LanguageType`; `ExtensionToken` holds an

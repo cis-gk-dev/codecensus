@@ -17,7 +17,7 @@ use assert_cmd::Command;
 use serde_json::Value;
 
 const FIXED_CLOCK: &str = "2026-01-01T00:00:00Z";
-const TOKEN_COUNT: usize = 48;
+const TOKEN_COUNT: usize = 58;
 const ROOT_TOKEN: usize = 46;
 
 /// The token for the `n`th name. Distinct, and not a prefix of another.
@@ -62,6 +62,45 @@ const TREE: &[(&str, &str)] = &[
     ("{c37}/{c41}.{c42}", "no known extension here\n"),
     ("{c43}/{c44}/Makefile", "all:\n\techo hi\n"),
     ("{c45}.md", "# notes\n"),
+    // Manifests. Tokens 48-57 are the client's own groupIds, artifactIds,
+    // property names and repository hosts: none may reach the report. The
+    // public coordinates and the plain version numbers may, and are checked
+    // in `manifests_report_public_facts_and_hide_internal_names`.
+    (
+        "{c48}/pom.xml",
+        "<project>\n<parent><groupId>org.springframework.boot</groupId>\
+         <artifactId>spring-boot-starter-parent</artifactId><version>3.2.1</version>\
+         <relativePath/></parent>\n<groupId>com.{c49}</groupId><artifactId>{c50}</artifactId>\n\
+         <properties><{c54}.version>1.2.3</{c54}.version></properties>\n<dependencies>\n\
+         <dependency><groupId>com.{c49}.shared</groupId><artifactId>{c51}</artifactId>\
+         <version>${{c54}.version}</version></dependency>\n\
+         <dependency><groupId>com.{c55}</groupId><artifactId>{c56}</artifactId>\
+         <version>2.0-{c57}</version></dependency>\n\
+         <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId>\
+         <version>42.6.0</version></dependency>\n</dependencies>\n\
+         <repositories><repository><url>https://{c52}.corp.example/maven</url></repository>\
+         </repositories>\n</project>\n",
+    ),
+    (
+        "{c48}/.mvn/settings.xml",
+        "<settings><mirrors><mirror><url>https://{c53}.corp.example:8443/m</url></mirror>\
+         </mirrors></settings>\n",
+    ),
+    (
+        "{c48}/gradle/build.gradle",
+        "group = 'com.{c49}.gradle'\nrepositories {\n  mavenCentral()\n  \
+         maven { url 'https://{c52}.corp.example/gradle' }\n}\ndependencies {\n  \
+         implementation 'com.{c55}:{c56}:1.0'\n  \
+         implementation 'org.apache.commons:commons-lang3:3.13.0'\n}\n",
+    ),
+    (
+        "{c48}/lib/{c56}-client-1.0.jar",
+        "PK\u{3}\u{4}\0\0not text\0\0",
+    ),
+    (
+        "{c48}/lib/commons-lang-2.6.jar",
+        "PK\u{3}\u{4}\0\0not text\0\0",
+    ),
 ];
 
 fn fill(template: &str, tokens: &[String]) -> String {
@@ -139,6 +178,71 @@ fn the_canary_check_can_fail() {
     let root = build(tmp.path(), &tokens);
     let (bytes, _) = plain(&root);
     assert!(contains(&bytes, tokens[2].as_bytes()), "plain shows names");
+}
+
+#[test]
+fn manifests_report_public_facts_and_hide_internal_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = build(tmp.path(), &tokens());
+    for privacy in [
+        &["--privacy", "hashed"][..],
+        &["--privacy", "aggregate"][..],
+    ] {
+        let (_, report) = scan(&root, privacy);
+        let deps = &report["dependencies"];
+        let named: Vec<&str> = deps["dependencies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|d| d["coordinate"]["name"].as_str())
+            .collect();
+        for public in ["spring-boot-starter-parent", "postgresql", "commons-lang3"] {
+            assert!(named.contains(&public), "{privacy:?}: {public} is public");
+        }
+        let hidden = deps["dependencies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["coordinate"]["name"].is_null())
+            .count();
+        let indicators = &deps["summary"]["private_dependency_indicators"];
+        // Counted in the summary even when not listed (aggregate).
+        assert_eq!(indicators["not_public_dependencies"], 2, "{privacy:?}");
+        assert_eq!(
+            indicators["declared_in_scan_dependencies"], 1,
+            "{privacy:?}"
+        );
+        assert_eq!(indicators["custom_registries"], 3, "{privacy:?}");
+        assert_eq!(indicators["committed_jars"], 2, "{privacy:?}");
+        if privacy == ["--privacy", "aggregate"] {
+            assert_eq!(hidden, 0, "aggregate lists public coordinates only");
+        } else {
+            assert_eq!(hidden, 3, "hashed lists hidden ones by identifier");
+        }
+        let runtime_text = report["runtimes"].to_string();
+        assert!(!runtime_text.contains("CNRY"));
+    }
+}
+
+#[test]
+fn plain_shows_the_internal_coordinates_so_the_check_can_fail() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tokens = tokens();
+    let root = build(tmp.path(), &tokens);
+    let (bytes, _) = plain(&root);
+    for n in [49, 51, 55, 56] {
+        assert!(
+            contains(&bytes, tokens[n].as_bytes()),
+            "plain shows token {n}"
+        );
+    }
+    // A repository host is never kept, even in plain.
+    for n in [52, 53] {
+        assert!(
+            !contains(&bytes, tokens[n].as_bytes()),
+            "no host, token {n}"
+        );
+    }
 }
 
 #[test]
