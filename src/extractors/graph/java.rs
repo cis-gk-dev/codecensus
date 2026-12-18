@@ -40,6 +40,14 @@
 //! nothing explains is `unresolved`, even when an on-demand import of a
 //! package outside the scan could hold it.
 //!
+//! The same fully qualified name can be declared in several files, such as a
+//! package copied into two roots, or `src/main` and `src/test` holding the
+//! same class. A type declared in the referencing file always wins. Otherwise
+//! the declaration in the referencing file's own root wins; failing that, the
+//! one with the smallest path relative to its root, then the lowest root
+//! index. The choice does not depend on the order the roots were given in,
+//! except between declarations whose relative paths are equal.
+//!
 //! An on-demand import of a declared package is `internal` and targets the
 //! package; of a package the scan does not declare, `external`.
 
@@ -325,19 +333,19 @@ impl Language for Java {
         Some(facts)
     }
 
-    fn resolve(&self, index: &Index<'_>, file: &Facts, usage: &Use) -> Resolution {
+    fn resolve(&self, index: &Index<'_>, from: usize, usage: &Use) -> Resolution {
         match &usage.reference {
-            Reference::Path(path) => resolve_qualified(index, path, true),
+            Reference::Path(path) => resolve_qualified(index, from, path, true),
             Reference::StaticMember(path) => {
                 // The last segment is a member; the rest names the type.
                 match path.rsplit_once('.') {
-                    Some((owner, _)) => resolve_qualified(index, owner, true),
+                    Some((owner, _)) => resolve_qualified(index, from, owner, true),
                     None => Resolution::Unresolved,
                 }
             }
-            Reference::Wildcard(path) => resolve_on_demand(index, path),
-            Reference::Name(name) if name.contains('.') => resolve_written(index, file, name),
-            Reference::Name(name) => resolve_simple(index, file, name),
+            Reference::Wildcard(path) => resolve_on_demand(index, from, path),
+            Reference::Name(name) if name.contains('.') => resolve_written(index, from, name),
+            Reference::Name(name) => resolve_simple(index, from, name),
         }
     }
 }
@@ -364,11 +372,11 @@ fn external_unit(path: &str, is_type: bool) -> String {
 }
 
 /// A fully qualified name: a type, or (`is_type` false) a package or type.
-fn resolve_qualified(index: &Index<'_>, path: &str, is_type: bool) -> Resolution {
+fn resolve_qualified(index: &Index<'_>, from: usize, path: &str, is_type: bool) -> Resolution {
     let segments: Vec<&str> = path.split('.').collect();
     for split in (1..segments.len()).rev() {
         let (unit, name) = (segments[..split].join("."), segments[split..].join("."));
-        if let Some((file, ty)) = index.find(&unit, &name) {
+        if let Some((file, ty)) = index.find(from, &unit, &name) {
             return Resolution::Internal(Target::Type(file, ty));
         }
     }
@@ -378,27 +386,27 @@ fn resolve_qualified(index: &Index<'_>, path: &str, is_type: bool) -> Resolution
     Resolution::External(external_unit(path, is_type))
 }
 
-fn resolve_on_demand(index: &Index<'_>, path: &str) -> Resolution {
+fn resolve_on_demand(index: &Index<'_>, from: usize, path: &str) -> Resolution {
     if index.has_unit(path) {
         return Resolution::Internal(Target::Unit(path.to_string()));
     }
     // Not a package of the scan: a type whose members are imported, or outside.
-    match resolve_qualified(index, path, false) {
+    match resolve_qualified(index, from, path, false) {
         Resolution::External(_) => Resolution::External(external_unit(path, false)),
         other => other,
     }
 }
 
 /// A qualified name in type position: `pkg.Type` or `Outer.Inner`.
-fn resolve_written(index: &Index<'_>, file: &Facts, name: &str) -> Resolution {
+fn resolve_written(index: &Index<'_>, from: usize, name: &str) -> Resolution {
     let (head, rest) = name.split_once('.').expect("caller checked for a dot");
     if head.starts_with(|c: char| c.is_lowercase()) {
-        return resolve_qualified(index, name, true);
+        return resolve_qualified(index, from, name, true);
     }
-    match resolve_simple(index, file, head) {
+    match resolve_simple(index, from, head) {
         Resolution::Internal(Target::Type(f, t)) => {
             let (unit, outer) = index.type_at(f, t);
-            match index.find(unit, &format!("{outer}.{rest}")) {
+            match index.find_in(f, from, unit, &format!("{outer}.{rest}")) {
                 Some((f, t)) => Resolution::Internal(Target::Type(f, t)),
                 None => Resolution::Unresolved,
             }
@@ -407,30 +415,29 @@ fn resolve_written(index: &Index<'_>, file: &Facts, name: &str) -> Resolution {
     }
 }
 
-fn resolve_simple(index: &Index<'_>, file: &Facts, name: &str) -> Resolution {
+fn resolve_simple(index: &Index<'_>, from: usize, name: &str) -> Resolution {
+    let file = index.facts(from);
     let nested = format!(".{name}");
     if let Some(t) = file
         .types
         .iter()
         .position(|t| t == name || t.ends_with(&nested))
     {
-        if let Some((f, t)) = index.find(&file.unit, &file.types[t]) {
-            return Resolution::Internal(Target::Type(f, t));
-        }
+        return Resolution::Internal(Target::Type(from, t));
     }
     for usage in &file.uses {
         if let Reference::Path(path) = &usage.reference {
             if path.rsplit('.').next() == Some(name) {
-                return resolve_qualified(index, path, true);
+                return resolve_qualified(index, from, path, true);
             }
         }
     }
-    if let Some((f, t)) = index.find(&file.unit, name) {
+    if let Some((f, t)) = index.find(from, &file.unit, name) {
         return Resolution::Internal(Target::Type(f, t));
     }
     for usage in &file.uses {
         if let Reference::Wildcard(unit) = &usage.reference {
-            if let Some((f, t)) = index.find(unit, name) {
+            if let Some((f, t)) = index.find(from, unit, name) {
                 return Resolution::Internal(Target::Type(f, t));
             }
         }

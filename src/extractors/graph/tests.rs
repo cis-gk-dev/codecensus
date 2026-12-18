@@ -15,6 +15,8 @@ fn resolve_all(sources: &[&str]) -> Vec<(usize, EdgeKind, Resolution)> {
             FileGraph {
                 file: None,
                 language: LanguageType::Java,
+                root: 0,
+                rel_path: String::new(),
                 type_ids: vec![None; facts.types.len()],
                 facts,
             }
@@ -24,11 +26,7 @@ fn resolve_all(sources: &[&str]) -> Vec<(usize, EdgeKind, Resolution)> {
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
-            out.push((
-                f,
-                usage.kind,
-                java::Java.resolve(&index, &file.facts, usage),
-            ));
+            out.push((f, usage.kind, java::Java.resolve(&index, f, usage)));
         }
     }
     out

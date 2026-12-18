@@ -84,6 +84,18 @@ impl FileInput {
             .entity(m.root_index, &m.rel, kind, qualified_local_name)
     }
 
+    /// The index of the scan root the file is under, in the order the roots
+    /// were given. For resolving across roots; not an identifier.
+    pub fn root_index(&self) -> usize {
+        self.minter.root_index
+    }
+
+    /// The file's path relative to its root. For ordering in memory only:
+    /// putting it in a Report would break the privacy levels.
+    pub fn rel_path(&self) -> &str {
+        &self.minter.rel
+    }
+
     pub fn language(&self) -> Option<LanguageType> {
         self.language
     }

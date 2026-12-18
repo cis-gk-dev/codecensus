@@ -784,3 +784,138 @@ fn graph_holds_facts_not_verdicts() {
         }
     }
 }
+
+/// Writes `files` (relative path, content) under a fresh directory.
+fn tree_root(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (rel, content) in files {
+        let path = dir.path().join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+    dir
+}
+
+/// The report of a scan of `roots`, in the given order.
+fn scan_roots(roots: &[&Path], args: &[&str]) -> Value {
+    let out = tempfile::tempdir().unwrap();
+    let mut cmd = codecensus();
+    cmd.arg("scan");
+    cmd.args(roots);
+    cmd.arg("--out").arg(out.path());
+    cmd.args(["--fixed-clock", FIXED_CLOCK, "--fixed-salt", "test-salt"]);
+    cmd.args(args);
+    cmd.assert().success();
+    let text = fs::read_to_string(out.path().join("codecensus-report.json")).unwrap();
+    json(&text)
+}
+
+/// The file that declares the graph node `id`, which may itself be a file.
+fn declaring_file(graph: &Value, id: &str) -> String {
+    let node = graph["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == id)
+        .expect("node exists");
+    match node["kind"].as_str().unwrap() {
+        "file" => id.to_string(),
+        _ => node["parent"].as_str().unwrap().to_string(),
+    }
+}
+
+const SHARED_INTERFACE: &str = "package p.b;\npublic interface BI {}\n";
+const SHARED_WITH_LOCAL: &str =
+    "package p.b;\npublic interface BI {}\nclass Local implements BI {}\n";
+
+#[test]
+fn java_type_declared_in_the_same_file_resolves_to_that_file_across_roots() {
+    let a = tree_root(&[("p/b/BI.java", SHARED_INTERFACE)]);
+    let c = tree_root(&[("p/b/BI.java", SHARED_WITH_LOCAL)]);
+    for roots in [[a.path(), c.path()], [c.path(), a.path()]] {
+        let report = scan_roots(&roots, &["--privacy", "hashed"]);
+        let graph = &report["graph"];
+        let implements: Vec<&Value> = graph["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["kind"] == "implements")
+            .collect();
+        assert_eq!(implements.len(), 1);
+        let edge = implements[0];
+        assert_eq!(edge["status"], "internal");
+        assert_eq!(
+            declaring_file(graph, edge["from"].as_str().unwrap()),
+            declaring_file(graph, edge["to"].as_str().unwrap()),
+            "`Local implements BI` must point at the file that declares Local"
+        );
+        assert_eq!(
+            graph["languages"]["Java"]["file_level"]["edges"], 0,
+            "no edge crosses the two roots"
+        );
+    }
+}
+
+#[test]
+fn java_duplicate_declarations_give_the_same_graph_in_either_root_order() {
+    let a = tree_root(&[("p/b/BI.java", SHARED_INTERFACE)]);
+    let c = tree_root(&[("p/b/BI.java", SHARED_WITH_LOCAL)]);
+    let forward = scan_roots(&[a.path(), c.path()], &["--privacy", "hashed"]);
+    let swapped = scan_roots(&[c.path(), a.path()], &["--privacy", "hashed"]);
+    assert_eq!(forward["graph"]["languages"], swapped["graph"]["languages"]);
+    assert_eq!(
+        forward["graph"]["edges"].as_array().unwrap().len(),
+        swapped["graph"]["edges"].as_array().unwrap().len()
+    );
+}
+
+#[test]
+fn java_name_declared_in_another_root_resolves_by_path_not_by_root_order() {
+    // `Impl` has no `BI` in its own root. Of the two declarations elsewhere,
+    // the smaller path (`p/b/BI.java`) wins whatever the root order.
+    let near = tree_root(&[("p/b/BI.java", SHARED_INTERFACE)]);
+    let far = tree_root(&[("z/BI.java", SHARED_INTERFACE)]);
+    let user = tree_root(&[("Impl.java", "package p.b;\nclass Impl implements BI {}\n")]);
+    let args = ["--privacy", "plain", "--confirm-plain"];
+    let mut targets = Vec::new();
+    for roots in [
+        [near.path(), far.path(), user.path()],
+        [far.path(), user.path(), near.path()],
+        [user.path(), far.path(), near.path()],
+    ] {
+        let report = scan_roots(&roots, &args);
+        let edge = report["graph"]["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["from"] == "Impl.java#type:Impl")
+            .expect("Impl has an edge");
+        targets.push(edge["to"].as_str().unwrap().to_string());
+    }
+    assert!(
+        targets.iter().all(|t| t == "p/b/BI.java#type:BI"),
+        "{targets:?}"
+    );
+}
+
+#[test]
+fn java_name_prefers_a_declaration_in_the_referencing_files_own_root() {
+    // `Impl` and a `BI` share a root; the other root holds a `BI` at a path
+    // that sorts first.
+    let own = tree_root(&[
+        ("z/BI.java", SHARED_INTERFACE),
+        ("Impl.java", "package p.b;\nclass Impl implements BI {}\n"),
+    ]);
+    let other = tree_root(&[("a/BI.java", SHARED_INTERFACE)]);
+    let args = ["--privacy", "plain", "--confirm-plain"];
+    for roots in [[own.path(), other.path()], [other.path(), own.path()]] {
+        let report = scan_roots(&roots, &args);
+        let edge = report["graph"]["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["from"] == "Impl.java#type:Impl")
+            .unwrap();
+        assert_eq!(edge["to"], "z/BI.java#type:BI");
+    }
+}

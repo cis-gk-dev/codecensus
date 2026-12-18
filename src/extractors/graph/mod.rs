@@ -101,7 +101,8 @@ pub(super) enum Target {
 pub(super) trait Language: Sync {
     /// `None` when the parser gives up on the file.
     fn facts(&self, text: &str) -> Option<Facts>;
-    fn resolve(&self, index: &Index<'_>, file: &Facts, usage: &Use) -> Resolution;
+    /// `from` is the index of the referencing file in the index's files.
+    fn resolve(&self, index: &Index<'_>, from: usize, usage: &Use) -> Resolution;
 }
 
 fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
@@ -115,6 +116,11 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
 pub struct FileGraph {
     file: Option<Ident>,
     language: LanguageType,
+    /// The index of the file's root among the scan roots.
+    root: usize,
+    /// The file's path within its root. Orders duplicate declarations and
+    /// never reaches the report.
+    rel_path: String,
     facts: Facts,
     /// One per entry of `facts.types`.
     type_ids: Vec<Option<Ident>>,
@@ -123,21 +129,27 @@ pub struct FileGraph {
 /// What the scan declares, for one language: the lookup a resolver uses.
 pub(super) struct Index<'a> {
     files: &'a [FileGraph],
-    types: HashMap<(&'a str, &'a str), (usize, usize)>,
+    /// Every declaration of a `(unit, type)`, best first: by path within the
+    /// root, then root index.
+    types: HashMap<(&'a str, &'a str), Vec<(usize, usize)>>,
     units: HashSet<&'a str>,
 }
 
 impl<'a> Index<'a> {
     fn new(files: &'a [FileGraph]) -> Self {
-        let mut types = HashMap::new();
+        let mut types: HashMap<(&str, &str), Vec<(usize, usize)>> = HashMap::new();
         let mut units = HashSet::new();
         for (f, file) in files.iter().enumerate() {
             units.insert(file.facts.unit.as_str());
             for (t, name) in file.facts.types.iter().enumerate() {
                 types
                     .entry((file.facts.unit.as_str(), name.as_str()))
-                    .or_insert((f, t));
+                    .or_default()
+                    .push((f, t));
             }
+        }
+        for declarations in types.values_mut() {
+            declarations.sort_by_key(|&(f, t)| (&files[f].rel_path, files[f].root, f, t));
         }
         Self {
             files,
@@ -146,9 +158,36 @@ impl<'a> Index<'a> {
         }
     }
 
-    /// The type named `name` (path within its file) in `unit`.
-    pub(super) fn find(&self, unit: &str, name: &str) -> Option<(usize, usize)> {
-        self.types.get(&(unit, name)).copied()
+    /// The type named `name` (path within its file) in `unit`, as file `from`
+    /// sees it. Of several declarations, the one in `from`'s root wins, then
+    /// the first by path within its root and root index.
+    pub(super) fn find(&self, from: usize, unit: &str, name: &str) -> Option<(usize, usize)> {
+        let all = self.types.get(&(unit, name))?;
+        let root = self.files[from].root;
+        all.iter()
+            .find(|&&(f, _)| self.files[f].root == root)
+            .or_else(|| all.first())
+            .copied()
+    }
+
+    /// Like [`Index::find`], but a declaration in file `home` wins over any other.
+    pub(super) fn find_in(
+        &self,
+        home: usize,
+        from: usize,
+        unit: &str,
+        name: &str,
+    ) -> Option<(usize, usize)> {
+        let facts = &self.files[home].facts;
+        match facts.types.iter().position(|t| t == name) {
+            Some(t) if facts.unit == unit => Some((home, t)),
+            _ => self.find(from, unit, name),
+        }
+    }
+
+    /// What the file at `file` declares and uses.
+    pub(super) fn facts(&self, file: usize) -> &'a Facts {
+        &self.files[file].facts
     }
 
     /// Some file in the scan declares this unit.
@@ -193,6 +232,8 @@ impl Extractor for GraphExtractor {
         Ok(FileGraph {
             file: file.id().cloned(),
             language,
+            root: file.root_index(),
+            rel_path: file.rel_path().to_string(),
             facts,
             type_ids,
         })
@@ -245,11 +286,12 @@ impl Built {
 
         let resolutions: Vec<Vec<Resolution>> = files
             .iter()
-            .map(|file| {
+            .enumerate()
+            .map(|(f, file)| {
                 file.facts
                     .uses
                     .iter()
-                    .map(|usage| reader.resolve(&index, &file.facts, usage))
+                    .map(|usage| reader.resolve(&index, f, usage))
                     .collect()
             })
             .collect();
