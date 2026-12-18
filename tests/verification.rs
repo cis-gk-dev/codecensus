@@ -142,6 +142,39 @@ fn the_planted_fixture_counts_secrets_by_kind_and_holds_no_value() {
     }
 }
 
+#[test]
+fn aws_documentation_keys_do_not_count_in_config_files() {
+    let access_key = ["AKI", "AIOSFODNN7EXAMPLE"].concat();
+    let secret_key = ["wJalrXUtnFEMI/K7MDENG/bPxRfiCY", "EXAMPLEKEY"].concat();
+    let files = [
+        (
+            ".env",
+            format!("AWS_ACCESS_KEY_ID={access_key}\nAWS_SECRET_ACCESS_KEY={secret_key}\n"),
+        ),
+        (
+            "config.yml",
+            format!("aws:\n  access_key_id: {access_key}\n  secret_access_key: {secret_key}\n"),
+        ),
+        (
+            "credentials.ini",
+            format!("[default]\naws_access_key_id = {access_key}\naws_secret_access_key = {secret_key}\n"),
+        ),
+        (
+            "config.json",
+            format!("{{\n  \"access_key_id\": \"{access_key}\",\n  \"secret_access_key\": \"{secret_key}\"\n}}\n"),
+        ),
+    ];
+
+    for (name, contents) in files {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join(name), contents).unwrap();
+        let (_, report) = scan(root.path(), "aggregate");
+        let secrets = &report["secrets"];
+        assert_eq!(secrets["files_scanned"], 1, "{name}");
+        assert_eq!(secrets["total"], 0, "{name}");
+    }
+}
+
 // ---- The canary -----------------------------------------------------------
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
