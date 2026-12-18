@@ -6144,6 +6144,37 @@
       ],
       "type": "object"
     },
+    "LanguageTests": {
+      "properties": {
+        "production_files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "production_lines": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "test_files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "test_lines": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "test_files",
+        "test_lines",
+        "production_files",
+        "production_lines"
+      ],
+      "type": "object"
+    },
     "LevelStats": {
       "description": "Degree and cycle statistics of one level of the graph.",
       "properties": {
@@ -8128,6 +8159,60 @@
         }
       ]
     },
+    "SecretCount": {
+      "properties": {
+        "files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occurrences": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "Secrets": {
+      "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one and no location is kept.",
+      "properties": {
+        "files_scanned": {
+          "description": "Readable first-party text files scanned.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files_with_secrets": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kinds": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretCount"
+          },
+          "type": "object"
+        },
+        "total": {
+          "description": "Likely secrets of all kinds. The sum of `kinds[..].occurrences`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files_scanned",
+        "files_with_secrets",
+        "total",
+        "kinds"
+      ],
+      "type": "object"
+    },
     "SkipReason": {
       "description": "Why a file was recorded but not read for content.",
       "oneOf": [
@@ -8302,6 +8387,312 @@
         "files",
         "evidence"
       ],
+      "type": "object"
+    },
+    "Tests": {
+      "description": "The `tests` section. Test code is found by file-name and directory\nconvention; a first-party source file outside the convention is production\ncode. Test functions, assertions, mocks and lines are read in test files\nonly, so a name that merely looks like a test elsewhere is not a hit.",
+      "properties": {
+        "assertions": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Assertion calls by kind. See [`Assertion`].",
+          "type": "object"
+        },
+        "assertions_total": {
+          "description": "Assertion calls in test files. The sum of `assertions`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "e2e": {
+          "additionalProperties": false,
+          "description": "End-to-end test frameworks seen in test files, `package.json` files and\ntheir config files.",
+          "properties": {
+            "cypress": {
+              "$ref": "#/$defs/Tally"
+            },
+            "playwright": {
+              "$ref": "#/$defs/Tally"
+            },
+            "selenium": {
+              "$ref": "#/$defs/Tally"
+            }
+          },
+          "type": "object"
+        },
+        "frameworks": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Test frameworks seen: imports and attributes in test files, and\n`package.json` dependencies.",
+          "type": "object"
+        },
+        "functions": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Test functions by the framework their file names. `other` when the\nfile's imports do not name one.",
+          "type": "object"
+        },
+        "languages": {
+          "additionalProperties": false,
+          "properties": {
+            "csharp": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "java": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "javascript": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "php": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "typescript": {
+              "$ref": "#/$defs/LanguageTests"
+            }
+          },
+          "type": "object"
+        },
+        "mocking": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Mocking libraries seen in test files.",
+          "type": "object"
+        },
+        "production_lines": {
+          "description": "Lines with code in first-party source files that are not test files.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "test_files": {
+          "description": "Test files, by convention.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "test_functions": {
+          "description": "Test functions in test files: methods with a test attribute or\nannotation, and `it`/`test` calls.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "test_lines": {
+          "description": "Lines with code (not blank, not only a comment) in test files.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "test_to_production_permille": {
+          "description": "`test_lines` per thousand `production_lines`, rounded down. `None`\nwhen there is no production code.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "test_files",
+        "test_functions",
+        "assertions_total",
+        "test_lines",
+        "production_lines",
+        "languages",
+        "functions",
+        "assertions",
+        "frameworks",
+        "mocking",
+        "e2e"
+      ],
+      "type": "object"
+    },
+    "Text": {
+      "description": "The `text` section: how much of the comment and identifier text is\nnon-ASCII or Japanese. Counts, plus shares per thousand of the totals.\n\nJapanese means a character in Hiragana, Katakana (half-width included) or\nthe CJK ideograph blocks (Kanji, which Chinese text shares). Non-ASCII\nmeans any character above U+007F, Japanese included. Comments are comment\nnodes of the syntax tree; a string that looks like a comment is not one.\nIdentifiers are identifier tokens, each occurrence once, so library names\nthat the code calls count in the denominator.",
+      "properties": {
+        "languages": {
+          "additionalProperties": false,
+          "properties": {
+            "csharp": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "java": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "javascript": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "php": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "typescript": {
+              "$ref": "#/$defs/TextCounts"
+            }
+          },
+          "type": "object"
+        },
+        "shares": {
+          "$ref": "#/$defs/TextShares"
+        },
+        "totals": {
+          "$ref": "#/$defs/TextCounts"
+        }
+      },
+      "required": [
+        "totals",
+        "shares",
+        "languages"
+      ],
+      "type": "object"
+    },
+    "TextCounts": {
+      "properties": {
+        "comment_chars": {
+          "description": "Characters in all comments, comment markers included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comment_chars_japanese": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comment_chars_non_ascii": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comments": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comments_japanese": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comments_non_ascii": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files": {
+          "description": "Source files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files_with_japanese_comments": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files_with_non_ascii_comments": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "files_with_non_ascii_identifiers": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "identifiers": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "identifiers_japanese": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "identifiers_non_ascii": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "files_with_japanese_comments",
+        "files_with_non_ascii_comments",
+        "files_with_non_ascii_identifiers",
+        "comments",
+        "comments_non_ascii",
+        "comments_japanese",
+        "comment_chars",
+        "comment_chars_non_ascii",
+        "comment_chars_japanese",
+        "identifiers",
+        "identifiers_non_ascii",
+        "identifiers_japanese"
+      ],
+      "type": "object"
+    },
+    "TextShares": {
+      "description": "Shares of the totals in parts per thousand, rounded down. `None` when the\ndenominator is zero.",
+      "properties": {
+        "comment_chars_japanese_permille": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "comment_chars_non_ascii_permille": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "comments_japanese_permille": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "comments_non_ascii_permille": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "identifiers_japanese_permille": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "identifiers_non_ascii_permille": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "TokenCounts": {
@@ -9527,7 +9918,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.16.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.17.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
@@ -9565,6 +9956,15 @@
     "runtimes": {
       "$ref": "#/$defs/Runtimes"
     },
+    "secrets": {
+      "$ref": "#/$defs/Secrets"
+    },
+    "tests": {
+      "$ref": "#/$defs/Tests"
+    },
+    "text": {
+      "$ref": "#/$defs/Text"
+    },
     "tokens": {
       "$ref": "#/$defs/Tokens"
     }
@@ -9581,7 +9981,10 @@
     "ecosystems",
     "clones",
     "git",
-    "invisible_logic"
+    "invisible_logic",
+    "tests",
+    "text",
+    "secrets"
   ],
   "title": "Report",
   "type": "object"

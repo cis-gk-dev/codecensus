@@ -777,7 +777,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.16.0"
+    "schema_version": "0.17.0"
   },
   "metrics": {
     "functions": [],
