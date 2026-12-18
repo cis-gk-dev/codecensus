@@ -1,0 +1,20 @@
+{
+  "@@locale": "ja",
+  "appTitle": "コードセンサス",
+  "chooseFolder": "分析するフォルダーを選択",
+  "startScan": "分析を開始",
+  "scanning": "分析中",
+  "scanResult": "分析結果",
+  "noFolderSelected": "フォルダーが選択されていません。",
+  "selectedFolder": "選択したフォルダー",
+  "localOnlyNotice": "分析はこのパソコン内で行います。結果は自動送信されません。",
+  "scanFailed": "分析できませんでした。もう一度お試しください。",
+  "collectorVersion": "スキャナーのバージョン",
+  "schemaVersion": "レポート形式のバージョン",
+  "privacyLevel": "プライバシー設定",
+  "filesTotal": "ファイル総数",
+  "inventoryFiles": "集計したファイル数",
+  "inventoryCode": "コードの行数",
+  "inventoryComments": "コメントの行数",
+  "inventoryBlanks": "空白の行数"
+}
