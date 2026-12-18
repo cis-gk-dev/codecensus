@@ -39,7 +39,7 @@ jobs:
 
   build:
     needs: plan
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -109,6 +109,9 @@ jobs:
           fi
           python -c 'from shutil import unpack_archive; import sys; unpack_archive(sys.argv[1], "smoke")' "$archive"
           executable=$(find smoke -name "$bin" -type f)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            grep -Eq 'statically linked|static-pie linked' < <(file "$executable")
+          fi
           "$executable" version
           "$executable" scan ../../fixtures/mixed-small --privacy aggregate --out smoke-report
           test -s smoke-report/codecensus-report.json
@@ -157,8 +160,14 @@ jobs:
         run: |
           cd artifacts
           sha256sum -c ./*.sha256
-          jq -Rn             --arg commit "$GITHUB_SHA"             --arg ref "$GITHUB_REF"             --arg workflow "$GITHUB_WORKFLOW_REF"             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"             '{commit: $commit, ref: $ref, workflow: $workflow, run: $run,
-              artifacts: [inputs | split("  ") | {name: .[1], sha256: .[0]}]}'             < <(cat ./*.sha256; sha256sum codecensus.cdx.json) > build-provenance.json
+          jq -Rn \
+            --arg commit "$GITHUB_SHA" \
+            --arg ref "$GITHUB_REF" \
+            --arg workflow "$GITHUB_WORKFLOW_REF" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
+            '{commit: $commit, ref: $ref, workflow: $workflow, run: $run,
+              artifacts: [inputs | split("  ") | {name: .[1], sha256: .[0]}]}' \
+            < <(cat ./*.sha256; sha256sum codecensus.cdx.json) > build-provenance.json
       - name: Attest release artifacts
         if: github.ref_type == 'tag' && !github.event.repository.private
         uses: actions/attest@v4
@@ -175,7 +184,10 @@ jobs:
 
   publish:
     needs: collect
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      github.event.repository.owner.type == 'Organization'
     runs-on: ubuntu-latest
     permissions:
       contents: write
