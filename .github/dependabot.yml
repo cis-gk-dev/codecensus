@@ -12,3 +12,43 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # fixtures/** holds deliberately old manifests that are scanner test inputs.
+  # `ignore` applies to security updates as well as version updates;
+  # `exclude-paths` and `open-pull-requests-limit` cover version updates only.
+  # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#ignore--
+  - package-ecosystem: npm
+    directories: ['/fixtures/**']
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+  - package-ecosystem: maven
+    directories: ['/fixtures/**']
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+  - package-ecosystem: gradle
+    directories: ['/fixtures/**']
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+  - package-ecosystem: composer
+    directories: ['/fixtures/**']
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+  - package-ecosystem: nuget
+    directories: ['/fixtures/**']
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'

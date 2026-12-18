@@ -35,6 +35,8 @@ jobs:
           for target in source encoding manifests; do
             corpus="fuzz/corpus/$target"
             mkdir -p "$corpus"
-            cargo fuzz run "$target" "$corpus" "fuzz/seeds/$target" -- -max_total_time=30 -max_len=4096
+            # The prebuilt cargo-fuzz is a musl binary and defaults --target to
+            # its own platform; ASan needs the dynamically linked gnu target.
+            cargo fuzz run --target x86_64-unknown-linux-gnu "$target" "$corpus" "fuzz/seeds/$target" -- -max_total_time=30 -max_len=4096
           done
           git diff --exit-code -- fuzz/Cargo.lock
