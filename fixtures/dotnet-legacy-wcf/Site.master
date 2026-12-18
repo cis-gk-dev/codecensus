@@ -1,0 +1,2 @@
+<%@ Master Language="C#" %>
+<html><body><asp:ContentPlaceHolder ID="Main" runat="server" /></body></html>

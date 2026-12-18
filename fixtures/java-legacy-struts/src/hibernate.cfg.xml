@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<hibernate-configuration><session-factory>
+  <mapping resource="com/acme/legacy/Customer.hbm.xml"/>
+</session-factory></hibernate-configuration>

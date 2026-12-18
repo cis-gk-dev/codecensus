@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<struts-config>
+  <action-mappings>
+    <action path="/order" type="com.acme.legacy.OrderAction" name="orderForm">
+      <forward name="ok" path="/order.jsp"/>
+    </action>
+  </action-mappings>
+</struts-config>
