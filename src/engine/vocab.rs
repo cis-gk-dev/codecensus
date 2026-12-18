@@ -94,6 +94,27 @@ impl EntityKind {
     }
 }
 
+/// What kind of scan-wide thing an identifier names: an entity that belongs to
+/// no single file, such as a package that many files declare, or a dependency
+/// target outside the scan. Part of the identifier's input, so a package and an
+/// external target with the same name get different identifiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ScanEntityKind {
+    /// A package, namespace or module declared inside the scan.
+    Package,
+    /// A dependency target that is not declared inside the scan.
+    External,
+}
+
+impl ScanEntityKind {
+    pub(in crate::engine) fn tag(self) -> &'static str {
+        match self {
+            Self::Package => "package",
+            Self::External => "external",
+        }
+    }
+}
+
 /// A language, as named by tokei's fixed table. Closed: only a `LanguageType`
 /// converts into one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

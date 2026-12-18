@@ -15,7 +15,7 @@ use tokei::LanguageType;
 use std::sync::Arc;
 
 use super::privacy::{Ident, Identifiers};
-use super::vocab::{Encoding, EntityKind, LineEnding, Origin, SkipReason};
+use super::vocab::{Encoding, EntityKind, LineEnding, Origin, ScanEntityKind, SkipReason};
 
 /// What the engine read from the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +33,23 @@ pub(in crate::engine) struct Minter {
     pub(in crate::engine) root_index: usize,
     /// Path relative to the root. Never leaves the engine.
     pub(in crate::engine) rel: String,
+}
+
+/// Mints identifiers for entities that belong to no single file. Held by
+/// `Scan`; only the engine can build one.
+#[derive(Debug, Clone)]
+pub struct ScanMinter {
+    ids: Arc<Identifiers>,
+}
+
+impl ScanMinter {
+    pub(in crate::engine) fn new(ids: Arc<Identifiers>) -> Self {
+        Self { ids }
+    }
+
+    pub(crate) fn entity_id(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
+        self.ids.scan_entity(kind, name)
+    }
 }
 
 #[derive(Debug, Clone)]

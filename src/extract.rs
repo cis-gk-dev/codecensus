@@ -18,7 +18,8 @@
 //! - It cannot mint an `Ident` directly: the minting type is private to the
 //!   engine. The one way to get an identifier for a type or function inside a
 //!   file is [`FileInput::entity_id`], which the engine salts like every other
-//!   identifier (`None` in `aggregate`).
+//!   identifier (`None` in `aggregate`). [`Scan::entity_id`] does the same in
+//!   `finish` for entities no one file owns (packages, external targets).
 //! - Report keys are closed vocabularies (`LanguageKey`, `Encoding`,
 //!   `ExtensionToken`, ...), not free strings.
 //!
@@ -38,9 +39,9 @@
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-pub use crate::engine::input::FileInput;
+pub use crate::engine::input::{FileInput, ScanMinter};
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
-pub use crate::engine::vocab::EntityKind;
+pub use crate::engine::vocab::{EntityKind, ScanEntityKind};
 use crate::report::{FailureKind, Origin, Report};
 
 /// A file-level failure. Only the kind is recorded; a message could carry a
@@ -77,6 +78,27 @@ pub struct Scan {
     pub privacy: PrivacyLevel,
     /// One identifier per scan root, in command-line order. Empty in `aggregate`.
     pub roots: Vec<Ident>,
+    minter: ScanMinter,
+}
+
+impl Scan {
+    pub(crate) fn new(privacy: PrivacyLevel, roots: Vec<Ident>, minter: ScanMinter) -> Self {
+        Self {
+            privacy,
+            roots,
+            minter,
+        }
+    }
+
+    /// Mints the identifier of an entity that belongs to no single file: a
+    /// package that many files declare, or a dependency target outside the
+    /// scan. The same `kind` and `name` give the same identifier wherever it is
+    /// asked for, so edges from different files meet at one node. `None` in
+    /// `aggregate`. In `hashed` the name is salted into the hash and never
+    /// appears in the Report. Extractors cannot mint any other way.
+    pub fn entity_id(&self, kind: ScanEntityKind, name: &str) -> Option<Ident> {
+        self.minter.entity_id(kind, name)
+    }
 }
 
 pub trait Extractor: Send + Sync + 'static {

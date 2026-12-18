@@ -36,7 +36,7 @@ use tokei::{Config, LanguageType};
 use crate::extract::{Depth, Registry, Scan};
 use crate::report::{FailureKind, FileCoverage, FileStatus, Report, SkipReason};
 use decode::Decoded;
-use input::{Content, FileInput};
+use input::{Content, FileInput, ScanMinter};
 use privacy::{Identifiers, Privacy};
 use vocab::{ExtensionToken, Origin};
 use walk::{Entry, Kind, Root};
@@ -85,13 +85,14 @@ pub(crate) fn run(
 
     account(report, &processed, walked.unreadable);
 
-    let scan = Scan {
-        privacy: ids.level(),
-        roots: roots
+    let scan = Scan::new(
+        ids.level(),
+        roots
             .iter()
             .filter_map(|root| ids.root(root.index, &root_name(&root.path)))
             .collect(),
-    };
+        ScanMinter::new(Arc::clone(&ids)),
+    );
     for (slot, extractor) in registry.extractors().iter().enumerate() {
         let partials = processed
             .iter_mut()
