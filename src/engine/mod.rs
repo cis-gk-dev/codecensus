@@ -177,7 +177,8 @@ fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
 
 /// The walk leaves the `--out` directory out, so an existing directory of
 /// source files there would silently vanish from the scan. A directory holding
-/// at most a previous report (JSON and HTML) is fine: that is a re-run.
+/// at most a previous report (JSON and HTML), plus subdirectories that hold
+/// only report files (`--per-root` output), is fine: that is a re-run.
 fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), String> {
     if !roots.iter().any(|root| out.starts_with(&root.path)) {
         return Ok(());
@@ -186,8 +187,11 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
         return Ok(());
     };
     let foreign = entries.flatten().any(|entry| {
-        let name = entry.file_name();
-        name != crate::report::REPORT_FILE_NAME && name != crate::report::HTML_FILE_NAME
+        let path = entry.path();
+        if path.is_dir() && !path.is_symlink() {
+            return !holds_only_reports(&path);
+        }
+        !is_report_file(&entry.file_name())
     });
     if foreign {
         return Err(format!(
@@ -196,6 +200,23 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
         ));
     }
     Ok(())
+}
+
+fn is_report_file(name: &std::ffi::OsStr) -> bool {
+    name == crate::report::REPORT_FILE_NAME || name == crate::report::HTML_FILE_NAME
+}
+
+fn holds_only_reports(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|entries| entries.flatten().all(|e| is_report_file(&e.file_name())))
+        .unwrap_or(false)
+}
+
+/// Checks `out` against every root, once, so a run can refuse before it
+/// writes anything.
+pub(crate) fn check_output_dir(out: &Path, roots: &[PathBuf]) -> Result<(), String> {
+    let roots = canonical_roots(roots)?;
+    refuse_foreign_output_inside_roots(&resolve_lenient(out), &roots)
 }
 
 fn root_name(path: &Path) -> String {

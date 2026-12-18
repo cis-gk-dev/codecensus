@@ -133,6 +133,7 @@ fn run(cli: Cli) -> Result<u8, String> {
                     return Err(format!("scan path does not exist: {}", path.display()));
                 }
             }
+            codecensus::scan::check_output_dir(&out, &paths)?;
             let plan = Plan {
                 out: out.clone(),
                 privacy,

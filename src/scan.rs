@@ -69,6 +69,13 @@ pub struct ScanOptions {
     pub progress: Option<Arc<Progress>>,
 }
 
+/// Refuses an output directory that is inside a root and holds files the scan
+/// would skip. Call once before a run that writes several reports; a previous
+/// report, or `--per-root` subdirectories holding only reports, are accepted.
+pub fn check_output_dir(out: &std::path::Path, roots: &[PathBuf]) -> Result<(), String> {
+    engine::check_output_dir(out, roots)
+}
+
 pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>> {
     let started = Instant::now();
     let (generated_at, now) = match &options.fixed_clock {

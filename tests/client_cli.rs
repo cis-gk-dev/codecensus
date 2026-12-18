@@ -349,3 +349,55 @@ fn an_invalid_glob_fails_without_writing_a_report() {
         .code(1);
     assert!(!out.path().join("codecensus-report.json").exists());
 }
+
+fn parent_with_two_roots() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let parent = tempfile::tempdir().unwrap();
+    let (a, b) = (parent.path().join("a"), parent.path().join("b"));
+    for dir in [&a, &b] {
+        fs::create_dir(dir).unwrap();
+        fs::write(dir.join("A.java"), "class A {}\n").unwrap();
+    }
+    (parent, a, b)
+}
+
+#[test]
+fn per_root_rerun_with_out_inside_a_root_succeeds_with_identical_reports() {
+    let (_parent, a, b) = parent_with_two_roots();
+    let out = b.join("out");
+    scan_cmd(&[&a, &b], &out, &["--per-root"])
+        .assert()
+        .success();
+    let first: Vec<String> = ["root-1", "root-2"]
+        .iter()
+        .map(|d| fs::read_to_string(out.join(d).join("codecensus-report.json")).unwrap())
+        .collect();
+    scan_cmd(&[&a, &b], &out, &["--per-root"])
+        .assert()
+        .success();
+    for (dir, before) in ["root-1", "root-2"].iter().zip(first) {
+        let after = fs::read_to_string(out.join(dir).join("codecensus-report.json")).unwrap();
+        assert_eq!(before, after);
+    }
+}
+
+#[test]
+fn per_root_first_run_with_out_inside_the_second_root_succeeds() {
+    let (_parent, a, b) = parent_with_two_roots();
+    let out = b.join("out");
+    scan_cmd(&[&a, &b], &out, &["--per-root"])
+        .assert()
+        .success();
+    assert!(out.join("root-1/codecensus-report.json").is_file());
+    assert!(out.join("root-2/codecensus-report.html").is_file());
+}
+
+#[test]
+fn per_root_foreign_file_in_a_subdirectory_is_refused_before_any_write() {
+    let (_parent, a, b) = parent_with_two_roots();
+    let out = b.join("out");
+    fs::create_dir_all(out.join("root-2")).unwrap();
+    fs::write(out.join("root-2/Keep.java"), "class Keep {}\n").unwrap();
+    scan_cmd(&[&a, &b], &out, &["--per-root"]).assert().code(1);
+    assert!(!out.join("root-1").exists());
+    assert!(!out.join("root-2/codecensus-report.json").exists());
+}
