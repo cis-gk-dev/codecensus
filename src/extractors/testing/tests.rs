@@ -1,0 +1,312 @@
+use std::collections::BTreeMap;
+
+use super::{fold, Read, TestingExtractor};
+use crate::extract::{Extractor, FileInput};
+use crate::report::{Assertion, E2eFramework, MockLibrary, SourceLanguage, TestFramework, Tests};
+
+/// Runs the extractor over one file and folds it into a section.
+fn run(files: &[(&str, &str)]) -> Tests {
+    let partials: Vec<Read> = files
+        .iter()
+        .map(|(path, text)| {
+            let file = FileInput::for_test(path, text);
+            assert!(TestingExtractor.wants(&file), "{path}");
+            TestingExtractor.extract(&file).unwrap()
+        })
+        .collect();
+    let mut tests = Tests::default();
+    fold(partials, &mut tests);
+    tests
+}
+
+fn one(path: &str, text: &str) -> Tests {
+    run(&[(path, text)])
+}
+
+fn count<K: Ord>(map: &BTreeMap<K, u64>, key: K) -> u64 {
+    map.get(&key).copied().unwrap_or(0)
+}
+
+#[test]
+fn test_files_are_found_by_convention_per_language() {
+    let tests = [
+        "src/test/java/a/B.java",
+        "src/main/java/a/BTest.java",
+        "src/main/java/a/BTests.java",
+        "App.Tests/OrderTests.cs",
+        "tests/Orders.cs",
+        "src/Order.test.ts",
+        "src/Order.spec.js",
+        "src/Order.cy.tsx",
+        "src/__tests__/order.js",
+        "tests/OrderTest.php",
+        "app/Orders/OrderTest.php",
+        "tests/helper.php",
+    ];
+    let production = [
+        "src/main/java/a/Test/B.java",
+        "src/main/java/a/Tester.java",
+        "src/main/java/test/B.java",
+        "src/Orders.cs",
+        "src/Latest.cs",
+        "src/order.ts",
+        "src/test.js",
+        "src/testing.js",
+        "src/spec.ts",
+        "src/Order.php",
+        "app/Contest.php",
+    ];
+    for path in tests {
+        let tests = one(path, "x\n");
+        assert_eq!(tests.test_files, 1, "{path}");
+    }
+    for path in production {
+        let tests = one(path, "x\n");
+        assert_eq!(tests.test_files, 0, "{path}");
+        assert_eq!(
+            tests
+                .languages
+                .values()
+                .map(|l| l.production_files)
+                .sum::<u64>(),
+            1,
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn junit5_methods_assertions_and_mocks() {
+    let tests = one(
+        "src/test/java/OrderTest.java",
+        "import org.junit.jupiter.api.Test;\nimport org.junit.jupiter.params.ParameterizedTest;\n\
+         import static org.junit.jupiter.api.Assertions.*;\nimport org.mockito.Mockito;\n\
+         import org.openqa.selenium.WebDriver;\n\
+         class OrderTest {\n  @Test void a() { assertEquals(1, 1); assertTrue(true); }\n  \
+         @ParameterizedTest @Test void b() { Assertions.assertThrows(X.class, () -> {}); assertThat(1); }\n  \
+         void helper() { assertNotNull(1); }\n  @org.junit.jupiter.api.Test void c() { fail(); }\n  \
+         // @Test void commented() {}\n  String s = \"@Test assertEquals(1, 1)\";\n}\n",
+    );
+    assert_eq!(tests.test_functions, 3);
+    assert_eq!(count(&tests.functions, TestFramework::Junit5), 3);
+    assert_eq!(tests.frameworks[&TestFramework::Junit5].evidence, 3);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 1);
+    assert_eq!(count(&tests.assertions, Assertion::True), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Fluent), 1);
+    assert_eq!(count(&tests.assertions, Assertion::NotNull), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Fail), 1);
+    assert_eq!(tests.assertions_total, 6);
+    assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
+    assert_eq!(tests.e2e[&E2eFramework::Selenium].files, 1);
+}
+
+#[test]
+fn junit4_and_testng_are_told_apart_by_imports() {
+    let junit4 = one(
+        "src/test/java/ATest.java",
+        "import org.junit.Test;\nimport org.junit.Assert;\nimport org.easymock.EasyMock;\n\
+         class ATest { @Test public void a() { Assert.assertEquals(1, 1); } }\n",
+    );
+    assert_eq!(count(&junit4.functions, TestFramework::Junit4), 1);
+    assert_eq!(junit4.mocking[&MockLibrary::Easymock].files, 1);
+    let testng = one(
+        "src/test/java/BTest.java",
+        "import org.testng.annotations.Test;\nimport org.powermock.api.mockito.PowerMockito;\n\
+         class BTest { @Test public void a() {} @Test public void b() {} }\n",
+    );
+    assert_eq!(count(&testng.functions, TestFramework::Testng), 2);
+    assert_eq!(testng.mocking[&MockLibrary::Powermock].files, 1);
+    let bare = one(
+        "src/test/java/CTest.java",
+        "class CTest { @Test void a() {} }\n",
+    );
+    assert_eq!(count(&bare.functions, TestFramework::Other), 1);
+    assert!(!bare.frameworks.contains_key(&TestFramework::Other));
+}
+
+#[test]
+fn xunit_nunit_and_mstest() {
+    let xunit = one(
+        "OrderTests.cs",
+        "using Xunit;\nusing Moq;\nnamespace T { public class OrderTests {\n  [Fact] public void A() { Assert.Equal(1, 1); Assert.Throws<X>(() => {}); }\n  \
+         [Theory][InlineData(1)] public void B(int x) { Assert.True(true); Assert.Contains(x, y); }\n  \
+         [Fact(Skip = \"x\")] public void C() { r.Should().Be(1); }\n  public void D() { Assert.NotNull(1); } } }\n",
+    );
+    assert_eq!(count(&xunit.functions, TestFramework::Xunit), 3);
+    assert_eq!(count(&xunit.assertions, Assertion::Throws), 1);
+    assert_eq!(count(&xunit.assertions, Assertion::Contains), 1);
+    assert_eq!(count(&xunit.assertions, Assertion::Fluent), 1);
+    assert_eq!(xunit.assertions_total, 6);
+    assert_eq!(xunit.mocking[&MockLibrary::Moq].files, 1);
+    let nunit = one(
+        "OrderTests.cs",
+        "using NUnit.Framework;\nusing NSubstitute;\n[TestFixture] class T {\n  [Test] public void A() { Assert.AreEqual(1, 1); Assert.That(1, Is.EqualTo(1)); }\n  \
+         [TestCase(1)][TestCase(2)] public void B(int x) { Assert.IsNull(x); }\n  [Theory] public void C() { StringAssert.Contains(a, b); } }\n",
+    );
+    assert_eq!(count(&nunit.functions, TestFramework::Nunit), 3);
+    assert_eq!(count(&nunit.assertions, Assertion::Equal), 1);
+    assert_eq!(count(&nunit.assertions, Assertion::Fluent), 1);
+    assert_eq!(nunit.mocking[&MockLibrary::Nsubstitute].files, 1);
+    let mstest = one(
+        "OrderTests.cs",
+        "using Microsoft.VisualStudio.TestTools.UnitTesting;\nusing FakeItEasy;\nusing OpenQA.Selenium;\n\
+         [TestClass] class T { [TestMethod] public void A() { Assert.AreNotEqual(1, 2); Assert.Fail(); }\n  \
+         [DataTestMethod][DataRow(1)] public void B(int x) { Assert.IsTrue(true); } }\n",
+    );
+    assert_eq!(count(&mstest.functions, TestFramework::Mstest), 2);
+    assert_eq!(count(&mstest.assertions, Assertion::NotEqual), 1);
+    assert_eq!(count(&mstest.assertions, Assertion::Fail), 1);
+    assert_eq!(mstest.mocking[&MockLibrary::Fakeiteasy].files, 1);
+    assert_eq!(mstest.e2e[&E2eFramework::Selenium].files, 1);
+}
+
+#[test]
+fn jest_vitest_and_mocha_tests() {
+    let jest = one(
+        "src/Counter.test.tsx",
+        "import { render } from '@testing-library/react';\nimport '@testing-library/jest-dom';\n\
+         jest.mock('./api');\nconst f = jest.fn();\n\
+         describe('Counter', () => {\n  it('renders', () => { expect(1).toBe(1); });\n  \
+         test('adds', async () => { expect(f()).toBeTruthy(); });\n  it.only('only', () => {});\n  \
+         test.skip('skipped', () => {});\n  it.each([1, 2])('each %s', (n) => { expect(n).toBeDefined(); });\n  \
+         it('has no body');\n  const s = 'it(\"x\", () => {})'; /* test('c', () => {}) */\n  \
+         /re/.test('a');\n});\n",
+    );
+    assert_eq!(count(&jest.functions, TestFramework::Jest), 5);
+    assert_eq!(count(&jest.assertions, Assertion::Fluent), 3);
+    assert_eq!(jest.mocking[&MockLibrary::JestMock].evidence, 2);
+    let vitest = one(
+        "src/a.spec.ts",
+        "import { describe, it, expect, vi } from 'vitest';\nvi.mock('x');\n\
+         it('a', () => { expect(1).toBe(1); });\n",
+    );
+    assert_eq!(count(&vitest.functions, TestFramework::Vitest), 1);
+    assert_eq!(vitest.mocking[&MockLibrary::VitestMock].evidence, 1);
+    let mocha = one(
+        "test/a.test.js",
+        "const assert = require('assert');\nconst sinon = require('sinon');\nconst { describe } = require('mocha');\n\
+         describe('a', function () { it('b', function () {\n  assert.strictEqual(1, 1); assert.ok(true); assert.throws(() => {}); assert.match('a', /a/); assert(1);\n}); });\n",
+    );
+    assert_eq!(count(&mocha.functions, TestFramework::Mocha), 1);
+    assert_eq!(count(&mocha.assertions, Assertion::Equal), 1);
+    assert_eq!(count(&mocha.assertions, Assertion::True), 2);
+    assert_eq!(count(&mocha.assertions, Assertion::Other), 1);
+    assert_eq!(mocha.mocking[&MockLibrary::Sinon].files, 1);
+    let bare = one("a.test.js", "it('x', () => {});\n");
+    assert_eq!(count(&bare.functions, TestFramework::Other), 1);
+}
+
+#[test]
+fn cypress_and_playwright_are_end_to_end() {
+    let cypress = one(
+        "cypress/e2e/home.cy.js",
+        "describe('home', () => { it('loads', () => { cy.visit('/'); cy.get('a').click(); }); });\n",
+    );
+    assert_eq!(cypress.e2e[&E2eFramework::Cypress].evidence, 2);
+    let playwright = one(
+        "e2e/home.spec.ts",
+        "import { test, expect } from '@playwright/test';\ntest('home', async ({ page }) => { await expect(page).toHaveTitle('x'); });\n",
+    );
+    assert_eq!(playwright.e2e[&E2eFramework::Playwright].files, 1);
+    assert_eq!(count(&playwright.functions, TestFramework::Other), 1);
+    let selenium = one(
+        "e2e/a.test.js",
+        "const { Builder } = require('selenium-webdriver');\n",
+    );
+    assert_eq!(selenium.e2e[&E2eFramework::Selenium].files, 1);
+}
+
+#[test]
+fn package_json_and_config_files_name_frameworks() {
+    let tests = run(&[
+        (
+            "package.json",
+            "{\"devDependencies\":{\"jest\":\"29\",\"cypress\":\"13\",\"sinon\":\"1\",\"left-pad\":\"1\"},\
+             \"dependencies\":{\"@playwright/test\":\"1\",\"vitest\":\"1\",\"mocha\":\"1\",\"selenium-webdriver\":\"4\"}}",
+        ),
+        ("cypress.config.ts", "export default {};\n"),
+        ("playwright.config.js", "module.exports = {};\n"),
+    ]);
+    for framework in [
+        TestFramework::Jest,
+        TestFramework::Vitest,
+        TestFramework::Mocha,
+    ] {
+        assert_eq!(tests.frameworks[&framework].files, 1, "{framework:?}");
+    }
+    assert_eq!(tests.e2e[&E2eFramework::Cypress].files, 2);
+    assert_eq!(tests.e2e[&E2eFramework::Playwright].files, 2);
+    assert_eq!(tests.e2e[&E2eFramework::Selenium].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Sinon].files, 1);
+    assert_eq!(tests.test_files, 0);
+}
+
+#[test]
+fn phpunit_methods_by_class_attribute_and_doc_tag() {
+    let tests = one(
+        "tests/OrderTest.php",
+        "<?php\nuse PHPUnit\\Framework\\TestCase;\nuse Prophecy\\Argument;\nuse Mockery;\nuse Facebook\\WebDriver\\WebDriverBy;\n\
+         class OrderTest extends TestCase {\n  public function testA() { $this->assertEquals(1, 1); self::assertTrue(true); $this->assertCount(1, []); }\n  \
+         public function test_b() { $this->expectException(X::class); $m = $this->createMock(Y::class); $p = $this->prophesize(Z::class); }\n  \
+         /** @test */\n  public function c() { $this->assertSame(1, 1); Mockery::mock('x'); }\n  \
+         #[Test]\n  public function d() { $this->assertThat(1, $c); $this->fail('x'); }\n  \
+         /** @testdox not a tag */\n  public function e() { $this->assertNull(1); }\n  \
+         public function testimonial() {}\n  public function helper() { $this->assertFalse(false); }\n}\n\
+         class Plain { public function testA() {} }\n",
+    );
+    assert_eq!(count(&tests.functions, TestFramework::Phpunit), 5);
+    assert_eq!(tests.frameworks[&TestFramework::Phpunit].evidence, 2);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 1);
+    assert_eq!(count(&tests.assertions, Assertion::True), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Other), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Same), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Fluent), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Fail), 1);
+    assert_eq!(count(&tests.assertions, Assertion::False), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Null), 1);
+    assert_eq!(tests.mocking[&MockLibrary::PhpunitMock].evidence, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Prophecy].evidence, 2);
+    assert_eq!(tests.mocking[&MockLibrary::Mockery].evidence, 2);
+    assert_eq!(tests.e2e[&E2eFramework::Selenium].files, 1);
+}
+
+#[test]
+fn production_code_is_never_read_for_tests() {
+    let tests = one(
+        "src/main/java/Service.java",
+        "import org.junit.Test;\nclass Service { @Test void a() { assertEquals(1, 1); } }\n",
+    );
+    assert_eq!(tests.test_files, 0);
+    assert_eq!(tests.test_functions, 0);
+    assert_eq!(tests.assertions_total, 0);
+    assert!(tests.frameworks.is_empty());
+}
+
+#[test]
+fn lines_with_code_give_the_ratio() {
+    let tests = run(&[
+        (
+            "src/main/java/A.java",
+            "// header\nclass A {\n\n  /* c */\n  int f() {\n    return 1; // tail\n  }\n}\n",
+        ),
+        ("src/test/java/ATest.java", "// t\nclass ATest {\n}\n"),
+    ]);
+    assert_eq!(tests.production_lines, 5);
+    assert_eq!(tests.test_lines, 2);
+    assert_eq!(tests.test_to_production_permille, Some(400));
+    let java = tests.languages[&SourceLanguage::Java];
+    assert_eq!((java.production_files, java.test_files), (1, 1));
+    assert_eq!(
+        run(&[("tests/AT.php", "<?php\n")]).test_to_production_permille,
+        None
+    );
+}
+
+#[test]
+fn a_file_with_a_syntax_error_still_counts() {
+    let file = FileInput::for_test("src/a.test.js", "it('a', () => {\n");
+    let read = TestingExtractor.extract(&file).unwrap();
+    assert!(TestingExtractor.has_syntax_errors(&read));
+}

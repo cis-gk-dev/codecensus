@@ -17,6 +17,9 @@ pub mod invisible;
 pub mod manifests;
 pub mod metrics;
 mod parse;
+pub mod secrets;
+pub mod testing;
+pub mod text;
 pub mod tokens;
 
 /// All extractors, in finish order.
@@ -30,5 +33,8 @@ pub fn registry() -> Registry {
     registry.register(ecosystems::EcosystemsExtractor);
     registry.register(clones::ClonesExtractor::default());
     registry.register(invisible::InvisibleLogicExtractor);
+    registry.register(testing::TestingExtractor);
+    registry.register(text::TextExtractor);
+    registry.register(secrets::SecretsExtractor);
     registry
 }

@@ -1,0 +1,324 @@
+//! Token-shaped values are assembled from pieces so that this file holds none
+//! in one piece, and no scanner of the repository takes it for a leak.
+
+use super::detect::{entropy_bits, key_words, scan, Style, MAX_LINE};
+use crate::report::SecretKind;
+
+fn kinds(text: &str, style: Style) -> Vec<(SecretKind, u64)> {
+    scan(text, style).into_iter().collect()
+}
+
+fn one(text: &str, style: Style, kind: SecretKind) {
+    assert_eq!(kinds(text, style), vec![(kind, 1)], "{text}");
+}
+
+fn none(text: &str, style: Style) {
+    assert_eq!(kinds(text, style), vec![], "{text}");
+}
+
+const CODE: Style = Style::Code;
+const CONFIG: Style = Style::Config;
+
+#[test]
+fn aws_access_key_ids_count_but_the_documentation_key_does_not() {
+    let key = ["AKI", "AQ7ZLEAKCANARY2XY"].concat();
+    assert_eq!(key.len(), 20);
+    one(&format!("id = \"{key}\""), CODE, SecretKind::AwsAccessKey);
+    none(&["AKI", "AIOSFODNN7EXAMPLE"].concat(), CODE);
+    // Part of a longer word.
+    none(&format!("x{key}"), CODE);
+    none(&format!("{key}Z"), CODE);
+}
+
+#[test]
+fn private_key_blocks_need_a_body() {
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    for header in [
+        "PRIVATE KEY",
+        "RSA PRIVATE KEY",
+        "OPENSSH PRIVATE KEY",
+        "PGP PRIVATE KEY BLOCK",
+    ] {
+        let text = format!("-----BEGIN {header}-----\n{body}\n-----END {header}-----\n");
+        one(&text, CODE, SecretKind::PrivateKeyPem);
+    }
+    // An escaped one-line form, as in a JSON or Java string.
+    one(
+        &format!("k = \"-----BEGIN PRIVATE KEY-----\\n{body}\\n-----END PRIVATE KEY-----\""),
+        CODE,
+        SecretKind::PrivateKeyPem,
+    );
+    none(
+        "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n",
+        CODE,
+    );
+    none(
+        "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA\n",
+        CODE,
+    );
+    none(
+        "-----BEGIN CERTIFICATE-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA\n",
+        CODE,
+    );
+}
+
+#[test]
+fn jwts_count_and_are_not_decoded() {
+    let jwt = [
+        "eyJ",
+        "hbGciOiJIUzI1NiJ9.eyJ",
+        "zdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhb",
+    ]
+    .concat();
+    one(
+        &format!("Authorization: Bearer {jwt}"),
+        CODE,
+        SecretKind::Jwt,
+    );
+    none("eyJabc.def.ghi", CODE);
+}
+
+#[test]
+fn provider_tokens_count_by_kind() {
+    let github = ["gh", "p_", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"].concat();
+    one(&format!("t = '{github}'"), CODE, SecretKind::GithubToken);
+    let pat = [
+        "github",
+        "_pat_",
+        "11ABCDEFG0abcdefghij_klmnopqrstuvwxyzABCDEF",
+    ]
+    .concat();
+    one(&format!("t = '{pat}'"), CODE, SecretKind::GithubToken);
+    let slack = ["xo", "xb-", "1234567890-abcdefABCDEF123456"].concat();
+    one(&format!("SLACK={slack}"), CODE, SecretKind::SlackToken);
+    let hook = [
+        "https://hooks.",
+        "slack.com/services/T0AB12CD3/B0EF45GH6/aBcDeFgHiJkLmNoPqRsTuV",
+    ]
+    .concat();
+    one(&format!("url: {hook}"), CODE, SecretKind::SlackToken);
+    for prefix in ["sk_", "rk_"] {
+        let live = [prefix, "live_4eC39HqLyjWDarjtT1zdp7dc"].concat();
+        one(&format!("key = \"{live}\""), CODE, SecretKind::StripeKey);
+    }
+    let test_key = ["sk_", "test_", "4eC39HqLyjWDarjtT1zdp7dc"].concat();
+    one(&format!("k={test_key}"), CODE, SecretKind::StripeKey);
+    none(&["pk_", "live_", "4eC39HqLyjWDarjtT1zdp7dc"].concat(), CODE);
+    let google = ["AI", "zaSyA-1234567890abcdefghijklmnopqrstu"].concat();
+    assert_eq!(google.len(), 39);
+    one(&format!("key: {google}"), CODE, SecretKind::GoogleApiKey);
+}
+
+#[test]
+fn a_token_that_is_one_repeated_character_is_a_placeholder() {
+    none(&["sk_", "live_", "xxxxxxxxxxxxxxxxxxxxxxxx"].concat(), CODE);
+    none(
+        &["gh", "p_", "000000000000000000000000000000000000"].concat(),
+        CODE,
+    );
+}
+
+#[test]
+fn password_assignments_need_a_literal() {
+    one(
+        "String password = \"hunter2xyz\";",
+        CODE,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "DB_PASSWORD = 'pa55w0rd!'",
+        CODE,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "\"password\": \"s3cr3tValue\"",
+        CODE,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "'passwd' => 'abc12345',",
+        CODE,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "conn.setPassword(\"abc12345\");",
+        CODE,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "<password>abc12345</password>",
+        CODE,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "db.password=abc12345",
+        CONFIG,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "POSTGRES_PASSWORD: abc12345",
+        CONFIG,
+        SecretKind::PasswordAssignment,
+    );
+    one(
+        "export DB_PASSWORD=abc12345",
+        CONFIG,
+        SecretKind::PasswordAssignment,
+    );
+}
+
+#[test]
+fn password_lookalikes_do_not_count() {
+    for line in [
+        "password = os.environ['DB_PASSWORD']",
+        "password: ${DB_PASSWORD}",
+        "password = \"${secret}\"",
+        "password = \"{{ vault_password }}\"",
+        "<input type=\"password\" name=\"password\" value=\"\">",
+        "password: \"Password\"",
+        "\"password\": \"Password is required\"",
+        "password: string",
+        "passwordHash = \"abc12345\"",
+        "password_confirmation = \"abc12345\"",
+        "password == \"abc12345\"",
+        "isValidPassword(\"abc12345\")",
+        "password.equals(\"abc12345\")",
+        "password = \"\"",
+        "password = \"xxxxxxxx\"",
+        "password = '********'",
+        "password: your-password-here",
+        "password = null",
+    ] {
+        none(line, CODE);
+        none(line, CONFIG);
+    }
+    // A bare value is a literal in a config file and an expression in code.
+    none("password = abc12345", CODE);
+    none(
+        "String password = request.getParameter(\"password\");",
+        CODE,
+    );
+    none("var password = config.password;", CODE);
+}
+
+#[test]
+fn connection_string_passwords_count_once() {
+    one(
+        "Server=db;Database=app;User Id=sa;Password=Tr0ub4dor;",
+        CODE,
+        SecretKind::ConnectionStringPassword,
+    );
+    one(
+        "\"Host=db;Username=app;Pwd=Tr0ub4dor\"",
+        CODE,
+        SecretKind::ConnectionStringPassword,
+    );
+    one(
+        "jdbc:mysql://db/app?user=root&password=Tr0ub4dor",
+        CODE,
+        SecretKind::ConnectionStringPassword,
+    );
+    one(
+        "url: postgres://app:Tr0ub4dor@db:5432/app",
+        CONFIG,
+        SecretKind::ConnectionStringPassword,
+    );
+    one(
+        "mongodb+srv://app:Tr0ub4dor@cluster/db",
+        CODE,
+        SecretKind::ConnectionStringPassword,
+    );
+    one(
+        "<add connectionString=\"Server=db;Database=app;Password=Tr0ub4dor;\" />",
+        CONFIG,
+        SecretKind::ConnectionStringPassword,
+    );
+    none("Server=db;Database=app;Integrated Security=true;", CODE);
+    none("Server=db;Database=app;Password=${DB_PASSWORD};", CODE);
+    none("postgres://app:${PASSWORD}@db/app", CODE);
+    none("postgres://app:password@db/app", CODE);
+    none("postgres://app@db/app", CODE);
+    none("https://user:abc12345@example.com", CODE);
+}
+
+#[test]
+fn high_entropy_values_count_in_config_under_a_secret_key_only() {
+    let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
+    one(
+        &format!("API_SECRET={random}"),
+        CONFIG,
+        SecretKind::HighEntropyValue,
+    );
+    one(
+        &format!("\"signingKey\": \"{random}\""),
+        CONFIG,
+        SecretKind::HighEntropyValue,
+    );
+    one(
+        &format!("auth_token: {random}"),
+        CONFIG,
+        SecretKind::HighEntropyValue,
+    );
+    // Not a config file, a key that names nothing, a hash, a uuid, words.
+    none(&format!("API_SECRET={random}"), CODE);
+    none(&format!("checksum={random}"), CONFIG);
+    none(&format!("primary_key={random}"), CONFIG);
+    none("secret_key=123e4567-e89b-12d3-a456-426614174000", CONFIG);
+    none("token=this.is.a.long.dotted.setting.name1", CONFIG);
+    none("secret=http://example.com/a1b2c3d4e5f6g7h8i9j0", CONFIG);
+    none("auth_url=/a1b2c3d4e5f6g7h8i9j0k1l2m3", CONFIG);
+    none("# api_key=q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi", CONFIG);
+    none("key=short1", CONFIG);
+}
+
+#[test]
+fn a_value_is_counted_by_the_first_rule_that_claims_it() {
+    // The Stripe rule claims it; the entropy rule does not count it again.
+    let stripe = ["sk_", "live_", "4eC39HqLyjWDarjtT1zdp7dc"].concat();
+    one(
+        &format!("STRIPE_SECRET_KEY={stripe}"),
+        CONFIG,
+        SecretKind::StripeKey,
+    );
+    // The connection rule claims the password; the assignment rule skips it.
+    one(
+        "Server=db;Database=app;Password=Tr0ub4dor",
+        CONFIG,
+        SecretKind::ConnectionStringPassword,
+    );
+}
+
+#[test]
+fn long_lines_are_searched_for_tokens_only() {
+    let key = ["AKI", "AQ7ZLEAKCANARY2XY"].concat();
+    let filler = "a".repeat(MAX_LINE);
+    let line = format!("var x = \"{filler}\"; password = \"abc12345\"; var k = \"{key}\";");
+    assert_eq!(kinds(&line, CODE), vec![(SecretKind::AwsAccessKey, 1)]);
+}
+
+#[test]
+fn entropy_is_bits_per_character() {
+    assert_eq!(entropy_bits("aaaa"), 0.0);
+    assert!((entropy_bits("abcd") - 2.0).abs() < 1e-9);
+    assert!(entropy_bits("q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi") > 4.5);
+}
+
+#[test]
+fn key_words_split_on_case_and_separators() {
+    assert_eq!(key_words("apiKey"), ["api", "key"]);
+    assert_eq!(key_words("API_SECRET"), ["api", "secret"]);
+    assert_eq!(key_words("x-auth-token"), ["x", "auth", "token"]);
+}
+
+#[test]
+fn a_non_ascii_line_never_panics() {
+    for line in [
+        "パスワード = \"日本語のパスワード\"",
+        "password = \"日本語のパス\"",
+        "é password é = \"é\"",
+        "key = \"ÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀÀ\"",
+    ] {
+        let _ = scan(line, CODE);
+        let _ = scan(line, CONFIG);
+    }
+}
