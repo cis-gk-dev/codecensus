@@ -14,6 +14,7 @@ import 'panel_state.dart';
 import 'scan/scan_controller.dart';
 import 'scan/scanner_check.dart';
 import 'scan/scanner_process.dart';
+import 'ui/app_theme.dart';
 import 'ui/missing_scanner_screen.dart';
 import 'ui/scan_screen.dart';
 import 'ui/summary_view.dart';
@@ -136,7 +137,15 @@ class _CodecensusAppState extends State<CodecensusApp> {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+        theme: appTheme(),
+        // Only a system that asks for more contrast changes the colors: the
+        // app has no dark theme of its own, so a dark system without it keeps
+        // the light one.
+        highContrastTheme: appTheme(highContrast: true),
+        highContrastDarkTheme: appTheme(
+          brightness: Brightness.dark,
+          highContrast: true,
+        ),
         home: widget.scannerUsable
             ? _CancelScanOnExit(
                 controller: widget.controller,

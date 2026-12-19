@@ -13,6 +13,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Codecensus';
 
   @override
+  String get languageSwitchLabel => 'Display language';
+
+  @override
   String get chooseFolder => 'Choose a folder to scan';
 
   @override
@@ -522,6 +525,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tableNoMatch => 'No rows match the search.';
+
+  @override
+  String tableGridLabel(String title) {
+    return '$title (scroll with the arrow keys)';
+  }
 
   @override
   String get tableEmptyCell => '—';

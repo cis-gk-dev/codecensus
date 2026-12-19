@@ -256,6 +256,27 @@ void main() {
       );
     });
 
+    // The hint says the search covers the items shown, so a value the table
+    // does not show, here the visibility and the build system's package
+    // system, finds nothing.
+    testWidgets('does not match a value the table does not show', (
+      tester,
+    ) async {
+      await pumpReport(tester, 'maven-springboot-plain');
+      final total = countText(tester, 'dependencies');
+      for (final hidden in ['declared_in_scan', 'not_public']) {
+        await search(tester, 'dependencies', hidden);
+        expect(
+          countText(tester, 'dependencies'),
+          startsWith('0 / '),
+          reason: hidden,
+        );
+        expect(find.text('検索に一致する行はありません。'), findsOneWidget);
+      }
+      await search(tester, 'dependencies', '');
+      expect(countText(tester, 'dependencies'), total);
+    });
+
     testWidgets('touchpoints search matches the category and the name', (
       tester,
     ) async {

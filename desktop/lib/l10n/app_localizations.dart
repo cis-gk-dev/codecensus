@@ -104,6 +104,12 @@ abstract class AppLocalizations {
   /// **'コードセンサス'**
   String get appTitle;
 
+  /// No description provided for @languageSwitchLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示言語'**
+  String get languageSwitchLabel;
+
   /// No description provided for @chooseFolder.
   ///
   /// In ja, this message translates to:
@@ -889,6 +895,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'検索に一致する行はありません。'**
   String get tableNoMatch;
+
+  /// No description provided for @tableGridLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'{title}（上下左右の矢印キーでスクロール）'**
+  String tableGridLabel(String title);
 
   /// No description provided for @tableEmptyCell.
   ///

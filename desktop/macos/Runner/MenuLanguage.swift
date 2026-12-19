@@ -29,6 +29,9 @@ enum MenuLanguage {
   static let japanese: [String: String] = [
     "About %@": "%@について",
     "Preferences…": "設定…",
+    // macOS 13 and later rename the xib's "Preferences…" to "Settings…" before
+    // the app's first title is read, so that is the title this table meets.
+    "Settings…": "設定…",
     "Services": "サービス",
     "Hide %@": "%@を隠す",
     "Hide Others": "ほかを隠す",

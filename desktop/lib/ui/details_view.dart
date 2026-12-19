@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
@@ -295,9 +297,13 @@ class _MetaSection extends StatelessWidget {
               children: [
                 Text(
                   '${l10n.privacyLevel}: ${meta.privacy.cliValue}',
-                  style: Theme.of(context).textTheme.titleSmall,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(color: scheme.onSecondaryContainer),
                 ),
-                Text(privacyDescription(l10n, meta.privacy)),
+                Text(
+                  privacyDescription(l10n, meta.privacy),
+                  style: TextStyle(color: scheme.onSecondaryContainer),
+                ),
               ],
             ),
           ),
@@ -376,6 +382,9 @@ class _SecretsSection extends StatelessWidget {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
+              headingRowHeight: MediaQuery.textScalerOf(context).scale(56),
+              dataRowMinHeight: MediaQuery.textScalerOf(context).scale(48),
+              dataRowMaxHeight: double.infinity,
               columns: [
                 DataColumn(label: Text(l10n.columnSecretKind)),
                 DataColumn(label: Text(l10n.columnFiles), numeric: true),
@@ -454,8 +463,11 @@ class _Column<T> {
   final String? Function(T row) cell;
 }
 
+/// Sizes at the default text size. The table scales them with the text
+/// scale, so a row always holds its text and a column its heading.
 const _rowHeight = 32.0;
 const _tableHeight = 320.0;
+const _searchWidth = 320.0;
 
 /// A table of report rows that stays responsive at any size: only the rows in
 /// view are built, and a search runs in the worker, which sends back the
@@ -494,6 +506,7 @@ class _SearchableTableState<T extends DetailsRow>
     extends State<_SearchableTable<T>> {
   final _vertical = ScrollController();
   final _horizontal = ScrollController();
+  final _focus = FocusNode();
 
   /// Indices of the rows that match the search, or null while it is empty.
   Int32List? _matches;
@@ -503,6 +516,7 @@ class _SearchableTableState<T extends DetailsRow>
   void dispose() {
     _vertical.dispose();
     _horizontal.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -517,12 +531,51 @@ class _SearchableTableState<T extends DetailsRow>
     });
   }
 
+  /// The arrow, page, home and end keys scroll the grid while it has the
+  /// focus: a list of rows with no control in it has no other way to be
+  /// reached from the keyboard.
+  KeyEventResult _onKey(KeyEvent event, double rowHeight) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    void scroll(ScrollController c, double Function(ScrollPosition) target) {
+      if (!c.hasClients) return;
+      final position = c.position;
+      c.jumpTo(
+        target(position)
+            .clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+    }
+
+    if (key == LogicalKeyboardKey.arrowDown) {
+      scroll(_vertical, (p) => p.pixels + rowHeight);
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      scroll(_vertical, (p) => p.pixels - rowHeight);
+    } else if (key == LogicalKeyboardKey.pageDown) {
+      scroll(_vertical, (p) => p.pixels + p.viewportDimension);
+    } else if (key == LogicalKeyboardKey.pageUp) {
+      scroll(_vertical, (p) => p.pixels - p.viewportDimension);
+    } else if (key == LogicalKeyboardKey.home) {
+      scroll(_vertical, (p) => p.minScrollExtent);
+    } else if (key == LogicalKeyboardKey.end) {
+      scroll(_vertical, (p) => p.maxScrollExtent);
+    } else if (key == LogicalKeyboardKey.arrowRight) {
+      scroll(_horizontal, (p) => p.pixels + rowHeight * 2);
+    } else if (key == LogicalKeyboardKey.arrowLeft) {
+      scroll(_horizontal, (p) => p.pixels - rowHeight * 2);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
     final rows = widget.rows;
     final matches = _matches;
     final shown = matches?.length ?? rows.length;
+    final rowHeight = scaler.scale(_rowHeight);
     return Column(
       key: ValueKey('table:${widget.tableKey}'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,40 +599,63 @@ class _SearchableTableState<T extends DetailsRow>
             key: ValueKey('table-empty:${widget.tableKey}'),
           )
         else ...[
-          Row(
-            children: [
-              SizedBox(
-                width: 320,
-                child: TextField(
-                  key: ValueKey('search:${widget.tableKey}'),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: l10n.tableSearchHint,
-                    border: const OutlineInputBorder(),
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: math.min(
+                    scaler.scale(_searchWidth),
+                    constraints.maxWidth,
                   ),
-                  onChanged: _onQuery,
+                  child: TextField(
+                    key: ValueKey('search:${widget.tableKey}'),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: l10n.tableSearchHint,
+                      hintMaxLines: 2,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: _onQuery,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                matches == null
-                    ? l10n.tableRowCount(rows.length)
-                    : l10n.tableRowsShown(shown, rows.length),
-                key: ValueKey('table-count:${widget.tableKey}'),
-              ),
-            ],
+                // The count is announced when a search changes it.
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    matches == null
+                        ? l10n.tableRowCount(rows.length)
+                        : l10n.tableRowsShown(shown, rows.length),
+                    key: ValueKey('table-count:${widget.tableKey}'),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
-          SizedBox(height: _tableHeight, child: _grid(l10n, matches)),
+          SizedBox(
+            height: math.max(scaler.scale(_tableHeight), rowHeight * 6),
+            child: _grid(l10n, matches, scaler, rowHeight),
+          ),
         ],
       ],
     );
   }
 
-  Widget _grid(AppLocalizations l10n, Int32List? matches) {
+  Widget _grid(
+    AppLocalizations l10n,
+    Int32List? matches,
+    TextScaler scaler,
+    double rowHeight,
+  ) {
     final columns = widget.columns;
-    final minWidth = columns.fold<double>(0, (sum, c) => sum + c.width);
+    final minWidth = columns.fold<double>(
+      0,
+      (sum, c) => sum + scaler.scale(c.width),
+    );
     final scheme = Theme.of(context).colorScheme;
     Widget cells(
       String? Function(_Column<T> column) text, {
@@ -588,70 +664,85 @@ class _SearchableTableState<T extends DetailsRow>
       children: [
         for (final c in columns)
           SizedBox(
-            width: c.width,
+            width: scaler.scale(c.width),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                text(c) ?? l10n.tableEmptyCell,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: bold
-                    ? const TextStyle(fontWeight: FontWeight.bold)
-                    : null,
-              ),
+              child: _Cell(text(c) ?? l10n.tableEmptyCell, bold: bold),
             ),
           ),
       ],
     );
     final count = matches?.length ?? widget.rows.length;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Scrollbar(
-          controller: _horizontal,
-          child: SingleChildScrollView(
-            controller: _horizontal,
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: constraints.maxWidth > minWidth
-                  ? constraints.maxWidth
-                  : minWidth,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: _rowHeight,
-                    child: ColoredBox(
-                      color: scheme.surfaceContainerHighest,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: cells((c) => c.header, bold: true),
+    // One Tab stop per table: the selection area's own focus, so the arrow
+    // keys (here) and Ctrl or Cmd + A and C (the selection area) work from
+    // the same place, and the ring shows where it is.
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, _) => Semantics(
+        container: true,
+        focusable: true,
+        focused: _focus.hasFocus,
+        label: l10n.tableGridLabel(widget.title),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (node, event) => _onKey(event, rowHeight),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: _focus.hasFocus ? scheme.primary : scheme.outlineVariant,
+                width: _focus.hasFocus ? 3 : 1,
+              ),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: SelectionArea(
+              focusNode: _focus,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Scrollbar(
+                  controller: _horizontal,
+                  child: SingleChildScrollView(
+                    controller: _horizontal,
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: constraints.maxWidth > minWidth
+                          ? constraints.maxWidth
+                          : minWidth,
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: rowHeight,
+                            child: ColoredBox(
+                              color: scheme.surfaceContainerHighest,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: cells((c) => c.header, bold: true),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: count == 0
+                                ? Center(child: Text(l10n.tableNoMatch))
+                                : Scrollbar(
+                                    controller: _vertical,
+                                    child: ListView.builder(
+                                      controller: _vertical,
+                                      itemExtent: rowHeight,
+                                      itemCount: count,
+                                      itemBuilder: (context, i) => _row(
+                                        l10n,
+                                        widget.rows[matches == null
+                                            ? i
+                                            : matches[i]],
+                                        cells,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  Expanded(
-                    child: count == 0
-                        ? Center(child: Text(l10n.tableNoMatch))
-                        : Scrollbar(
-                            controller: _vertical,
-                            child: ListView.builder(
-                              controller: _vertical,
-                              itemExtent: _rowHeight,
-                              itemCount: count,
-                              itemBuilder: (context, i) {
-                                final row = widget
-                                    .rows[matches == null ? i : matches[i]];
-                                return Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: cells((c) => c.cell(row)),
-                                );
-                              },
-                            ),
-                          ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -659,4 +750,48 @@ class _SearchableTableState<T extends DetailsRow>
       ),
     );
   }
+
+  /// A reader hears a row as its columns and values, not as loose cells.
+  Widget _row(
+    AppLocalizations l10n,
+    T row,
+    Widget Function(String? Function(_Column<T>) text, {bool bold}) cells,
+  ) {
+    final label = [
+      for (final c in widget.columns)
+        '${c.header}: ${c.cell(row) ?? l10n.tableEmptyCell}',
+    ].join(', ');
+    return Semantics(
+      container: true,
+      label: label,
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: cells((c) => c.cell(row)),
+        ),
+      ),
+    );
+  }
+}
+
+/// One cell: a single line, with the whole value in a tooltip for the mouse.
+/// A screen reader reads the whole value from the row, not from here.
+class _Cell extends StatelessWidget {
+  const _Cell(this.text, {this.bold = false});
+
+  final String text;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: text,
+    excludeFromSemantics: true,
+    waitDuration: const Duration(milliseconds: 400),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null,
+    ),
+  );
 }

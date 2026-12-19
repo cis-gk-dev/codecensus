@@ -29,6 +29,7 @@ class FailureView extends StatelessWidget {
       children: [
         Semantics(
           header: true,
+          liveRegion: true,
           child: Text(
             response.message(l10n),
             style: theme.textTheme.titleMedium?.copyWith(

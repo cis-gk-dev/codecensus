@@ -192,19 +192,21 @@ class DependencyRow implements DetailsRow {
   final DeclaredVersion version;
   final String? manifest;
 
+  /// What the table shows, and no more: the library (the name, or the
+  /// identifier when there is no name), the role, scope, version and how it
+  /// was written, the build system and the manifest. `visibility` and
+  /// `system` are in the report but not in the table, so a search for them
+  /// finds nothing.
   @override
   String get searchText => _search([
-    name,
-    id,
-    visibility,
-    system,
-    buildSystem,
+    name ?? id,
     role,
     scope,
-    version.status,
     version.value,
     version.min,
     version.max,
+    version.status,
+    buildSystem,
     manifest,
   ]);
 }

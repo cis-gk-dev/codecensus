@@ -4,6 +4,8 @@ import Cocoa
 // then runs MenuLanguage.apply (the code the app ships) on it. Fails when an
 // item has no Japanese title, when English does not return the original
 // wording with the English app name, or when a switch back and forth drifts.
+// It runs twice: on the menu as the xib has it, and on the menu as macOS 13
+// and later leave it, with "Preferences…" renamed to "Settings…".
 // Built and run by tool/test_menu_language.sh.
 
 func fail(_ message: String) -> Never {
@@ -52,35 +54,68 @@ final class XibMenu: NSObject, XMLParserDelegate {
 
 func titles(_ menu: NSMenu) -> [String] { MenuLanguage.titles(of: menu) }
 
-guard CommandLine.arguments.count == 2,
-  let parser = XMLParser(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
-else { fail("usage: check MainMenu.xib") }
-let xib = XibMenu()
-parser.delegate = xib
-guard parser.parse() else { fail("cannot parse the xib") }
+guard CommandLine.arguments.count == 2 else { fail("usage: check MainMenu.xib") }
+let xibPath = CommandLine.arguments[1]
 
-let original = titles(xib.root)
-if original.count < 40 { fail("only \(original.count) menu titles read from the xib") }
-
-MenuLanguage.apply("ja", to: xib.root)
-let japanese = titles(xib.root)
-for (before, after) in zip(original, japanese) {
-  if MenuLanguage.title(forXibTitle: before, language: "ja") == nil {
-    fail("no Japanese title for \"\(before)\"")
+func loadXib() -> NSMenu {
+  guard let parser = XMLParser(contentsOf: URL(fileURLWithPath: xibPath)) else {
+    fail("cannot read the xib")
   }
-  if before == after && before != "コードセンサス" { fail("\"\(before)\" was not translated") }
-  if after.contains("%@") { fail("\"\(after)\" still holds a placeholder") }
+  let xib = XibMenu()
+  parser.delegate = xib
+  guard parser.parse() else { fail("cannot parse the xib") }
+  return xib.root
 }
-if !japanese.contains("コードセンサスを終了") { fail("Quit item is not Japanese: \(japanese)") }
-if !japanese.contains("コードセンサスについて") { fail("About item is not Japanese") }
 
-MenuLanguage.apply("en", to: xib.root)
-let english = titles(xib.root)
-let expected = original.map { $0.replacingOccurrences(of: "コードセンサス", with: "Codecensus") }
-if english != expected { fail("English titles differ: \(zip(english, expected).filter { $0 != $1 })") }
-if !english.contains("Quit Codecensus") { fail("Quit item is not English") }
+/// What macOS 13 and later do to the menu when it loads, before any app code
+/// runs: the "Preferences…" item becomes "Settings…".
+func rename(_ menu: NSMenu, _ from: String, to: String) -> Bool {
+  for item in menu.items {
+    if item.title == from {
+      item.title = to
+      return true
+    }
+    if let submenu = item.submenu, rename(submenu, from, to: to) { return true }
+  }
+  return false
+}
 
-MenuLanguage.apply("ja", to: xib.root)
-if titles(xib.root) != japanese { fail("ja, en, ja did not return the same titles") }
+func check(_ root: NSMenu, settingsTitle: String) {
+  let original = titles(root)
+  if original.count < 40 { fail("only \(original.count) menu titles read from the xib") }
+  if !original.contains(settingsTitle) { fail("no \"\(settingsTitle)\" item in \(original)") }
 
-print("ok: \(original.count) menu titles localized")
+  MenuLanguage.apply("ja", to: root)
+  let japanese = titles(root)
+  for (before, after) in zip(original, japanese) {
+    if MenuLanguage.title(forXibTitle: before, language: "ja") == nil {
+      fail("no Japanese title for \"\(before)\"")
+    }
+    if before == after && before != "コードセンサス" { fail("\"\(before)\" was not translated") }
+    if after.contains("%@") { fail("\"\(after)\" still holds a placeholder") }
+  }
+  if !japanese.contains("コードセンサスを終了") { fail("Quit item is not Japanese: \(japanese)") }
+  if !japanese.contains("コードセンサスについて") { fail("About item is not Japanese") }
+  if !japanese.contains("設定…") {
+    fail("the \"\(settingsTitle)\" item is not Japanese: \(japanese)")
+  }
+  if japanese.contains("Settings…") || japanese.contains("Preferences…") {
+    fail("the settings item is still English: \(japanese)")
+  }
+
+  MenuLanguage.apply("en", to: root)
+  let english = titles(root)
+  let expected = original.map { $0.replacingOccurrences(of: "コードセンサス", with: "Codecensus") }
+  if english != expected { fail("English titles differ: \(zip(english, expected).filter { $0 != $1 })") }
+  if !english.contains("Quit Codecensus") { fail("Quit item is not English") }
+
+  MenuLanguage.apply("ja", to: root)
+  if titles(root) != japanese { fail("ja, en, ja did not return the same titles") }
+  print("ok: \(original.count) menu titles localized (\(settingsTitle))")
+}
+
+check(loadXib(), settingsTitle: "Preferences…")
+
+let renamed = loadXib()
+if !rename(renamed, "Preferences…", to: "Settings…") { fail("no Preferences… item to rename") }
+check(renamed, settingsTitle: "Settings…")

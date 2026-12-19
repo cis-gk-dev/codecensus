@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../scan/details_worker.dart';
 import '../scan/report_summary.dart';
 import 'details_view.dart';
+import 'focus_ring.dart';
 import 'privacy_text.dart';
 import 'summary_view.dart';
 
@@ -44,21 +45,29 @@ class _ResultViewState extends State<ResultView> {
       children: [
         PrivacyBanner(privacy: widget.summary.privacy),
         const SizedBox(height: 16),
-        SegmentedButton<_Mode>(
-          segments: [
-            ButtonSegment(value: _Mode.summary, label: Text(l10n.viewSummary)),
-            ButtonSegment(value: _Mode.details, label: Text(l10n.viewDetails)),
-          ],
-          selected: {_mode},
-          showSelectedIcon: false,
-          onSelectionChanged: (selection) => setState(() {
-            _mode = selection.single;
-            _detailsOpened |= _mode == _Mode.details;
-          }),
+        FocusRing(
+          child: SegmentedButton<_Mode>(
+            segments: [
+              ButtonSegment(
+                value: _Mode.summary,
+                label: Text(l10n.viewSummary),
+              ),
+              ButtonSegment(
+                value: _Mode.details,
+                label: Text(l10n.viewDetails),
+              ),
+            ],
+            selected: {_mode},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) => setState(() {
+              _mode = selection.single;
+              _detailsOpened |= _mode == _Mode.details;
+            }),
+          ),
         ),
         const SizedBox(height: 16),
-        Offstage(
-          offstage: _mode != _Mode.summary,
+        _Pane(
+          shown: _mode == _Mode.summary,
           child: SummaryView(
             summary: widget.summary,
             outDir: widget.outDir,
@@ -66,8 +75,8 @@ class _ResultViewState extends State<ResultView> {
           ),
         ),
         if (_detailsOpened)
-          Offstage(
-            offstage: _mode != _Mode.details,
+          _Pane(
+            shown: _mode == _Mode.details,
             child: DetailsView(
               outDir: widget.outDir,
               openLocation: widget.openLocation,
@@ -77,4 +86,20 @@ class _ResultViewState extends State<ResultView> {
       ],
     );
   }
+}
+
+/// A view that is kept while it is hidden. Offstage hides it from the eye and
+/// from a screen reader but not from the Tab key, so the focus is excluded
+/// too: Tab never lands on a control nobody can see.
+class _Pane extends StatelessWidget {
+  const _Pane({required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    excluding: !shown,
+    child: Offstage(offstage: !shown, child: child),
+  );
 }

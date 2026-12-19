@@ -31,6 +31,8 @@ class DetailsWorker {
       first.first,
       exited.first.then((_) => 'worker exited before it replied'),
     ]);
+    // Both ports have done their one job, whichever side answered first.
+    first.close();
     exited.close();
     switch (message) {
       case (SendPort commands, ReportDetails details):
@@ -38,11 +40,9 @@ class DetailsWorker {
         commands.send(replies.sendPort);
         return DetailsWorker._(details, commands, replies, isolate).._listen();
       case final String error:
-        first.close();
         isolate.kill(priority: Isolate.immediate);
         throw FormatException(error);
       default:
-        first.close();
         isolate.kill(priority: Isolate.immediate);
         throw StateError('unexpected worker message');
     }

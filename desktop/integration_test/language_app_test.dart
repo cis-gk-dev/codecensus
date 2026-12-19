@@ -119,6 +119,8 @@ void main() {
     expect(find.text(ja.startScan), findsOneWidget);
     expect(find.text(ja.localOnlyNotice), findsOneWidget);
     expect(await menuTitles(tester), contains('コードセンサスを終了'));
+    // macOS 13 and later rename the xib's "Preferences…" to "Settings…".
+    expect(await menuTitles(tester), contains('設定…'));
     await step(tester, 'ja-idle');
 
     await tester.tap(find.text(ja.chooseFolder));
@@ -145,6 +147,8 @@ void main() {
     final menu = await menuTitles(tester);
     expect(menu, contains('Quit Codecensus'));
     expect(menu, isNot(contains('コードセンサスを終了')));
+    expect(menu, isNot(contains('設定…')));
+    expect(menu, anyOf(contains('Settings…'), contains('Preferences…')));
     expect(saved.readAsStringSync(), '{"language":"en"}');
     await step(tester, 'en-result');
 

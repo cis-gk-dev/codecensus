@@ -1,6 +1,7 @@
 {
   "@@locale": "en",
   "appTitle": "Codecensus",
+  "languageSwitchLabel": "Display language",
   "chooseFolder": "Choose a folder to scan",
   "startScan": "Start scan",
   "scanning": "Scanning",
@@ -143,6 +144,7 @@
   "tableRowCount": "{count, plural, =1{1 item} other{{count} items}}",
   "tableRowsShown": "{shown} / {total, plural, =1{1 item} other{{total} items}}",
   "tableNoMatch": "No rows match the search.",
+  "tableGridLabel": "{title} (scroll with the arrow keys)",
   "tableEmptyCell": "—",
   "columnIdentifier": "Identifier",
   "columnStatus": "Status",
