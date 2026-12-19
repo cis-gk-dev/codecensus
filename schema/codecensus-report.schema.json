@@ -9031,7 +9031,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/SecretCount"
           },
-          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The order of the rules, and when one piece of text\ncounts under two kinds, is described on `SecretKind`.",
+          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The per-line rules run in the order listed above, from\n`aws_access_key` to `high_entropy_value` (config files only), and a\nlater rule skips text an earlier one took. A token or connection URL\nunder a `password` key counts under the token's kind or\n`connection_string_password` only. A key block counts as\n`private_key_pem`, and the lines between its `BEGIN` line and its `END`\nline are not counted as `high_entropy_value`. A token or password\ninside a block still counts under its own kind. Distinct secrets on one\nline count separately.",
           "type": "object"
         },
         "total": {
@@ -11020,7 +11020,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.23.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.24.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

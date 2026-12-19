@@ -8,8 +8,11 @@
 //!
 //! Rules run per line in a fixed order, and a stretch of a line is a hit of
 //! the first rule that claims it: specific token formats, then connection
-//! strings, then password assignments, then (in config files) high-entropy
-//! values. A private key block spans lines and is read from the whole text.
+//! strings, then password assignments (which claim the key through the
+//! value), then (in config files) high-entropy values. A private key block
+//! spans lines and is read from the whole text. It claims nothing from the
+//! per-line rules, except that the entropy rule skips the lines between its
+//! `BEGIN` line and an `END` line.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -93,16 +96,16 @@ fn rules() -> &'static Rules {
 /// Counts the likely secrets in one file's text, by kind.
 pub(super) fn scan(text: &str, style: Style) -> Hits {
     let mut hits = Hits::new();
-    private_keys(text, &mut hits);
+    let inside_blocks = private_keys(text, &mut hits);
     for line in text.lines() {
-        let mut taken: Vec<Range<usize>> = Vec::new();
+        let mut taken = Vec::new();
         tokens(line, &mut taken, &mut hits);
         if line.len() > MAX_LINE {
             continue;
         }
         connection(line, &mut taken, &mut hits);
         password(line, style, &mut taken, &mut hits);
-        if style == Style::Config {
+        if style == Style::Config && !overlaps(&inside_blocks, &span(text, line)) {
             entropy(line, &taken, &mut hits);
         }
     }
@@ -111,6 +114,14 @@ pub(super) fn scan(text: &str, style: Style) -> Hits {
 
 fn hit(hits: &mut Hits, kind: SecretKind) {
     *hits.entry(kind).or_default() += 1;
+}
+
+/// Where `part`, a subslice of `whole`, sits in it. Used to compare stretches,
+/// never to slice.
+fn span(whole: &str, part: &str) -> Range<usize> {
+    let start = part.as_ptr() as usize - whole.as_ptr() as usize;
+    debug_assert!(start + part.len() <= whole.len());
+    start..start + part.len()
 }
 
 fn overlaps(taken: &[Range<usize>], range: &Range<usize>) -> bool {
@@ -161,9 +172,15 @@ fn is_base64_line(line: &str) -> bool {
 }
 
 /// A `-----BEGIN [RSA |EC |...]PRIVATE KEY[ BLOCK]-----` marker followed,
-/// within a few lines (or `\n` escapes), by a base64 body.
-fn private_keys(text: &str, hits: &mut Hits) {
+/// within a few lines (or `\n` escapes), by a base64 body. Returns, for each
+/// counted block with a line that starts with an `END` marker before the next
+/// `-----BEGIN `, the text from the line after the `BEGIN` line up to that
+/// `END` line: the body and any armor headers. A body line never takes the
+/// `key=value` shape the entropy rule reads, so a block with no `END` line
+/// returns nothing.
+fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
     const MARKER: &str = "-----BEGIN ";
+    let mut inside = Vec::new();
     for (at, _) in text.match_indices(MARKER) {
         let rest = &text[at + MARKER.len()..];
         let Some(end) = rest.find("-----") else {
@@ -178,12 +195,26 @@ fn private_keys(text: &str, hits: &mut Hits) {
         {
             continue;
         }
-        let body: String = rest[end + 5..].chars().take(600).collect();
+        let after = &rest[end + 5..];
+        let body: String = after.chars().take(600).collect();
         let body = body.replace("\\r", "").replace("\\n", "\n");
-        if body.lines().take(6).any(is_base64_line) {
-            hit(hits, SecretKind::PrivateKeyPem);
+        if !body.lines().take(6).any(is_base64_line) {
+            continue;
+        }
+        hit(hits, SecretKind::PrivateKeyPem);
+        let own = &after[..after.find(MARKER).unwrap_or(after.len())];
+        let Some(newline) = own.find('\n') else {
+            continue;
+        };
+        let below = &own[newline + 1..];
+        let end_line = below
+            .lines()
+            .find(|line| line.trim_start().starts_with("-----END "));
+        if let Some(end_line) = end_line {
+            inside.push(span(text, below).start..span(text, end_line).start);
         }
     }
+    inside
 }
 
 /// A password that no one chose: empty, a word that names the field, a
@@ -288,11 +319,11 @@ fn password(line: &str, style: Style, taken: &mut Vec<Range<usize>>, hits: &mut 
     for keyword in ["password", "passwd", "passphrase"] {
         for (start, _) in lower.match_indices(keyword) {
             let end = start + keyword.len();
-            let range = start..end;
-            if overlaps(taken, &range) {
+            let Some(value) = assigned_value(line, &lower, start, end, style) else {
                 continue;
-            }
-            if assigned_literal(line, &lower, start, end, style) {
+            };
+            let range = start..value.end;
+            if !overlaps(taken, &range) {
                 taken.push(range);
                 hit(hits, SecretKind::PasswordAssignment);
             }
@@ -300,21 +331,25 @@ fn password(line: &str, style: Style, taken: &mut Vec<Range<usize>>, hits: &mut 
     }
 }
 
-/// True when the key that ends at `end` is given a literal that is not a
-/// placeholder: `key = "v"`, `"key": "v"`, `key => 'v'`, `key=v` (config files
-/// only), `setKey("v")`.
-fn assigned_literal(line: &str, lower: &str, start: usize, end: usize, style: Style) -> bool {
+/// Where the literal is, when the key that ends at `end` is given one that is
+/// not a placeholder: `key = "v"`, `"key": "v"`, `key => 'v'`, `key=v` (config
+/// files only), `setKey("v")`.
+fn assigned_value(
+    line: &str,
+    lower: &str,
+    start: usize,
+    end: usize,
+    style: Style,
+) -> Option<Range<usize>> {
     let tail = &line[end..];
-    let Some(next) = tail.chars().next() else {
-        return false;
-    };
+    let next = tail.chars().next()?;
     if !matches!(next, '"' | '\'' | '`' | ']' | ' ' | '\t' | '=' | ':' | '(') {
-        return false;
+        return None;
     }
     let value = if next == '(' {
         let before = &lower[..start];
         if !(before.ends_with("set") || before.ends_with("with") || before.ends_with('.')) {
-            return false;
+            return None;
         }
         quoted(tail[1..].trim_start())
     } else {
@@ -322,15 +357,12 @@ fn assigned_literal(line: &str, lower: &str, start: usize, end: usize, style: St
         let rest = if let Some(rest) = after_key.strip_prefix("=>") {
             rest
         } else if after_key.starts_with("==") || after_key.starts_with("::") {
-            return false;
-        } else if let Some(rest) = after_key
-            .strip_prefix(":=")
-            .or_else(|| after_key.strip_prefix('='))
-            .or_else(|| after_key.strip_prefix(':'))
-        {
-            rest
+            return None;
         } else {
-            return false;
+            after_key
+                .strip_prefix(":=")
+                .or_else(|| after_key.strip_prefix('='))
+                .or_else(|| after_key.strip_prefix(':'))?
         };
         let rest = rest.trim_start();
         match quoted(rest) {
@@ -339,9 +371,9 @@ fn assigned_literal(line: &str, lower: &str, start: usize, end: usize, style: St
             None => None,
         }
     };
-    value.is_some_and(|v| {
-        v.len() <= MAX_VALUE && !v.contains(char::is_whitespace) && !is_placeholder(v)
-    })
+    value
+        .filter(|v| v.len() <= MAX_VALUE && !v.contains(char::is_whitespace) && !is_placeholder(v))
+        .map(|v| span(line, v))
 }
 
 /// Words of a key: split on non-alphanumerics and on lower-to-upper camel
@@ -456,13 +488,7 @@ fn entropy(line: &str, taken: &[Range<usize>], hits: &mut Hits) {
         && !is_placeholder(value)
         && !value.contains("EXAMPLE")
         && entropy_bits(value) >= MIN_ENTROPY_BITS;
-    if plausible && !already_counted(line, value, taken) {
+    if plausible && !overlaps(taken, &span(line, value)) {
         hit(hits, SecretKind::HighEntropyValue);
     }
-}
-
-/// True when an earlier rule claimed the value's place on the line.
-fn already_counted(line: &str, value: &str, taken: &[Range<usize>]) -> bool {
-    line.find(value)
-        .is_some_and(|at| overlaps(taken, &(at..at + value.len())))
 }
