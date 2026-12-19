@@ -65,8 +65,10 @@ pub struct InvisibleLogic {
     /// a digit, so a JSON number such as `3.1` does not count but `"3.1.0"`
     /// and an unquoted YAML `3.0.0` do; in YAML, within the first 40 lines), `jaxb_bindings` and
     /// `mybatis_generator_configs` (the XML root). Output kinds are found by a
-    /// generator header in the first 2000 bytes of any source file the
-    /// extractor reads, whatever its language. See `src/extractors/invisible/files.rs`.
+    /// generator header in the first 2000 bytes of a Java, C#, JavaScript or
+    /// TypeScript, PHP, Python or `.h` file, whatever generator the header
+    /// names. Other files are not checked, so a protocol buffer header in a
+    /// `.pb.go`, `.cc` or `.kt` file is not counted (`is_source`). See `src/extractors/invisible/files.rs`.
     pub generators: BTreeMap<GeneratorKind, u64>,
     /// ORM and data-mapping files and statements, keyed by kind
     /// (`hibernate_mapping_files`, `jpa_orm_files`, `mybatis_mapper_files`,
@@ -357,7 +359,9 @@ pub enum GeneratorKind {
     CxfOutput,
     /// Files with the Apache Axis `WSDL2Java` output header.
     AxisOutput,
-    /// Files with the protocol buffer compiler header.
+    /// Files with the protocol buffer compiler header, among the file types
+    /// checked for generator headers (see `generators`); a `.pb.go` file is
+    /// not checked.
     ProtobufOutput,
 }
 
