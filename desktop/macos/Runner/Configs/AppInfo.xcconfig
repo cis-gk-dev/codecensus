@@ -6,7 +6,7 @@
 
 // The bundle and executable file name (ASCII). The name people see is
 // CFBundleDisplayName in Info.plist.
-PRODUCT_NAME = Codecensus
+PRODUCT_NAME = codecensus_desktop
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = jp.codecensus.codecensusDesktop
