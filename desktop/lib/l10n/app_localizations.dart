@@ -478,6 +478,468 @@ abstract class AppLocalizations {
   /// **'分析中に内部エラーが発生しました。'**
   String get failInternalExplanation;
 
+  /// No description provided for @viewSummary.
+  ///
+  /// In ja, this message translates to:
+  /// **'サマリー'**
+  String get viewSummary;
+
+  /// No description provided for @viewDetails.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細'**
+  String get viewDetails;
+
+  /// No description provided for @detailsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細（情報システム・情報セキュリティ担当者向け）'**
+  String get detailsTitle;
+
+  /// No description provided for @detailsIntro.
+  ///
+  /// In ja, this message translates to:
+  /// **'このスキャンが収集した内容と、レポートに含まれる識別子を確認できます。値はレポートの記載のままです。このアプリは、件数から得点や判定を作りません。'**
+  String get detailsIntro;
+
+  /// No description provided for @detailsLoading.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートを読み込んでいます'**
+  String get detailsLoading;
+
+  /// No description provided for @detailsLoadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートを読み込めませんでした。出力フォルダーの codecensus-report.json を確認してください。'**
+  String get detailsLoadFailed;
+
+  /// No description provided for @metaTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャンの情報'**
+  String get metaTitle;
+
+  /// No description provided for @metaScanTime.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャン日時（UTC）'**
+  String get metaScanTime;
+
+  /// No description provided for @metaHost.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャンを実行したOS'**
+  String get metaHost;
+
+  /// No description provided for @metaDuration.
+  ///
+  /// In ja, this message translates to:
+  /// **'所要時間'**
+  String get metaDuration;
+
+  /// No description provided for @durationMs.
+  ///
+  /// In ja, this message translates to:
+  /// **'{ms}ミリ秒'**
+  String durationMs(int ms);
+
+  /// No description provided for @metaSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャンの設定'**
+  String get metaSettings;
+
+  /// No description provided for @metaRootCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャン対象のフォルダー数'**
+  String get metaRootCount;
+
+  /// No description provided for @metaMaxFileSize.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルサイズの上限（超えると内容を読み取りません）'**
+  String get metaMaxFileSize;
+
+  /// No description provided for @byteCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}バイト'**
+  String byteCount(int count);
+
+  /// No description provided for @privacyAggregateDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'集計のみ（aggregate）: ファイル名や名前などの識別子は、レポートに含まれません。'**
+  String get privacyAggregateDescription;
+
+  /// No description provided for @privacyHashedDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'ハッシュ化（hashed）: ファイルのパスなどは、ハッシュ値で記録されます。公開されている有名なライブラリの名前は、そのまま記録されます。'**
+  String get privacyHashedDescription;
+
+  /// No description provided for @privacyPlainDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。'**
+  String get privacyPlainDescription;
+
+  /// No description provided for @tableSearchHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示中の項目から検索'**
+  String get tableSearchHint;
+
+  /// No description provided for @tableRowCount.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}件'**
+  String tableRowCount(int count);
+
+  /// No description provided for @tableRowsShown.
+  ///
+  /// In ja, this message translates to:
+  /// **'{shown} / {total}件'**
+  String tableRowsShown(int shown, int total);
+
+  /// No description provided for @tableNoMatch.
+  ///
+  /// In ja, this message translates to:
+  /// **'検索に一致する行はありません。'**
+  String get tableNoMatch;
+
+  /// No description provided for @tableEmptyCell.
+  ///
+  /// In ja, this message translates to:
+  /// **'—'**
+  String get tableEmptyCell;
+
+  /// No description provided for @columnIdentifier.
+  ///
+  /// In ja, this message translates to:
+  /// **'識別子'**
+  String get columnIdentifier;
+
+  /// No description provided for @columnStatus.
+  ///
+  /// In ja, this message translates to:
+  /// **'状態'**
+  String get columnStatus;
+
+  /// No description provided for @columnReason.
+  ///
+  /// In ja, this message translates to:
+  /// **'理由'**
+  String get columnReason;
+
+  /// No description provided for @columnSyntaxErrors.
+  ///
+  /// In ja, this message translates to:
+  /// **'構文エラー'**
+  String get columnSyntaxErrors;
+
+  /// No description provided for @syntaxErrorsYes.
+  ///
+  /// In ja, this message translates to:
+  /// **'あり'**
+  String get syntaxErrorsYes;
+
+  /// No description provided for @columnLibrary.
+  ///
+  /// In ja, this message translates to:
+  /// **'ライブラリ'**
+  String get columnLibrary;
+
+  /// No description provided for @columnRole.
+  ///
+  /// In ja, this message translates to:
+  /// **'区分'**
+  String get columnRole;
+
+  /// No description provided for @columnScope.
+  ///
+  /// In ja, this message translates to:
+  /// **'スコープ'**
+  String get columnScope;
+
+  /// No description provided for @columnVersion.
+  ///
+  /// In ja, this message translates to:
+  /// **'バージョン'**
+  String get columnVersion;
+
+  /// No description provided for @columnVersionStatus.
+  ///
+  /// In ja, this message translates to:
+  /// **'バージョンの記載'**
+  String get columnVersionStatus;
+
+  /// No description provided for @columnBuildSystem.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビルドシステム'**
+  String get columnBuildSystem;
+
+  /// No description provided for @columnManifest.
+  ///
+  /// In ja, this message translates to:
+  /// **'宣言元'**
+  String get columnManifest;
+
+  /// No description provided for @columnPlatform.
+  ///
+  /// In ja, this message translates to:
+  /// **'プラットフォーム'**
+  String get columnPlatform;
+
+  /// No description provided for @columnKind.
+  ///
+  /// In ja, this message translates to:
+  /// **'種類'**
+  String get columnKind;
+
+  /// No description provided for @columnCategory.
+  ///
+  /// In ja, this message translates to:
+  /// **'分類'**
+  String get columnCategory;
+
+  /// No description provided for @columnName.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前'**
+  String get columnName;
+
+  /// No description provided for @columnEvidence.
+  ///
+  /// In ja, this message translates to:
+  /// **'検出箇所数'**
+  String get columnEvidence;
+
+  /// No description provided for @columnOccurrences.
+  ///
+  /// In ja, this message translates to:
+  /// **'出現回数'**
+  String get columnOccurrences;
+
+  /// No description provided for @columnSecretKind.
+  ///
+  /// In ja, this message translates to:
+  /// **'種類'**
+  String get columnSecretKind;
+
+  /// No description provided for @valueNotInReport.
+  ///
+  /// In ja, this message translates to:
+  /// **'（レポートに含まれません）'**
+  String get valueNotInReport;
+
+  /// No description provided for @versionRange.
+  ///
+  /// In ja, this message translates to:
+  /// **'{min} ～ {max}'**
+  String versionRange(String min, String max);
+
+  /// No description provided for @versionRangeOpen.
+  ///
+  /// In ja, this message translates to:
+  /// **'{min} 以上'**
+  String versionRangeOpen(String min);
+
+  /// No description provided for @versionRangeMaxOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'{max} まで'**
+  String versionRangeMaxOnly(String max);
+
+  /// No description provided for @versionMaxInclusive.
+  ///
+  /// In ja, this message translates to:
+  /// **'（上限を含む）'**
+  String get versionMaxInclusive;
+
+  /// No description provided for @coverageTableTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルごとの記録'**
+  String get coverageTableTitle;
+
+  /// No description provided for @coverageTableNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'表の値は、レポートに記載された状態と理由の名前のままです。理由の意味は、サマリーの「読み取らなかったファイル」で説明しています。'**
+  String get coverageTableNote;
+
+  /// No description provided for @coverageAggregateExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'プライバシー設定が aggregate のため、ファイルごとの記録はレポートに含まれません。ファイル総数は {total}件です。内訳の件数は、サマリーで確認できます。'**
+  String coverageAggregateExplanation(int total);
+
+  /// No description provided for @coverageEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルの記録はありません。'**
+  String get coverageEmpty;
+
+  /// No description provided for @dependenciesTableTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'依存ライブラリ'**
+  String get dependenciesTableTitle;
+
+  /// No description provided for @dependenciesTableNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビルドファイルに書かれた宣言の一覧です。実際にインストールされるバージョンは、ここには表示されません。'**
+  String get dependenciesTableNote;
+
+  /// No description provided for @dependenciesIdentifierNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'公開されているライブラリは名前で、それ以外は識別子（ハッシュ）で表示します。'**
+  String get dependenciesIdentifierNote;
+
+  /// No description provided for @dependenciesAggregateExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'プライバシー設定が aggregate のため、宣言元と、公開ライブラリ以外の名前や識別子は、レポートに含まれません。一覧には公開ライブラリの宣言のみが載り、それ以外の宣言は件数だけが記録されています。'**
+  String get dependenciesAggregateExplanation;
+
+  /// No description provided for @dependenciesVisibilityTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'宣言の内訳（一覧に載らないものを含む）'**
+  String get dependenciesVisibilityTitle;
+
+  /// No description provided for @visibilityPublic.
+  ///
+  /// In ja, this message translates to:
+  /// **'公開ライブラリ'**
+  String get visibilityPublic;
+
+  /// No description provided for @visibilityDeclaredInScan.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャン内で宣言されたもの'**
+  String get visibilityDeclaredInScan;
+
+  /// No description provided for @visibilityNotPublic.
+  ///
+  /// In ja, this message translates to:
+  /// **'公開されていないもの'**
+  String get visibilityNotPublic;
+
+  /// No description provided for @dependenciesEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'依存ライブラリの宣言はありません。'**
+  String get dependenciesEmpty;
+
+  /// No description provided for @runtimesTableTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ランタイム'**
+  String get runtimesTableTitle;
+
+  /// No description provided for @runtimesTableNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビルドファイルが指定する言語やランタイムのバージョンです。'**
+  String get runtimesTableNote;
+
+  /// No description provided for @runtimesAggregateExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'プライバシー設定が aggregate のため、宣言元はレポートに含まれません。'**
+  String get runtimesAggregateExplanation;
+
+  /// No description provided for @runtimesEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビルドファイルに宣言されたランタイムはありません。'**
+  String get runtimesEmpty;
+
+  /// No description provided for @touchpointsTableTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'外部との接続'**
+  String get touchpointsTableTitle;
+
+  /// No description provided for @touchpointsTableNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'データベース、メッセージキュー、HTTPクライアント、クラウドSDK、設定キーなどへの参照を、ソースコードと設定ファイルから数えた結果です。検出のない項目は表示しません。接続先のアドレスや実際の通信は、レポートに含まれません。'**
+  String get touchpointsTableNote;
+
+  /// No description provided for @touchpointsEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'外部との接続は検出されませんでした。'**
+  String get touchpointsEmpty;
+
+  /// No description provided for @secretsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'シークレット（機密情報）の検出件数'**
+  String get secretsTitle;
+
+  /// No description provided for @secretsNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'検出した値、その一部、場所は、レポートにもこの画面にも含まれません。件数のみを表示します。'**
+  String get secretsNote;
+
+  /// No description provided for @secretsFilesScanned.
+  ///
+  /// In ja, this message translates to:
+  /// **'調べたファイル'**
+  String get secretsFilesScanned;
+
+  /// No description provided for @secretsFilesWith.
+  ///
+  /// In ja, this message translates to:
+  /// **'シークレットとみられる文字列を含むファイル'**
+  String get secretsFilesWith;
+
+  /// No description provided for @secretsTotal.
+  ///
+  /// In ja, this message translates to:
+  /// **'検出の合計'**
+  String get secretsTotal;
+
+  /// No description provided for @secretsNone.
+  ///
+  /// In ja, this message translates to:
+  /// **'検出件数は0件です。'**
+  String get secretsNone;
+
+  /// No description provided for @limitsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'静的解析の限界'**
+  String get limitsTitle;
+
+  /// No description provided for @limitsBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'このレポートは、ソースコードとビルド設定を、実行せずに読み取った結果です。件数は、見つかった記述の数です。脆弱性、コンプライアンス、安全性、コスト、リスクを評価したものではありません。動的に組み立てられる値、実行時の設定、ビルド後に決まる依存関係は反映されません。件数が0でも、存在しないことの証明にはなりません。'**
+  String get limitsBody;
+
+  /// No description provided for @otherSectionsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'このほかの項目'**
+  String get otherSectionsTitle;
+
+  /// No description provided for @otherSectionsBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'コードの構造やメトリクスなど、ここに表示していない項目は、HTMLレポートで確認できます。JSONとHTMLは同じ出力フォルダーに保存され、このアプリが書き換えることはありません。'**
+  String get otherSectionsBody;
+
   /// No description provided for @nextStepsTitle.
   ///
   /// In ja, this message translates to:

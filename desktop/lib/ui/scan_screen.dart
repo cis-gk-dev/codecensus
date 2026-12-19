@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
+import 'result_view.dart';
 import 'summary_view.dart';
 
 /// Returns the folder the user picked, or null when they cancelled.
@@ -87,7 +88,8 @@ class ScanScreen extends StatelessWidget {
                   ),
                   Cancelling() => _Working(label: l10n.cancelling),
                   Cancelled() => Text(l10n.scanCancelled),
-                  Succeeded(:final summary, :final outDir) => SummaryView(
+                  Succeeded(:final summary, :final outDir) => ResultView(
+                    key: ValueKey(outDir.path),
                     summary: summary,
                     outDir: outDir,
                     openLocation: openLocation,
