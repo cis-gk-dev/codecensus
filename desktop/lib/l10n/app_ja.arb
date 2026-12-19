@@ -18,7 +18,6 @@
       "total": {"type": "int", "format": "decimalPattern"}
     }
   },
-  "scanFailed": "分析できませんでした。もう一度お試しください。",
   "scannerUnavailableTitle": "分析用のスキャナーを起動できません",
   "scannerUnavailableBody": "このアプリに同梱されているスキャナーが見つからないか、アプリとバージョンが一致しません。アプリを再インストールしてください。",
   "collectorVersion": "スキャナーのバージョン",
@@ -215,5 +214,51 @@
   "openFolder": "出力フォルダーを開く",
   "outputFolder": "出力フォルダー",
   "openFailed": "開けませんでした。出力フォルダーを手動で開いてください。",
-  "sharingNotice": "このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。"
+  "sharingNotice": "このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。",
+
+  "failureNextStepLabel": "次の操作",
+  "retryScan": "もう一度分析する",
+  "resetSettings": "設定を初期状態に戻す",
+  "failureDetails": "詳細",
+  "failureDetailsNote": "スキャナーが出力した内容です。フォルダー名などが含まれることがあります。",
+  "failureExitCode": "終了コード: {code}",
+  "@failureExitCode": {
+    "placeholders": {
+      "code": {"type": "int"}
+    }
+  },
+  "failureScannerMissing": "分析用のスキャナーを起動できませんでした。",
+  "failureScannerMissingNext": "アプリを再インストールしてください。",
+  "failureScanFailed": "分析に失敗しました。レポートは作成されていません。",
+  "failureScanFailedNext": "分析するフォルダーと出力先にアクセスできるか確認して、もう一度お試しください。",
+  "failureUsageRejected": "スキャナーが分析の設定を受け付けませんでした。",
+  "failureUsageRejectedNext": "設定を初期状態に戻して、もう一度お試しください。",
+  "failureUnexpectedExit": "スキャナーが途中で予期せず終了しました。レポートは作成されていません。",
+  "failureUnexpectedExitNext": "もう一度お試しください。繰り返し起きる場合は、アプリを再起動してください。",
+  "failureReportMissing": "分析は終了しましたが、レポートのファイルが見つかりません。",
+  "failureReportMissingNext": "もう一度分析してください。",
+  "failureReportUnreadable": "レポートを読み取れませんでした。",
+  "failureReportUnreadableNext": "ファイルが壊れている可能性があります。もう一度分析してください。",
+  "failureReportIncompatible": "レポートの形式が、このアプリに対応していません。",
+  "failureReportIncompatibleNext": "アプリとスキャナーのバージョンが一致していない可能性があります。アプリを再インストールしてください。",
+  "failurePrivacyMismatch": "レポートのプライバシー設定が、指定した設定と一致しません。安全のため、結果は表示しません。",
+  "failurePrivacyMismatchNext": "もう一度分析してください。解決しない場合は、アプリを再インストールしてください。",
+
+  "partialTitle": "一部のファイルを分析できませんでした",
+  "partialIntro": "レポートは作成されました。分析できた範囲の結果を、以下で確認できます。",
+  "partialUnreadableDirectories": "アクセス権限などの理由で開けなかったフォルダーが{count}個あります。中のファイルは数えていません。",
+  "@partialUnreadableDirectories": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "partialIncompleteFiles": "読み取りに失敗した、またはサイズの上限を超えたファイルが{count}件あります。",
+  "@partialIncompleteFiles": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "partialUnknownReason": "理由は、下の「読み取らなかったファイル」で確認できます。",
+  "partialRecovery": "フォルダーやファイルのアクセス権限を確認してから、もう一度分析すると、結果が増えることがあります。",
+  "completeExclusionsNote": "バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。"
 }

@@ -166,12 +166,6 @@ abstract class AppLocalizations {
   /// **'{done} / {total} ファイル'**
   String scanProgress(int done, int total);
 
-  /// No description provided for @scanFailed.
-  ///
-  /// In ja, this message translates to:
-  /// **'分析できませんでした。もう一度お試しください。'**
-  String get scanFailed;
-
   /// No description provided for @scannerUnavailableTitle.
   ///
   /// In ja, this message translates to:
@@ -975,6 +969,180 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。'**
   String get sharingNotice;
+
+  /// No description provided for @failureNextStepLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の操作'**
+  String get failureNextStepLabel;
+
+  /// No description provided for @retryScan.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一度分析する'**
+  String get retryScan;
+
+  /// No description provided for @resetSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定を初期状態に戻す'**
+  String get resetSettings;
+
+  /// No description provided for @failureDetails.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細'**
+  String get failureDetails;
+
+  /// No description provided for @failureDetailsNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャナーが出力した内容です。フォルダー名などが含まれることがあります。'**
+  String get failureDetailsNote;
+
+  /// No description provided for @failureExitCode.
+  ///
+  /// In ja, this message translates to:
+  /// **'終了コード: {code}'**
+  String failureExitCode(int code);
+
+  /// No description provided for @failureScannerMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析用のスキャナーを起動できませんでした。'**
+  String get failureScannerMissing;
+
+  /// No description provided for @failureScannerMissingNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリを再インストールしてください。'**
+  String get failureScannerMissingNext;
+
+  /// No description provided for @failureScanFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析に失敗しました。レポートは作成されていません。'**
+  String get failureScanFailed;
+
+  /// No description provided for @failureScanFailedNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析するフォルダーと出力先にアクセスできるか確認して、もう一度お試しください。'**
+  String get failureScanFailedNext;
+
+  /// No description provided for @failureUsageRejected.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャナーが分析の設定を受け付けませんでした。'**
+  String get failureUsageRejected;
+
+  /// No description provided for @failureUsageRejectedNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定を初期状態に戻して、もう一度お試しください。'**
+  String get failureUsageRejectedNext;
+
+  /// No description provided for @failureUnexpectedExit.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキャナーが途中で予期せず終了しました。レポートは作成されていません。'**
+  String get failureUnexpectedExit;
+
+  /// No description provided for @failureUnexpectedExitNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一度お試しください。繰り返し起きる場合は、アプリを再起動してください。'**
+  String get failureUnexpectedExitNext;
+
+  /// No description provided for @failureReportMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析は終了しましたが、レポートのファイルが見つかりません。'**
+  String get failureReportMissing;
+
+  /// No description provided for @failureReportMissingNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一度分析してください。'**
+  String get failureReportMissingNext;
+
+  /// No description provided for @failureReportUnreadable.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートを読み取れませんでした。'**
+  String get failureReportUnreadable;
+
+  /// No description provided for @failureReportUnreadableNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルが壊れている可能性があります。もう一度分析してください。'**
+  String get failureReportUnreadableNext;
+
+  /// No description provided for @failureReportIncompatible.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートの形式が、このアプリに対応していません。'**
+  String get failureReportIncompatible;
+
+  /// No description provided for @failureReportIncompatibleNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリとスキャナーのバージョンが一致していない可能性があります。アプリを再インストールしてください。'**
+  String get failureReportIncompatibleNext;
+
+  /// No description provided for @failurePrivacyMismatch.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートのプライバシー設定が、指定した設定と一致しません。安全のため、結果は表示しません。'**
+  String get failurePrivacyMismatch;
+
+  /// No description provided for @failurePrivacyMismatchNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一度分析してください。解決しない場合は、アプリを再インストールしてください。'**
+  String get failurePrivacyMismatchNext;
+
+  /// No description provided for @partialTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'一部のファイルを分析できませんでした'**
+  String get partialTitle;
+
+  /// No description provided for @partialIntro.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートは作成されました。分析できた範囲の結果を、以下で確認できます。'**
+  String get partialIntro;
+
+  /// No description provided for @partialUnreadableDirectories.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセス権限などの理由で開けなかったフォルダーが{count}個あります。中のファイルは数えていません。'**
+  String partialUnreadableDirectories(int count);
+
+  /// No description provided for @partialIncompleteFiles.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み取りに失敗した、またはサイズの上限を超えたファイルが{count}件あります。'**
+  String partialIncompleteFiles(int count);
+
+  /// No description provided for @partialUnknownReason.
+  ///
+  /// In ja, this message translates to:
+  /// **'理由は、下の「読み取らなかったファイル」で確認できます。'**
+  String get partialUnknownReason;
+
+  /// No description provided for @partialRecovery.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダーやファイルのアクセス権限を確認してから、もう一度分析すると、結果が増えることがあります。'**
+  String get partialRecovery;
+
+  /// No description provided for @completeExclusionsNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。'**
+  String get completeExclusionsNote;
 }
 
 class _AppLocalizationsDelegate

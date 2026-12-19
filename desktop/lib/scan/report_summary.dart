@@ -2,8 +2,45 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:path/path.dart' as p;
+
+import 'scan_failure.dart';
 import 'json_fields.dart';
 import 'scan_request.dart';
+import 'scanner_process.dart';
+
+/// The `meta.schema_version` major version this app reads. The schema is
+/// semver and minor versions only add fields (`SCHEMA_VERSION` in
+/// `src/report.rs`), so a newer minor still loads and any other major does
+/// not. A test ties this to the schema file in the repository.
+const supportedSchemaMajor = 0;
+
+/// True when [version] is `<major>.<minor>.<patch>` with the supported major.
+bool isSupportedSchemaVersion(String version) {
+  final match = RegExp(r'^(\d+)\.\d+\.\d+').firstMatch(version);
+  return match != null && int.parse(match.group(1)!) == supportedSchemaMajor;
+}
+
+/// A report the app refuses to show, with the reason. Anything else thrown
+/// while reading a report (a [FormatException] for JSON the app cannot read)
+/// counts as [ScanFailureKind.reportUnreadable].
+class ReportProblem implements Exception {
+  const ReportProblem(this.kind);
+
+  final ScanFailureKind kind;
+
+  @override
+  String toString() => 'ReportProblem($kind)';
+}
+
+/// Throws [ReportProblem] unless the report holds the privacy level the app
+/// asked the scanner for. A report with other identifiers than the user chose
+/// is never shown.
+void verifyPrivacy(ReportSummary summary, Privacy requested) {
+  if (summary.privacy != requested) {
+    throw const ReportProblem(ScanFailureKind.privacyMismatch);
+  }
+}
 
 /// File and line counts, as the report's `LineCounts` plus a file count.
 class InventoryTotals {
@@ -72,6 +109,7 @@ class ReportSummary {
     required this.skipped,
     required this.failed,
     required this.unreadableDirectories,
+    required this.incompleteFirstParty,
     required this.inventoryTotals,
     required this.languages,
     required this.generated,
@@ -96,6 +134,7 @@ class ReportSummary {
       skipped: jsonCounts(coverage['skipped'], 'coverage.skipped'),
       failed: jsonCounts(coverage['failed'], 'coverage.failed'),
       unreadableDirectories: jsonInt(coverage, 'unreadable_directories'),
+      incompleteFirstParty: jsonInt(coverage, 'incomplete_first_party'),
       inventoryTotals: counts('totals'),
       languages: [
         for (final MapEntry(:key, :value) in languages.entries)
@@ -127,6 +166,11 @@ class ReportSummary {
   final Map<String, int> failed;
   final int unreadableDirectories;
 
+  /// `coverage.incomplete_first_party`: first-party files that failed or were
+  /// oversized, a subset of [failed] and `skipped.oversized`. With
+  /// [unreadableDirectories] it is what makes a scan partial (exit 3).
+  final int incompleteFirstParty;
+
   /// `inventory.totals` and `inventory.languages` cover first-party files
   /// only. [generated] and [vendored] are their own buckets.
   final InventoryTotals inventoryTotals;
@@ -135,10 +179,24 @@ class ReportSummary {
   final InventoryTotals vendored;
 }
 
-/// Reads and parses the report in a separate isolate, so a large report
-/// cannot block the UI.
+/// Reads the report in a separate isolate, so a large report cannot block the
+/// UI. Throws [ReportProblem] when the JSON or its sibling HTML report is
+/// missing or the schema major version is unsupported, and [FormatException]
+/// for JSON the app cannot read.
 Future<ReportSummary> readReportSummary(String reportJsonPath) =>
     Isolate.run(() => _readSync(reportJsonPath));
 
-ReportSummary _readSync(String path) =>
-    ReportSummary.fromJson(jsonDecode(File(path).readAsStringSync()));
+ReportSummary _readSync(String path) {
+  final htmlPath = p.join(p.dirname(path), reportHtmlFileName);
+  if (!File(path).existsSync() || !File(htmlPath).existsSync()) {
+    throw const ReportProblem(ScanFailureKind.reportMissing);
+  }
+  final json = jsonDecode(File(path).readAsStringSync());
+  // Before the full parse: another major may have another shape, and that is
+  // an incompatibility, not a damaged file.
+  final meta = jsonObject(jsonObject(json, 'report')['meta'], 'meta');
+  if (!isSupportedSchemaVersion(jsonString(meta, 'schema_version'))) {
+    throw const ReportProblem(ScanFailureKind.reportIncompatible);
+  }
+  return ReportSummary.fromJson(json);
+}

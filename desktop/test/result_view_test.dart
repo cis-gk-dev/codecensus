@@ -66,7 +66,7 @@ void main() {
   });
 
   testWidgets('the summary stays what it was, plus the toggle', (tester) async {
-    await pumpFinishedScan(tester, 'touchpoints-java-aggregate');
+    await pumpFinishedScan(tester, 'touchpoints-java-hashed');
     expect(find.text('サマリー'), findsOneWidget);
     expect(find.text('詳細'), findsOneWidget);
     expect(find.text('HTMLレポートを開く'), findsOneWidget);
