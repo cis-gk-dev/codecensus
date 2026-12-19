@@ -9,6 +9,7 @@ import '../scan/details_worker.dart';
 import '../scan/report_details.dart';
 import '../scan/scan_request.dart';
 import '../scan/scanner_process.dart';
+import 'privacy_text.dart';
 import 'summary_view.dart';
 
 /// Starts the worker for a report. Tests replace it.
@@ -256,13 +257,6 @@ class _Note extends StatelessWidget {
   );
 }
 
-String _privacyDescription(AppLocalizations l10n, Privacy privacy) =>
-    switch (privacy) {
-      Privacy.aggregate => l10n.privacyAggregateDescription,
-      Privacy.hashed => l10n.privacyHashedDescription,
-      Privacy.plain => l10n.privacyPlainDescription,
-    };
-
 class _MetaSection extends StatelessWidget {
   const _MetaSection({required this.meta});
 
@@ -303,7 +297,7 @@ class _MetaSection extends StatelessWidget {
                   '${l10n.privacyLevel}: ${meta.privacy.cliValue}',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
-                Text(_privacyDescription(l10n, meta.privacy)),
+                Text(privacyDescription(l10n, meta.privacy)),
               ],
             ),
           ),

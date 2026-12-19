@@ -18,15 +18,23 @@ enum Privacy {
 }
 
 /// One scan: the folder to read, a fresh folder for the two report files,
-/// and the privacy level.
+/// the privacy level, and whether the user confirmed a `plain` scan.
+///
+/// [confirmPlain] is true only for the one scan the user confirmed; the
+/// scanner refuses `plain` without it. Nothing keeps it for a later scan.
 class ScanRequest {
   const ScanRequest({
     required this.input,
     required this.outDir,
     this.privacy = Privacy.hashed,
-  });
+    this.confirmPlain = false,
+  }) : assert(
+         !confirmPlain || privacy == Privacy.plain,
+         'only a plain scan has a confirmation',
+       );
 
   final Directory input;
   final Directory outDir;
   final Privacy privacy;
+  final bool confirmPlain;
 }
