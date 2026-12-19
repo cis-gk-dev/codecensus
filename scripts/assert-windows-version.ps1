@@ -9,7 +9,7 @@
 # file version must equal its major.minor.patch.
 #
 # Inno Setup pads the version strings of the installers it builds with trailing
-# spaces (observed: ProductName is 'Codecensus' plus 52 spaces), so the installer
+# spaces (the CI log showed ProductName 'Codecensus' followed by dozens of spaces), so the installer
 # needs -TrimTrailingSpaces. Every other file must match exactly.
 [CmdletBinding()]
 param(
