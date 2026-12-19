@@ -68,7 +68,7 @@ Consequences:
 1. Opens the image, checks the Applications shortcut and copies the app to a fresh folder.
 2. Checks the architectures, the signature state, and the entitlements of the app (sandbox, user-selected read-only, no `network.*` key) and of the scanner (sandbox, inherit). Checks the scanner's machine code equals the release archive's for each architecture.
 3. Scans `fixtures/mixed-small` with a copy of the bundled scanner's slice signed without the sandbox entitlements (the real one cannot run outside the app), and compares the report with a scan by the release binary.
-4. Creates a group, loads a `pf` rule that blocks outbound TCP and UDP for it (loopback stays open), and runs processes in that group with `sudo -g`.
+4. Creates a group, loads a `pf` rule that blocks outbound TCP and UDP for it (loopback stays open), and runs processes in that group (root drops to the runner's user and that group).
 5. Positive control: `curl https://github.com/` succeeds outside the group and fails inside it, and the block rule counts packets for it.
 6. Scans the fixture in the group, starts the packaged app in the group for 10 seconds, and checks it stays running, holds no non-loopback socket, and that the block rule's packet count did not rise after the control.
 

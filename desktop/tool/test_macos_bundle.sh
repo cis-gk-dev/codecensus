@@ -30,7 +30,6 @@ release_scanner() {
 }
 expected_signature=${EXPECTED_SIGNATURE:-adhoc}
 host=$(uname -m)
-me=$(id -un)
 group=codecensus_offline
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/codecensus-bundle-test.XXXXXX")
 mnt="$work/mnt"
@@ -65,7 +64,15 @@ packets_blocked() {
     want && /Packets:/ { for (i = 1; i <= NF; i++) if ($i == "Packets:") sum += $(i + 1); want = 0 }
     END { print sum + 0 }'
 }
-run_in_offline_group() { sudo -n -u "$me" -g "$group" "$@"; }
+# The runner's sudoers allows `sudo -u` but not `sudo -g`, so root drops to the
+# runner's user and the blocked group itself, then runs the command.
+run_in_offline_group() {
+  sudo -n /usr/bin/python3 -c 'import os, sys
+uid, gid, home = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+os.setgroups([gid]); os.setgid(gid); os.setuid(uid)
+os.environ["HOME"] = home
+os.execvp(sys.argv[4], sys.argv[4:])' "$(id -u)" "$group_id" "$HOME" "$@"
+}
 
 step "Open the disk image and copy the app to a fresh folder"
 mkdir -p "$mnt" "$work/fresh/Applications"
@@ -156,7 +163,7 @@ sudo -n pfctl -sr
 step "Positive control: the same request works outside the group and fails inside it"
 curl --silent --show-error --fail --max-time 20 --output /dev/null https://github.com/ \
   || fail "the network is not reachable outside the group, so the control proves nothing"
-if run_in_offline_group curl --silent --max-time 15 --output /dev/null https://github.com/; then
+if run_in_offline_group /usr/bin/curl --silent --max-time 15 --output /dev/null https://github.com/; then
   fail "a request from the blocked group reached the network"
 fi
 control=$(packets_blocked)
