@@ -87,13 +87,16 @@ pub struct Git {
     pub timeline: Vec<MonthCommits>,
     /// Who made the commits: the author count and commits per author.
     pub authors: Authors,
-    /// Files with at least one commit in the history read.
+    /// Scanned files with at least one commit in the history read. Files left
+    /// out by `--include` / `--exclude` are not counted.
     pub files_with_history: u64,
-    /// Files by number of distinct authors: key is the author count, value
-    /// the number of files. A bus-factor input that holds in `aggregate`.
+    /// Files counted in `files_with_history` by number of distinct authors:
+    /// key is the author count, value the number of files. A bus-factor input
+    /// that holds in `aggregate`.
     pub authors_per_file: BTreeMap<u64, u64>,
-    /// Changes to paths that are not in the scan (deleted, renamed away or
-    /// outside the scanned files). Rename tracking is not done.
+    /// Changes to paths that are not in the scan: deleted, renamed away, left
+    /// out by `--include` / `--exclude`, or otherwise outside the scanned
+    /// files. Rename tracking is not done.
     pub changes_to_unscanned_paths: u64,
     /// One record per file with history, sorted by identifier. Empty in
     /// `aggregate`.
@@ -135,8 +138,9 @@ pub struct AuthorCommits {
     pub commits: u64,
 }
 
-/// The commit history of one file under a scan root. Files that `coverage`
-/// lists as skipped, `--exclude` matches included, can have a record.
+/// The commit history of one file under a scan root. A file left out by
+/// `--include` / `--exclude` has no record. A file that `coverage` lists as
+/// skipped for another reason (binary, for example) can have one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FileHistory {
     /// Identifier of the file: a salted hash in `hashed`, the relative path in
@@ -178,7 +182,8 @@ pub struct CoChange {
     /// Pairs are listed when they changed together in at least this many commits.
     pub min_support: u64,
     /// Most scanned files a commit may change and still count toward
-    /// co-change. Files no longer in the tree do not count toward this limit.
+    /// co-change. Files no longer in the tree and files left out by
+    /// `--include` / `--exclude` do not count toward this limit.
     /// Commits that change more are left out of co-change, and still count in
     /// `commits` and `files`.
     pub max_files_per_commit: u64,

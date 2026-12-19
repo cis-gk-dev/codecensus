@@ -1379,7 +1379,7 @@
           "type": "integer"
         },
         "max_files_per_commit": {
-          "description": "Most scanned files a commit may change and still count toward\nco-change. Files no longer in the tree do not count toward this limit.\nCommits that change more are left out of co-change, and still count in\n`commits` and `files`.",
+          "description": "Most scanned files a commit may change and still count toward\nco-change. Files no longer in the tree and files left out by\n`--include` / `--exclude` do not count toward this limit.\nCommits that change more are left out of co-change, and still count in\n`commits` and `files`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2973,7 +2973,7 @@
       "type": "object"
     },
     "FileHistory": {
-      "description": "The commit history of one file under a scan root. Files that `coverage`\nlists as skipped, `--exclude` matches included, can have a record.",
+      "description": "The commit history of one file under a scan root. A file left out by\n`--include` / `--exclude` has no record. A file that `coverage` lists as\nskipped for another reason (binary, for example) can have one.",
       "properties": {
         "authors": {
           "description": "Commits per author for this file, most first. Ties by identifier.",
@@ -3211,7 +3211,7 @@
         },
         "authors_per_file": {
           "additionalProperties": false,
-          "description": "Files by number of distinct authors: key is the author count, value\nthe number of files. A bus-factor input that holds in `aggregate`.",
+          "description": "Files counted in `files_with_history` by number of distinct authors:\nkey is the author count, value the number of files. A bus-factor input\nthat holds in `aggregate`.",
           "patternProperties": {
             "^\\d+$": {
               "format": "uint64",
@@ -3222,7 +3222,7 @@
           "type": "object"
         },
         "changes_to_unscanned_paths": {
-          "description": "Changes to paths that are not in the scan (deleted, renamed away or\noutside the scanned files). Rename tracking is not done.",
+          "description": "Changes to paths that are not in the scan: deleted, renamed away, left\nout by `--include` / `--exclude`, or otherwise outside the scanned\nfiles. Rename tracking is not done.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -3245,7 +3245,7 @@
           "type": "array"
         },
         "files_with_history": {
-          "description": "Files with at least one commit in the history read.",
+          "description": "Scanned files with at least one commit in the history read. Files left\nout by `--include` / `--exclude` are not counted.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -11020,7 +11020,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.21.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.22.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
