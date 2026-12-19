@@ -50,6 +50,10 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   final _scroll = ScrollController();
 
+  /// Where a finished scan shows what happened, and the summary's heading.
+  final _result = GlobalKey();
+  final _resultHeading = GlobalKey();
+
   ScanController get controller => widget.controller;
   LanguageController get language => widget.language;
   FolderPicker get pickFolder => widget.pickFolder;
@@ -119,9 +123,21 @@ class _ScanScreenState extends State<ScanScreen> {
       return;
     }
     await controller.start(plainConfirmed: plain);
-    // The result, or the reason there is none, is at the top, and the person
-    // may have scrolled down to the start button. Show it, without motion.
-    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    // The person may have scrolled down to the start button. Once the result,
+    // or the reason there is none, is laid out, bring its top to the top of
+    // the view, and then the summary's heading into view if it is below, at
+    // large text. Without motion.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final (key, policy) in [
+        (_result, ScrollPositionAlignmentPolicy.explicit),
+        (_resultHeading, ScrollPositionAlignmentPolicy.keepVisibleAtEnd),
+      ]) {
+        final context = key.currentContext;
+        if (context != null) {
+          Scrollable.ensureVisible(context, alignmentPolicy: policy);
+        }
+      }
+    });
   }
 
   Future<void> _chooseOutput() async {
@@ -174,44 +190,58 @@ class _ScanScreenState extends State<ScanScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const _OfflineBanner(),
-                            _Order(0, switch (state) {
-                              Succeeded(
-                                :final summary,
-                                :final outDir,
-                                :final partial,
-                                :final stderrTail,
-                              ) =>
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 24),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      ResultNotice(
-                                        summary: summary,
-                                        partial: partial,
-                                        stderrTail: stderrTail,
-                                        onRetry: () => _start(context),
+                            _Order(
+                              0,
+                              KeyedSubtree(
+                                key: _result,
+                                child: switch (state) {
+                                  Succeeded(
+                                    :final summary,
+                                    :final outDir,
+                                    :final partial,
+                                    :final stderrTail,
+                                  ) =>
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 24,
                                       ),
-                                      ResultView(
-                                        key: ValueKey(outDir.path),
-                                        summary: summary,
-                                        outDir: outDir,
-                                        openLocation: openLocation,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          ResultNotice(
+                                            summary: summary,
+                                            partial: partial,
+                                            stderrTail: stderrTail,
+                                            onRetry: () => _start(context),
+                                          ),
+                                          ResultView(
+                                            key: ValueKey(outDir.path),
+                                            // A partial result's notice is its
+                                            // first heading, at the top.
+                                            headingKey: partial
+                                                ? null
+                                                : _resultHeading,
+                                            summary: summary,
+                                            outDir: outDir,
+                                            openLocation: openLocation,
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
+                                  Failed(:final failure) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 24),
+                                    child: FailureView(
+                                      failure: failure,
+                                      onRetry: () => _start(context),
+                                      onResetToDefaults:
+                                          controller.resetToDefaults,
+                                    ),
                                   ),
-                                ),
-                              Failed(:final failure) => Padding(
-                                padding: const EdgeInsets.only(bottom: 24),
-                                child: FailureView(
-                                  failure: failure,
-                                  onRetry: () => _start(context),
-                                  onResetToDefaults: controller.resetToDefaults,
-                                ),
+                                  _ => const SizedBox.shrink(),
+                                },
                               ),
-                              _ => const SizedBox.shrink(),
-                            }),
+                            ),
                             _Order(
                               1,
                               _Section(
