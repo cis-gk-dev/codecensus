@@ -62,13 +62,18 @@ PHP is parsed with the grammar that reads a file as HTML text with `<?php ... ?>
 
 See [Verify before you run](docs/verify-before-you-run.md) for checksum, build
 attestation, and signature checks. See the [security policy](SECURITY.md) to
-report an issue privately. Code scanning results are available in the
+report an issue privately. The [code signing policy](docs/code-signing-policy.md)
+says which Windows binaries are signed and who approves them. Free code signing
+provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/). Code scanning results are available in the
 [repository Security tab](https://github.com/rafazafar/codecensus/security).
 
 ## Download and verify a release
 
-Choose an archive from [GitHub Releases](../../releases). Native Authenticode
-and Developer ID signing depend on the company credentials in #28. The
+Choose an archive from [GitHub Releases](../../releases). Windows binaries
+are signed through SignPath Foundation once signing is switched on; see the
+[code signing policy](docs/code-signing-policy.md). macOS binaries are not
+signed (see [the macOS bundle notes](docs/desktop-macos-bundle.md)). The
 Windows archive is a ZIP file. Unpack it and run `codecensus.exe` as a standard
 user.
 
