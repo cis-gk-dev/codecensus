@@ -266,3 +266,49 @@ fn authors_are_told_by_lowercased_email_or_by_name() {
     // back to two names; the non-ASCII letters differ only in case and stay two.
     assert_eq!(report["git"]["authors"]["count"], 5);
 }
+
+/// `Artifact.coordinate` for a DLL: a catalog id matched ignoring case is a
+/// `public` coordinate in the catalog's spelling; any other name is
+/// `not_public` in `plain`, `None` in `hashed`, and not listed in `aggregate`.
+#[test]
+fn dll_coordinates_by_privacy_level() {
+    let tree = tempfile::tempdir().unwrap();
+    put(tree.path(), "lib/newtonsoft.json.dll", "MZ\0\0\0\0");
+    put(tree.path(), "lib/Acme.Billing.Internal.dll", "MZ\0\0\0\0");
+    let coordinates = |privacy: &[&str]| -> Vec<Value> {
+        let out = tempfile::tempdir().unwrap();
+        Command::cargo_bin("codecensus")
+            .unwrap()
+            .arg("scan")
+            .arg(tree.path())
+            .arg("--out")
+            .arg(out.path())
+            .args(["--fixed-salt", "descriptions"])
+            .args(privacy)
+            .assert()
+            .success();
+        let bytes = fs::read(out.path().join("codecensus-report.json")).unwrap();
+        let report: Value = serde_json::from_slice(&bytes).unwrap();
+        let mut found: Vec<Value> = report["dependencies"]["artifacts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|artifact| artifact["coordinate"].clone())
+            .collect();
+        found.sort_by_key(Value::to_string);
+        found
+    };
+    let public = json!({ "system": "nuget", "visibility": "public", "name": "Newtonsoft.Json" });
+    assert_eq!(
+        coordinates(&["--privacy", "plain", "--confirm-plain"]),
+        [
+            json!({ "system": "nuget", "visibility": "not_public", "name": "Acme.Billing.Internal" }),
+            public.clone(),
+        ]
+    );
+    assert_eq!(
+        coordinates(&["--privacy", "hashed"]),
+        [Value::Null, public.clone()]
+    );
+    assert_eq!(coordinates(&["--privacy", "aggregate"]), [public]);
+}
