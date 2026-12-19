@@ -12,7 +12,7 @@
               "type": "null"
             }
           ],
-          "description": "A jar: `None` when the name gave no version. A DLL: the NuGet package\nwhen the file name is exactly a catalog id, else `None`."
+          "description": "A jar: `None` when the name gave no version. A DLL: the file name\nwithout `.dll`, read as a NuGet package id. When it matches a catalog\nid, ignoring case, the catalog's spelling as a `public` coordinate. Any\nother name is a `not_public` coordinate in `plain` and `None` in\n`hashed`; in `aggregate` such a DLL is not listed."
         },
         "file": {
           "anyOf": [

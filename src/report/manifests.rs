@@ -433,8 +433,11 @@ pub struct Artifact {
     pub kind: ArtifactKind,
     /// Identifier of the file. `None` in `aggregate`.
     pub file: Option<Ident>,
-    /// A jar: `None` when the name gave no version. A DLL: the NuGet package
-    /// when the file name is exactly a catalog id, else `None`.
+    /// A jar: `None` when the name gave no version. A DLL: the file name
+    /// without `.dll`, read as a NuGet package id. When it matches a catalog
+    /// id, ignoring case, the catalog's spelling as a `public` coordinate. Any
+    /// other name is a `not_public` coordinate in `plain` and `None` in
+    /// `hashed`; in `aggregate` such a DLL is not listed.
     pub coordinate: Option<Coordinate>,
     /// The version read from a jar's file name. `None` for an assembly, whose
     /// version is not read, and for a jar whose name gave none.

@@ -35,10 +35,10 @@ Progress goes to stderr about once a second as `progress: <done>/<total> files s
 
 | Code | Meaning |
 | ---- | ------- |
-| 0 | Scan complete, full coverage. Binary, minified and symlinked files are skipped by design and do not count against coverage. |
+| 0 | Scan complete, full coverage. Binary, minified and symlinked files are skipped by design and do not count against coverage. A failed or oversized file that is vendored, generated or matched by a `.gitignore` is recorded and does not count either. |
 | 1 | Failure. No report is written. |
 | 2 | Usage error (bad flags). |
-| 3 | Report written, partial coverage: a file failed to read, or was over `--max-file-size`. With `--per-root`, any root being partial gives 3. |
+| 3 | Report written, partial coverage: a first-party file not matched by a `.gitignore` failed to read or was over `--max-file-size`, or a directory was unreadable. With `--per-root`, any root being partial gives 3. |
 
 ## What the scan records per file
 
