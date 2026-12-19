@@ -14,7 +14,7 @@
 
 [Setup]
 AppId={{7B3D2733-BA2F-4EDB-A564-7D734EC89F99}
-AppName=codecensus
+AppName=Codecensus
 AppVersion={#AppVersion}
 AppPublisher=codecensus
 DefaultDirName={autopf}\codecensus
@@ -45,7 +45,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\codecensus"; Filename: "{app}\codecensus_desktop.exe"
+Name: "{autoprograms}\Codecensus"; Filename: "{app}\codecensus_desktop.exe"
 
 [Run]
-Filename: "{app}\codecensus_desktop.exe"; Description: "{cm:LaunchProgram,codecensus}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\codecensus_desktop.exe"; Description: "{cm:LaunchProgram,Codecensus}"; Flags: nowait postinstall skipifsilent

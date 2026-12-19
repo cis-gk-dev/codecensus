@@ -1,6 +1,6 @@
 # codecensus desktop
 
-A Japanese-first, offline Flutter desktop app over the `codecensus` Rust CLI (epic #61). The user picks a folder, presses 分析を開始, and the app runs the bundled scanner, reads `codecensus-report.json` and shows its totals.
+A Japanese-first, offline Flutter desktop app over the `codecensus` Rust CLI (epic #61). The user picks a folder (picker or drag and drop), reads what the report will hold and where it is saved, presses 分析を開始, and the app runs the bundled scanner, reads `codecensus-report.json` and shows its totals.
 
 The owner accepted the GUI scope widening that #1 excluded: [decision](https://github.com/rafazafar/codecensus/issues/1#issuecomment-7855263704). The Rust CLI stays available for automation, and #1's collection and privacy rules still apply.
 
@@ -19,7 +19,7 @@ Where the scanner lands, and where the app looks for it (`bundledScannerPath`, r
 
 | OS | Scanner path |
 | --- | --- |
-| macOS | `codecensus_desktop.app/Contents/Helpers/codecensus`, copied by the Xcode build phase `tool/bundle_scanner_macos.sh` |
+| macOS | `Codecensus.app/Contents/Helpers/codecensus`, copied by the Xcode build phase `tool/bundle_scanner_macos.sh` |
 | Windows | `codecensus.exe` beside `codecensus_desktop.exe`, installed by `windows/CMakeLists.txt` |
 
 ## Windows installer
@@ -39,7 +39,7 @@ flutter test integration_test -d macos \
   --dart-define=CLI_REPORT="$OUT/codecensus-report.json"
 ```
 
-The integration test runs the app with the scanner inside the built bundle and compares what the screen shows with the CLI's report.
+The integration test runs the app with the scanner inside the built bundle and compares what the screen shows with the CLI's report. `integration_test/folder_input_test.dart` (same `FIXTURE_DIR` and `CLI_REPORT` defines) covers the folder step: a folder named `顧客資料/案件 A (検証)`, two scans into two folders, a drop through the `desktop_drop` channel, the refusals, and a grep of the app's support, cache and preferences files for the selected path. `--dart-define=PAUSE_DIR=<folder>` makes it write a marker file per step and wait three seconds, for screenshots.
 
 The cancel tests need a folder that keeps the scanner busy for several seconds. `tool/make_large_fixture.sh` makes one (150 copies of `fixtures/`, about 47k files) and prints its path; pass it as `--dart-define=LARGE_DIR=...`. They check a rising `done/total` count, that cancelling or closing the window leaves no scanner process, that a retry completes and that an earlier report in another folder is byte-identical. Process checks use `pgrep` on macOS and `tasklist` on Windows; the Windows path is not run in CI yet.
 
@@ -55,7 +55,16 @@ The cancel tests need a folder that keeps the scanner busy for several seconds. 
 - Exit code 3 (report written, partial coverage) counts as a finished scan, so the summary can show why files were left out. Only a failure with no report is an error.
 - "Open report" and "open folder" go through `url_launcher` with a `file:` URI, so the OS opens them. No WebView and no shell string.
 - `test/data/*.json` are real reports cut down to what the summary reads. `tool/gen_summary_reports.sh` regenerates them.
-- `lib/scan/scan_controller.dart` holds the screen state as a sealed type: idle, folderChosen, scanning, succeeded or failed.
+- `lib/scan/scan_controller.dart` holds the screen state as a sealed type: idle, folderChosen, scanning, succeeded, failed, cancelled or refused. Refused means the checks before the scanner failed and it never started.
 - Strings are in `lib/l10n/app_ja.arb`. `flutter gen-l10n` writes the Dart files next to it; they are committed.
 - The macOS App Sandbox is off. A sandboxed child process cannot read arbitrary user folders, and the app is distributed outside the App Store. Signing and notarization are tracked in #28.
-- Each scan writes to a new folder under the system temp directory. Choosing and showing the output location is a later ticket under #61.
+
+### Folder, privacy and output (#64)
+
+- The screen shows the offline statement first, then three parts: the folder (drop zone and picker button), what the report holds with a made-up path and a made-up 16-character identifier (`privacyExamplePath` and `privacyExampleHashed` in `scan_screen.dart`), and the output location. The start button and the scan status sit in a bar that is always in view.
+- Drag and drop uses `desktop_drop`. `lib/scan/dropped_items.dart` decides what a drop means: exactly one folder selects it, anything else (a file, several items) is refused with a short message and the selection stays. One folder per scan.
+- `lib/scan/preflight.dart` runs when the user presses start, before the scanner: the input exists, is a folder and can be listed; the output location is not the input or inside it (compared after resolving symbolic links, ignoring case on macOS and Windows); the output location can be created and written. Each problem names its recovery (another folder, or another output location) and the screen offers that action. Nothing is created inside the input.
+- Where output goes: `codecensus` in the user's Documents folder by default, or the folder the user picks with 保存先を変更. Each run gets a new folder there, `codecensus-<date>-<time>-<random>` (`lib/scan/run_folder.dart`). The name holds nothing of the input path. `createTemp` makes it atomically, so a folder is never reused or overwritten. The output location is held in memory only; the app restarts on the default.
+- Clean-up policy: the app deletes only what it made and only when the run gave no result. A cancelled or failed run that left no report loses its folder; one that holds a report (the scanner finished before the cancel arrived) keeps it with `codecensus-incomplete.txt`. A finished run is the user's file: it stays in the output location until the user deletes it, and the screen says so. Nothing is ever put in the temp folder.
+- No history: the app stores no recent folders and writes the selected path nowhere but the scanner's argument list (the report holds hashed identifiers). The integration test greps the app's support, cache and preferences locations for it. The operating system's own folder dialog keeps its own last-folder memory (macOS preferences, Windows dialog history); the app does not control it.
+- App name: the file names stay ASCII (`Codecensus.app`, `codecensus_desktop.exe`, so the installer and its tests keep working). The name people see is コードセンサス on the window title and macOS menus, and `Codecensus` in the Windows installer and Start menu.

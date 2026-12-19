@@ -115,13 +115,16 @@ class ScanScreen extends StatelessWidget {
                   child: _Centered(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: _ActionBar(
-                        state: state,
-                        canStart: folder != null && !scanning,
-                        onStart: controller.start,
-                        onCancel: controller.cancel,
-                        onChooseFolder: _choose,
-                        onChooseOutput: _chooseOutput,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: _ActionBar(
+                          state: state,
+                          canStart: folder != null && !scanning,
+                          onStart: controller.start,
+                          onCancel: controller.cancel,
+                          onChooseFolder: _choose,
+                          onChooseOutput: _chooseOutput,
+                        ),
                       ),
                     ),
                   ),
