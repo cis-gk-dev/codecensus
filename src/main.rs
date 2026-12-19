@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use codecensus::html::render_html;
 use codecensus::privacy::{Privacy, PrivacyLevel};
 use codecensus::report::{
@@ -16,12 +16,12 @@ use codecensus::scan::{
     scan, to_json, FixedClock, GitOptions, Outcome, Progress, ScanOptions, DEFAULT_MAX_FILE_SIZE,
 };
 use codecensus::schema::report_schema_pretty;
+use codecensus::summary::{FinishedReport, ScanSummary};
 
 #[derive(Parser)]
 #[command(
     name = "codecensus",
     about = "Offline collector of code and orchestration facts",
-    disable_version_flag = true,
     after_help = "Exit codes:\n  0  scan complete, full coverage\n  1  failure, no report written\n  2  usage error\n  3  report written, partial coverage (a first-party file failed or was over --max-file-size, or a directory was unreadable)"
 )]
 struct Cli {
@@ -75,6 +75,11 @@ enum Command {
         /// instead of one combined report
         #[arg(long)]
         per_root: bool,
+        /// After the reports are written, print one JSON object on stdout:
+        /// versions, privacy, exit code, report paths, totals and coverage
+        /// counts. Nothing else goes to stdout
+        #[arg(long)]
+        summary_json: bool,
         /// Test-only: use this salt instead of a random one
         #[arg(long, hide = true, value_name = "SALT")]
         fixed_salt: Option<String>,
@@ -94,13 +99,20 @@ fn main() -> ExitCode {
         let place = info.location().map(|l| l.file()).unwrap_or("unknown");
         eprintln!("internal error in {place}");
     }));
-    match run(Cli::parse()) {
+    match run(parse_cli()) {
         Ok(code) => ExitCode::from(code),
         Err(message) => {
             eprintln!("error: {message}");
             ExitCode::from(Outcome::EXIT_FAILURE)
         }
     }
+}
+
+/// `--version` and `-V` print what `codecensus version` prints.
+fn parse_cli() -> Cli {
+    let command = Cli::command().version(format!("{COLLECTOR_VERSION}\nschema {SCHEMA_VERSION}"));
+    let mut matches = command.get_matches();
+    Cli::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit())
 }
 
 fn run(cli: Cli) -> Result<u8, String> {
@@ -128,6 +140,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             exclude,
             threads,
             per_root,
+            summary_json,
             fixed_salt,
             fixed_clock,
         } => {
@@ -191,14 +204,25 @@ fn run(cli: Cli) -> Result<u8, String> {
                 }
             }
             let mut worst = Outcome::Complete;
+            let mut finished = Vec::with_capacity(count);
+            let mut next_root = 1;
             for (index, (roots, dir)) in jobs.into_iter().enumerate() {
                 let label = (count > 1).then(|| format!("root {}/{count}", index + 1));
-                if plan.run_one(roots, &dir, label.as_deref())? == Outcome::PartialCoverage {
+                let root_indexes: Vec<u32> = (next_root..next_root + roots.len() as u32).collect();
+                next_root += roots.len() as u32;
+                let done = plan.run_one(roots, root_indexes, &dir, label.as_deref())?;
+                if done.outcome() == Outcome::PartialCoverage {
                     worst = Outcome::PartialCoverage;
                 }
+                finished.push(done);
             }
             if worst == Outcome::PartialCoverage {
                 eprintln!("partial coverage: some first-party files failed or were over --max-file-size, or a directory was unreadable");
+            }
+            if summary_json {
+                let summary = ScanSummary::new(privacy, finished);
+                let line = summary.to_json_line().map_err(|e| e.to_string())?;
+                print!("{line}");
             }
             Ok(worst.exit_code())
         }
@@ -255,9 +279,10 @@ impl Plan {
     fn run_one(
         &self,
         roots: Vec<PathBuf>,
+        root_indexes: Vec<u32>,
         dir: &Path,
         label: Option<&str>,
-    ) -> Result<Outcome, String> {
+    ) -> Result<FinishedReport, String> {
         let privacy = Privacy::new(self.privacy, self.confirm_plain, self.fixed_salt.as_deref())
             .map_err(|e| e.to_string())?;
         eprintln!(
@@ -303,7 +328,12 @@ impl Plan {
             target.display(),
             html_target.display()
         );
-        Ok(Outcome::of(&report))
+        Ok(FinishedReport::new(
+            &report,
+            root_indexes,
+            &target,
+            &html_target,
+        ))
     }
 }
 

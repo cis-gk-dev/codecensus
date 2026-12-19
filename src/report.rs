@@ -64,7 +64,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.20.0";
+pub const SCHEMA_VERSION: &str = "0.21.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -84,23 +84,39 @@ pub const REPORT_TEMP_TOKEN_BYTES: usize = 16;
 /// filled by one or more extractors.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Report {
+    /// Provenance of the Report: tool version, schema version, scan time and options.
     pub meta: Meta,
+    /// What the collector saw, parsed, skipped or failed on, counted per file.
     pub coverage: Coverage,
+    /// Files, line counts, encodings, line endings and origin.
     pub inventory: Inventory,
+    /// Token, character and byte counts per readable text file.
     pub tokens: Tokens,
+    /// Per-function and per-type measurements read from the syntax tree.
     pub metrics: Metrics,
+    /// The dependency graph of files, types and packages, with edge and cycle statistics.
     pub graph: Graph,
+    /// Dependencies declared in build manifests, with the manifests, repositories and committed artifacts around them.
     pub dependencies: Dependencies,
+    /// Runtime and language targets that build files declare.
     pub runtimes: Runtimes,
+    /// Frameworks and products the code shows evidence of, per language.
     pub ecosystems: Ecosystems,
+    /// Duplicated code: windows of normalized tokens that occur in more than one place.
     pub clones: Clones,
     /// History facts, read by the engine from a repository at a scan root.
     pub git: Git,
+    /// Logic that reading the source alone misses: SQL files, embedded SQL, dynamic code, XML wiring, templates, generators and ORM mappings.
     pub invisible_logic: InvisibleLogic,
+    /// Test code found by file-name and directory convention, with counts by language and framework.
     pub tests: Tests,
+    /// How much of the comment and identifier text is non-ASCII or Japanese.
     pub text: Text,
+    /// Likely secrets counted by kind. No value or location is kept.
     pub secrets: Secrets,
+    /// What the code and configuration reach out to: databases, queues, HTTP clients, protocols, cloud SDKs and allow-listed configuration keys.
     pub touchpoints: Touchpoints,
+    /// Container, orchestration, infrastructure-as-code, CI and deployment files, counted by kind.
     pub infra: Infra,
 }
 
@@ -194,6 +210,8 @@ pub struct Meta {
     pub privacy: PrivacyLevel,
 }
 
+/// Operating system family of the host that ran the scan: `linux`, `macos`,
+/// `windows`, or `other` for any other system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum HostOsFamily {
@@ -214,6 +232,8 @@ impl HostOsFamily {
     }
 }
 
+/// Scan options recorded in the Report. Counts and limits only, no paths or
+/// other identifiers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Options {
     /// Number of scan roots. The roots themselves are identifiers and are not recorded.
@@ -230,6 +250,8 @@ pub struct Options {
 /// and are in neither `files_total` nor `failed`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Coverage {
+    /// Number of files listed under the scan roots, each counted once.
+    /// Symlinks and other non-regular entries count; directories do not.
     pub files_total: u64,
     /// Read, and parsed by at least one extractor beyond counting.
     pub parsed: u64,
@@ -239,7 +261,12 @@ pub struct Coverage {
     pub files_with_syntax_errors: u64,
     /// Read and counted (lines, encoding), but no extractor parsed it.
     pub counted_only: u64,
+    /// Files recorded but not read for content, by reason (`binary`,
+    /// `oversized`, `minified`, `symlink`, `special`, `excluded`). Only
+    /// reasons that occurred appear.
     pub skipped: BTreeMap<SkipReason, u64>,
+    /// Files that failed, by error kind (`io`, `parse`, `internal`). Only
+    /// kinds that occurred appear.
     pub failed: BTreeMap<FailureKind, u64>,
     /// Directories that could not be listed. Their contents are unknown, so
     /// they are counted here and in no per-file field.
@@ -257,8 +284,12 @@ pub struct Coverage {
     pub git: GitCoverage,
 }
 
+/// What happened to one file: its status and, when it was parsed with errors,
+/// a syntax-error flag. The status fields sit inline in the record.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct FileCoverage {
+    /// Identifier of the file: a salted hash in `hashed`, the path relative to
+    /// the scan root in `plain`.
     pub id: Ident,
     #[serde(flatten)]
     pub status: FileStatus,
@@ -269,13 +300,25 @@ pub struct FileCoverage {
     pub syntax_errors: bool,
 }
 
+/// How the collector handled one file, in the `status` field: `parsed`,
+/// `counted_only`, `skipped` (with a `reason`) or `failed` (with an `error`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum FileStatus {
+    /// Read, and parsed by at least one extractor beyond counting.
     Parsed,
+    /// Read and counted (lines, encoding), but no extractor parsed it.
     CountedOnly,
-    Skipped { reason: SkipReason },
-    Failed { error: FailureKind },
+    /// Recorded but not read for content.
+    Skipped {
+        /// Why the file was not read.
+        reason: SkipReason,
+    },
+    /// The read or an extractor failed on the file.
+    Failed {
+        /// The kind of failure. Messages are never recorded.
+        error: FailureKind,
+    },
 }
 
 /// Files, line counts, encodings and origin. Counts in `totals` and
@@ -307,31 +350,53 @@ pub struct Inventory {
     pub files: Vec<FileFacts>,
 }
 
+/// Inventory facts about one file.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct FileFacts {
+    /// Identifier of the file: a salted hash in `hashed`, the path relative to
+    /// the scan root in `plain`.
     pub id: Ident,
+    /// Language detected from the file name. `null` when none is recognized.
     pub language: Option<LanguageKey>,
+    /// Whether the file is first-party, generated or vendored.
     pub origin: Origin,
+    /// Whether a `.gitignore` matches the file.
     pub gitignored: bool,
+    /// File size in bytes on disk.
     pub size_bytes: u64,
     /// `None` when the file was not read.
     pub encoding: Option<Encoding>,
+    /// Line ending style of the file. `null` when the file was not read.
     pub line_endings: Option<LineEnding>,
+    /// Line counts. `null` when the file has no recognized language or its
+    /// text was not read, as for a binary, oversized or minified file.
     pub lines: Option<Lines>,
 }
 
+/// Line counts of one file, by tokei's rules for its language. A line holding
+/// code and a comment counts as code. Embedded languages (JavaScript inside
+/// HTML) are not split out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Lines {
+    /// Lines holding code.
     pub code: u64,
+    /// Lines holding only comment text.
     pub comments: u64,
+    /// Empty lines and lines of whitespace only.
     pub blanks: u64,
 }
 
+/// Line counts summed over a group of files, by tokei's rules for each file's
+/// language.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LineCounts {
+    /// Number of files in the group.
     pub files: u64,
+    /// Lines holding code.
     pub code: u64,
+    /// Lines holding only comment text.
     pub comments: u64,
+    /// Empty lines and lines of whitespace only.
     pub blanks: u64,
 }
 
@@ -355,15 +420,23 @@ impl LineCounts {
 /// buckets.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Tokens {
+    /// The tokenizer the token counts were made with.
     pub tokenizer: Tokenizer,
+    /// First-party readable text files, including those with no recognized
+    /// language. Minified files are not read and are not counted.
     pub totals: TokenCounts,
+    /// First-party counts keyed by language name. Files with no recognized
+    /// language are in `totals` only.
     pub languages: BTreeMap<LanguageKey, TokenCounts>,
+    /// Generated readable text files.
     pub generated: TokenCounts,
+    /// Vendored readable text files.
     pub vendored: TokenCounts,
     /// One record per readable text file. Empty in `aggregate`.
     pub files: Vec<FileTokens>,
 }
 
+/// The tokenizer that produced the token counts. The only value is `o200k_base`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Tokenizer {
@@ -372,11 +445,17 @@ pub enum Tokenizer {
     O200kBase,
 }
 
+/// Token, character and byte counts summed over a group of files.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TokenCounts {
+    /// Number of files in the group.
     pub files: u64,
+    /// Tokens in the `o200k_base` encoding. An approximation of any one
+    /// model's count.
     pub tokens: u64,
+    /// Unicode scalar values of the decoded text.
     pub chars: u64,
+    /// Size of the files on disk, in bytes.
     pub bytes: u64,
 }
 
@@ -389,11 +468,17 @@ impl TokenCounts {
     }
 }
 
+/// Token, character and byte counts of one readable text file.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct FileTokens {
+    /// Identifier of the file: a salted hash in `hashed`, the path relative to
+    /// the scan root in `plain`.
     pub id: Ident,
+    /// Tokens in the `o200k_base` encoding.
     pub tokens: u64,
+    /// Unicode scalar values of the decoded text.
     pub chars: u64,
+    /// Size of the file on disk, in bytes.
     pub bytes: u64,
 }
 
@@ -405,45 +490,72 @@ pub struct FileTokens {
 /// empty in `aggregate`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Metrics {
+    /// Distributions per language, keyed by language name. Present at every
+    /// privacy level. A language with no parsed first-party file has no entry.
     pub languages: BTreeMap<LanguageKey, LanguageMetrics>,
+    /// One record per function in first-party files. Empty in `aggregate`.
     pub functions: Vec<FunctionRecord>,
+    /// One record per named type in first-party files. Empty in `aggregate`.
     pub types: Vec<TypeRecord>,
 }
 
+/// Function and type distributions for one language.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct LanguageMetrics {
     /// Files parsed for this language.
     pub files: u64,
+    /// Distributions over every function of the language.
     pub functions: FunctionStats,
+    /// Distributions over every type of the language.
     pub types: TypeStats,
 }
 
 /// Distributions over every function of one language.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct FunctionStats {
+    /// Number of functions.
     pub count: u64,
+    /// Distribution of function length, in lines from the first line of the
+    /// declaration to its last.
     pub length_lines: Distribution,
+    /// Distribution of the number of declared parameters per function.
     pub parameters: Distribution,
+    /// Distribution of cyclomatic complexity per function: 1 plus one for each
+    /// decision point.
     pub cyclomatic: Distribution,
+    /// Distribution of cognitive complexity per function, by the SonarSource
+    /// rules.
     pub cognitive: Distribution,
+    /// Distribution of the deepest nesting of structural blocks per function.
     pub max_nesting: Distribution,
+    /// Distributions of the Halstead base counts per function.
     pub halstead: HalsteadStats,
 }
 
+/// Distributions of the four Halstead base counts over functions.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct HalsteadStats {
+    /// Distribution of distinct operators (n1) per function.
     pub distinct_operators: Distribution,
+    /// Distribution of distinct operands (n2) per function.
     pub distinct_operands: Distribution,
+    /// Distribution of total operators (N1) per function.
     pub total_operators: Distribution,
+    /// Distribution of total operands (N2) per function.
     pub total_operands: Distribution,
 }
 
 /// Distributions over every type of one language.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct TypeStats {
+    /// Number of types.
     pub count: u64,
+    /// Distribution of type length, in lines from the first line of the
+    /// declaration to its last.
     pub length_lines: Distribution,
+    /// Distribution of the number of methods per type.
     pub methods: Distribution,
+    /// Distribution of the number of fields per type.
     pub fields: Distribution,
 }
 
@@ -452,12 +564,19 @@ pub struct TypeStats {
 /// when `count` is zero.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Distribution {
+    /// Number of values summarized.
     pub count: u64,
+    /// Sum of the values.
     pub sum: u64,
+    /// Smallest value.
     pub min: u64,
+    /// Largest value.
     pub max: u64,
+    /// 50th percentile (median), nearest-rank.
     pub p50: u64,
+    /// 90th percentile, nearest-rank.
     pub p90: u64,
+    /// 99th percentile, nearest-rank.
     pub p99: u64,
 }
 
@@ -481,11 +600,14 @@ impl Distribution {
     }
 }
 
+/// What kind of function a record describes: `method`, `constructor`,
+/// `function` or `accessor`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FunctionKind {
     /// A function declared in a type, operators and destructors included.
     Method,
+    /// A constructor of a type.
     Constructor,
     /// A function that belongs to no type: a JS/TS function or bound arrow
     /// function, or a C# local function.
@@ -495,6 +617,8 @@ pub enum FunctionKind {
     Accessor,
 }
 
+/// What kind of type declaration a record describes. `annotation` is a Java
+/// annotation type, `struct` a C# struct and `trait` a PHP trait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeKind {
@@ -521,28 +645,49 @@ pub struct Halstead {
     pub total_operands: u64,
 }
 
+/// Measurements of one function.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct FunctionRecord {
+    /// Identifier of the function: a salted hash in `hashed`, the file path
+    /// with the qualified function name and parameter types in `plain`.
     pub id: Ident,
     /// The file holding the function.
     pub file: Ident,
+    /// What kind of function it is.
     pub kind: FunctionKind,
     /// Lines from the first line of the declaration to its last.
     pub length_lines: u64,
+    /// Number of declared parameters.
     pub parameters: u64,
+    /// Cyclomatic complexity: 1 plus one for each decision point the language
+    /// reports.
     pub cyclomatic: u64,
+    /// Cognitive complexity by the SonarSource rules.
     pub cognitive: u64,
+    /// Depth of the deepest stack of nested structural blocks in the function.
+    /// 0 when the body has none.
     pub max_nesting: u64,
+    /// Halstead base counts over the function's own tokens.
     pub halstead: Halstead,
 }
 
+/// Measurements of one named type.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct TypeRecord {
+    /// Identifier of the type: a salted hash in `hashed`, the file path with
+    /// the qualified type name in `plain`.
     pub id: Ident,
+    /// The file holding the type.
     pub file: Ident,
+    /// What kind of type declaration it is.
     pub kind: TypeKind,
+    /// Lines from the first line of the declaration to its last.
     pub length_lines: u64,
+    /// Number of methods the type declares. Constructors are not counted.
     pub methods: u64,
+    /// Number of fields the type declares. What counts as a field depends on
+    /// the language: for instance declared variables, properties and record
+    /// components, but not enum members.
     pub fields: u64,
 }
 
@@ -559,11 +704,17 @@ pub struct TypeRecord {
 /// a name.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Graph {
+    /// Summary statistics per language, keyed by language name. JavaScript,
+    /// JSX, TypeScript and TSX share the `JavaScript` entry. Present at every
+    /// privacy level.
     pub languages: BTreeMap<LanguageKey, LanguageGraph>,
+    /// One record per node. Empty in `aggregate`.
     pub nodes: Vec<GraphNode>,
+    /// One record per reference. Empty in `aggregate`.
     pub edges: Vec<GraphEdge>,
 }
 
+/// What a graph node stands for: `file`, `type`, `package` or `external`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeKind {
@@ -576,6 +727,8 @@ pub enum NodeKind {
     External,
 }
 
+/// What kind of reference an edge records: `import`, `extends`, `implements`
+/// or `injects`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EdgeKind {
@@ -590,6 +743,8 @@ pub enum EdgeKind {
     Injects,
 }
 
+/// Where an edge's target was found: `internal` (declared in the scan),
+/// `external` (outside the scan) or `unresolved` (not found).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ResolutionStatus {
@@ -602,30 +757,44 @@ pub enum ResolutionStatus {
     Unresolved,
 }
 
+/// One node of the dependency graph.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct GraphNode {
+    /// Identifier of the node: a salted hash in `hashed`, a readable name or
+    /// path in `plain`.
     pub id: Ident,
+    /// What the node stands for.
     pub kind: NodeKind,
+    /// The language whose graph holds the node, by language name. The
+    /// JavaScript family is one language, `JavaScript`.
     pub language: LanguageKey,
     /// The node that holds this one: a file's package, a type's file. `None`
     /// for packages and external targets.
     pub parent: Option<Ident>,
 }
 
+/// One reference from a file or type to a target.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct GraphEdge {
+    /// Identifier of the referencing node: the declaring type when a type
+    /// makes the reference, otherwise its file.
     pub from: Ident,
     /// `None` when the target is unresolved: there is no node to point at.
     pub to: Option<Ident>,
+    /// What kind of reference it is.
     pub kind: EdgeKind,
+    /// Where the target was found.
     pub status: ResolutionStatus,
 }
 
 /// Counts of edges by resolution status.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct StatusCounts {
+    /// Edges whose target is declared in the scan.
     pub internal: u64,
+    /// Edges whose target is outside the scan.
     pub external: u64,
+    /// Edges whose target was not found.
     pub unresolved: u64,
 }
 
@@ -639,9 +808,13 @@ impl StatusCounts {
     }
 }
 
+/// Counts of the references of one language, one per edge record. Counted at
+/// every privacy level, so they stay when the edge list is empty.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct EdgeSummary {
+    /// Number of edges of every kind and status.
     pub total: u64,
+    /// The edges split by resolution status.
     pub by_status: StatusCounts,
     /// Only the kinds that occur.
     pub by_kind: BTreeMap<EdgeKind, StatusCounts>,
@@ -657,14 +830,20 @@ pub struct LanguageGraph {
     pub files: u64,
     /// Only the kinds that occur.
     pub nodes: BTreeMap<NodeKind, u64>,
+    /// Every reference counted once, by kind and resolution status.
     pub edges: EdgeSummary,
+    /// The graph whose nodes are files.
     pub file_level: LevelStats,
+    /// The graph whose nodes are packages or namespaces. All zero for a
+    /// language that has none, such as JavaScript.
     pub package_level: LevelStats,
 }
 
 /// Degree and cycle statistics of one level of the graph.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct LevelStats {
+    /// Number of nodes at this level: the language's files at file level, its
+    /// declared packages at package level.
     pub nodes: u64,
     /// Distinct edges between distinct nodes.
     pub edges: u64,
@@ -672,6 +851,7 @@ pub struct LevelStats {
     pub out_degree: Distribution,
     /// Edges entering each node, over every node of the level.
     pub in_degree: Distribution,
+    /// Strongly connected components of this level's graph.
     pub cycles: Cycles,
 }
 

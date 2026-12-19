@@ -14,9 +14,12 @@ codecensus scan <path>... --out <dir>   # writes <dir>/codecensus-report.json an
                                         # --include <GLOB> / --exclude <GLOB> (repeatable)
                                         # --threads <N> (default: one per core)
                                         # --per-root: one report per root in <dir>/root-N/
+                                        # --summary-json: print one JSON summary object on stdout
 codecensus schema                       # prints the Report's JSON Schema
-codecensus version                      # prints collector and schema versions
+codecensus version                      # prints collector and schema versions (also --version, -V)
 ```
+
+Scripts and AI agents: see [Drive codecensus from a script or an agent](docs/automation.md) for the summary object, exit codes and where to find what each Report field means.
 
 Several roots give one combined report by default. With `--per-root`, each root gets its own report and HTML in `<dir>/root-1/`, `<dir>/root-2/` and so on, so a root's real name never appears in the output paths. Only `--privacy plain` names the directories after the roots.
 

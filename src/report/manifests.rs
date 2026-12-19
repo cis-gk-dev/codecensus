@@ -28,12 +28,15 @@ use crate::privacy::Ident;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BuildSystem {
+    /// A `pom.xml`.
     Maven,
     /// `build.gradle`.
     GradleGroovy,
     /// `build.gradle.kts`.
     GradleKotlin,
+    /// A `build.xml`.
     Ant,
+    /// An `ivy.xml`.
     Ivy,
     /// An SDK-style `.csproj`, `.vbproj` or `.fsproj` (root `Sdk` attribute).
     DotnetSdk,
@@ -60,12 +63,18 @@ pub enum BuildSystem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Platform {
+    /// The JVM: Maven, Gradle, Ant and Ivy builds.
     Java,
+    /// .NET: `.csproj`, `.vbproj` and `.fsproj` projects.
     Dotnet,
+    /// Node.js: `package.json` engine constraints.
     Node,
+    /// PHP: `composer.json` requirements.
     Php,
 }
 
+/// What a runtime target version says: a source level, a target level, a
+/// framework family or an engine constraint bound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RuntimeKind {
@@ -114,14 +123,26 @@ pub enum DependencyRole {
     BuildScript,
 }
 
+/// The scope or configuration a dependency is declared in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Scope {
+    /// The Maven `compile` scope (also the default), Gradle `compile`, `api` and
+    /// `implementation`, npm `dependencies`, composer `require`, and a .NET
+    /// package reference.
     Compile,
+    /// The Maven `provided` scope, and Gradle configurations starting with
+    /// `compileOnly` or `provided`.
     Provided,
+    /// The Maven `runtime` scope, and Gradle configurations starting with
+    /// `runtime`.
     Runtime,
+    /// The Maven `test` scope, Gradle configurations starting with `test`, and
+    /// packages of a .NET test project.
     Test,
+    /// The Maven `system` scope.
     System,
+    /// The Maven `import` scope, used for a bill of materials.
     Import,
     /// A Gradle annotation processor configuration.
     AnnotationProcessor,
@@ -132,7 +153,8 @@ pub enum Scope {
     Peer,
     /// `optionalDependencies`.
     Optional,
-    /// No scope stated, or a configuration not listed above.
+    /// A scope or configuration not listed above, or a declaration that has none
+    /// (plugins, parents, managed entries).
     Other,
 }
 
@@ -164,8 +186,10 @@ pub enum VersionStatus {
     Absent,
 }
 
+/// The version a declaration states.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct DeclaredVersion {
+    /// How the version was stated and whether it could be read.
     pub status: VersionStatus,
     /// The version, when `status` is `literal`, `from_property` or `managed`
     /// and it is a plain version.
@@ -178,6 +202,7 @@ pub struct DeclaredVersion {
     /// `max_inclusive`. Absent when the range has no ceiling.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max: Option<Version>,
+    /// True when `max` is an inclusive bound. Omitted when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[schemars(default)]
     pub max_inclusive: bool,
@@ -206,34 +231,46 @@ pub enum RegistrySource {
     Settings,
 }
 
+/// The `dependencies` section: manifests, declared dependencies, repositories
+/// and committed binary artifacts.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Dependencies {
+    /// Counts over every declaration, including those not listed below.
     pub summary: DependencySummary,
     /// One record per project manifest. Empty in `aggregate`.
     pub manifests: Vec<Manifest>,
+    /// One record per declaration, of every role. In `aggregate` only the
+    /// declarations whose coordinate is public are listed; `summary` counts
+    /// them all.
     pub dependencies: Vec<Dependency>,
     /// Every repository declared in a build or settings file.
     pub registries: Vec<Registry>,
-    /// Committed binary artifacts (jars).
+    /// Committed binary artifacts (jars and .NET assemblies). In `aggregate`
+    /// only those with a public coordinate are listed.
     pub artifacts: Vec<Artifact>,
 }
 
+/// Counts over every dependency declaration, repository, lockfile and manifest
+/// read. These hold at every privacy level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct DependencySummary {
     /// Project manifests by build system.
     pub manifests: BTreeMap<BuildSystem, u64>,
     /// Module structure by build system: how projects relate to each other.
     pub modules: BTreeMap<BuildSystem, ModuleStats>,
+    /// Declarations by role.
     pub by_role: BTreeMap<DependencyRole, u64>,
     /// Declarations with role `dependency`, by scope.
     pub by_scope: BTreeMap<Scope, u64>,
     /// Declarations of every role, by how the coordinate may be written.
     pub by_visibility: BTreeMap<Visibility, u64>,
+    /// Declarations of every role, by how the version was stated.
     pub by_version_status: BTreeMap<VersionStatus, u64>,
     /// Repository declarations by kind.
     pub registries: BTreeMap<RegistryKind, u64>,
     /// Lockfiles in the tree by kind, whether or not a manifest sits beside them.
     pub lockfiles: BTreeMap<LockfileKind, u64>,
+    /// Counts that show where a build may need something that is not public.
     pub private_dependency_indicators: PrivateIndicators,
 }
 
@@ -276,6 +313,7 @@ pub enum LockfileKind {
 /// A lockfile beside a manifest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Lockfile {
+    /// Which package manager wrote the lockfile.
     pub kind: LockfileKind,
     /// Packages the lockfile pins, counted without reading what they are. 0
     /// when the file could not be read.
@@ -305,12 +343,18 @@ pub struct PrivateIndicators {
     pub local_file_dependencies: u64,
 }
 
+/// One project manifest in the scan.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Manifest {
+    /// Identifier of the manifest file: a salted hash in `hashed`, the relative
+    /// path in `plain`.
     pub id: Ident,
+    /// The build system the manifest belongs to.
     pub build_system: BuildSystem,
     /// The parent or aggregating manifest, when it is in the scan.
     pub parent: Option<Ident>,
+    /// Length of the chain of parents above this manifest in the scan. 0 when
+    /// it has no parent in the scan.
     pub depth: u64,
     /// Direct child projects.
     pub children: u64,
@@ -324,29 +368,45 @@ pub struct Manifest {
     pub lockfiles: Vec<Lockfile>,
 }
 
+/// One dependency declaration.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Dependency {
     /// The manifest that declares it. `None` in `aggregate`.
     pub manifest: Option<Ident>,
+    /// The build system of the declaring manifest.
     pub build_system: BuildSystem,
+    /// What the declaration is for.
     pub role: DependencyRole,
+    /// The scope or configuration it is declared in.
     pub scope: Scope,
+    /// The package the declaration names. Named in clear only for a public
+    /// coordinate or in `plain`; otherwise an identifier.
     pub coordinate: Coordinate,
+    /// The version it states.
     pub version: DeclaredVersion,
 }
 
+/// One repository declaration: a place packages are fetched from.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Registry {
+    /// The file that declares it, a manifest or a settings file. `None` in
+    /// `aggregate`.
     pub manifest: Option<Ident>,
+    /// The build system of the declaring file.
     pub build_system: BuildSystem,
+    /// Whether it was declared in a project file or a settings file.
     pub source: RegistrySource,
+    /// What kind of repository its URL points at. The host is never kept.
     pub kind: RegistryKind,
 }
 
+/// The kind of a committed binary artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ArtifactKind {
+    /// A `.jar` file.
     Jar,
+    /// A .NET assembly, a `.dll` file.
     Dll,
 }
 
@@ -354,11 +414,15 @@ pub enum ArtifactKind {
 /// name.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Artifact {
+    /// Whether the file is a jar or an assembly.
     pub kind: ArtifactKind,
+    /// Identifier of the file. `None` in `aggregate`.
     pub file: Option<Ident>,
     /// A jar: `None` when the name gave no version. A DLL: the NuGet package
     /// when the file name is exactly a catalog id, else `None`.
     pub coordinate: Option<Coordinate>,
+    /// The version read from a jar's file name. `None` for an assembly, whose
+    /// version is not read, and for a jar whose name gave none.
     pub version: Option<Version>,
 }
 
@@ -367,13 +431,20 @@ pub struct Artifact {
 pub struct Runtimes {
     /// Declarations by platform, kind and version.
     pub summary: BTreeMap<Platform, BTreeMap<RuntimeKind, BTreeMap<Version, u64>>>,
+    /// One record per declaration. Holds the same declarations `summary` counts.
     pub targets: Vec<RuntimeTarget>,
 }
 
+/// One runtime or language version a build file declares.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct RuntimeTarget {
+    /// The manifest that declares it. `None` in `aggregate`.
     pub manifest: Option<Ident>,
+    /// The language platform the version is for.
     pub platform: Platform,
+    /// What the version says: a source level, a target level, a framework
+    /// family or an engine constraint bound.
     pub kind: RuntimeKind,
+    /// The declared version.
     pub version: Version,
 }

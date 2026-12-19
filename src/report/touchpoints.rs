@@ -13,34 +13,78 @@ use serde::Serialize;
 
 use super::ecosystems::Tally;
 
-/// What the code and configuration reach out to. Every `Tally` counts files
-/// and references: an import counts once for a file with no other use of the
-/// same kind, and each use (a created or declared type, a call, a connection
-/// string) counts one.
+/// What the code and configuration of first-party files reach out to. Each
+/// map is keyed by a closed kind and holds a `Tally` of files and references:
+/// a file that only imports a library counts one reference for that kind, and
+/// a file with uses of it (a created or declared type, a call, a connection
+/// string, a configuration entry) counts one reference per use. Names, hosts
+/// and credentials are never recorded, only the kind. A kind with no evidence
+/// is absent from its map. Privacy level does not change this section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Touchpoints {
-    /// Database drivers and connection-string types.
+    /// Database kinds in use, keyed by vendor (`mysql`, `postgresql`,
+    /// `oracle`, `sql_server`, `mongodb`, `redis`, ...; `other_jdbc` is JDBC
+    /// with an unrecognized vendor, `other` an unrecognized kind). Evidence is
+    /// driver and client imports, manifest packages, types such as
+    /// `SqlConnection`, and connection strings (`jdbc:` URLs, URL schemes, PDO
+    /// DSNs, ADO.NET strings, driver class names). Each value is the files and
+    /// references showing that kind.
     pub databases: BTreeMap<DatabaseKind, Tally>,
-    /// Message queues and brokers.
+    /// Message queue and broker kinds in use, keyed by product (`jms`,
+    /// `activemq`, `rabbitmq`, `kafka`, `ibm_mq`, `msmq`, `azure_service_bus`,
+    /// `sqs`, `google_pubsub`; `amqp` is an `amqp://` URL with the broker
+    /// unknown). Evidence is client imports, manifest packages, types such as
+    /// `KafkaTemplate`, and URLs. Each value is the files and references
+    /// showing that kind. Queue and topic names are not recorded.
     pub queues: BTreeMap<QueueKind, Tally>,
-    /// REST and HTTP client libraries.
+    /// HTTP and REST client libraries in use, keyed by library (for example
+    /// `spring_rest_template`, `okhttp`, `dotnet_http_client`, `axios`,
+    /// `fetch`, `guzzle`, `curl`; `other_js` is `got`, `superagent` or `ky`).
+    /// Evidence is imports, manifest packages, created types and calls. Each
+    /// value is the files and references showing that client.
     pub http_clients: BTreeMap<HttpClientKind, Tally>,
-    /// SOAP, WCF and WSDL.
+    /// SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack in
+    /// code), `wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file).
+    /// Each value is the files and references showing that kind; a `.wsdl` or
+    /// `.asmx` file counts one reference.
     pub web_services: BTreeMap<WebServiceKind, Tally>,
-    /// Mail, file transfer and directory protocols.
+    /// Mail, file transfer and directory protocols in use, keyed by `smtp`,
+    /// `ftp`, `sftp` or `ldap`. Evidence is client imports, manifest packages,
+    /// created types, PHP functions such as `mail`, and URL schemes. Each value
+    /// is the files and references showing that protocol.
     pub protocols: BTreeMap<ProtocolKind, Tally>,
-    /// Reads and writes by file path: `File`, `fs`, `fopen`.
+    /// Files and references for reads and writes by file path: Java and .NET
+    /// file types, JS `fs` modules and calls, PHP file functions such as
+    /// `fopen`. Zeros when none is found.
     pub file_io: Tally,
-    /// Cron and batch definitions.
+    /// Scheduled and batch job mechanisms in use, keyed by mechanism
+    /// (`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,
+    /// `js_scheduler`, `laravel_schedule`, `crontab`, `windows_task`,
+    /// `systemd_timer`). Evidence is scheduler imports and annotations, Laravel
+    /// `$schedule` calls, and file kinds such as a `crontab` file or a `.timer`
+    /// unit. Each value is the files and references showing that mechanism.
     pub schedules: BTreeMap<ScheduleKind, Tally>,
-    /// Cloud SDKs, by package family, from imports and manifests.
+    /// Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence
+    /// is the package or namespace prefix of an import or of a package a
+    /// manifest declares. Each value is the files and references showing that
+    /// family.
     pub cloud: BTreeMap<CloudKind, Tally>,
-    /// Configuration keys from a fixed allowlist, and how often they are set.
-    /// Values are never read into the Report, only the key's name when it is
-    /// a variant of [`ConfigKey`].
+    /// Occurrences of allowlisted configuration keys, keyed by a fixed
+    /// vocabulary (for example `database_url`, `database_password`,
+    /// `server_port`, `broker_url`). Each value is the number of times that
+    /// key is set across all configuration files. Matching ignores case and
+    /// `.`, `-`, `_`. Values are not recorded, and a key outside the allowlist
+    /// is not counted.
     pub config_keys: BTreeMap<ConfigKey, u64>,
 }
 
+/// A database or data store, by vendor. Recognized from driver and client
+/// package imports and packages declared in manifests, created or declared
+/// types such as `SqlConnection`, PHP connect functions, and connection
+/// strings: `jdbc:` URLs, URL schemes such as `postgres://` and `mongodb://`,
+/// PDO DSNs, ADO.NET connection strings and `providerName` values, JDBC driver
+/// class names, and bare driver names in keys such as `DB_CONNECTION`. Only
+/// the kind is kept, never the string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DatabaseKind {
@@ -65,6 +109,10 @@ pub enum DatabaseKind {
     Other,
 }
 
+/// A message queue or broker. Recognized from client package imports and
+/// manifest packages, created types such as `KafkaTemplate`, `amqp://` and
+/// `kafka://` URLs, SQS endpoint URLs, and driver names in keys such as
+/// `QUEUE_CONNECTION`. Only the kind is kept, never a queue or topic name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueueKind {
@@ -81,6 +129,9 @@ pub enum QueueKind {
     GooglePubsub,
 }
 
+/// An HTTP or REST client library. Recognized from package imports and
+/// manifest packages, created types such as `RestTemplate` or `HttpClient`,
+/// and calls such as `fetch` and PHP `curl_init`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HttpClientKind {
@@ -108,6 +159,8 @@ pub enum HttpClientKind {
     Curl,
 }
 
+/// A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and
+/// types in code, and from the file extensions `.wsdl` and `.asmx`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WebServiceKind {
@@ -120,6 +173,10 @@ pub enum WebServiceKind {
     AsmxFile,
 }
 
+/// A mail, file transfer or directory protocol: SMTP mail, FTP, SFTP and
+/// LDAP. Recognized from client package imports and manifest packages, created
+/// types, PHP functions such as `mail` and `ldap_connect`, and URL schemes such
+/// as `ldap://` and `sftp://`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ProtocolKind {
@@ -129,6 +186,10 @@ pub enum ProtocolKind {
     Ldap,
 }
 
+/// A scheduled or batch job mechanism. Recognized from scheduler package
+/// imports and annotations, Laravel `$schedule` calls, and file kinds: a
+/// `crontab` file, a Windows Task Scheduler XML export, a Quartz job XML, a
+/// Spring Batch XML namespace and a systemd `.timer` unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ScheduleKind {
@@ -147,6 +208,9 @@ pub enum ScheduleKind {
     SystemdTimer,
 }
 
+/// A cloud provider SDK family: `aws`, `azure` or `gcp`. Recognized from the
+/// package or namespace prefix of an import or of a package a manifest
+/// declares, such as `com.amazonaws`, `@azure` or `google.cloud`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CloudKind {
@@ -155,9 +219,12 @@ pub enum CloudKind {
     Gcp,
 }
 
-/// The configuration key names the report may carry. A key outside this list
-/// is not counted. Keys are matched with case, `.`, `-` and `_` ignored, so
-/// `spring.datasource.url` and `SPRING_DATASOURCE_URL` are one key.
+/// The closed list of configuration key names the report may count: database
+/// URL, driver, user name and password, connection string, broker and mail
+/// settings, server port, active profiles, cron expression, and similar. A key
+/// outside this list is not counted. Keys are matched with case, `.`, `-` and
+/// `_` ignored, so `spring.datasource.url` and `SPRING_DATASOURCE_URL` are one
+/// key. Values are never recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfigKey {
@@ -187,35 +254,66 @@ pub enum ConfigKey {
     MailMailer,
 }
 
+/// How first-party files build, package and ship the system: container,
+/// Kubernetes, Helm, infrastructure-as-code, CI, deployment and server files.
+/// Counts are of files or declarations by closed kind. File names, image
+/// names, registries, tags and service names are never recorded. A kind with
+/// no evidence is absent from its map. Privacy level does not change this
+/// section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Infra {
-    /// Dockerfiles and Containerfiles.
+    /// Count of files named `Dockerfile`, `Containerfile`, `Dockerfile.*`,
+    /// `Containerfile.*`, `*.dockerfile` or `*.containerfile`.
     pub dockerfiles: u64,
-    /// `FROM` stages by base image family. A stage that builds on an earlier
-    /// stage is not counted; an image outside the list is `other`, and a
-    /// reference through a build argument is `unresolved`.
+    /// Count of Dockerfile `FROM` stages by base image family (`openjdk`,
+    /// `node`, `nginx`, `alpine`, `ubuntu`, ...). Registry, name and tag are
+    /// dropped. A stage that builds on an earlier stage is not counted; an
+    /// image outside the list is `other`, and a reference through a variable is
+    /// `unresolved`.
     pub base_images: BTreeMap<BaseImageFamily, u64>,
+    /// Count of Docker Compose files: YAML files named `docker-compose*` or
+    /// `compose.*`.
     pub compose_files: u64,
-    /// Services across all compose files.
+    /// Count of services declared under `services:` across all compose files.
     pub compose_services: u64,
-    /// Compose `image:` entries by family.
+    /// Count of `image:` entries of compose services by image family, with
+    /// the same keys as `base_images`.
     pub compose_images: BTreeMap<BaseImageFamily, u64>,
-    /// Files with at least one Kubernetes resource.
+    /// Count of YAML files with at least one Kubernetes resource, a document
+    /// with a top-level `apiVersion` and `kind`.
     pub kubernetes_files: u64,
-    /// Kubernetes resources by `kind`.
+    /// Count of Kubernetes resources, one per YAML document, keyed by the
+    /// resource `kind` (`deployment`, `service`, `config_map`, ...; `other` for
+    /// a `kind` not in the list).
     pub kubernetes_kinds: BTreeMap<KubernetesKind, u64>,
-    /// `Chart.yaml` files.
+    /// Count of Helm `Chart.yaml` files with a top-level `apiVersion` and
+    /// `name`.
     pub helm_charts: u64,
-    /// Infrastructure-as-code files by tool.
+    /// Count of infrastructure-as-code files, keyed by `terraform` (a `.tf`
+    /// file) or `cloudformation` (a YAML, JSON, `.template` or `.cfn` file with
+    /// an `AWSTemplateFormatVersion` or `AWS::` resource types).
     pub iac: BTreeMap<IacKind, u64>,
-    /// CI configuration files by system.
+    /// Count of CI configuration files, keyed by system (`github_actions`,
+    /// `gitlab_ci`, `jenkins`, `azure_pipelines`, `circleci`, `bitbucket`) and
+    /// recognized from the file's name or path.
     pub ci: BTreeMap<CiSystem, u64>,
-    /// Packaging and deployment descriptors, one per file or declaration.
+    /// Count of packaging and deployment descriptors, keyed by `war`, `ear`,
+    /// `iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per
+    /// file or build declaration.
     pub deployment: BTreeMap<DeploymentKind, u64>,
-    /// Application and web servers whose config or descriptor files exist.
+    /// Count of application and web server configuration or descriptor files,
+    /// keyed by server (`tomcat`, `jetty`, `wildfly`, `weblogic`, `websphere`,
+    /// `glassfish`, `liberty`, `iis`, `nginx`, `apache_httpd`). A server is
+    /// recognized from the file's name, or from the root element of
+    /// `server.xml` and `context.xml`.
     pub application_platforms: BTreeMap<AppServer, u64>,
 }
 
+/// The family of a container image, read from a Dockerfile `FROM` or a compose
+/// `image:`. Registry, namespace, name and tag are matched against a fixed
+/// table and then dropped. `scratch` is the empty image, `other` is an image
+/// not in the table, and `unresolved` is a reference through a variable
+/// (it contains `$`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BaseImageFamily {
@@ -257,6 +355,8 @@ pub enum BaseImageFamily {
     Unresolved,
 }
 
+/// A Kubernetes resource `kind`, matched exactly. A `kind` not in the list is
+/// `other`; a `kind` that is a template expression is skipped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum KubernetesKind {
@@ -287,6 +387,9 @@ pub enum KubernetesKind {
     Other,
 }
 
+/// An infrastructure-as-code tool. `terraform` is a file with the `.tf`
+/// extension. `cloudformation` is a YAML, JSON, `.template` or `.cfn` file
+/// with an `AWSTemplateFormatVersion` or `AWS::` resource types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IacKind {
@@ -294,6 +397,10 @@ pub enum IacKind {
     Cloudformation,
 }
 
+/// A CI system, recognized from the configuration file's name or path:
+/// `.github/workflows/*.yml`, `.gitlab-ci.yml`, `Jenkinsfile`,
+/// `azure-pipelines.yml`, `.circleci/config.yml` and
+/// `bitbucket-pipelines.yml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CiSystem {
@@ -305,6 +412,9 @@ pub enum CiSystem {
     Bitbucket,
 }
 
+/// A packaging or deployment descriptor kind. `procfile` is a file named
+/// `Procfile`. `systemd_service` is a `.service` file with a `[Service]`
+/// section and `systemd_timer` is a `.timer` file with a `[Timer]` section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DeploymentKind {
@@ -319,6 +429,10 @@ pub enum DeploymentKind {
     SystemdTimer,
 }
 
+/// An application or web server, recognized from the name of a configuration
+/// or descriptor file (`weblogic.xml`, `jboss-web.xml`, `nginx.conf`,
+/// `httpd.conf`, `web.config`, and similar) or from the root element of
+/// `server.xml` and `context.xml`, which tells Tomcat from Liberty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AppServer {

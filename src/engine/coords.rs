@@ -102,7 +102,10 @@ pub struct PublicName(Cow<'static, str>);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 pub struct Coordinate {
+    /// The package ecosystem whose naming scheme the coordinate follows.
     system: PackageSystem,
+    /// Whether the coordinate is public, declared in the scan or not public.
+    /// Decides whether it is named in clear.
     visibility: Visibility,
     /// The group (Maven). Present for a public coordinate that has one, and
     /// for every coordinate in `plain`.

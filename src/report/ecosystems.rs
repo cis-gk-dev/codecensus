@@ -49,29 +49,50 @@ impl Tally {
 /// The `ecosystems` section. A language with no files has an all-empty entry.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Ecosystems {
+    /// Frameworks, descriptors and API families found in Java code and config
+    /// files.
     pub java: JavaFacts,
+    /// Frameworks, descriptors and API families found in C# and .NET files.
     pub csharp: CsharpFacts,
+    /// Libraries, build tools and language features found in JavaScript and
+    /// TypeScript files.
     pub js: JsFacts,
+    /// Frameworks, removed APIs and language features found in PHP files.
     pub php: PhpFacts,
 }
 
+/// Java facts. Every map key comes from a fixed vocabulary.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct JavaFacts {
     /// First-party `.java` files read.
     pub source_files: u64,
+    /// Frameworks, specifications and server descriptors found. Key is the
+    /// indicator; value is the files that show it and the evidence count.
     pub indicators: BTreeMap<JavaIndicator, Tally>,
+    /// Uses of each annotation, by name from a fixed list. Annotations not on
+    /// the list are counted under `other`.
     pub annotations: BTreeMap<JavaAnnotation, u64>,
+    /// Import statements by namespace family (`javax`, `jakarta`).
     pub namespaces: BTreeMap<JavaNamespace, u64>,
+    /// Files of a markup kind and blocks inside JSP files.
     pub counts: BTreeMap<JavaCount, u64>,
 }
 
+/// C# facts. Every map key comes from a fixed vocabulary.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct CsharpFacts {
     /// First-party `.cs` files read.
     pub source_files: u64,
+    /// Frameworks, API families and host configuration found. Key is the
+    /// indicator; value is the files that show it and the evidence count.
     pub indicators: BTreeMap<CsharpIndicator, Tally>,
+    /// Uses of each attribute, by name from a fixed list. Attributes not on
+    /// the list are counted under `other`.
     pub attributes: BTreeMap<CsharpAttribute, u64>,
+    /// Import statements by namespace family (`System`, `Microsoft`,
+    /// `Interop`).
     pub namespaces: BTreeMap<CsharpNamespace, u64>,
+    /// Files of a markup kind and blocks or expressions inside them.
     pub counts: BTreeMap<CsharpCount, u64>,
 }
 
@@ -201,6 +222,8 @@ pub enum JavaAnnotation {
     Other,
 }
 
+/// A Java import namespace family. Each import statement counts once under
+/// `javax` or `jakarta`, and `javax_ee` counts on top of `javax`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JavaNamespace {
@@ -211,9 +234,11 @@ pub enum JavaNamespace {
     /// and `javax.transaction.xa` do not count, nor does the wildcard
     /// `import javax.annotation.*;`.
     JavaxEe,
+    /// Every `jakarta.*` import.
     Jakarta,
 }
 
+/// A count of files of a Java markup kind or of blocks inside JSP files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JavaCount {
@@ -227,6 +252,7 @@ pub enum JavaCount {
     JspDeclarations,
     /// `<%@ ... %>` blocks.
     JspDirectives,
+    /// `.xhtml` files.
     XhtmlFiles,
 }
 
@@ -256,6 +282,7 @@ pub enum CsharpIndicator {
     Wcf,
     /// `.asmx` files.
     Asmx,
+    /// `System.Windows.Forms` imports.
     #[serde(rename = "winforms")]
     WinForms,
     /// `System.Windows` imports (not Forms) and `.xaml` files. Every `.xaml`
@@ -314,6 +341,8 @@ pub enum CsharpAttribute {
     Other,
 }
 
+/// A .NET import namespace family. Each `using` counts under the family it
+/// starts with, and an `Interop` import also counts under `interop`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CsharpNamespace {
@@ -325,14 +354,22 @@ pub enum CsharpNamespace {
     Interop,
 }
 
+/// A count of files of a .NET markup kind or of blocks and expressions
+/// inside them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CsharpCount {
+    /// `.aspx` files.
     AspxFiles,
+    /// `.ascx` files.
     AscxFiles,
+    /// `.master` files.
     MasterFiles,
+    /// `.asmx` files.
     AsmxFiles,
+    /// `.svc` files.
     SvcFiles,
+    /// `.xaml` files.
     XamlFiles,
     /// `.cshtml` and `.razor` files.
     RazorFiles,
