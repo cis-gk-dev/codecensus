@@ -131,9 +131,12 @@ pub(crate) fn run(
 
     account(report, &processed, walked.unreadable);
 
+    // A file left out by `--include` / `--exclude` gets no history: its
+    // changes count as changes to unscanned paths.
     let scanned: Vec<git::ScannedFile> = walked
         .entries
         .iter()
+        .filter(|e| !e.excluded)
         .map(|e| git::ScannedFile {
             root_index: e.root_index,
             rel: e.rel(),

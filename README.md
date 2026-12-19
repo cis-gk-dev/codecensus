@@ -23,7 +23,7 @@ Scripts and AI agents: see [Drive codecensus from a script or an agent](docs/aut
 
 Several roots give one combined report by default. With `--per-root`, each root gets its own report and HTML in `<dir>/root-1/`, `<dir>/root-2/` and so on, so a root's real name never appears in the output paths. Only `--privacy plain` names the directories after the roots.
 
-`--include` and `--exclude` take gitignore-style globs, matched against the path relative to each root (`*.min.js`, `vendor/`, `src/**/gen`). With `--include`, a file that matches none is excluded. Excluded files are listed in `coverage` as `skipped` with reason `excluded`, are never read, and do not make the scan partial.
+`--include` and `--exclude` take gitignore-style globs, matched against the path relative to each root (`*.min.js`, `vendor/`, `src/**/gen`). With `--include`, a file that matches none is excluded. Excluded files are listed in `coverage` as `skipped` with reason `excluded`, are never read, get no `git.files` record, and do not make the scan partial.
 
 Progress goes to stderr about once a second as `progress: <done>/<total> files scanned`. It never names a file or root.
 

@@ -966,7 +966,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.21.0"
+    "schema_version": "0.22.0"
   },
   "metrics": {
     "functions": [
