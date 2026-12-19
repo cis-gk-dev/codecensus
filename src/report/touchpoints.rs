@@ -358,7 +358,11 @@ pub struct Infra {
     pub ci: BTreeMap<CiSystem, u64>,
     /// Count of packaging and deployment descriptors, keyed by `war`, `ear`,
     /// `iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per
-    /// file or build declaration.
+    /// file. `war` and `ear` count each binary `.war` or `.ear` file, each
+    /// `pom.xml` with that `<packaging>`, and each `build.gradle` or
+    /// `build.gradle.kts` that applies the Gradle plugin of that name: in a
+    /// `plugins` block on one line or many, or with `apply plugin:`. A plugin
+    /// declared `apply false` is not counted.
     pub deployment: BTreeMap<DeploymentKind, u64>,
     /// Count of application and web server configuration or descriptor files,
     /// keyed by server (`tomcat`, `jetty`, `wildfly`, `weblogic`, `websphere`,
@@ -483,12 +487,14 @@ pub enum CiSystem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DeploymentKind {
-    /// A `.war` file, a Maven `war` packaging, or a line that applies the
-    /// Gradle `war` plugin (`id 'war'`, `id("war")`, `apply plugin: 'war'`). A
-    /// one-line `plugins { id 'war' }` block is not read.
+    /// A binary `.war` file, a Maven `war` packaging, or a `build.gradle` or
+    /// `build.gradle.kts` that applies the Gradle `war` plugin: in a
+    /// `plugins` block on one line or many (`id 'war'`, `id("war")`, `war`),
+    /// or with `apply plugin: 'war'` or `apply(plugin = "war")`. A plugin
+    /// declared `apply false` is not counted. Counted once per build file.
     War,
-    /// A `.ear` file, a Maven `ear` packaging, or a line that applies the
-    /// Gradle `ear` plugin, read as for `war`.
+    /// A binary `.ear` file, a Maven `ear` packaging, or a Gradle build file
+    /// that applies the `ear` plugin, read as for `war`.
     Ear,
     /// A `web.config` file.
     IisConfig,

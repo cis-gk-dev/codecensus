@@ -40,7 +40,7 @@ use crate::report::{
 
 mod composer;
 mod dotnet;
-mod gradle;
+pub(in crate::extractors) mod gradle;
 mod lock;
 mod model;
 mod npm;
