@@ -35,7 +35,7 @@ cosign verify-blob "$archive" --bundle "$archive.sigstore.json" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Inspect `codecensus.cdx.json` for the software bill of materials and `build-provenance.json` for the commit and build run. `reproducibility.json` compares the two archive hashes for each platform. When the Windows binaries are signed, it compares the archive from before signing, because a signed archive can never match an unsigned rebuild. If hashes differ, `changed_files` lists files with different contents or names. An empty list means that file contents match and the difference is in archive packaging, such as metadata or compression.
+Inspect `codecensus.cdx.json` for the software bill of materials and `build-provenance.json` for the commit and build run. `reproducibility.json` compares the two archive hashes for each platform: `original_sha256` is the release build and `rebuild_sha256` is the independent rebuild. When the Windows binaries are signed, `original_sha256` is the archive from before signing, because a signed archive can never match an unsigned rebuild. The entry then also has `published_sha256`, the hash of the signed archive you download, and `unsigned_archive`, the name of the unsigned archive that is published beside it. Use the unsigned archive only to compare, never to run. If hashes differ, `changed_files` lists files with different contents or names. An empty list means that file contents match and the difference is in archive packaging, such as metadata or compression.
 
 ## Check operating system signatures
 

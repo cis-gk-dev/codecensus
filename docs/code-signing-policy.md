@@ -18,17 +18,22 @@ The Visual C++ runtime DLLs in the installer keep Microsoft's own signature. The
 
 ## How a binary gets signed
 
-1. A maintainer pushes a version tag. The [release workflow](../.github/workflows/release.yml) builds the binaries on GitHub-hosted runners from the tagged commit. Nothing is signed from a branch, a pull request, a fork or a manual run.
+1. A maintainer pushes a version tag on a commit that is on `main`. The [release workflow](../.github/workflows/release.yml) builds the binaries on GitHub-hosted runners from the tagged commit, with no cache from an earlier run for the app build. Nothing is signed from a branch, a pull request, a fork or a manual run. The workflow signs only a `push` of a tag, and it stops, instead of releasing unsigned, when that commit is not on `main`.
 2. The workflow uploads the unsigned binary as a GitHub Actions artifact and submits it to SignPath with the [SignPath GitHub Action](https://github.com/SignPath/github-action-submit-signing-request). SignPath checks that the artifact came from this repository's workflow run, from the allowed branch and commit.
 3. A team member with the approver role approves the signing request in SignPath. Nobody else can release a signed binary.
 4. The workflow downloads the signed binary, checks that `Get-AuthenticodeSignature` reports `Valid` with SignPath Foundation as the publisher, and only then puts it into the release archive and the installer. It does not publish a binary that failed that check.
 
-The artifact configuration is [`.signpath/artifact-configuration.xml`](../.signpath/artifact-configuration.xml). It lists the files that may be signed and enforces the product name.
+The artifact configuration is [`.signpath/artifact-configuration.xml`](../.signpath/artifact-configuration.xml). It lists the files that may be signed and enforces the metadata that SignPath Foundation requires on every signed file. The product name is `Codecensus`. The product version is the `version` in `Cargo.toml`, the same in all three files, and the workflow passes it with each signing request. Before it submits anything, the workflow reads both values back from each built file (`(Get-Item codecensus.exe).VersionInfo`) and fails when they differ.
 
 ## Team roles
 
-- Committers and reviewers: the people with write access to the [repository](https://github.com/rafazafar/codecensus). Pull requests from anyone else are reviewed by a committer before they merge.
-- Approvers: the owners of the repository.
+| Role | What it may do | Member |
+| --- | --- | --- |
+| Author (committer) | Change the source without a second review | [`rafazafar`](https://github.com/rafazafar) |
+| Reviewer | Review every pull request from anyone who is not a committer before it merges | [`rafazafar`](https://github.com/rafazafar) |
+| Approver | Approve each signing request in SignPath, and decide whether a release is signed | [`rafazafar`](https://github.com/rafazafar) |
+
+The project has one maintainer today, so one person holds all three roles. The member names above are public GitHub handles. When someone else joins, this table lists them under their role before they can approve a request. If the repository moves to a GitHub organization, the roles link to its members team and its owners.
 
 Everyone in these roles uses multi-factor authentication for both SignPath and GitHub.
 
@@ -59,4 +64,20 @@ Signing needs a public repository, an approved SignPath Foundation application a
 
 In SignPath, set the artifact configuration of the project to [`.signpath/artifact-configuration.xml`](../.signpath/artifact-configuration.xml) and make it the default. Add the GitHub.com trusted build system to the organization and link it to the project. Require origin verification and restrict the signing policy to the release branch.
 
-Each release makes three signing requests, one for the scanner, one for the app and one for the installer. Each waits up to an hour for approval. The unsigned archive of the same build is kept as the `unsigned-x86_64-pc-windows-msvc` run artifact, and `reproducibility.json` compares that archive with the independent rebuild, because the signed archive can never match an unsigned rebuild.
+Set the signing policy for the release as follows. These are the settings that the release workflow depends on.
+
+| Policy setting | Value |
+| --- | --- |
+| Verify origin | On |
+| Allowed branch names | `main`, and the tag pattern `v*`. If SignPath records the tag as `refs/tags/v*`, use that form instead. See below. |
+| Approval | Required, by `rafazafar` |
+
+SignPath's documentation describes "Allowed branch names" only for branches, and does not say what a tag build records. The workflow does not rely on it: it refuses to sign a tag whose commit is not on `main`, so a tag pattern here does not let an unreviewed commit through. Submit the first tagged request. If SignPath rejects it for its origin, open the request's origin details, copy the branch value it shows into "Allowed branch names" and remove the other pattern.
+
+Inno Setup pads the version strings of the installer it builds with trailing spaces, and SignPath does not say whether its product name and version checks ignore them. The CI check for the installer ignores them. If SignPath rejects the first installer request for its product name or version, the request's details show the value it read.
+
+Each release makes three signing requests, one for the scanner, one for the app and one for the installer. Each waits up to an hour for approval. The workflow passes the Cargo.toml version as the `version` parameter of each request, which the artifact configuration checks against the product version of every file.
+
+The signed archive can never match an unsigned rebuild, so `reproducibility.json` compares the archive from before signing with the independent rebuild (`original_sha256` and `rebuild_sha256`). It also records the hash of the signed archive that users download as `published_sha256`. The unsigned archive is published as a release asset, `codecensus-x86_64-pc-windows-msvc.unsigned.zip`, with its own `.sha256`, so anyone can unpack both archives and see that only the signature of `codecensus.exe` differs. It is for comparing, not for running.
+
+When a release is published with signing on, the release notes carry the attribution line of this page and a link to it.

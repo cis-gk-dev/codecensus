@@ -40,6 +40,11 @@ gix-object = { version = "0.67.0", features = ["sha1"] }
 gix-diff = { version = "0.71.0", default-features = false, features = ["blob", "sha1"] }
 gix-hash = { version = "0.29.0", features = ["sha1"] }
 
+# Embeds the Windows version resource (product name and version) in
+# codecensus.exe. build.rs uses it only when the target is Windows.
+[build-dependencies]
+winresource = { version = "0.1.34", default-features = false }
+
 [dev-dependencies]
 assert_cmd = "2.2.2"
 insta = { version = "1.49.0", features = ["json"] }
