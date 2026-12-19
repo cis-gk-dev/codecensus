@@ -74,6 +74,8 @@ Set the signing policy for the release as follows. These are the settings that t
 
 SignPath's documentation describes "Allowed branch names" only for branches, and does not say what a tag build records. The workflow does not rely on it: it refuses to sign a tag whose commit is not on `main`, so a tag pattern here does not let an unreviewed commit through. Submit the first tagged request. If SignPath rejects it for its origin, open the request's origin details, copy the branch value it shows into "Allowed branch names" and remove the other pattern.
 
+Inno Setup pads the version strings of the installer it builds with trailing spaces, and SignPath does not say whether its product name and version checks ignore them. The CI check for the installer ignores them. If SignPath rejects the first installer request for its product name or version, the request's details show the value it read.
+
 Each release makes three signing requests, one for the scanner, one for the app and one for the installer. Each waits up to an hour for approval. The workflow passes the Cargo.toml version as the `version` parameter of each request, which the artifact configuration checks against the product version of every file.
 
 The signed archive can never match an unsigned rebuild, so `reproducibility.json` compares the archive from before signing with the independent rebuild (`original_sha256` and `rebuild_sha256`). It also records the hash of the signed archive that users download as `published_sha256`. The unsigned archive is published as a release asset, `codecensus-x86_64-pc-windows-msvc.unsigned.zip`, with its own `.sha256`, so anyone can unpack both archives and see that only the signature of `codecensus.exe` differs. It is for comparing, not for running.

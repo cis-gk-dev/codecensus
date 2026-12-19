@@ -478,7 +478,7 @@ jobs:
         run: |
           $setup = Get-Item installer-out/codecensus-desktop-setup-*-x64.exe
           $setup.VersionInfo | Format-List ProductName, ProductVersion, FileVersion, OriginalFilename
-          scripts/assert-windows-version.ps1 -Path $setup.FullName -ProductName Codecensus -Version $env:SCANNER_VERSION
+          scripts/assert-windows-version.ps1 -Path $setup.FullName -ProductName Codecensus -Version $env:SCANNER_VERSION -TrimTrailingSpaces
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         id: signpath-installer-input
