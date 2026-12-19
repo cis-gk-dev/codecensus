@@ -267,6 +267,67 @@ fn authors_are_told_by_lowercased_email_or_by_name() {
     assert_eq!(report["git"]["authors"]["count"], 5);
 }
 
+/// `DeploymentKind::War` and `Ear`: a Gradle build that applies the `war` or
+/// `ear` plugin, in a `plugins` block on one line or many, in Groovy or the
+/// Kotlin DSL, or with `apply plugin:`. A plugin declared `apply false` is not
+/// applied to that build and does not count.
+#[test]
+fn gradle_war_and_ear_plugins_are_read_in_every_block_form() {
+    let deployment = |path: &str, text: &str| {
+        let report = scan_tree(&[(path, text)]);
+        report["infra"]["deployment"].clone()
+    };
+    let war = json!({ "war": 1 });
+    let ear = json!({ "ear": 1 });
+    for (path, text, expected) in [
+        ("app.war", "PK\u{3}\u{4}\0\0\0\0", &war),
+        (
+            "pom.xml",
+            "<project><packaging>ear</packaging></project>\n",
+            &ear,
+        ),
+        ("build.gradle", "plugins { id 'war' }\n", &war),
+        ("build.gradle", "plugins { id 'java'; id 'war' }\n", &war),
+        ("build.gradle", "plugins {\n    id 'war'\n}\n", &war),
+        ("build.gradle", "plugins { id 'ear' }\n", &ear),
+        ("build.gradle", "apply plugin: 'war'\n", &war),
+        (
+            "build.gradle",
+            "plugins { id 'war' }\napply plugin: 'war'\n",
+            &war,
+        ),
+        (
+            "build.gradle",
+            "subprojects { apply plugin: 'ear' }\n",
+            &ear,
+        ),
+        ("build.gradle.kts", "plugins { id(\"war\") }\n", &war),
+        ("build.gradle.kts", "plugins { war }\n", &war),
+        ("build.gradle.kts", "plugins {\n    `war`\n}\n", &war),
+        ("build.gradle.kts", "plugins { id(\"ear\") }\n", &ear),
+        ("build.gradle.kts", "apply(plugin = \"war\")\n", &war),
+        (
+            "build.gradle.kts",
+            "plugins { id(\"war\") version \"1.0\" }\n",
+            &war,
+        ),
+    ] {
+        assert_eq!(&deployment(path, text), expected, "{path}: {text}");
+    }
+    for (path, text) in [
+        (
+            "build.gradle",
+            "plugins { id 'war' version '1.0' apply false }\n",
+        ),
+        ("build.gradle.kts", "plugins { id(\"war\") apply false }\n"),
+        ("build.gradle", "// plugins { id 'war' }\n"),
+        ("build.gradle", "plugins { id 'java' }\n"),
+    ] {
+        let found = deployment(path, text);
+        assert!(found.get("war").is_none(), "{path}: {text} gave {found}");
+    }
+}
+
 /// `Artifact.coordinate` for a DLL: a catalog id matched ignoring case is a
 /// `public` coordinate in the catalog's spelling; any other name is
 /// `not_public` in `plain`, `None` in `hashed`, and not listed in `aggregate`.

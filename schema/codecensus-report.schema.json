@@ -5060,7 +5060,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of packaging and deployment descriptors, keyed by `war`, `ear`,\n`iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per\nfile or build declaration.",
+          "description": "Count of packaging and deployment descriptors, keyed by `war`, `ear`,\n`iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per\nfile. `war` and `ear` count each binary `.war` or `.ear` file, each\n`pom.xml` with that `<packaging>`, and each `build.gradle` or\n`build.gradle.kts` that applies the Gradle plugin of that name: in a\n`plugins` block on one line or many, or with `apply plugin:`. A plugin\ndeclared `apply false` is not counted.",
           "type": "object"
         },
         "dockerfiles": {
@@ -11020,7 +11020,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.22.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.23.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
