@@ -466,3 +466,80 @@ fn git_tree_bytes(dir: &Path, files: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
         }
     }
 }
+
+/// The id `coverage.files` gives the one file skipped for `reason`.
+fn skipped_id(report: &Value, reason: &str) -> String {
+    let skipped: Vec<&Value> = report["coverage"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["status"] == "skipped" && f["reason"] == reason)
+        .collect();
+    assert_eq!(skipped.len(), 1, "one file skipped as {reason}");
+    skipped[0]["id"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_file_left_out_by_exclude_or_include_has_no_history_at_any_privacy_level() {
+    let dir = history();
+    let filters: [&[&str]; 2] = [
+        &["--exclude", "src/util.txt"],
+        &["--include", "README.md", "--include", "src/app.txt"],
+    ];
+    let levels: [&[&str]; 3] = [
+        &["--privacy", "aggregate"],
+        &[],
+        &["--privacy", "plain", "--confirm-plain"],
+    ];
+    for filter in filters {
+        for level in levels {
+            let args = [filter, level].concat();
+            let report = scan(dir.path(), &args);
+            let git = &report["git"];
+            let git_text = git.to_string();
+            assert!(!git_text.contains("src/util.txt"), "{args:?}");
+            // `aggregate` lists no file identifiers to look for.
+            if level != levels[0] {
+                let util = skipped_id(&report, "excluded");
+                assert!(
+                    !git_text.contains(&format!("\"{util}\"")),
+                    "excluded file in git with {args:?}"
+                );
+                assert_eq!(git["files"].as_array().unwrap().len(), 2, "{args:?}");
+            }
+            // README and app keep their history; util's three changes are to
+            // a path outside the scan, like old.txt's two.
+            assert_eq!(git["files_with_history"], 2, "{args:?}");
+            assert_eq!(
+                git["authors_per_file"],
+                serde_json::json!({"2": 2}),
+                "{args:?}"
+            );
+            assert_eq!(git["changes_to_unscanned_paths"], 5, "{args:?}");
+            assert_eq!(git["co_change"]["pairs_total"], 0, "{args:?}");
+            // Commit-level facts do not depend on which files are scanned.
+            assert_eq!(git["commits"], 5, "{args:?}");
+            assert_eq!(git["authors"]["count"], 2, "{args:?}");
+        }
+    }
+}
+
+#[test]
+fn a_file_skipped_for_its_content_keeps_its_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("logo.bin", "a\0b");
+    repo.put("app.txt", "1\n");
+    let c1 = repo.commit(&ALICE, day(1), "SECRETMSG", &[]);
+    repo.put("logo.bin", "a\0c");
+    let c2 = repo.commit(&BOB, day(2), "SECRETMSG", &[c1]);
+    repo.set_branch("main", c2);
+
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    assert_eq!(skipped_id(&report, "binary"), "logo.bin");
+    let logo = file(&report["git"], "logo.bin");
+    assert_eq!(logo["commits"], 2);
+    assert_eq!(logo["distinct_authors"], 2);
+    assert_eq!(logo["lines_added"], 0);
+    assert_eq!(report["git"]["files_with_history"], 2);
+}

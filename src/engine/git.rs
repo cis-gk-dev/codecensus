@@ -72,7 +72,7 @@ impl Default for GitOptions {
     }
 }
 
-/// A file the scan listed, as the walk saw it.
+/// A file the scan listed and did not leave out by `--include` / `--exclude`.
 pub(super) struct ScannedFile {
     pub root_index: usize,
     pub rel: String,
