@@ -13,6 +13,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appTitle => 'コードセンサス';
 
   @override
+  String get languageSwitchLabel => '表示言語';
+
+  @override
   String get chooseFolder => '分析するフォルダーを選択';
 
   @override
@@ -472,6 +475,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tableNoMatch => '検索に一致する行はありません。';
+
+  @override
+  String tableGridLabel(String title) {
+    return '$title（上下左右の矢印キーでスクロール）';
+  }
 
   @override
   String get tableEmptyCell => '—';

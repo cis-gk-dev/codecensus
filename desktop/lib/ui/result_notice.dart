@@ -44,37 +44,58 @@ class ResultNotice extends StatelessWidget {
     // rights. Oversized files have no fix the app offers yet.
     final recoverable =
         summary.unreadableDirectories > 0 || (summary.failed['io'] ?? 0) > 0;
+    final onCard = theme.colorScheme.onErrorContainer;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Card(
         color: theme.colorScheme.errorContainer,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  l10n.partialTitle,
-                  style: theme.textTheme.titleMedium,
-                ),
+          // errorContainer is dark at high contrast, so everything on it is
+          // onErrorContainer, as the color scheme pairs them.
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: onCard),
+            child: ExpansionTileTheme(
+              data: ExpansionTileThemeData(
+                textColor: onCard,
+                collapsedTextColor: onCard,
+                iconColor: onCard,
+                collapsedIconColor: onCard,
               ),
-              const SizedBox(height: 8),
-              Text(l10n.partialIntro),
-              for (final reason in reasons) Text(reason),
-              if (reasons.isEmpty) Text(l10n.partialUnknownReason),
-              if (recoverable) ...[
-                const SizedBox(height: 8),
-                Text('${l10n.failureNextStepLabel}: ${l10n.partialRecovery}'),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: onRetry, child: Text(l10n.retryScan)),
-              ],
-              StderrDetails(
-                exitCode: partialCoverageExitCode,
-                stderrTail: stderrTail,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.partialTitle,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: onCard,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(l10n.partialIntro),
+                  for (final reason in reasons) Text(reason),
+                  if (reasons.isEmpty) Text(l10n.partialUnknownReason),
+                  if (recoverable) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${l10n.failureNextStepLabel}: ${l10n.partialRecovery}',
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: onRetry,
+                      child: Text(l10n.retryScan),
+                    ),
+                  ],
+                  StderrDetails(
+                    exitCode: partialCoverageExitCode,
+                    stderrTail: stderrTail,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

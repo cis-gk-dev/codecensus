@@ -24,7 +24,7 @@ export 'privacy_step.dart' show privacyExampleHashed;
 /// Returns the folder the user picked, or null when they cancelled.
 typedef FolderPicker = Future<String?> Function();
 
-class ScanScreen extends StatelessWidget {
+class ScanScreen extends StatefulWidget {
   const ScanScreen({
     super.key,
     required this.controller,
@@ -39,6 +39,25 @@ class ScanScreen extends StatelessWidget {
   final FolderPicker pickFolder;
   final FolderPicker pickOutputFolder;
   final LocationOpener openLocation;
+
+  @override
+  State<ScanScreen> createState() => _ScanScreenState();
+}
+
+class _ScanScreenState extends State<ScanScreen> {
+  final _scroll = ScrollController();
+
+  ScanController get controller => widget.controller;
+  LanguageController get language => widget.language;
+  FolderPicker get pickFolder => widget.pickFolder;
+  FolderPicker get pickOutputFolder => widget.pickOutputFolder;
+  LocationOpener get openLocation => widget.openLocation;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Future<void> _choose() async {
     final path = await pickFolder();
@@ -55,6 +74,9 @@ class ScanScreen extends StatelessWidget {
       return;
     }
     await controller.start(plainConfirmed: plain);
+    // The result, or the reason there is none, is at the top, and the person
+    // may have scrolled down to the start button. Show it, without motion.
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Future<void> _chooseOutput() async {
@@ -70,124 +92,156 @@ class ScanScreen extends StatelessWidget {
         title: Text(l10n.appTitle),
         actions: [LanguageSwitch(language: language)],
       ),
-      body: FolderDropArea(
-        onDropped: controller.chooseDropped,
-        builder: (context, dragging) => ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) {
-            final state = controller.state;
-            final scanning = state is Scanning || state is Cancelling;
-            final folder = switch (state) {
-              Idle() => null,
-              FolderChosen(:final folder) ||
-              Scanning(:final folder) ||
-              Cancelling(:final folder) ||
-              Cancelled(:final folder) ||
-              Succeeded(:final folder) ||
-              Refused(:final folder) ||
-              Failed(:final folder) => folder,
-            };
-            return Column(
-              children: [
-                Expanded(
-                  child: _Centered(
-                    child: ListView(
-                      padding: const EdgeInsets.all(24),
-                      children: [
-                        const _OfflineBanner(),
-                        switch (state) {
-                          Succeeded(
-                            :final summary,
-                            :final outDir,
-                            :final partial,
-                            :final stderrTail,
-                          ) =>
-                            Padding(
+      // Tab follows the page from top to bottom: the result, the folder, the
+      // privacy choice, the output, then the start button in the bar below.
+      // The default reading order groups controls by height, and the long
+      // tables of the details view overlap the bar, so it jumps between them.
+      body: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: FolderDropArea(
+          onDropped: controller.chooseDropped,
+          builder: (context, dragging) => ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final state = controller.state;
+              final scanning = state is Scanning || state is Cancelling;
+              final folder = switch (state) {
+                Idle() => null,
+                FolderChosen(:final folder) ||
+                Scanning(:final folder) ||
+                Cancelling(:final folder) ||
+                Cancelled(:final folder) ||
+                Succeeded(:final folder) ||
+                Refused(:final folder) ||
+                Failed(:final folder) => folder,
+              };
+              return Column(
+                children: [
+                  Expanded(
+                    child: _Centered(
+                      child: ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(24),
+                        children: [
+                          const _OfflineBanner(),
+                          _Order(0, switch (state) {
+                            Succeeded(
+                              :final summary,
+                              :final outDir,
+                              :final partial,
+                              :final stderrTail,
+                            ) =>
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 24),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ResultNotice(
+                                      summary: summary,
+                                      partial: partial,
+                                      stderrTail: stderrTail,
+                                      onRetry: () => _start(context),
+                                    ),
+                                    ResultView(
+                                      key: ValueKey(outDir.path),
+                                      summary: summary,
+                                      outDir: outDir,
+                                      openLocation: openLocation,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Failed(:final failure) => Padding(
                               padding: const EdgeInsets.only(bottom: 24),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ResultNotice(
-                                    summary: summary,
-                                    partial: partial,
-                                    stderrTail: stderrTail,
-                                    onRetry: () => _start(context),
-                                  ),
-                                  ResultView(
-                                    key: ValueKey(outDir.path),
-                                    summary: summary,
-                                    outDir: outDir,
-                                    openLocation: openLocation,
-                                  ),
-                                ],
+                              child: FailureView(
+                                failure: failure,
+                                onRetry: () => _start(context),
+                                onResetToDefaults: controller.resetToDefaults,
                               ),
                             ),
-                          Failed(:final failure) => Padding(
-                            padding: const EdgeInsets.only(bottom: 24),
-                            child: FailureView(
-                              failure: failure,
-                              onRetry: () => _start(context),
-                              onResetToDefaults: controller.resetToDefaults,
+                            _ => const SizedBox.shrink(),
+                          }),
+                          _Order(
+                            1,
+                            _Section(
+                              heading: l10n.folderHeading,
+                              child: _FolderStep(
+                                folder: folder,
+                                dragging: dragging,
+                                refusal: controller.dropRefusal,
+                                busy: scanning,
+                                onChoose: _choose,
+                              ),
                             ),
                           ),
-                          _ => const SizedBox.shrink(),
-                        },
-                        _Section(
-                          heading: l10n.folderHeading,
-                          child: _FolderStep(
-                            folder: folder,
-                            dragging: dragging,
-                            refusal: controller.dropRefusal,
-                            busy: scanning,
-                            onChoose: _choose,
+                          _Order(
+                            2,
+                            _Section(
+                              heading: l10n.privacyHeading,
+                              child: PrivacyStep(
+                                privacy: controller.privacy,
+                                enabled: !scanning,
+                                onChanged: controller.choosePrivacy,
+                              ),
+                            ),
                           ),
-                        ),
-                        _Section(
-                          heading: l10n.privacyHeading,
-                          child: PrivacyStep(
-                            privacy: controller.privacy,
-                            enabled: !scanning,
-                            onChanged: controller.choosePrivacy,
+                          _Order(
+                            3,
+                            _Section(
+                              heading: l10n.outputHeading,
+                              child: _OutputStep(
+                                root: controller.outputRoot,
+                                busy: scanning,
+                                onChange: _chooseOutput,
+                              ),
+                            ),
                           ),
-                        ),
-                        _Section(
-                          heading: l10n.outputHeading,
-                          child: _OutputStep(
-                            root: controller.outputRoot,
-                            busy: scanning,
-                            onChange: _chooseOutput,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Material(
-                  elevation: 3,
-                  child: _Centered(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: _ActionBar(
-                          state: state,
-                          canStart: folder != null && !scanning,
-                          onStart: () => _start(context),
-                          onCancel: controller.cancel,
-                          onChooseFolder: _choose,
-                          onChooseOutput: _chooseOutput,
+                  _Order(
+                    4,
+                    Material(
+                      elevation: 3,
+                      child: _Centered(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: _ActionBar(
+                              state: state,
+                              canStart: folder != null && !scanning,
+                              onStart: () => _start(context),
+                              onCancel: controller.cancel,
+                              onChooseFolder: _choose,
+                              onChooseOutput: _chooseOutput,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
+}
+
+/// Where [child] comes in the Tab order of the screen, the lowest first.
+class _Order extends StatelessWidget {
+  const _Order(this.position, this.child);
+
+  final double position;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      FocusTraversalOrder(order: NumericFocusOrder(position), child: child);
 }
 
 class _Centered extends StatelessWidget {
@@ -237,7 +291,10 @@ class _ActionBar extends StatelessWidget {
             progress: progress,
           ),
           Cancelling() => _Working(label: l10n.cancelling),
-          Cancelled() => Text(l10n.scanCancelled),
+          Cancelled() => Semantics(
+            liveRegion: true,
+            child: Text(l10n.scanCancelled),
+          ),
           Refused(:final problem) => _ProblemNotice(
             problem: problem,
             onChooseFolder: onChooseFolder,
@@ -316,7 +373,13 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(heading, style: Theme.of(context).textTheme.titleMedium),
+          Semantics(
+            header: true,
+            child: Text(
+              heading,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           const SizedBox(height: 8),
           child,
         ],
@@ -360,37 +423,45 @@ class _FolderStep extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(dragging ? l10n.dropActive : l10n.dropHint),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: busy ? null : onChoose,
-            child: Text(l10n.chooseFolder),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            selected == null
-                ? l10n.noFolderSelected
-                : '${l10n.selectedFolder}: ${selected.path}',
-          ),
-          if (selected != null) ...[
-            const SizedBox(height: 4),
-            Text(l10n.changeFolderHint, style: theme.textTheme.bodySmall),
-          ],
-          if (refusal case final refusal?) ...[
+      // primaryContainer is dark at high contrast, so while it shows, the
+      // text on it is onPrimaryContainer.
+      child: DefaultTextStyle.merge(
+        style: dragging ? TextStyle(color: colors.onPrimaryContainer) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(dragging ? l10n.dropActive : l10n.dropHint),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: busy ? null : onChoose,
+              child: Text(l10n.chooseFolder),
+            ),
             const SizedBox(height: 12),
             Text(
-              switch (refusal) {
-                DropRefusal.notAFolder => l10n.dropRefusedNotAFolder,
-                DropRefusal.severalItems => l10n.dropRefusedSeveral,
-              },
-              key: const ValueKey('drop-refused'),
-              style: TextStyle(color: colors.error),
+              selected == null
+                  ? l10n.noFolderSelected
+                  : '${l10n.selectedFolder}: ${selected.path}',
             ),
+            if (selected != null) ...[
+              const SizedBox(height: 4),
+              Text(l10n.changeFolderHint, style: theme.textTheme.bodySmall),
+            ],
+            if (refusal case final refusal?) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  switch (refusal) {
+                    DropRefusal.notAFolder => l10n.dropRefusedNotAFolder,
+                    DropRefusal.severalItems => l10n.dropRefusedSeveral,
+                  },
+                  key: const ValueKey('drop-refused'),
+                  style: TextStyle(color: colors.error),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -463,9 +534,12 @@ class _ProblemNotice extends StatelessWidget {
       key: const ValueKey('preflight-problem'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          message,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            message,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ),
         const SizedBox(height: 12),
         FilledButton.tonal(
@@ -494,29 +568,38 @@ class _Working extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final counted = switch (progress) {
+      ProgressCounted(:final done, :final total) => l10n.scanProgress(
+        done,
+        total,
+      ),
+      _ => null,
+    };
+    // Only the label is a live region. The count changes many times a
+    // second, so it is left to be read on demand, and the bar carries it as
+    // its value.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 12),
-            Text(label),
-            if (progress case ProgressCounted(:final done, :final total)) ...[
-              const SizedBox(width: 12),
-              Text(
-                l10n.scanProgress(done, total),
-                key: const ValueKey('scan-progress'),
+            const ExcludeSemantics(
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
               ),
-            ],
+            ),
+            Semantics(liveRegion: true, child: Text(label)),
+            if (counted != null)
+              Text(counted, key: const ValueKey('scan-progress')),
           ],
         ),
         if (progress case ProgressCounted(:final done, :final total)) ...[
           const SizedBox(height: 8),
-          LinearProgressIndicator(value: done / total),
+          ExcludeSemantics(child: LinearProgressIndicator(value: done / total)),
         ],
       ],
     );

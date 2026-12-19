@@ -31,7 +31,7 @@ class SummaryView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Heading(l10n.scanResult, large: true),
+        _Heading(l10n.scanResult, large: true, announce: true),
         const SizedBox(height: 8),
         _CoverageSection(summary: summary),
         const SizedBox(height: 24),
@@ -48,16 +48,21 @@ class SummaryView extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.large = false});
+  const _Heading(this.text, {this.large = false, this.announce = false});
 
   final String text;
   final bool large;
+
+  /// A screen reader says the heading when it appears: for the one that
+  /// tells a finished scan from the screen it replaced.
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     return Semantics(
       header: true,
+      liveRegion: announce,
       child: Text(text, style: large ? theme.titleLarge : theme.titleMedium),
     );
   }
@@ -125,6 +130,9 @@ class _LanguagesSection extends StatelessWidget {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
+              headingRowHeight: MediaQuery.textScalerOf(context).scale(56),
+              dataRowMinHeight: MediaQuery.textScalerOf(context).scale(48),
+              dataRowMaxHeight: double.infinity,
               columns: [
                 DataColumn(label: Text(l10n.columnLanguage)),
                 for (final label in [

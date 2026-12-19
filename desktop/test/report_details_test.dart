@@ -329,6 +329,77 @@ void main() {
       expect(all, hasLength(d.runtimes.length));
     });
 
+    // The hint says the search covers "the items shown", so what a search
+    // matches is what the table shows, no more and no less.
+    group('the dependency search covers what the table shows', () {
+      for (final name in detailsReportNames) {
+        test(name, () async {
+          final worker = await DetailsWorker.start(detailsReportPath(name));
+          addTearDown(worker.dispose);
+          final rows = worker.details.dependencies.rows;
+          for (var i = 0; i < rows.length; i++) {
+            final r = rows[i];
+            for (final shown in [
+              r.name ?? r.id,
+              r.role,
+              r.scope,
+              r.version.status,
+              r.version.value,
+              r.version.min,
+              r.version.max,
+              r.buildSystem,
+              r.manifest,
+            ].nonNulls) {
+              final found = await worker.filter(
+                DetailsTable.dependencies,
+                shown,
+              );
+              expect(found, contains(i), reason: 'row $i, "$shown"');
+            }
+          }
+        });
+      }
+
+      test('visibility and system are not searched', () async {
+        final dir = Directory.systemTemp.createTempSync('details-search');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final report = raw('maven-springboot-plain');
+        final deps = (report['dependencies']! as Map)['dependencies']! as List;
+        final coordinate = (deps.first as Map)['coordinate']! as Map;
+        coordinate['visibility'] = 'zz-visibility-only';
+        coordinate['system'] = 'zz-system-only';
+        final file = File('${dir.path}/report.json')
+          ..writeAsStringSync(jsonEncode(report));
+        final worker = await DetailsWorker.start(file.path);
+        addTearDown(worker.dispose);
+        for (final hidden in ['zz-visibility-only', 'zz-system-only']) {
+          expect(
+            await worker.filter(DetailsTable.dependencies, hidden),
+            isEmpty,
+            reason: hidden,
+          );
+        }
+        final name = worker.details.dependencies.rows.first.name!;
+        expect(
+          await worker.filter(DetailsTable.dependencies, name),
+          contains(0),
+        );
+      });
+    });
+
+    test('starting and disposing a worker leaves no port open', () async {
+      // An open ReceivePort keeps a Dart process alive, so a process that
+      // starts a worker, disposes it and returns must exit by itself.
+      final result = await Process.run('dart', [
+        'run',
+        '--packages=.dart_tool/package_config.json',
+        'tool/worker_exit_check.dart',
+        detailsReportPath('maven-springboot-plain'),
+      ]).timeout(const Duration(seconds: 60));
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, contains('disposed'));
+    }, timeout: const Timeout(Duration(seconds: 90)));
+
     test('a broken report fails with its parse error', () async {
       final dir = Directory.systemTemp.createTempSync('details-worker');
       addTearDown(() => dir.deleteSync(recursive: true));

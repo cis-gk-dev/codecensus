@@ -1,0 +1,514 @@
+// Shared pieces of the accessibility tests (#71): the screens, the platform
+// accessibility settings, and the checks that go beyond "no overflow
+// exception". The widget tests render with the Ahem test font, so a width
+// pass here is a pass for any font with narrower glyphs; the real glyph
+// metrics are checked on the real app (see docs/desktop-accessibility.md).
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' as io;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:codecensus_desktop/app_language.dart';
+import 'package:codecensus_desktop/main.dart';
+import 'package:codecensus_desktop/scan/preflight.dart';
+import 'package:codecensus_desktop/scan/scan_controller.dart';
+import 'package:codecensus_desktop/scan/scan_progress.dart';
+import 'package:codecensus_desktop/scan/scanner_process.dart';
+import 'package:codecensus_desktop/ui/result_view.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+import 'details_support.dart';
+import 'localized_support.dart';
+import 'support.dart';
+
+/// A folder path of more than 200 characters, all of it Japanese except the
+/// separators and the home folder: the case a customer's shared drive makes.
+final longJapanesePath = () {
+  const segments = [
+    '顧客資料',
+    '株式会社サンプル商事',
+    '基幹システム刷新プロジェクト',
+    '二〇二六年度',
+    '受託開発案件',
+    'ソースコード一式',
+    '提出用',
+    '最終版',
+    '確認済み',
+    '納品物',
+    '旧システム',
+    '移行元データ',
+  ];
+  return '/Users/担当者/${[...segments, ...segments, ...segments].join('/')}';
+}();
+
+/// The scale and contrast the operating system reports.
+void useAccessibility(
+  WidgetTester tester, {
+  double textScale = 1,
+  bool highContrast = false,
+}) {
+  useDefaultWindow(tester);
+  final dispatcher = tester.platformDispatcher;
+  dispatcher.textScaleFactorTestValue = textScale;
+  dispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+    highContrast: highContrast,
+  );
+  addTearDown(dispatcher.clearTextScaleFactorTestValue);
+  addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+final screenshotKey = GlobalKey();
+
+/// [pumpApp] with the output folder picker wired and a boundary to capture.
+Future<void> pumpA11yApp(
+  WidgetTester tester,
+  ScanController controller,
+  AppLanguage language, {
+  String picked = '/data/project-a',
+  String pickedOutput = '/out-root',
+  bool scannerUsable = true,
+  void Function(Uri)? onOpen,
+}) => tester.pumpWidget(
+  RepaintBoundary(
+    key: screenshotKey,
+    child: CodecensusApp(
+      controller: controller,
+      language: unsavedLanguage(language),
+      pickFolder: () async => picked,
+      pickOutputFolder: () async => pickedOutput,
+      openLocation: (uri) async {
+        onOpen?.call(uri);
+        return true;
+      },
+      scannerUsable: scannerUsable,
+    ),
+  ),
+);
+
+/// One screen the app can show, and how to reach it.
+class A11yScreen {
+  const A11yScreen(this.name, this.open);
+
+  final String name;
+  final Future<void> Function(WidgetTester tester, AppLanguage language) open;
+}
+
+/// Scrolls the screen's list until [finder] is built and in view.
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  if (finder.evaluate().isEmpty) {
+    position.jumpTo(0);
+    await tester.pump();
+  }
+  for (var i = 0; i < 200 && finder.evaluate().isEmpty; i++) {
+    position.jumpTo(position.pixels + 200);
+    await tester.pump();
+  }
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Back to the top of the screen's list, where the guidelines read the
+/// semantics rectangles of the first screenful correctly.
+Future<void> scrollToTop(WidgetTester tester) async {
+  final scrollables = find.byType(Scrollable);
+  if (scrollables.evaluate().isEmpty) return;
+  tester.state<ScrollableState>(scrollables.first).position.jumpTo(0);
+  await tester.pump();
+}
+
+Future<void> _chooseFolder(WidgetTester tester, AppLanguage language) async {
+  await reveal(tester, find.text(textsOf(language).chooseFolder));
+  await tester.tap(find.text(textsOf(language).chooseFolder));
+  await tester.pump();
+}
+
+/// [chooseAndStart], scrolling to the button first: at 200% the folder
+/// section is below the first screenful.
+Future<void> chooseAndStartScrolled(
+  WidgetTester tester,
+  AppLanguage language, {
+  bool settle = true,
+}) async {
+  await _chooseFolder(tester, language);
+  await tester.tap(find.text(textsOf(language).startScan));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
+/// A details report whose first coverage id and first dependency manifest are
+/// [longJapanesePath], at the `plain` level, so the reviewer's tables hold a
+/// value the grid cannot show whole.
+List<int> longPathDetailsReport() {
+  final raw = detailsReportRaw('maven-springboot-plain');
+  final files = (raw['coverage']! as Map)['files']! as List;
+  (files.first as Map)['id'] = longJapanesePath;
+  final deps = (raw['dependencies']! as Map)['dependencies']! as List;
+  (deps.first as Map)['manifest'] = longJapanesePath;
+  return utf8.encode(jsonEncode(raw));
+}
+
+Future<void> openDetails(WidgetTester tester, AppLanguage language) async {
+  final l10n = textsOf(language);
+  final toggle = find.descendant(
+    of: find.byType(ResultView),
+    matching: find.text(l10n.viewDetails),
+  );
+  await reveal(tester, toggle);
+  await tester.tap(toggle);
+  await tester.pump();
+  await pumpUntil(tester, find.text(l10n.metaTitle));
+  // The toggle's colors animate, and the clock only moves when pumped.
+  await tester.pumpAndSettle();
+}
+
+/// A result screen: the controller reads [summary] and the run folder is
+/// [runDir], or a folder holding [detailsReport] as its report. Returns after
+/// the result is on screen.
+Future<void> openResult(
+  WidgetTester tester,
+  AppLanguage language, {
+  String summary = 'omissions',
+  bool partial = true,
+  io.Directory? runDir,
+  List<int>? detailsReport,
+  String picked = '/data/project-a',
+  String? changeOutputTo,
+}) async {
+  final out = detailsReport == null ? runDir : outDirWith(detailsReport);
+  await pumpA11yApp(
+    tester,
+    fakeController(
+      runScan: (_, _) async => ScanSucceeded(
+        out == null
+            ? '/out/codecensus-report.json'
+            : p.join(out.path, reportJsonFileName),
+        partial: partial,
+      ),
+      readReport: (_) async => loadSummary(summary),
+      runDir: out,
+    ),
+    language,
+    picked: picked,
+    pickedOutput: changeOutputTo ?? '/out-root',
+  );
+  if (changeOutputTo != null) {
+    await _chooseFolder(tester, language);
+    await reveal(tester, find.text(textsOf(language).changeOutput));
+    await tester.tap(find.text(textsOf(language).changeOutput));
+    await tester.pump();
+    await tester.tap(find.text(textsOf(language).startScan));
+    await tester.pumpAndSettle();
+  } else {
+    await chooseAndStartScrolled(tester, language);
+  }
+}
+
+/// Every screen, in the order the audit lists them.
+final a11yScreens = <A11yScreen>[
+  A11yScreen('idle', (tester, language) async {
+    await pumpA11yApp(tester, fakeController(), language);
+  }),
+  A11yScreen('folder chosen, 200-character Japanese path', (
+    tester,
+    language,
+  ) async {
+    await pumpA11yApp(
+      tester,
+      fakeController(),
+      language,
+      picked: longJapanesePath,
+      pickedOutput: longJapanesePath,
+    );
+    await _chooseFolder(tester, language);
+    await reveal(tester, find.text(textsOf(language).changeOutput));
+    await tester.tap(find.text(textsOf(language).changeOutput));
+    await tester.pump();
+  }),
+  A11yScreen('privacy choice open', (tester, language) async {
+    await pumpA11yApp(tester, fakeController(), language);
+    await reveal(tester, find.byKey(const ValueKey('advanced-settings')));
+    await tester.tap(find.byKey(const ValueKey('advanced-settings')));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.byKey(const ValueKey('privacy-plain')));
+    await tester.tap(find.byKey(const ValueKey('privacy-plain')));
+    await tester.pump();
+  }),
+  A11yScreen('plain confirmation dialog', (tester, language) async {
+    await pumpA11yApp(tester, fakeController(), language);
+    await _chooseFolder(tester, language);
+    await reveal(tester, find.byKey(const ValueKey('advanced-settings')));
+    await tester.tap(find.byKey(const ValueKey('advanced-settings')));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.byKey(const ValueKey('privacy-plain')));
+    await tester.tap(find.byKey(const ValueKey('privacy-plain')));
+    await tester.pump();
+    await tester.tap(find.text(textsOf(language).startScan));
+    await tester.pumpAndSettle();
+  }),
+  A11yScreen('scanning', (tester, language) async {
+    final done = Completer<ScanOutcome>();
+    addTearDown(() {
+      if (!done.isCompleted) done.complete(const ScanCancelled());
+    });
+    late ScanControl control;
+    await pumpA11yApp(
+      tester,
+      fakeController(
+        runScan: (_, c) {
+          control = c;
+          return done.future;
+        },
+      ),
+      language,
+    );
+    await chooseAndStartScrolled(tester, language, settle: false);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    control.reportProgress(const ProgressCounted(1234567, 9999999));
+    await tester.pump();
+  }),
+  A11yScreen('cannot start', (tester, language) async {
+    await pumpA11yApp(
+      tester,
+      fakeController(preflight: (_, _) async => PreflightProblem.inputMissing),
+      language,
+    );
+    await chooseAndStartScrolled(tester, language);
+  }),
+  A11yScreen('failed, raw output open', (tester, language) async {
+    await pumpA11yApp(
+      tester,
+      fakeController(
+        runScan: (_, _) async => const ScanFailed(1, [
+          'scanning 1 root(s)',
+          'error: scan path does not exist: /x',
+        ]),
+      ),
+      language,
+    );
+    await chooseAndStartScrolled(tester, language);
+    await reveal(tester, find.text(textsOf(language).failureDetails));
+    await tester.tap(find.text(textsOf(language).failureDetails));
+    await tester.pump();
+  }),
+  A11yScreen('result, partial, 200-character folders', (
+    tester,
+    language,
+  ) async {
+    await openResult(
+      tester,
+      language,
+      runDir: io.Directory(longJapanesePath),
+      picked: longJapanesePath,
+      changeOutputTo: longJapanesePath,
+    );
+  }),
+  A11yScreen('details, plain, long values', (tester, language) async {
+    await openResult(
+      tester,
+      language,
+      summary: 'mixed-small',
+      partial: false,
+      detailsReport: longPathDetailsReport(),
+    );
+    await openDetails(tester, language);
+  }),
+  A11yScreen('missing scanner', (tester, language) async {
+    await pumpA11yApp(tester, fakeController(), language, scannerUsable: false);
+  }),
+];
+
+/// Fails when any visible paragraph is cut off by its box, in height or by an
+/// ellipsis, unless [ellipsisOk] says the ellipsis has a tooltip.
+void expectNoClippedText(WidgetTester tester, {String? at}) {
+  for (final element in find.byType(RichText).evaluate()) {
+    final render = element.renderObject;
+    if (render is! RenderParagraph || !render.hasSize) continue;
+    final text = render.text.toPlainText();
+    if (text.trim().isEmpty) continue;
+    final needed = render.getMaxIntrinsicHeight(render.size.width);
+    expect(
+      render.size.height + 0.5,
+      greaterThanOrEqualTo(needed),
+      reason:
+          'text is clipped (${render.size.height} of $needed high)'
+          '${at == null ? '' : ' $at'}: $text',
+    );
+    if (render.didExceedMaxLines) {
+      var hasTooltip = false;
+      element.visitAncestorElements((a) {
+        if (a.widget is Tooltip) hasTooltip = true;
+        return !hasTooltip;
+      });
+      expect(
+        hasTooltip,
+        isTrue,
+        reason:
+            'ellipsized text with no tooltip${at == null ? '' : ' $at'}: $text',
+      );
+    }
+  }
+}
+
+/// [expectNoJapanese] for screens that show a Japanese folder path, which a
+/// folder name may be in any language.
+void expectNoJapaneseOutsidePaths(WidgetTester tester, AppLanguage language) {
+  if (language != AppLanguage.en) return;
+  final japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
+  for (final text in screenText(tester)) {
+    if (text == AppLanguage.ja.nativeName) continue;
+    expect(
+      japanese.hasMatch(text.replaceAll(longJapanesePath, '')),
+      isFalse,
+      reason: 'Japanese left: $text',
+    );
+  }
+}
+
+/// [scrollThrough] with the clipped-text check at every step.
+Future<Set<String>> scrollThroughChecked(
+  WidgetTester tester,
+  AppLanguage language,
+) async {
+  final seen = <String>{};
+  if (find.byType(Scrollable).evaluate().isEmpty) {
+    expect(tester.takeException(), isNull);
+    expectNoClippedText(tester);
+    return screenText(tester).toSet();
+  }
+  final scrollable = find.byType(Scrollable).first;
+  for (var i = 0; i < 300; i++) {
+    expect(tester.takeException(), isNull, reason: 'at step $i');
+    expectNoClippedText(tester, at: 'at step $i');
+    expectNoJapaneseOutsidePaths(tester, language);
+    seen.addAll(screenText(tester));
+    final position = tester.state<ScrollableState>(scrollable).position;
+    if (position.pixels >= position.maxScrollExtent) break;
+    position.jumpTo(position.pixels + 300);
+    await tester.pump();
+  }
+  expect(tester.takeException(), isNull);
+  return seen;
+}
+
+/// What the focused control is called: the text inside it, else the key of
+/// the nearest widget that has one.
+String? focusLabel() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null) return null;
+  String? text;
+  void visit(Element e) {
+    if (text != null) return;
+    final w = e.widget;
+    if (w is Text) {
+      text = w.data ?? w.textSpan?.toPlainText();
+    } else {
+      e.visitChildren(visit);
+    }
+  }
+
+  (context as Element).visitChildren(visit);
+  if (text != null) return text;
+  String? key;
+  context.visitAncestorElements((a) {
+    final k = a.widget.key;
+    if (k is ValueKey) key = '${k.value}';
+    return key == null;
+  });
+  return key;
+}
+
+/// Presses Tab until the focus label is [label]; fails after [limit] presses
+/// or when the focus comes back to where it started.
+Future<void> tabTo(WidgetTester tester, String label, {int limit = 60}) async {
+  final first = focusLabel();
+  for (var i = 0; i < limit; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    if (focusLabel() == label) return;
+    if (i > 0 && focusLabel() == first) break;
+  }
+  fail('Tab never reached "$label"');
+}
+
+/// Every label Tab reaches before the focus comes back to its first stop.
+Future<List<String>> tabStops(WidgetTester tester, {int limit = 80}) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump();
+  final stops = <String>[];
+  for (var i = 0; i < limit; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final label = focusLabel() ?? '<none>';
+    if (stops.isNotEmpty && label == stops.first) return stops;
+    stops.add(label);
+  }
+  return stops;
+}
+
+/// The RGBA bytes of [rect] as the screen paints it now.
+Future<Uint8List> pixelsOf(WidgetTester tester, Rect rect) async {
+  final boundary =
+      screenshotKey.currentContext!.findRenderObject()!
+          as RenderRepaintBoundary;
+  final image = await tester.runAsync(() => boundary.toImage());
+  final bytes = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  final width = image!.width;
+  final out = BytesBuilder();
+  for (var y = rect.top.floor(); y < rect.bottom.ceil(); y++) {
+    final start = (y * width + rect.left.floor()) * 4;
+    out.add(bytes!.buffer.asUint8List(start, (rect.width.ceil()) * 4));
+  }
+  return out.toBytes();
+}
+
+/// Lets a fade finish. An animation starts counting at the first frame it is
+/// built in, so one pump starts it and the next one runs it to the end.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// True when the focused control paints differently from the same control
+/// without focus: the focus ring or highlight is visible. A ring that a
+/// control draws itself goes away when the focus is taken off it; the
+/// highlight a Material button paints only shows while keys are in use, so
+/// the keyboard highlight is also switched off to compare.
+Future<bool> focusIsVisible(WidgetTester tester) async {
+  await settle(tester);
+  final focused = FocusManager.instance.primaryFocus!;
+  final box = focused.context!.findRenderObject()! as RenderBox;
+  final topLeft = box.localToGlobal(Offset.zero);
+  final rect = (topLeft & box.size)
+      .inflate(6)
+      .intersect(Offset.zero & tester.view.physicalSize);
+  final with_ = await pixelsOf(tester, rect);
+
+  FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
+  await settle(tester);
+  final withoutHighlight = await pixelsOf(tester, rect);
+  FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic;
+
+  focused.unfocus();
+  await settle(tester);
+  final withoutFocus = await pixelsOf(tester, rect);
+  focused.requestFocus();
+  await settle(tester);
+  return !listEquals(with_, withoutHighlight) ||
+      !listEquals(with_, withoutFocus);
+}

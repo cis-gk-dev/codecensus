@@ -19,7 +19,7 @@ class MissingScannerScreen extends StatelessWidget {
         title: Text(l10n.appTitle),
         actions: [LanguageSwitch(language: language)],
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
