@@ -110,6 +110,131 @@
   "failInternalLabel": "内部エラー",
   "failInternalExplanation": "分析中に内部エラーが発生しました。",
 
+  "viewSummary": "サマリー",
+  "viewDetails": "詳細",
+  "detailsTitle": "詳細（情報システム・情報セキュリティ担当者向け）",
+  "detailsIntro": "このスキャンが収集した内容と、レポートに含まれる識別子を確認できます。値はレポートの記載のままです。このアプリは、件数から得点や判定を作りません。",
+  "detailsLoading": "レポートを読み込んでいます",
+  "detailsLoadFailed": "レポートを読み込めませんでした。出力フォルダーの codecensus-report.json を確認してください。",
+
+  "metaTitle": "スキャンの情報",
+  "metaScanTime": "スキャン日時（UTC）",
+  "metaHost": "スキャンを実行したOS",
+  "metaDuration": "所要時間",
+  "durationMs": "{ms}ミリ秒",
+  "@durationMs": {
+    "placeholders": {
+      "ms": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "metaSettings": "スキャンの設定",
+  "metaRootCount": "スキャン対象のフォルダー数",
+  "metaMaxFileSize": "ファイルサイズの上限（超えると内容を読み取りません）",
+  "byteCount": "{count}バイト",
+  "@byteCount": {
+    "placeholders": {
+      "count": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "privacyAggregateDescription": "集計のみ（aggregate）: ファイル名や名前などの識別子は、レポートに含まれません。",
+  "privacyHashedDescription": "ハッシュ化（hashed）: ファイルのパスなどは、ハッシュ値で記録されます。公開されている有名なライブラリの名前は、そのまま記録されます。",
+  "privacyPlainDescription": "平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。",
+
+  "tableSearchHint": "表示中の項目から検索",
+  "tableRowCount": "{count}件",
+  "@tableRowCount": {
+    "placeholders": {
+      "count": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "tableRowsShown": "{shown} / {total}件",
+  "@tableRowsShown": {
+    "placeholders": {
+      "shown": {"type": "int", "format": "decimalPattern"},
+      "total": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "tableNoMatch": "検索に一致する行はありません。",
+  "tableEmptyCell": "—",
+  "columnIdentifier": "識別子",
+  "columnStatus": "状態",
+  "columnReason": "理由",
+  "columnSyntaxErrors": "構文エラー",
+  "syntaxErrorsYes": "あり",
+  "columnLibrary": "ライブラリ",
+  "columnRole": "区分",
+  "columnScope": "スコープ",
+  "columnVersion": "バージョン",
+  "columnVersionStatus": "バージョンの記載",
+  "columnBuildSystem": "ビルドシステム",
+  "columnManifest": "宣言元",
+  "columnPlatform": "プラットフォーム",
+  "columnKind": "種類",
+  "columnCategory": "分類",
+  "columnName": "名前",
+  "columnEvidence": "検出箇所数",
+  "columnOccurrences": "出現回数",
+  "columnSecretKind": "種類",
+  "valueNotInReport": "（レポートに含まれません）",
+  "versionRange": "{min} ～ {max}",
+  "@versionRange": {
+    "placeholders": {
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
+  },
+  "versionRangeOpen": "{min} 以上",
+  "@versionRangeOpen": {
+    "placeholders": {
+      "min": {"type": "String"}
+    }
+  },
+  "versionRangeMaxOnly": "{max} まで",
+  "@versionRangeMaxOnly": {
+    "placeholders": {
+      "max": {"type": "String"}
+    }
+  },
+  "versionMaxInclusive": "（上限を含む）",
+
+  "coverageTableTitle": "ファイルごとの記録",
+  "coverageTableNote": "表の値は、レポートに記載された状態と理由の名前のままです。理由の意味は、サマリーの「読み取らなかったファイル」で説明しています。",
+  "coverageAggregateExplanation": "プライバシー設定が aggregate のため、ファイルごとの記録はレポートに含まれません。ファイル総数は {total}件です。内訳の件数は、サマリーで確認できます。",
+  "@coverageAggregateExplanation": {
+    "placeholders": {
+      "total": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "coverageEmpty": "ファイルの記録はありません。",
+  "dependenciesTableTitle": "依存ライブラリ",
+  "dependenciesTableNote": "ビルドファイルに書かれた宣言の一覧です。実際にインストールされるバージョンは、ここには表示されません。",
+  "dependenciesIdentifierNote": "公開されているライブラリは名前で、それ以外は識別子（ハッシュ）で表示します。",
+  "dependenciesAggregateExplanation": "プライバシー設定が aggregate のため、宣言元と、公開ライブラリ以外の名前や識別子は、レポートに含まれません。一覧には公開ライブラリの宣言のみが載り、それ以外の宣言は件数だけが記録されています。",
+  "dependenciesVisibilityTitle": "宣言の内訳（一覧に載らないものを含む）",
+  "visibilityPublic": "公開ライブラリ",
+  "visibilityDeclaredInScan": "スキャン内で宣言されたもの",
+  "visibilityNotPublic": "公開されていないもの",
+  "dependenciesEmpty": "依存ライブラリの宣言はありません。",
+  "runtimesTableTitle": "ランタイム",
+  "runtimesTableNote": "ビルドファイルが指定する言語やランタイムのバージョンです。",
+  "runtimesAggregateExplanation": "プライバシー設定が aggregate のため、宣言元はレポートに含まれません。",
+  "runtimesEmpty": "ビルドファイルに宣言されたランタイムはありません。",
+  "touchpointsTableTitle": "外部との接続",
+  "touchpointsTableNote": "データベース、メッセージキュー、HTTPクライアント、クラウドSDK、設定キーなどへの参照を、ソースコードと設定ファイルから数えた結果です。検出のない項目は表示しません。接続先のアドレスや実際の通信は、レポートに含まれません。",
+  "touchpointsEmpty": "外部との接続は検出されませんでした。",
+
+  "secretsTitle": "シークレット（機密情報）の検出件数",
+  "secretsNote": "検出した値、その一部、場所は、レポートにもこの画面にも含まれません。件数のみを表示します。",
+  "secretsFilesScanned": "調べたファイル",
+  "secretsFilesWith": "シークレットとみられる文字列を含むファイル",
+  "secretsTotal": "検出の合計",
+  "secretsNone": "検出件数は0件です。",
+
+  "limitsTitle": "静的解析の限界",
+  "limitsBody": "このレポートは、ソースコードとビルド設定を、実行せずに読み取った結果です。件数は、見つかった記述の数です。脆弱性、コンプライアンス、安全性、コスト、リスクを評価したものではありません。動的に組み立てられる値、実行時の設定、ビルド後に決まる依存関係は反映されません。件数が0でも、存在しないことの証明にはなりません。",
+  "otherSectionsTitle": "このほかの項目",
+  "otherSectionsBody": "コードの構造やメトリクスなど、ここに表示していない項目は、HTMLレポートで確認できます。JSONとHTMLは同じ出力フォルダーに保存され、このアプリが書き換えることはありません。",
+
   "nextStepsTitle": "レポートを確認",
   "openReport": "HTMLレポートを開く",
   "openFolder": "出力フォルダーを開く",

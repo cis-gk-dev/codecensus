@@ -11,6 +11,7 @@ import '../scan/scan_progress.dart';
 import 'failure_view.dart';
 import 'folder_drop_area.dart';
 import 'result_notice.dart';
+import 'result_view.dart';
 import 'summary_view.dart';
 
 /// Returns the folder the user picked, or null when they cancelled.
@@ -94,7 +95,8 @@ class ScanScreen extends StatelessWidget {
                                     stderrTail: stderrTail,
                                     onRetry: controller.start,
                                   ),
-                                  SummaryView(
+                                  ResultView(
+                                    key: ValueKey(outDir.path),
                                     summary: summary,
                                     outDir: outDir,
                                     openLocation: openLocation,
