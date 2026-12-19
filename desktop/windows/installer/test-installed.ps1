@@ -14,6 +14,11 @@
 # A copy of curl.exe under a blocked path is the positive control: it must
 # produce a 5157 event, so an empty audit means "no attempts", not "no auditing".
 #
+# With -ExpectSigned the installer, the installed app and the installed scanner
+# must carry a Valid Authenticode signature from SignPath Foundation (see
+# docs/code-signing-policy.md). Without it they must be unsigned, so a build
+# that was meant to be signed cannot pass as an unsigned one.
+#
 # It needs an administrator (auditpol, New-NetFirewallRule) and changes the
 # firewall and audit policy of the machine it runs on. Run it on a disposable CI runner or VM.
 [CmdletBinding()]
@@ -23,7 +28,8 @@ param(
   [Parameter(Mandatory)][string]$Fixture,
   [Parameter(Mandatory)][string]$ExpectedVersion,
   [Parameter(Mandatory)][string]$ReleaseScanner,
-  [Parameter(Mandatory)][string]$WorkDir
+  [Parameter(Mandatory)][string]$WorkDir,
+  [bool]$ExpectSigned = $false
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -37,6 +43,20 @@ $auditSubcategory = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 
 function Step([string]$message) { Write-Host "`n=== $message" }
 function Assert([bool]$condition, [string]$message) { if (-not $condition) { throw "FAILED: $message" } }
+
+function Assert-Signature([string]$path) {
+  $signature = Get-AuthenticodeSignature $path
+  $name = Split-Path -Leaf $path
+  if ($ExpectSigned) {
+    Assert ($signature.Status -eq 'Valid') "$name Authenticode status is $($signature.Status), expected Valid"
+    $subject = $signature.SignerCertificate.Subject
+    Assert ($subject -like '*SignPath Foundation*') "$name is signed by '$subject', expected SignPath Foundation"
+    Write-Host "$name is signed by $subject"
+  } else {
+    Assert ($signature.Status -eq 'NotSigned') "$name Authenticode status is $($signature.Status), expected NotSigned because signing is not configured"
+    Write-Host "$name is unsigned (signing is not configured)"
+  }
+}
 
 function Invoke-Native([string]$exe, [string[]]$arguments) {
   & $exe @arguments
@@ -79,6 +99,9 @@ $probeDir = Join-Path $WorkDir 'probe'
 $probe = Join-Path $probeDir 'curl-probe.exe'
 
 try {
+  Step 'Check the installer signature'
+  Assert-Signature $Installer
+
   Step 'Install silently into a fresh folder'
   Assert (-not (Test-Path $InstallDir)) "$InstallDir already exists"
   $install = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
@@ -90,6 +113,10 @@ try {
       'data\icudtl.dat', 'data\app.so', 'data\flutter_assets\AssetManifest.bin', 'unins000.exe') {
     Assert (Test-Path (Join-Path $InstallDir $file)) "$file missing from the install"
   }
+
+  Step 'Check the installed app and scanner signatures'
+  Assert-Signature $app
+  Assert-Signature $scanner
 
   Step 'Installed scanner is the CLI release binary'
   $installedHash = (Get-FileHash -Algorithm SHA256 $scanner).Hash

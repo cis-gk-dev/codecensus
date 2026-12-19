@@ -25,7 +25,15 @@ Get-Content .\codecensus-desktop-setup-0.1.0-x64.exe.sha256
 
 ## Signing status
 
-The installer, the app and the scanner are **not code-signed yet**. Windows SmartScreen shows "Windows protected your PC" for an unsigned download. Choose "More info", then "Run anyway", after checking the SHA-256 above. Signing waits for the company signing identity in [#28](https://github.com/rafazafar/codecensus/issues/28). The release workflow has a signing step for the installer that is switched off until #28 provides the certificate.
+The installer, the app (`codecensus_desktop.exe`) and the scanner (`codecensus.exe`) are signed by SignPath Foundation when the release workflow is configured for it. The [code signing policy](code-signing-policy.md) says how, and which settings turn it on. A release made without those settings is **unsigned**. Check which one you have:
+
+```powershell
+Get-AuthenticodeSignature .\codecensus-desktop-setup-0.1.0-x64.exe | Format-List Status,SignerCertificate
+```
+
+`Valid` with a signer certificate that names SignPath Foundation is signed. `NotSigned` is unsigned. Windows SmartScreen shows "Windows protected your PC" for an unsigned download, and can still do so for a newly signed one until the file has a reputation. Choose "More info", then "Run anyway", after checking the SHA-256 above.
+
+The uninstaller, the Flutter engine DLLs and the Visual C++ runtime DLLs are not signed by this project.
 
 ## What it bundles and how versions are kept in step
 
@@ -39,6 +47,7 @@ Installer technology: [Inno Setup](https://jrsoftware.org/isinfo.php). It is fre
 
 `desktop/windows/installer/test-installed.ps1` runs on `windows-latest` after the installer is built. It approximates the clean-machine test with networking off:
 
+0. Checks the installer, the installed app and the installed scanner. With signing on, each must be `Valid` and signed by SignPath Foundation. With signing off, each must be `NotSigned`, so a build meant to be signed cannot pass as unsigned.
 1. Installs silently into a folder that does not exist yet and checks the app, scanner, runtime DLLs and Flutter data are there. The installed scanner must hash the same as the CLI release's `codecensus.exe`.
 2. Adds Windows Firewall rules that block all outbound traffic for the installed app and scanner, and turns on auditing of blocked connections (Security event 5157, which names the program).
 3. Runs a control first: a copy of `curl.exe` under a blocked path must fail and produce a 5157 event. This shows the audit can see an attempt.

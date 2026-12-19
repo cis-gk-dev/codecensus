@@ -28,6 +28,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       compare: ${{ steps.plan.outputs.compare }}
+      sign_windows: ${{ steps.signing.outputs.windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +56,24 @@ jobs:
             | {include: .}' plan.json)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "compare=$COMPARE" >> "$GITHUB_OUTPUT"
+      - name: Decide whether to sign the Windows binaries
+        # SignPath signs only tag builds, and only when the repository has all
+        # four settings listed in docs/code-signing-policy.md. Without them
+        # every signing step below is skipped and the release is unsigned.
+        id: signing
+        env:
+          CONFIGURED: >-
+            ${{ vars.SIGNPATH_ORGANIZATION_ID != '' &&
+            vars.SIGNPATH_PROJECT_SLUG != '' &&
+            vars.SIGNPATH_POLICY_SLUG != '' &&
+            secrets.SIGNPATH_API_TOKEN != '' }}
+        shell: bash
+        run: |
+          windows=false
+          if [[ "$GITHUB_REF_TYPE" == tag && "$CONFIGURED" == true ]]; then
+            windows=true
+          fi
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -64,8 +83,15 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: Build ${{ matrix.target }} (${{ matrix.copy }})
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      # The SignPath action reads the job and its artifact with this token.
+      actions: read
     env:
       TARGET: ${{ matrix.target }}
+      # Only the release copy is signed. The rebuild copy stays unsigned so
+      # the reproducibility comparison has something to match.
+      SIGN_WINDOWS: ${{ needs.plan.outputs.sign_windows == 'true' && matrix.copy == 'release' && matrix.target == 'x86_64-pc-windows-msvc' }}
       DIST_TARGET: ${{ matrix.target == 'x86_64-unknown-linux-musl' && 'x86_64-unknown-linux-gnu' || matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,20 +118,57 @@ jobs:
           dist build "${tag_args[@]}" --artifacts=local --target "$TARGET"
           git diff --exit-code -- Cargo.lock
 
-      # #28 must provision the certificate, signing tool, and keychain before
-      # enabling these steps. The commands replace the unsigned archives.
-      - name: Apply Authenticode signature
-        if: ${{ false && runner.os == 'Windows' }}
-        shell: pwsh
-        env:
-          SIGNING_CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_THUMBPRINT }}
+      # Windows: SignPath Foundation signs codecensus.exe (docs/code-signing-policy.md).
+      # The unsigned archive is kept for the reproducibility comparison.
+      - name: Keep the unsigned archive for the comparison
+        if: env.SIGN_WINDOWS == 'true'
+        shell: bash
         run: |
-          Set-Location target/distrib
-          $archive = "codecensus-$env:TARGET.zip"
-          Expand-Archive $archive -DestinationPath signed
-          signtool sign /sha1 $env:SIGNING_CERTIFICATE /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 signed/codecensus.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Force -Path signed/* -DestinationPath $archive
+          mkdir unsigned-archive
+          cp "target/distrib/codecensus-$TARGET.zip" unsigned-archive/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          name: unsigned-${{ matrix.target }}
+          path: unsigned-archive/*.zip
+          retention-days: 7
+          if-no-files-found: error
+      - name: Stage the scanner for signing
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          Expand-Archive "target/distrib/codecensus-$env:TARGET.zip" -DestinationPath signing/archive
+          New-Item -ItemType Directory signing/unsigned | Out-Null
+          Copy-Item signing/archive/codecensus.exe signing/unsigned/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: signpath-scanner-input
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          name: signpath-scanner
+          path: signing/unsigned/codecensus.exe
+          retention-days: 1
+          if-no-files-found: error
+      - uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.signpath-scanner-input.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signing/signed
+      - name: Put the signed scanner into the archive
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          $exe = 'signing/signed/codecensus.exe'
+          $signature = Get-AuthenticodeSignature $exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*SignPath Foundation*') {
+            throw "codecensus.exe is not signed by SignPath Foundation: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          }
+          Copy-Item $exe signing/archive/codecensus.exe -Force
+          Compress-Archive -Force -Path 'signing/archive/*' -DestinationPath "target/distrib/codecensus-$env:TARGET.zip"
 
       - name: Sign and notarize the macOS executable
         if: ${{ false && runner.os == 'macOS' }}
@@ -175,9 +238,29 @@ jobs:
           pattern: rebuild-*
           merge-multiple: true
           path: rebuild
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.plan.outputs.compare == 'true' && needs.plan.outputs.sign_windows == 'true'
+        with:
+          pattern: unsigned-*
+          merge-multiple: true
+          path: unsigned
       - name: Compare independent builds
         if: needs.plan.outputs.compare == 'true'
-        run: python scripts/compare-release.py artifacts rebuild > artifacts/reproducibility.json
+        env:
+          SIGN_WINDOWS: ${{ needs.plan.outputs.sign_windows }}
+        shell: bash
+        run: |
+          # The signed Windows archive cannot match an unsigned rebuild, so
+          # compare the archive from before signing. Signing is the only step
+          # between the two.
+          first=artifacts
+          if [[ "$SIGN_WINDOWS" == true ]]; then
+            mkdir compare-unsigned
+            cp artifacts/* compare-unsigned/
+            cp unsigned/*.zip compare-unsigned/
+            first=compare-unsigned
+          fi
+          python scripts/compare-release.py "$first" rebuild > artifacts/reproducibility.json
       - name: Generate CycloneDX SBOM
         shell: bash
         run: |
@@ -244,12 +327,18 @@ jobs:
     # The Windows desktop installer (#72). It bundles the codecensus.exe that
     # the build job above made for the CLI archive, so the app and its scanner
     # come from one run and one version. The CLI artifacts are not touched.
-    needs: build
+    needs: [plan, build]
     runs-on: windows-latest
-    timeout-minutes: 60
+    # Two SignPath requests can each wait for a human approval.
+    timeout-minutes: ${{ needs.plan.outputs.sign_windows == 'true' && 180 || 60 }}
+    permissions:
+      contents: read
+      # The SignPath action reads the job and its artifact with this token.
+      actions: read
     env:
       # Keep in step with FLUTTER_VERSION in desktop.yml.
       FLUTTER_VERSION: "3.47.5"
+      SIGN_WINDOWS: ${{ needs.plan.outputs.sign_windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,6 +373,41 @@ jobs:
         run: |
           flutter pub get
           flutter build windows --release "--dart-define=CODECENSUS_VERSION=$env:SCANNER_VERSION"
+      # SignPath Foundation signs the app, then the installer that carries it.
+      # codecensus.exe inside both is already signed: it comes from the CLI
+      # archive that the build job signed.
+      - name: Stage the app for signing
+        if: env.SIGN_WINDOWS == 'true'
+        run: |
+          New-Item -ItemType Directory signing/app-unsigned | Out-Null
+          Copy-Item desktop/build/windows/x64/runner/Release/codecensus_desktop.exe signing/app-unsigned/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: signpath-app-input
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          name: signpath-app
+          path: signing/app-unsigned/codecensus_desktop.exe
+          retention-days: 1
+          if-no-files-found: error
+      - uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.signpath-app-input.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signing/app-signed
+      - name: Put the signed app into the release folder
+        if: env.SIGN_WINDOWS == 'true'
+        run: |
+          $exe = 'signing/app-signed/codecensus_desktop.exe'
+          $signature = Get-AuthenticodeSignature $exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*SignPath Foundation*') {
+            throw "codecensus_desktop.exe is not signed by SignPath Foundation: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          }
+          Copy-Item $exe desktop/build/windows/x64/runner/Release/codecensus_desktop.exe -Force
       - name: Build the installer
         env:
           SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
@@ -293,16 +417,33 @@ jobs:
           -AppDir desktop/build/windows/x64/runner/Release
           -OutDir installer-out
 
-      # #28 must provision the certificate and signing tool before enabling
-      # this step. It signs the installer; the app and scanner inside it stay
-      # unsigned until the build signs them too.
-      - name: Apply Authenticode signature
-        if: ${{ false && runner.os == 'Windows' }}
-        env:
-          SIGNING_CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_THUMBPRINT }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: signpath-installer-input
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          name: signpath-installer
+          path: installer-out/codecensus-desktop-setup-*-x64.exe
+          retention-days: 1
+          if-no-files-found: error
+      - uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        if: env.SIGN_WINDOWS == 'true'
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.signpath-installer-input.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: installer-signed
+      - name: Put the signed installer into the output folder
+        if: env.SIGN_WINDOWS == 'true'
         run: |
-          signtool sign /sha1 $env:SIGNING_CERTIFICATE /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 (Get-Item installer-out/codecensus-desktop-setup-*.exe).FullName
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = Get-Item installer-signed/codecensus-desktop-setup-*-x64.exe
+          $signature = Get-AuthenticodeSignature $setup.FullName
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*SignPath Foundation*') {
+            throw "$($setup.Name) is not signed by SignPath Foundation: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          }
+          Copy-Item $setup.FullName installer-out -Force
 
       - name: Generate SHA-256
         shell: bash
@@ -323,6 +464,7 @@ jobs:
           -ExpectedVersion $env:SCANNER_VERSION
           -ReleaseScanner (Resolve-Path $env:SCANNER_EXE).Path
           -WorkDir (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/installer-test").FullName
+          -ExpectSigned ($env:SIGN_WINDOWS -eq 'true')
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: codecensus-desktop-windows

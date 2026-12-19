@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for codecensus.
+
+  SignPath reads this from the SignPath project, not from the repository: paste
+  it into the project's artifact configuration and mark it as the default (see
+  docs/code-signing-policy.md). It lives here so that a change to what is signed
+  goes through code review like any other change.
+
+  Every signing request in .github/workflows/release.yml uploads a zip that holds
+  one of these files, so each element is optional (min-matches="0") and the
+  workflow checks the result:
+    codecensus.exe                         the scanner (build job)
+    codecensus_desktop.exe                 the Windows app (installer job)
+    codecensus-desktop-setup-*-x64.exe     the installer (installer job)
+
+  SignPath Foundation requires the product name to be enforced. The scanner has
+  no Windows version resource yet, so it has none to enforce. The version is not
+  enforced for the app, whose Windows version comes from desktop/pubspec.yaml,
+  not from the scanner's Cargo.toml. See #94.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="codecensus.exe" min-matches="0">
+      <authenticode-sign/>
+    </pe-file>
+    <pe-file path="codecensus_desktop.exe" min-matches="0" product-name="Codecensus">
+      <authenticode-sign/>
+    </pe-file>
+    <pe-file path="codecensus-desktop-setup-*-x64.exe" min-matches="0" product-name="Codecensus">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
