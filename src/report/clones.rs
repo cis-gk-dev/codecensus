@@ -43,11 +43,11 @@ pub struct Clones {
     /// Copies per bucket (all buckets, not only those listed): how many times
     /// its code occurs, summed over its locations.
     pub bucket_sizes: Distribution,
-    /// Buckets as a list, largest first. Capped; see `buckets_total`. Empty in
-    /// `aggregate`.
+    /// Buckets as a list, most copies (`occurrences`) first, then most
+    /// `fingerprints`. Capped; see `buckets_total`. Empty in `aggregate`.
     pub buckets: Vec<CloneBucket>,
-    /// One record per file that holds at least one normalized window. Empty
-    /// in `aggregate`.
+    /// One record per parsed first-party file, files shorter than one window
+    /// included. Empty in `aggregate`.
     pub files: Vec<FileClones>,
 }
 

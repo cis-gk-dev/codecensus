@@ -20,8 +20,9 @@ pub struct JsFacts {
     /// Libraries, frameworks and build tools found. Key is the indicator;
     /// value is the files that show it and the evidence count.
     pub indicators: BTreeMap<JsIndicator, Tally>,
-    /// Calls of a hook, by name from a fixed list. Hooks not on the list are
-    /// counted under `custom`.
+    /// Calls of `useX(...)` or `React.useX(...)` with an uppercase `X`, by
+    /// name from a fixed list. Other such names count under `custom`. A hook
+    /// called through another object (`RR.useSelector()`) is not counted.
     pub hooks: BTreeMap<JsHook, u64>,
     /// Files by module system. A file that has both counts in both.
     pub modules: BTreeMap<JsModule, u64>,
@@ -43,7 +44,7 @@ pub struct PhpFacts {
     pub indicators: BTreeMap<PhpIndicator, Tally>,
     /// Calls of a removed or deprecated function, by family.
     pub removed_apis: BTreeMap<PhpRemovedApi, u64>,
-    /// Reads of a superglobal.
+    /// Uses of a superglobal, reads and writes.
     pub superglobals: BTreeMap<PhpSuperglobal, u64>,
     /// Counts of declarations, `eval`, dynamic includes and other constructs.
     pub counts: BTreeMap<PhpCount, u64>,
@@ -62,11 +63,14 @@ pub enum JsIndicator {
     ReduxToolkit,
     /// `mobx`, `mobx-react`, `mobx-react-lite`.
     Mobx,
-    /// An import or `require` of `zustand`.
+    /// An `import` statement or `require(...)` call of `zustand` or a subpath
+    /// of it. A dynamic `import('zustand')` is not counted.
     Zustand,
-    /// An import or `require` of `recoil`.
+    /// An `import` statement or `require(...)` call of `recoil` or a subpath
+    /// of it. A dynamic `import('recoil')` is not counted.
     Recoil,
-    /// An import or `require` of `jotai`.
+    /// An `import` statement or `require(...)` call of `jotai` or a subpath of
+    /// it. A dynamic `import('jotai')` is not counted.
     Jotai,
     /// `react-query`, `@tanstack/react-query`.
     ReactQuery,
@@ -197,7 +201,8 @@ pub enum PhpRemovedApi {
     MagicQuotes,
 }
 
-/// A PHP superglobal variable. Each name counts the reads of that variable.
+/// A PHP superglobal variable. Each name counts the uses of that variable,
+/// reads and writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PhpSuperglobal {

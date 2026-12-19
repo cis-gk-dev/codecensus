@@ -3,10 +3,13 @@
 This page tells a script or an AI agent how to run `codecensus`, read what it
 prints, and find out what a Report field means. The collector is offline and
 read-only on the scan input. It prints no name found inside the scan tree on
-stdout or stderr. It prints only the paths you pass: a scan path in an `error:`
-line, and the report paths under `--out`. With `--privacy plain --per-root` the
-directory of each report takes the root's own directory name, so that name
-appears in those paths. At the other levels it is `root-1`, `root-2` and so on.
+stdout or stderr. The paths it prints are built from your arguments: a scan
+path or the resolved `--out` path in an `error:` line, and the report paths
+under `--out`. With `--privacy plain`, `--per-root` and several roots, each
+report directory is named after the last component of the root's resolved path
+(a symlinked root takes its target's name), with `-2`, `-3` added when two
+roots share a name, so that name appears in those paths. At the other levels
+it is `root-1`, `root-2` and so on.
 
 ## Run a scan
 
@@ -19,11 +22,14 @@ codecensus scan <path>... --out <dir> --summary-json
 - `--privacy hashed` is the default. `aggregate` writes counts only. `plain`
   writes real paths and names and also needs `--confirm-plain`. The scan
   records the level in `meta.privacy`.
-- With several paths, you get one combined report. `--per-root` writes one
-  report per root in `<dir>/root-1/`, `<dir>/root-2/` and so on.
+- With several paths, you get one combined report. With several paths,
+  `--per-root` writes one report per root in `<dir>/root-1/`, `<dir>/root-2/`
+  and so on, or in directories named after the roots with `--privacy plain`.
+  With one path it writes to `<dir>` itself.
 - Stdout carries only the summary object, and only with `--summary-json`.
   Progress and messages go to stderr. A line `progress: <done>/<total> files
-  scanned` appears about once a second on long scans.
+  scanned` appears about once a second on long scans. With `--per-root` and
+  several roots it starts `progress: root <n>/<count>: `.
 
 Print the versions with `codecensus --version` (or `-V`, or `codecensus
 version`). The output is two lines: `codecensus <collector version>` and
@@ -74,18 +80,18 @@ which can be tens of megabytes.
 | `json_path` | Path of the JSON report. Written as `--out` and the report directory give it, so a relative `--out` gives a relative path. |
 | `html_path` | Path of the HTML report, next to the JSON. |
 | `totals` | First-party line counts (`inventory.totals`), summed over `reports`. |
-| `files` | Number of first-party files with a recognized language and readable text. |
+| `files` | Number of first-party files with a recognized language that were read and counted, not skipped or failed. |
 | `code` | Lines holding code. |
 | `comments` | Lines holding only comment text. |
 | `blanks` | Empty lines and lines of whitespace only. |
 | `coverage` | File counts from each report's `coverage`, summed over `reports`. |
-| `files_total` | Files listed under the roots. Each is counted once. |
+| `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not read, for any reason (binary, oversized, minified, symlink, special, excluded). Generated and vendored files are not here. |
+| `skipped` | Files recorded but not read: binary, oversized, minified, symlink, special or excluded. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
-| `incomplete_first_party` | First-party files that failed or were over `--max-file-size`. |
+| `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |
 
 The summary holds counts and the paths of the files you asked for. It holds no
 identifier that the Report at the same privacy level does not hold. For the
@@ -96,10 +102,10 @@ open the Report.
 
 | Code | Meaning | Stdout | What to do |
 | ---- | ------- | ------ | ---------- |
-| 0 | Scan complete. Every first-party file was read or skipped by design. | The summary, with `--summary-json`. | Read the report. |
-| 1 | Failure. No report is written. A bad path, a bad glob, `--privacy plain` without `--confirm-plain`, or an output file that cannot be written. | Nothing. | Read the `error:` line on stderr. Fix the input. Do not retry unchanged. |
-| 2 | Usage error: a flag is missing or unknown. | Nothing. | Read the usage text on stderr. |
-| 3 | Report written, partial coverage. A first-party file failed or was over `--max-file-size`, or a directory was unreadable. With `--per-root`, any partial root gives 3. | The summary, with `outcome` set to `partial`. | Use the report with care. `coverage.incomplete_first_party` and `coverage.unreadable_directories` count the gaps. Raise `--max-file-size` or fix permissions and run again. |
+| 0 | Scan complete. Every first-party file not matched by a `.gitignore` was read or skipped by design. | The summary, with `--summary-json`. | Read the report. |
+| 1 | Failure. No report is written, except the reports of earlier roots in a `--per-root` run. Causes include a missing scan path, a bad glob, `--privacy plain` without `--confirm-plain`, an `--out` inside a scan root that already holds other files, and an output file that cannot be written. | Nothing. | Read the `error:` line on stderr. Fix the input. Do not retry unchanged. |
+| 2 | Usage error: a flag or argument is missing, unknown, or has an invalid value. | Nothing. | Read the `error:` message on stderr. |
+| 3 | Report written, partial coverage. A first-party file not matched by a `.gitignore` failed or was over `--max-file-size`, or a directory was unreadable. With `--per-root`, any partial root gives 3. | The summary, with `outcome` set to `partial`. | Use the report with care. `coverage.incomplete_first_party` and `coverage.unreadable_directories` count the gaps. Raise `--max-file-size` or fix permissions and run again. |
 
 Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
@@ -108,8 +114,10 @@ A scan that exits 0 can still have skipped files: binary, minified, symlinked,
 special and excluded files are not gaps. They are counted in `coverage.skipped`.
 A file over `--max-file-size` is also counted there, and a first-party one
 that no `.gitignore` matches makes the exit code 3. Generated and vendored
-files are not skipped. They are read, so they count as `parsed` or
-`counted_only`. `inventory.origins` counts them by origin, and
+files are not gaps either. Most are read and count as `parsed` or
+`counted_only`, but a binary, minified or oversized one is skipped like any
+other file, and it does not make the exit code 3. `inventory.origins` counts
+them by origin, and
 `inventory.generated` and `inventory.vendored` hold their line counts apart
 from the first-party totals.
 
@@ -118,9 +126,11 @@ from the first-party totals.
 The Report is one JSON document with these sections: `meta`, `coverage`,
 `inventory`, `tokens`, `metrics`, `graph`, `dependencies`, `runtimes`,
 `ecosystems`, `clones`, `git`, `invisible_logic`, `tests`, `text`, `secrets`,
-`touchpoints` and `infra`. Every section, record and field in the JSON Schema
-has a `description`: what it measures, its unit, and when it is empty or
-missing at each privacy level. A test fails if one lacks a description.
+`touchpoints` and `infra`. Sections, records and fields in the JSON Schema
+have a `description` of what they measure, except the keys of a map keyed by
+a closed list and the `status` tag of a `FileCoverage` variant. Where it
+applies, the description also gives the unit and what changes at each privacy
+level. A test in `src/schema.rs` fails if a description is missing.
 
 ```sh
 codecensus schema > report.schema.json
@@ -129,14 +139,16 @@ jq -r '."$defs".Coverage.properties.parsed.description' report.schema.json
 ```
 
 Sections are in `properties` of the root. Each type is in `$defs`, with its
-fields in `properties`. The committed copy is
+fields in `properties`. A tagged type such as `FileCoverage` also has fields
+in the `properties` of each `oneOf` variant. The committed copy is
 [`schema/codecensus-report.schema.json`](../schema/codecensus-report.schema.json).
 Its `$id` names the schema version. Maps keyed by a closed list (language
 names, kinds) have one property per allowed key. Their description is on the
 map field.
 
 The Report states facts: counts, versions and relationships. It holds no
-score, grade or threshold.
+score or grade. The thresholds in it are scan settings it records, such as
+`meta.options.max_file_size_bytes` and `git.co_change.min_support`.
 
 ## What stays stable
 
@@ -156,5 +168,6 @@ score, grade or threshold.
 - The exit codes 0, 1, 2 and 3 keep their meaning.
 - Not stable: the text of stderr messages and progress lines, the HTML report,
   and the order of keys in the summary.
-- The salt behind `hashed` identifiers is random per scan and never written,
-  so hashed identifiers do not match across two scans.
+- The salt behind `hashed` identifiers is random per report and is not
+  written, so hashed identifiers do not match across two scans, or across the
+  reports of one `--per-root` run.

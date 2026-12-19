@@ -49,13 +49,14 @@ impl Tally {
 /// The `ecosystems` section. A language with no files has an all-empty entry.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Ecosystems {
-    /// Frameworks, descriptors and API families found in Java code and config
-    /// files.
+    /// Frameworks, descriptors and API families found in Java source, JSP and
+    /// Facelets pages, and XML config files.
     pub java: JavaFacts,
     /// Frameworks, descriptors and API families found in C# and .NET files.
     pub csharp: CsharpFacts,
     /// Libraries, build tools and language features found in JavaScript and
-    /// TypeScript files.
+    /// TypeScript source, `package.json` and `.parcelrc` files, and HTML
+    /// `<script src>` tags. See `src/extractors/ecosystems/`.
     pub js: JsFacts,
     /// Frameworks, removed APIs and language features found in PHP files.
     pub php: PhpFacts,
@@ -92,7 +93,8 @@ pub struct CsharpFacts {
     /// Import statements by namespace family (`System`, `Microsoft`,
     /// `Interop`).
     pub namespaces: BTreeMap<CsharpNamespace, u64>,
-    /// Files of a markup kind and blocks or expressions inside them.
+    /// Files of a markup kind and blocks inside them, code-behind `.cs` files,
+    /// and `async` and `await` uses in C# source.
     pub counts: BTreeMap<CsharpCount, u64>,
 }
 
@@ -222,8 +224,9 @@ pub enum JavaAnnotation {
     Other,
 }
 
-/// A Java import namespace family. Each import statement counts once under
-/// `javax` or `jakarta`, and `javax_ee` counts on top of `javax`.
+/// A Java import namespace family. A `javax.*` import counts under `javax`
+/// and a `jakarta.*` import under `jakarta`, and `javax_ee` counts on top of
+/// `javax`. Other imports count under no family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JavaNamespace {
@@ -341,8 +344,10 @@ pub enum CsharpAttribute {
     Other,
 }
 
-/// A .NET import namespace family. Each `using` counts under the family it
-/// starts with, and an `Interop` import also counts under `interop`.
+/// A .NET import namespace family. A `using` of `System` or `Microsoft`
+/// counts under that family, and a `using` of `Interop` or
+/// `Microsoft.Office.Interop` counts under `interop`. A `using` of another namespace, such as `Newtonsoft.Json`,
+/// counts under no family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CsharpNamespace {
@@ -354,8 +359,8 @@ pub enum CsharpNamespace {
     Interop,
 }
 
-/// A count of files of a .NET markup kind or of blocks and expressions
-/// inside them.
+/// A count of .NET markup or code-behind files, of blocks inside markup, or
+/// of `async` and `await` uses in C# source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CsharpCount {

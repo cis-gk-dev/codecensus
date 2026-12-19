@@ -250,8 +250,9 @@ pub struct Options {
 /// and are in neither `files_total` nor `failed`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Coverage {
-    /// Number of files listed under the scan roots, each counted once.
-    /// Symlinks and other non-regular entries count; directories do not.
+    /// Number of files listed under the scan roots, once per root: a file
+    /// under two roots, or a root passed twice, counts twice. Symlinks and
+    /// other non-regular entries count; directories do not.
     pub files_total: u64,
     /// Read, and parsed by at least one extractor beyond counting.
     pub parsed: u64,
@@ -328,13 +329,16 @@ pub enum FileStatus {
 pub struct Inventory {
     /// One identifier per scan root, in command-line order. Empty in `aggregate`.
     pub roots: Vec<Ident>,
-    /// First-party files with a recognized language and readable text.
+    /// First-party files with a recognized language that were read: not
+    /// skipped (minified or oversized, for example) and not failed.
     pub totals: LineCounts,
     /// First-party counts keyed by language name, sorted by name.
     pub languages: BTreeMap<LanguageKey, LineCounts>,
-    /// Generated files with a recognized language and readable text.
+    /// Generated files with a recognized language that were read, as for
+    /// `totals`.
     pub generated: LineCounts,
-    /// Vendored files with a recognized language and readable text.
+    /// Vendored files with a recognized language that were read, as for
+    /// `totals`.
     pub vendored: LineCounts,
     /// All files, skipped ones included, by origin.
     pub origins: BTreeMap<Origin, u64>,

@@ -127,15 +127,17 @@ pub enum DependencyRole {
 /// The scope or configuration a dependency is declared in. Maven reads the
 /// `scope` element of a dependency and of a `dependencyManagement` entry, and
 /// Ivy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).
-/// A declaration with no Maven scope, or an Ivy `conf` of `default` or `master`
-/// or none, is `compile`.
+/// A Maven dependency or `dependencyManagement` entry with no scope, or an Ivy
+/// `conf` of `default` or `master` or none, is `compile`. See
+/// `src/extractors/manifests/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Scope {
     /// The Maven `compile` scope (also the default, for a dependency and for a
     /// `dependencyManagement` entry), Gradle `compile`, `api` and
     /// `implementation`, npm `dependencies`, composer `require`, a .NET package
-    /// reference, and an Ivy `compile`, `default` or `master` conf.
+    /// reference outside a test project and without `PrivateAssets="all"`, and
+    /// an Ivy `compile`, `default` or `master` conf.
     Compile,
     /// The Maven `provided` scope, Gradle configurations starting with
     /// `compileOnly` or `provided`, and an Ivy `provided` conf.
@@ -144,17 +146,19 @@ pub enum Scope {
     /// `runtime`, and an Ivy `runtime` conf.
     Runtime,
     /// The Maven `test` scope, Gradle configurations starting with `test` or
-    /// containing `androidTest`, packages of a .NET test project, and an Ivy
-    /// `test` conf.
+    /// containing `androidTest`, packages of a .NET project that sets
+    /// `IsTestProject` to `true`, and an Ivy `test` conf.
     Test,
     /// The Maven `system` scope.
     System,
-    /// The Maven `import` scope, used for a bill of materials.
+    /// The Maven `import` scope and a Gradle `platform(...)` dependency: a
+    /// bill of materials.
     Import,
     /// A Gradle annotation processor configuration.
     AnnotationProcessor,
     /// `devDependencies` (npm), `require-dev` (composer), a development
-    /// dependency (`packages.config`).
+    /// dependency (`packages.config`), and a .NET package reference with
+    /// `PrivateAssets="all"`.
     Dev,
     /// `peerDependencies`.
     Peer,
@@ -396,7 +400,8 @@ pub struct Dependency {
     pub version: DeclaredVersion,
 }
 
-/// One repository declaration: a place packages are fetched from.
+/// One repository declaration: a place packages are fetched from or, for an
+/// npm `publishConfig.registry`, published to.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Registry {
     /// The file that declares it, a manifest or a settings file. `None` in

@@ -116,8 +116,8 @@ pub struct MonthCommits {
 /// The commit authors of the history read.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Authors {
-    /// Distinct authors (by email, case-insensitive). The only author figure
-    /// that survives in `aggregate`.
+    /// Distinct authors of non-merge commits: the author email with ASCII
+    /// letters lowercased, or the author name when the email is empty.
     pub count: u64,
     /// Commits per author, most first. Each entry is one author; `id` is
     /// absent in `aggregate`.
@@ -135,7 +135,8 @@ pub struct AuthorCommits {
     pub commits: u64,
 }
 
-/// The commit history of one file in the scan.
+/// The commit history of one file under a scan root. Files that `coverage`
+/// lists as skipped, `--exclude` matches included, can have a record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FileHistory {
     /// Identifier of the file: a salted hash in `hashed`, the relative path in
@@ -169,17 +170,20 @@ pub struct FileAuthor {
     pub commits: u64,
 }
 
-/// Files changed together. A commit that touches more than
-/// `max_files_per_commit` files (a bulk rename, a reformat) is left out.
+/// Files changed together. A commit that changes more than
+/// `max_files_per_commit` scanned files (a bulk rename, a reformat) is left
+/// out of co-change.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CoChange {
     /// Pairs are listed when they changed together in at least this many commits.
     pub min_support: u64,
-    /// Most files a commit may touch and still count. Commits that touch more
-    /// are skipped.
+    /// Most scanned files a commit may change and still count toward
+    /// co-change. Files no longer in the tree do not count toward this limit.
+    /// Commits that change more are left out of co-change, and still count in
+    /// `commits` and `files`.
     pub max_files_per_commit: u64,
-    /// Commits skipped because they touched more than `max_files_per_commit`
-    /// files.
+    /// Commits left out of co-change because they changed more than
+    /// `max_files_per_commit` scanned files.
     pub bulk_commits_skipped: u64,
     /// Pairs at or above `min_support`. In `aggregate` this is all that remains.
     pub pairs_total: u64,

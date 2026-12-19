@@ -26,13 +26,15 @@ pub enum SourceLanguage {
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
 /// code is found by file-name and directory convention; a first-party source
-/// file outside the convention is production code. Test functions and
-/// assertions are read in test files only, so a name that merely looks like a
-/// test elsewhere is not a hit. Frameworks, mocks and end-to-end tools are read
-/// in test files too, and also from the `package.json` files of the tree and
-/// the Cypress and Playwright config files, so a library that a manifest lists
-/// counts even when no test file shows it. No test name is recorded. The
-/// section is the same at every privacy level.
+/// file outside the convention is production code. Files that `coverage` lists
+/// as skipped (minified or oversized, for example) are not read and are in no
+/// count here. Test functions and assertions are read in test files, so a name
+/// that merely looks like a test elsewhere is not a hit. Frameworks, mocks and
+/// end-to-end tools are read in test files too, and also from first-party
+/// `package.json` files and first-party Cypress and Playwright config files, so
+/// a library that a manifest lists counts even when no test file shows it. A
+/// `package.json` under `node_modules/` is not read. No test name is recorded.
+/// The section is the same at every privacy level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Tests {
     /// Count of first-party source files that are test files by file-name or
@@ -42,7 +44,8 @@ pub struct Tests {
     /// or annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,
     /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
     /// extends `*TestCase` or `*Test`, or any method with `#[Test]` or an
-    /// `@test` doc tag), and JS `it` and `test` calls with a title. The sum of
+    /// `@test` doc tag), and JS `it` and `test` calls with a string title and
+    /// a second argument (a title-only `it('todo')` is not counted). The sum of
     /// `functions`.
     pub test_functions: u64,
     /// Count of assertion calls in test files. The sum of `assertions`.
@@ -63,9 +66,10 @@ pub struct Tests {
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
     /// `phpunit`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
-    /// and `vi.` calls. C# reads it from the test attribute, and PHP is always
-    /// `phpunit`. `other` is a Java or JS test function whose file shows no
-    /// framework by those rules; a C# or PHP function is never `other`.
+    /// and `vi.` calls. C# reads it from the test attribute, and for
+    /// `[Theory]` also from the `using` directives. PHP is `phpunit`. `other`
+    /// is a Java or JS test function whose file shows no framework by those
+    /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
     /// Count of assertion calls in test files, keyed by what the call checks
     /// (`equal`, `not_equal`, `true`, `false`, `null`, `not_null`, `same`,
@@ -73,21 +77,23 @@ pub struct Tests {
     /// across frameworks.
     pub assertions: BTreeMap<Assertion, u64>,
     /// Test frameworks seen, keyed like `functions` except that `other` is
-    /// never a key: imports and attributes in test files, and the
-    /// `dependencies`, `devDependencies` and `peerDependencies` of any
-    /// `package.json`. Each value counts files and pieces of evidence.
+    /// not a key. Evidence is imports, attributes, PHP base classes and
+    /// `jest.` and `vi.` calls in test files, and the `dependencies`,
+    /// `devDependencies` and `peerDependencies` of first-party `package.json`
+    /// files. Each value counts files and pieces of evidence.
     pub frameworks: BTreeMap<TestFramework, Tally>,
     /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
     /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
     /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are
     /// read from imports and calls in test files, and `sinon` also from the
-    /// dependencies of any `package.json`, so it can count in a repository with
-    /// no test that uses it. Each value counts files and pieces of evidence.
+    /// dependencies of first-party `package.json` files, so it can count in a
+    /// repository with no test that uses it. Each value counts files and pieces of evidence.
     pub mocking: BTreeMap<MockLibrary, Tally>,
     /// End-to-end test frameworks seen, keyed by `selenium`, `cypress` or
     /// `playwright`. They are read from imports in test files (and `cy.` calls
-    /// for Cypress), from the dependencies of any `package.json`, and from the
-    /// config files `cypress.config.*`, `cypress.json` and `playwright.config.*`.
+    /// for Cypress), from the dependencies of first-party `package.json` files,
+    /// and from the first-party config files `cypress.config.*`, `cypress.json`
+    /// and `playwright.config.*`.
     /// Each value counts files and pieces of evidence.
     pub e2e: BTreeMap<E2eFramework, Tally>,
 }
@@ -107,8 +113,8 @@ pub struct LanguageTests {
     pub production_lines: u64,
 }
 
-/// A unit test framework. Recognized from imports, attributes and calls in test
-/// files and from `package.json` dependencies. `other` marks a Java or JS test
+/// A unit test framework. Recognized from imports, attributes, PHP base classes
+/// and calls in test files and from first-party `package.json` dependencies. `other` marks a Java or JS test
 /// function whose file shows no listed framework (by an import, an annotation
 /// that names a JUnit version, or for JS a `jest.` or `vi.` call). It is a key
 /// of `functions` only, never of `frameworks`.
@@ -166,7 +172,7 @@ pub enum Assertion {
 }
 
 /// A mocking library, recognized from imports and calls in test files, and
-/// `sinon` in a `package.json`.
+/// `sinon` in a first-party `package.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MockLibrary {
@@ -188,9 +194,9 @@ pub enum MockLibrary {
 }
 
 /// An end-to-end test framework: Selenium, Cypress or Playwright. Recognized
-/// from imports in test files (and `cy.` calls for Cypress), `package.json`
-/// dependencies, and the config files `cypress.config.*`, `cypress.json` and
-/// `playwright.config.*`.
+/// from imports in test files (and `cy.` calls for Cypress), first-party
+/// `package.json` dependencies, and the first-party config files
+/// `cypress.config.*`, `cypress.json` and `playwright.config.*`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
@@ -201,11 +207,14 @@ pub enum E2eFramework {
 
 /// The `text` section: how much of the comment and identifier text of
 /// first-party source files is non-ASCII or Japanese. Counts, plus shares per
-/// thousand of the totals. Only counts are kept, never comment or identifier
-/// text. The section is the same at every privacy level.
+/// thousand of the totals. Files that `coverage` lists as skipped are not read.
+/// Only counts are kept, never comment or identifier text. The section is the
+/// same at every privacy level.
 ///
-/// Japanese means a character in Hiragana, Katakana (half-width included) or
-/// the CJK ideograph blocks (Kanji, which Chinese text shares). Non-ASCII
+/// Japanese means a character in Hiragana, Katakana (half-width included), the
+/// mark `々`, or the main CJK ideograph blocks (Kanji, which Chinese text
+/// shares). Ideographs in CJK Extension C and later count as non-ASCII but not
+/// Japanese; see `is_japanese` in `src/extractors/text.rs`. Non-ASCII
 /// means any character above U+007F, Japanese included. Comments are comment
 /// nodes of the syntax tree; a string that looks like a comment is not one.
 /// Identifiers are identifier tokens, each occurrence once, so library names
@@ -299,7 +308,7 @@ pub struct TextShares {
 /// The `secrets` section: likely secrets counted by kind. Only counts: no
 /// value, no part of one, no file name and no location is kept. Detection is
 /// by patterns and entropy over readable first-party text files, comments
-/// included. The section is the same at every privacy level.
+/// included. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Secrets {
     /// Readable first-party text files scanned.
@@ -313,10 +322,8 @@ pub struct Secrets {
     /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
     /// `google_api_key`, `connection_string_password`, `password_assignment`
     /// and `high_entropy_value`. A kind with no hit is absent. Values are
-    /// never recorded. When rules could claim the same text, a key block is
-    /// read from the whole file first, then per line the first of the token
-    /// kinds, then `connection_string_password`, then `password_assignment`,
-    /// then (config files only) `high_entropy_value`.
+    /// never recorded. The order of the rules, and when one piece of text
+    /// counts under two kinds, is described on `SecretKind`.
     pub kinds: BTreeMap<SecretKind, SecretCount>,
 }
 
@@ -337,12 +344,16 @@ impl SecretCount {
 }
 
 /// A kind of likely secret, from a closed list of detection rules. A key block
-/// (`private_key_pem`) is read from the whole file first. Each line is then
-/// read by the other rules in a fixed order, and a stretch of a line is a hit
-/// of the first rule that matches it: the token formats (`aws_access_key`,
-/// `jwt`, `github_token`, `slack_token`, `stripe_key`, `google_api_key`), then
+/// (`private_key_pem`) is found in the whole file, apart from the per-line
+/// rules, which can count text inside the block again. Each line is read by
+/// the other rules in order: the token formats (`aws_access_key`, `jwt`,
+/// `github_token`, `slack_token`, `stripe_key`, `google_api_key`), then
 /// `connection_string_password`, then `password_assignment`, then, in config
-/// files only, `high_entropy_value`. Only the kind is counted, never the value.
+/// files, `high_entropy_value`. A later rule skips text an earlier one took,
+/// except `password_assignment`, which matches on the key word: a token or a
+/// connection URL assigned to a `password` key counts under both kinds. See
+/// `src/extractors/secrets/detect.rs`. Only the kind is counted, never the
+/// value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SecretKind {

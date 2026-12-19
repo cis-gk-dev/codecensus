@@ -98,7 +98,7 @@
           "type": "array"
         },
         "count": {
-          "description": "Distinct authors (by email, case-insensitive). The only author figure\nthat survives in `aggregate`.",
+          "description": "Distinct authors of non-merge commits: the author email with ASCII\nletters lowercased, or the author name when the email is empty.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -324,7 +324,7 @@
           "description": "Copies per bucket (all buckets, not only those listed): how many times\nits code occurs, summed over its locations."
         },
         "buckets": {
-          "description": "Buckets as a list, largest first. Capped; see `buckets_total`. Empty in\n`aggregate`.",
+          "description": "Buckets as a list, most copies (`occurrences`) first, then most\n`fingerprints`. Capped; see `buckets_total`. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/CloneBucket"
           },
@@ -337,7 +337,7 @@
           "type": "integer"
         },
         "files": {
-          "description": "One record per file that holds at least one normalized window. Empty\nin `aggregate`.",
+          "description": "One record per parsed first-party file, files shorter than one window\nincluded. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/FileClones"
           },
@@ -1370,16 +1370,16 @@
       "type": "object"
     },
     "CoChange": {
-      "description": "Files changed together. A commit that touches more than\n`max_files_per_commit` files (a bulk rename, a reformat) is left out.",
+      "description": "Files changed together. A commit that changes more than\n`max_files_per_commit` scanned files (a bulk rename, a reformat) is left\nout of co-change.",
       "properties": {
         "bulk_commits_skipped": {
-          "description": "Commits skipped because they touched more than `max_files_per_commit`\nfiles.",
+          "description": "Commits left out of co-change because they changed more than\n`max_files_per_commit` scanned files.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "max_files_per_commit": {
-          "description": "Most files a commit may touch and still count. Commits that touch more\nare skipped.",
+          "description": "Most scanned files a commit may change and still count toward\nco-change. Files no longer in the tree do not count toward this limit.\nCommits that change more are left out of co-change, and still count in\n`commits` and `files`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1515,7 +1515,7 @@
           "type": "array"
         },
         "files_total": {
-          "description": "Number of files listed under the scan roots, each counted once.\nSymlinks and other non-regular entries count; directories do not.",
+          "description": "Number of files listed under the scan roots, once per root: a file\nunder two roots, or a root passed twice, counts twice. Symlinks and\nother non-regular entries count; directories do not.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2218,7 +2218,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Files of a markup kind and blocks or expressions inside them.",
+          "description": "Files of a markup kind and blocks inside them, code-behind `.cs` files,\nand `async` and `await` uses in C# source.",
           "type": "object"
         },
         "indicators": {
@@ -2618,11 +2618,11 @@
         },
         "java": {
           "$ref": "#/$defs/JavaFacts",
-          "description": "Frameworks, descriptors and API families found in Java code and config\nfiles."
+          "description": "Frameworks, descriptors and API families found in Java source, JSP and\nFacelets pages, and XML config files."
         },
         "js": {
           "$ref": "#/$defs/JsFacts",
-          "description": "Libraries, build tools and language features found in JavaScript and\nTypeScript files."
+          "description": "Libraries, build tools and language features found in JavaScript and\nTypeScript source, `package.json` and `.parcelrc` files, and HTML\n`<script src>` tags. See `src/extractors/ecosystems/`."
         },
         "php": {
           "$ref": "#/$defs/PhpFacts",
@@ -2694,7 +2694,7 @@
       "description": "SQL inside code of one language.",
       "properties": {
         "literals": {
-          "description": "Count of string literals that look like SQL: after leading whitespace they start\n`SELECT` (with a `FROM`, a `*` or a comma), `INSERT INTO`, `UPDATE .. SET`,\n`DELETE FROM`, `MERGE INTO`, `CALL`, `{call`, or `EXEC`/`EXECUTE` of a\nqualified, bracketed or `sp_`-style name. Only the first fragment of a\nconcatenation is read.",
+          "description": "Count of string literals that look like SQL: after leading whitespace,\nquotes or `(`, they start the way a statement does (`SELECT`,\n`INSERT INTO`, `UPDATE .. SET`, `DELETE FROM`, `MERGE INTO`, `CALL`,\n`{call`, `EXEC`/`EXECUTE`). The exact rule is `looks_like_sql` in\n`src/extractors/invisible/literal.rs`. Only the first fragment of a\nconcatenation is read.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2973,7 +2973,7 @@
       "type": "object"
     },
     "FileHistory": {
-      "description": "The commit history of one file in the scan.",
+      "description": "The commit history of one file under a scan root. Files that `coverage`\nlists as skipped, `--exclude` matches included, can have a record.",
       "properties": {
         "authors": {
           "description": "Commits per author for this file, most first. Ties by identifier.",
@@ -4820,7 +4820,7 @@
         },
         "ci": {
           "additionalProperties": false,
-          "description": "Count of CI configuration files, keyed by system (`github_actions`,\n`gitlab_ci`, `jenkins`, `azure_pipelines`, `circleci`, `bitbucket`) and\nrecognized from the file's name or path: a `.yml` or `.yaml` file under\n`.github/workflows`; `.circleci/config.yml` or `.yaml`; `.gitlab-ci.yml`\nor `.yaml`; `azure-pipelines.yml` or `.yaml`; `bitbucket-pipelines.yml`;\nand `Jenkinsfile`, `Jenkinsfile.*` or `*.jenkinsfile`.",
+          "description": "Count of CI configuration files, keyed by system (`github_actions`,\n`gitlab_ci`, `jenkins`, `azure_pipelines`, `circleci`, `bitbucket`) and\nrecognized from the file's name or path: a `.yml` or `.yaml` file with\ndirectories named `.github` and `workflows` in its path; a `config.yml`\nor `config.yaml` with a `.circleci` directory in its path;\n`.gitlab-ci.yml`\nor `.yaml`; `azure-pipelines.yml` or `.yaml`; `bitbucket-pipelines.yml`;\nand `Jenkinsfile`, `Jenkinsfile.*` or `*.jenkinsfile`.",
           "properties": {
             "azure_pipelines": {
               "format": "uint64",
@@ -4863,7 +4863,7 @@
         },
         "compose_images": {
           "additionalProperties": false,
-          "description": "Count of `image:` entries of compose services by image family, with\nthe same keys as `base_images`.",
+          "description": "Count of `image:` entries of block-style compose services by image\nfamily, with the same keys as `base_images`.",
           "properties": {
             "alpine": {
               "format": "uint64",
@@ -5049,7 +5049,7 @@
           "type": "object"
         },
         "compose_services": {
-          "description": "Count of services declared under `services:` across all compose files.",
+          "description": "Count of services declared in block style under a top-level\n`services:` across all compose files; a service written in flow style\n(`web: {image: nginx}`) is not counted.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -5077,7 +5077,7 @@
         },
         "iac": {
           "additionalProperties": false,
-          "description": "Count of infrastructure-as-code files, keyed by `terraform` (a `.tf`\nfile) or `cloudformation` (a YAML, JSON, `.template` or `.cfn` file that\nmatches by text: `AWSTemplateFormatVersion`, or `Resources` with\n`Type: AWS::` in YAML, or `\"Resources\"` with `\"Type\": \"AWS::` in JSON,\nwritten with exactly that spacing and quoting).",
+          "description": "Count of infrastructure-as-code files, keyed by `terraform` (a `.tf`\nfile) or `cloudformation` (a YAML, JSON, `.template` or `.cfn` file whose\ntext contains `AWSTemplateFormatVersion`, or `Resources` and\n`Type: AWS::`, or `\"Resources\"` and `\"Type\": \"AWS::`, in any of those\nfile types, written with exactly that spacing and quoting).",
           "properties": {
             "cloudformation": {
               "format": "uint64",
@@ -5268,7 +5268,7 @@
         },
         "generated": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Generated files with a recognized language and readable text."
+          "description": "Generated files with a recognized language that were read, as for\n`totals`."
         },
         "gitignored_files": {
           "description": "Files matched by a `.gitignore`. They are counted like any other file.",
@@ -6309,7 +6309,7 @@
         },
         "totals": {
           "$ref": "#/$defs/LineCounts",
-          "description": "First-party files with a recognized language and readable text."
+          "description": "First-party files with a recognized language that were read: not\nskipped (minified or oversized, for example) and not failed."
         },
         "unrecognized_files": {
           "description": "First-party readable text files with no recognized language.",
@@ -6319,7 +6319,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Vendored files with a recognized language and readable text."
+          "description": "Vendored files with a recognized language that were read, as for\n`totals`."
         }
       },
       "required": [
@@ -6404,7 +6404,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Inputs and outputs of code generators, keyed by kind (for example\n`proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each\nvalue counts files, except `grpc_services` (`service` declarations in\n`.proto` files), `annotation_processor_registrations` (entries in the\nannotation processor service file) and `annotation_processor_classes`\n(Java classes that extend `AbstractProcessor`). Input kinds are found by\nfile name or extension, and by content for `openapi_documents` (a\ntop-level `openapi` or `swagger` key in a JSON or YAML file),\n`jaxb_bindings` and `mybatis_generator_configs` (the XML root). Output\nkinds are found by a header in the first 2000 bytes of a generated or\nfirst-party source file.",
+          "description": "Inputs and outputs of code generators, keyed by kind (for example\n`proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each\nvalue counts files, except `grpc_services` (`service` declarations in\n`.proto` files), `annotation_processor_registrations` (entries in the\nannotation processor service file) and `annotation_processor_classes`\n(Java classes that extend `AbstractProcessor`). Input kinds are found by\nfile name or extension, and by content for `openapi_documents` (a\ntop-level `openapi` or `swagger` key whose value starts with a digit; in\nYAML, within the first 40 lines), `jaxb_bindings` and\n`mybatis_generator_configs` (the XML root). Output kinds are found by a\ngenerator header in the first 2000 bytes of a source file of a\nlanguage the generator emits. See `src/extractors/invisible/files.rs`.",
           "type": "object"
         },
         "orm_mappings": {
@@ -6435,7 +6435,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Config-driven wiring: XML bean, Struts, servlet, filter and container\nconfiguration, and code registrations. Keys name the kind (for example\n`spring_xml_files`, `spring_beans`, `servlets`). A value counts files\n(`spring_xml_files`, `struts_config_files`), XML elements (such as\n`spring_beans`, `struts_actions`, `servlets`, `filters`,\n`unity_registrations`), C# registration calls (`csharp_di_registrations`)\nor Java `@Bean` methods (`java_bean_methods`). An XML file is told by its\ncontent (the root element), not by its name alone.",
+          "description": "Config-driven wiring: XML bean, Struts, servlet, filter and container\nconfiguration, and code registrations. Keys name the kind (for example\n`spring_xml_files`, `spring_beans`, `servlets`). A value counts files\n(`spring_xml_files`, `struts_config_files`), XML elements (such as\n`spring_beans`, `struts_actions`, `servlets`, `filters`,\n`unity_registrations`), C# registration calls (`csharp_di_registrations`)\nor Java `@Bean` methods (`java_bean_methods`). An XML kind is told by\ncontent: the root element, or for `unity`, `castle` and `autofac` a\nsection anywhere in the file. Servlet and filter counts also need the\nfile name `web.xml`. See `src/extractors/invisible/xml.rs`.",
           "type": "object"
         }
       },
@@ -6521,7 +6521,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Calls of a hook, by name from a fixed list. Hooks not on the list are\ncounted under `custom`.",
+          "description": "Calls of `useX(...)` or `React.useX(...)` with an uppercase `X`, by\nname from a fixed list. Other such names count under `custom`. A hook\ncalled through another object (`RR.useSelector()`) is not counted.",
           "type": "object"
         },
         "indicators": {
@@ -8534,7 +8534,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Reads of a superglobal.",
+          "description": "Uses of a superglobal, reads and writes.",
           "type": "object"
         }
       },
@@ -8661,7 +8661,7 @@
       "type": "string"
     },
     "Registry": {
-      "description": "One repository declaration: a place packages are fetched from.",
+      "description": "One repository declaration: a place packages are fetched from or, for an\nnpm `publishConfig.registry`, published to.",
       "properties": {
         "build_system": {
           "$ref": "#/$defs/BuildSystem",
@@ -8931,11 +8931,11 @@
       "type": "object"
     },
     "Scope": {
-      "description": "The scope or configuration a dependency is declared in. Maven reads the\n`scope` element of a dependency and of a `dependencyManagement` entry, and\nIvy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).\nA declaration with no Maven scope, or an Ivy `conf` of `default` or `master`\nor none, is `compile`.",
+      "description": "The scope or configuration a dependency is declared in. Maven reads the\n`scope` element of a dependency and of a `dependencyManagement` entry, and\nIvy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).\nA Maven dependency or `dependencyManagement` entry with no scope, or an Ivy\n`conf` of `default` or `master` or none, is `compile`. See\n`src/extractors/manifests/`.",
       "oneOf": [
         {
           "const": "compile",
-          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, a .NET package\nreference, and an Ivy `compile`, `default` or `master` conf.",
+          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
           "type": "string"
         },
         {
@@ -8950,7 +8950,7 @@
         },
         {
           "const": "test",
-          "description": "The Maven `test` scope, Gradle configurations starting with `test` or\ncontaining `androidTest`, packages of a .NET test project, and an Ivy\n`test` conf.",
+          "description": "The Maven `test` scope, Gradle configurations starting with `test` or\ncontaining `androidTest`, packages of a .NET project that sets\n`IsTestProject` to `true`, and an Ivy `test` conf.",
           "type": "string"
         },
         {
@@ -8960,7 +8960,7 @@
         },
         {
           "const": "import",
-          "description": "The Maven `import` scope, used for a bill of materials.",
+          "description": "The Maven `import` scope and a Gradle `platform(...)` dependency: a\nbill of materials.",
           "type": "string"
         },
         {
@@ -8970,7 +8970,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`).",
+          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -9013,7 +9013,7 @@
       "type": "object"
     },
     "Secrets": {
-      "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one, no file name and no location is kept. Detection is\nby patterns and entropy over readable first-party text files, comments\nincluded. The section is the same at every privacy level.",
+      "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one, no file name and no location is kept. Detection is\nby patterns and entropy over readable first-party text files, comments\nincluded. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.",
       "properties": {
         "files_scanned": {
           "description": "Readable first-party text files scanned.",
@@ -9031,7 +9031,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/SecretCount"
           },
-          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. When rules could claim the same text, a key block is\nread from the whole file first, then per line the first of the token\nkinds, then `connection_string_password`, then `password_assignment`,\nthen (config files only) `high_entropy_value`.",
+          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The order of the rules, and when one piece of text\ncounts under two kinds, is described on `SecretKind`.",
           "type": "object"
         },
         "total": {
@@ -9086,7 +9086,7 @@
       "properties": {
         "ddl": {
           "additionalProperties": false,
-          "description": "Count of `CREATE` statements for objects that are not routines, keyed\nby `create_table`, `create_view`, `create_index`, `create_sequence` or\n`create_synonym`. Comments and string literals are skipped, so a keyword\ninside one is not a hit.",
+          "description": "Count of `CREATE` statements for objects that are not routines, keyed\nby `create_table`, `create_view`, `create_index`, `create_sequence` or\n`create_synonym`. Comments and string literals are skipped, so a keyword\ninside one is not a hit. A MySQL `/*! ... */` executable comment is read\nas code.",
           "properties": {
             "create_index": {
               "format": "uint64",
@@ -9117,14 +9117,14 @@
           "type": "object"
         },
         "files": {
-          "description": "Count of files with a SQL extension (`.sql`, `.ddl`, `.pks`, `.pkb`, `.prc`,\n`.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`).",
+          "description": "Count of first-party files with a SQL extension (`.sql`, `.ddl`, `.pks`,\n`.pkb`, `.prc`, `.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`), in any letter\ncase.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "routines": {
           "additionalProperties": false,
-          "description": "Count of routine and trigger definitions, keyed by SQL dialect\n(`tsql`, `pl_pgsql`, `mysql`, `pl_sql`, `other`) and then by routine\nkind (`procedure`, `function`, `package`, `trigger`). The dialect is\nread from markers in the routine's header and body.",
+          "description": "Count of routine and trigger definitions, keyed by SQL dialect\n(`tsql`, `pl_pgsql`, `mysql`, `pl_sql`, `other`) and then by routine\nkind (`procedure`, `function`, `package`, `trigger`). The dialect is\nread from markers in the routine's header and body, and from a `GO` or\n`DELIMITER` line elsewhere in the file. See\n`src/extractors/invisible/sql.rs`.",
           "properties": {
             "mysql": {
               "additionalProperties": {
@@ -9229,7 +9229,7 @@
       "type": "object"
     },
     "Tests": {
-      "description": "The `tests` section: whether first-party code has tests, as counts. Test\ncode is found by file-name and directory convention; a first-party source\nfile outside the convention is production code. Test functions and\nassertions are read in test files only, so a name that merely looks like a\ntest elsewhere is not a hit. Frameworks, mocks and end-to-end tools are read\nin test files too, and also from the `package.json` files of the tree and\nthe Cypress and Playwright config files, so a library that a manifest lists\ncounts even when no test file shows it. No test name is recorded. The\nsection is the same at every privacy level.",
+      "description": "The `tests` section: whether first-party code has tests, as counts. Test\ncode is found by file-name and directory convention; a first-party source\nfile outside the convention is production code. Files that `coverage` lists\nas skipped (minified or oversized, for example) are not read and are in no\ncount here. Test functions and assertions are read in test files, so a name\nthat merely looks like a test elsewhere is not a hit. Frameworks, mocks and\nend-to-end tools are read in test files too, and also from first-party\n`package.json` files and first-party Cypress and Playwright config files, so\na library that a manifest lists counts even when no test file shows it. A\n`package.json` under `node_modules/` is not read. No test name is recorded.\nThe section is the same at every privacy level.",
       "properties": {
         "assertions": {
           "additionalProperties": {
@@ -9248,7 +9248,7 @@
         },
         "e2e": {
           "additionalProperties": false,
-          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress` or\n`playwright`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of any `package.json`, and from the\nconfig files `cypress.config.*`, `cypress.json` and `playwright.config.*`.\nEach value counts files and pieces of evidence.",
+          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress` or\n`playwright`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
           "properties": {
             "cypress": {
               "$ref": "#/$defs/Tally"
@@ -9266,7 +9266,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Test frameworks seen, keyed like `functions` except that `other` is\nnever a key: imports and attributes in test files, and the\n`dependencies`, `devDependencies` and `peerDependencies` of any\n`package.json`. Each value counts files and pieces of evidence.",
+          "description": "Test frameworks seen, keyed like `functions` except that `other` is\nnot a key. Evidence is imports, attributes, PHP base classes and\n`jest.` and `vi.` calls in test files, and the `dependencies`,\n`devDependencies` and `peerDependencies` of first-party `package.json`\nfiles. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "functions": {
@@ -9275,7 +9275,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and PHP is always\n`phpunit`. `other` is a Java or JS test function whose file shows no\nframework by those rules; a C# or PHP function is never `other`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
@@ -9304,7 +9304,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of any `package.json`, so it can count in a repository with\nno test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
@@ -9320,7 +9320,7 @@
           "type": "integer"
         },
         "test_functions": {
-          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a title. The sum of\n`functions`.",
+          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a string title and\na second argument (a title-only `it('todo')` is not counted). The sum of\n`functions`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -9357,7 +9357,7 @@
       "type": "object"
     },
     "Text": {
-      "description": "The `text` section: how much of the comment and identifier text of\nfirst-party source files is non-ASCII or Japanese. Counts, plus shares per\nthousand of the totals. Only counts are kept, never comment or identifier\ntext. The section is the same at every privacy level.\n\nJapanese means a character in Hiragana, Katakana (half-width included) or\nthe CJK ideograph blocks (Kanji, which Chinese text shares). Non-ASCII\nmeans any character above U+007F, Japanese included. Comments are comment\nnodes of the syntax tree; a string that looks like a comment is not one.\nIdentifiers are identifier tokens, each occurrence once, so library names\nthat the code calls count in the denominator.",
+      "description": "The `text` section: how much of the comment and identifier text of\nfirst-party source files is non-ASCII or Japanese. Counts, plus shares per\nthousand of the totals. Files that `coverage` lists as skipped are not read.\nOnly counts are kept, never comment or identifier text. The section is the\nsame at every privacy level.\n\nJapanese means a character in Hiragana, Katakana (half-width included), the\nmark `々`, or the main CJK ideograph blocks (Kanji, which Chinese text\nshares). Ideographs in CJK Extension C and later count as non-ASCII but not\nJapanese; see `is_japanese` in `src/extractors/text.rs`. Non-ASCII\nmeans any character above U+007F, Japanese included. Comments are comment\nnodes of the syntax tree; a string that looks like a comment is not one.\nIdentifiers are identifier tokens, each occurrence once, so library names\nthat the code calls count in the denominator.",
       "properties": {
         "languages": {
           "additionalProperties": false,
@@ -10646,11 +10646,11 @@
       "type": "object"
     },
     "Touchpoints": {
-      "description": "What the code and configuration of first-party files reach out to. Each\nmap is keyed by a closed kind and holds a `Tally` of files and references:\na file that only imports a library counts one reference for that kind, and\na file with uses of it (a created or declared type, a call, a connection\nstring, a configuration entry) counts one reference per use. Names, hosts\nand credentials are never recorded, only the kind. A kind with no evidence\nis absent from its map. Privacy level does not change this section.",
+      "description": "What the code and configuration of first-party files reach out to. Each\nmap is keyed by a closed kind and holds a `Tally` of `files` and\n`evidence`: a file that only imports a library adds one to `evidence` for\nthat kind, and a file with uses of it (a created or declared type, a call,\na connection string, a configuration entry) adds one per use. A `class`\nattribute in an XML configuration file (a Spring bean, for example) is\nevidence for the kind its class name maps to. The\nevidence lists below name the main sources; the full rules are in\n`src/extractors/touchpoints/`. Names, hosts and credentials are not\nrecorded, only the kind. A kind with no evidence is absent from its map.\nPrivacy level does not change this section.",
       "properties": {
         "cloud": {
           "additionalProperties": false,
-          "description": "Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence\nis the package or namespace prefix of an import, of a package a\nmanifest declares, or of a `class` attribute in XML configuration (a\nSpring bean, for example). Each value is the files and references\nshowing that family.",
+          "description": "Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence\nis the package or namespace prefix of an import, of a package a\nmanifest declares, or of a `class` attribute in XML configuration (a\nSpring bean, for example). Each value is the files and evidence\nshowing that family.",
           "properties": {
             "aws": {
               "$ref": "#/$defs/Tally"
@@ -10666,7 +10666,7 @@
         },
         "config_keys": {
           "additionalProperties": false,
-          "description": "Occurrences of allowlisted configuration keys, keyed by a fixed\nvocabulary (for example `database_url`, `database_password`,\n`server_port`, `broker_url`). Each value is the number of times that\nkey is set across first-party configuration files: `.properties`, YAML\nand `.env` files, `appsettings*.json` and `local.settings.json`, and XML\n(`.xml` other than `pom.xml`, and `.config`), where XML keys are\n`appSettings` entries and `property` names. `connection_string` also\ncounts each entry of a `ConnectionStrings` JSON object or\n`connectionStrings` XML element. Matching ignores case and `.`, `-`,\n`_`, `:` and spaces. Values are not recorded, and a key outside the\nallowlist is not counted.",
+          "description": "Occurrences of allowlisted configuration keys, keyed by a fixed\nvocabulary (for example `database_url`, `database_password`,\n`server_port`, `broker_url`). Each value is the number of times that\nkey appears across first-party configuration files: `.properties`, YAML\nand `.env` files, `appsettings*.json` and `local.settings.json`, and XML\n(`.xml` other than `pom.xml`, and `.config`), where XML keys are\n`appSettings` entries and `property` names. A YAML or JSON key is its\nfull dotted path, so `Values.AWS_REGION` is not `aws_region`, and a YAML\nmapping header such as `cron:` counts. `connection_string` counts the\nentries of a `ConnectionStrings` JSON object or `connectionStrings` XML\nelement; a key named `ConnectionString` elsewhere is not counted.\nMatching ignores case and `.`, `-`,\n`_`, `:` and spaces. Values are not recorded, and a key outside the\nallowlist is not counted.",
           "properties": {
             "active_profiles": {
               "format": "uint64",
@@ -10795,23 +10795,23 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Database kinds in use, keyed by vendor (`mysql`, `postgresql`,\n`oracle`, `sql_server`, `mongodb`, `redis`, ...). `other_jdbc` is JDBC\nin use with the vendor not told: a `jdbc:` URL of a vendor that has no\nkey of its own, or vendor-neutral JDBC (`DriverManager`,\n`JdbcTemplate`, `java.sql.Connection`, `javax.sql.DataSource`). The same\ncode can report `other_jdbc` and a vendor, so `other_jdbc` is not a\nsecond database. `other` is a connection string or driver of a kind not\nin the list. Evidence is driver and client imports, manifest packages,\ntypes such as `SqlConnection`, and connection strings (`jdbc:` URLs, URL\nschemes, PDO DSNs, ADO.NET strings, driver class names). Each value is\nthe files and references showing that kind.",
+          "description": "Database kinds in use, keyed by vendor (`mysql`, `postgresql`,\n`oracle`, `sql_server`, `mongodb`, `redis`, ...). `other_jdbc` is JDBC\nin use with the vendor not told: a `jdbc:` URL whose subprotocol the\nJDBC vendor table does not map (`jdbc:odbc:` and `jdbc:mongodb:` among\nthem), or vendor-neutral JDBC (`DriverManager`, `JdbcTemplate`,\n`java.sql.Connection`, `javax.sql.DataSource`). The same code can report\n`other_jdbc` and a vendor, so `other_jdbc` is not a second database.\n`other` is a database whose vendor has no key here or cannot be told,\nsuch as a `new PDO(...)` whose DSN is not a string literal or a\n`ConnectionStrings` value of no recognized shape. Evidence includes\ndriver and client imports, manifest packages, types such as\n`SqlConnection`, PHP connect functions such as `mysqli_connect`,\nconnection strings (`jdbc:` URLs, URL schemes, PDO DSNs, ADO.NET\nstrings, driver class names) and driver names under keys such as\n`DB_CONNECTION`. Each value is the files and evidence showing that\nkind.",
           "type": "object"
         },
         "file_io": {
           "$ref": "#/$defs/Tally",
-          "description": "Files and references for reads and writes by file path: Java and .NET\nfile types, JS `fs` modules and calls, PHP file functions such as\n`fopen`. Zeros when none is found."
+          "description": "Files and evidence for reads and writes by file path: Java and .NET\nfile types, JS `fs` modules and calls, PHP file functions such as\n`fopen`. Zeros when none is found."
         },
         "http_clients": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "HTTP and REST client libraries in use, keyed by library (for example\n`spring_rest_template`, `okhttp`, `dotnet_http_client`, `axios`,\n`fetch`, `guzzle`, `curl`). `other_js` is one of these JS libraries\nthat has no key of its own: `got`, `superagent`, `ky`, `needle`,\n`request` or `request-promise`. Evidence is imports, manifest packages,\ncreated types and calls. Each value is the files and references showing\nthat client.",
+          "description": "HTTP and REST client libraries in use, keyed by library (for example\n`spring_rest_template`, `okhttp`, `dotnet_http_client`, `axios`,\n`fetch`, `guzzle`, `curl`). `other_js` is one of these JS libraries\nthat has no key of its own: `got`, `superagent`, `ky`, `needle`,\n`request` or `request-promise`. Evidence includes imports, manifest\npackages, created types and calls. Each value is the files and evidence\nshowing that client.",
           "type": "object"
         },
         "protocols": {
           "additionalProperties": false,
-          "description": "Mail, file transfer and directory protocols in use, keyed by `smtp`,\n`ftp`, `sftp` or `ldap`. Evidence is client imports, manifest packages,\ncreated types, PHP functions such as `mail`, URL schemes, a\n`<mailSettings><smtp>` element in .NET configuration, and a bare `smtp`\nvalue under a driver key such as `MAIL_MAILER` or a PHP config\n`'mailer'`. Each value is the files and references showing that\nprotocol.",
+          "description": "Mail, file transfer and directory protocols in use, keyed by `smtp`,\n`ftp`, `sftp` or `ldap`. Evidence includes client imports, manifest\npackages,\ncreated types, PHP functions such as `mail`, URL schemes, a\n`<mailSettings><smtp>` element in .NET configuration, and a bare `smtp`\nvalue under a driver key such as `MAIL_MAILER` or a PHP config\n`'mailer'`. Each value is the files and evidence showing that\nprotocol.",
           "properties": {
             "ftp": {
               "$ref": "#/$defs/Tally"
@@ -10832,21 +10832,21 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Message queue and broker kinds in use, keyed by product (`jms`,\n`activemq`, `rabbitmq`, `kafka`, `ibm_mq`, `msmq`, `azure_service_bus`,\n`sqs`, `google_pubsub`; `amqp` is an `amqp://` URL with the broker\nunknown). Evidence is client imports, manifest packages, types such as\n`KafkaTemplate`, and URLs. Each value is the files and references\nshowing that kind. Queue and topic names are not recorded.",
+          "description": "Message queue and broker kinds in use, keyed by product (`jms`,\n`activemq`, `rabbitmq`, `kafka`, `ibm_mq`, `msmq`, `azure_service_bus`,\n`sqs`, `google_pubsub`; `amqp` is an `amqp://` or `amqps://` URL with\nthe broker unknown). Evidence includes client imports, manifest\npackages, types such as `KafkaTemplate`, URLs, and driver names under\nkeys such as `QUEUE_CONNECTION`. Each value is the files and evidence\nshowing that kind. Queue and topic names are not recorded.",
           "type": "object"
         },
         "schedules": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Scheduled and batch job mechanisms in use, keyed by mechanism\n(`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,\n`js_scheduler`, `laravel_schedule`, `crontab`, `windows_task`,\n`systemd_timer`). Evidence is scheduler imports and annotations, the\nHangfire `RecurringJob` and `BackgroundJob` types, Laravel `$schedule`\ncalls, and file kinds such as a `crontab`, `*.cron` or `*.crontab` file\nor a `.timer` unit. Each value is the files and references showing that\nmechanism.",
+          "description": "Scheduled and batch job mechanisms in use, keyed by mechanism\n(`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,\n`js_scheduler`, `laravel_schedule`, `crontab`, `windows_task`,\n`systemd_timer`). Evidence includes scheduler imports and annotations,\nmanifest packages, the Hangfire `RecurringJob` and `BackgroundJob`\ntypes, Laravel `$schedule` calls, and file kinds such as a `crontab`,\n`*.cron` or `*.crontab` file or a `.timer` unit. Each value is the files\nand evidence showing that mechanism.",
           "type": "object"
         },
         "web_services": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack),\n`wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file). Evidence\nfor `soap_api` is an import or type of a SOAP or WCF stack in code, a\nSOAP or WCF package a manifest declares, and a `<client><endpoint>`\nelement in .NET configuration. Each value is the files and references\nshowing that kind; a `.wsdl` or `.asmx` file counts one reference.",
+          "description": "SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack),\n`wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file). Evidence\nfor `soap_api` includes an import or type of a SOAP or WCF stack in\ncode, a SOAP or WCF package a manifest declares, and a\n`<client><endpoint>` element in an XML configuration file. Each value is\nthe files and evidence showing that kind; a `.wsdl` or `.asmx` file\ncounts one piece of evidence.",
           "type": "object"
         }
       },
