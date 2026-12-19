@@ -106,6 +106,10 @@ jobs:
       - name: Check the scanner is inside the app
         run: |
           test -x desktop/build/macos/Build/Products/Debug/codecensus_desktop.app/Contents/Helpers/codecensus
+      # The runner removes the folder the system panel remembers in the app's
+      # preferences (#64). The check runs the shipped Swift on a seeded domain.
+      - name: Check the folder panel leaves no path in the preferences
+        run: desktop/tool/test_panel_state.sh
       # The cancel tests need LARGE_DIR (see desktop/README.md) and are not run
       # here yet, so select the two bundled-scanner tests by name.
       - name: Integration test with the bundled scanner

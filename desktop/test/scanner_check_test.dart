@@ -7,6 +7,8 @@ import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support.dart';
+
 Future<bool> check(
   Future<(int, String)?> Function(String) runVersion, {
   String expected = '0.1.0',
@@ -72,7 +74,10 @@ void main() {
   ) async {
     final controller = ScanController(
       runScan: (_, _) async => const ScanFailed(1),
-      newOutDir: () async => Directory('/out'),
+      outputRoot: Directory('/out-root'),
+      createRunDir: fakeRunDir,
+      preflight: noPreflight,
+      discardRun: noDiscard,
     );
     await tester.pumpWidget(
       CodecensusApp(

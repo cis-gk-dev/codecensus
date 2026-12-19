@@ -25,7 +25,10 @@ Future<List<Uri>> pumpSummary(
   final controller = ScanController(
     runScan: (_, _) async =>
         const ScanSucceeded('$outPath/codecensus-report.json'),
-    newOutDir: () async => Directory(outPath),
+    outputRoot: Directory('/out-root'),
+    createRunDir: (_) async => Directory(outPath),
+    preflight: noPreflight,
+    discardRun: noDiscard,
     readReport: (_) async => summary,
   );
   await tester.pumpWidget(

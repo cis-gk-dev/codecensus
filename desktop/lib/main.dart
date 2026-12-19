@@ -4,9 +4,12 @@ import 'dart:ui' show AppExitResponse;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n/app_localizations.dart';
+import 'panel_state.dart';
 import 'scan/scan_controller.dart';
 import 'scan/scanner_check.dart';
 import 'scan/scanner_process.dart';
@@ -23,11 +26,36 @@ Future<void> main() async {
       scannerUsable: await bundledScannerMatches(scannerPath),
       controller: ScanController(
         runScan: scanner.run,
-        newOutDir: () => Directory.systemTemp.createTemp('codecensus-'),
+        outputRoot: await defaultOutputRoot(),
       ),
-      pickFolder: getDirectoryPath,
+      pickFolder: forgettingPanel(getDirectoryPath),
     ),
   );
+}
+
+/// Where run folders go until the user picks another place: `codecensus` in a
+/// folder the user opens themselves, so they can find a report and hand it on.
+///
+/// macOS uses Downloads. The Release build is sandboxed, where Documents is a
+/// hidden folder inside the app's container, but `files.downloads.read-write`
+/// reaches the real Downloads folder. The sandbox reports it as a symbolic
+/// link inside the container, so the link is resolved: the screen then shows
+/// `/Users/<name>/Downloads/codecensus`, a path the user can find. Windows has
+/// no sandbox and keeps Documents. The temp folder is only the fallback when
+/// the system gives no such folder.
+Future<Directory> defaultOutputRoot({bool? macOS}) async {
+  try {
+    final base = (macOS ?? Platform.isMacOS)
+        ? await getDownloadsDirectory()
+        : await getApplicationDocumentsDirectory();
+    if (base != null) {
+      final resolved = await base.resolveSymbolicLinks();
+      return Directory(p.join(resolved, 'codecensus'));
+    }
+  } on Object {
+    // Fall through to the temp folder.
+  }
+  return Directory(p.join(Directory.systemTemp.path, 'codecensus'));
 }
 
 class CodecensusApp extends StatelessWidget {
@@ -35,12 +63,16 @@ class CodecensusApp extends StatelessWidget {
     super.key,
     required this.controller,
     required this.pickFolder,
+    this.pickOutputFolder,
     this.openLocation = launchUrl,
     this.scannerUsable = true,
   });
 
   final ScanController controller;
   final FolderPicker pickFolder;
+
+  /// Picks the output location. Defaults to [pickFolder].
+  final FolderPicker? pickOutputFolder;
   final LocationOpener openLocation;
 
   /// False shows the missing-scanner screen instead of the scan screen.
@@ -64,6 +96,7 @@ class CodecensusApp extends StatelessWidget {
               child: ScanScreen(
                 controller: controller,
                 pickFolder: pickFolder,
+                pickOutputFolder: pickOutputFolder,
                 openLocation: openLocation,
               ),
             )

@@ -10,6 +10,23 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // lib/panel_state.dart calls this after each folder panel closes.
+    FlutterMethodChannel(
+      name: "jp.codecensus.codecensusDesktop/panel_state",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    ).setMethodCallHandler { call, result in
+      if call.method == "clear" {
+        PanelState.clear()
+        result(nil)
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
+    if let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String {
+      self.title = name
+    }
+
     super.awakeFromNib()
   }
 }

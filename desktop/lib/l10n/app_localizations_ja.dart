@@ -34,6 +34,86 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localOnlyNotice => '分析はこのパソコン内で行います。結果は自動送信されません。';
 
   @override
+  String get folderHeading => '分析するフォルダー';
+
+  @override
+  String get dropHint => 'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。';
+
+  @override
+  String get dropActive => 'ドロップして選択';
+
+  @override
+  String get changeFolderHint => '別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。';
+
+  @override
+  String get dropRefusedNotAFolder => 'ファイルは分析できません。フォルダーを1つドロップしてください。';
+
+  @override
+  String get dropRefusedSeveral => '複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。';
+
+  @override
+  String get privacyHeading => 'レポートに含める情報';
+
+  @override
+  String get privacyContents =>
+      'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、公開されている一般的なライブラリの名前（例: jackson-databind）です。ライブラリの名前は、ハッシュ化されずにそのまま入ります。ソースコードの本文は入りません。';
+
+  @override
+  String get privacyHashedLead =>
+      'ファイル名やフォルダー名などの名前は「ハッシュ化」されます。元の名前に戻せない英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。';
+
+  @override
+  String get privacyExampleTitle => '例（架空のファイルです）';
+
+  @override
+  String get privacyExampleOriginal => '元のパス';
+
+  @override
+  String get privacyExampleReport => 'レポートでの表記';
+
+  @override
+  String get outputHeading => 'レポートの保存先';
+
+  @override
+  String get outputLocation => '保存先';
+
+  @override
+  String get changeOutput => '保存先を変更';
+
+  @override
+  String get outputNewFolder => '分析のたびに、この保存先の中に新しいフォルダーが作られます。前回の結果は上書きされません。';
+
+  @override
+  String get outputRemains =>
+      'アプリを閉じたあとも、保存先のフォルダーとその中のレポートファイル2つ（codecensus-report.html と codecensus-report.json）が残ります。このアプリは、選んだフォルダーの場所を記録せず、保存先のフォルダーも自動では削除しません。不要になったら、フォルダーごと削除してください。';
+
+  @override
+  String get osMemoryMac =>
+      'ただし、macOSのフォルダー選択画面の「フォルダへ移動」（Command+Shift+G）に入力した場所は、macOS自身がFinderの設定に履歴として残します。この履歴はこのアプリの外にあり、このアプリは消しません。';
+
+  @override
+  String get osMemoryWindows =>
+      'ただし、Windowsのフォルダー選択画面は、最後に開いた場所をWindows自身がユーザーの設定（レジストリ）に残すことがあります。この記録はこのアプリの外にあり、このアプリは消しません。';
+
+  @override
+  String get problemInputMissing =>
+      '選んだフォルダーが見つかりません。移動または削除された可能性があります。別のフォルダーを選択してください。';
+
+  @override
+  String get problemInputNotFolder => '選んだ項目はフォルダーではありません。フォルダーを選択してください。';
+
+  @override
+  String get problemInputUnreadable =>
+      '選んだフォルダーを読み取れません。アクセス権限を確認するか、別のフォルダーを選択してください。';
+
+  @override
+  String get problemOutputInsideInput =>
+      '保存先が、分析するフォルダーの中にあります。レポートが分析の対象に混ざらないよう、保存先を分析するフォルダーの外に変更してください。';
+
+  @override
+  String get problemOutputNotWritable => '保存先に書き込めません。書き込める保存先を選択してください。';
+
+  @override
   String get cancelScan => '分析を中止';
 
   @override

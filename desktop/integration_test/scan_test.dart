@@ -64,7 +64,7 @@ void main() {
 
     final controller = ScanController(
       runScan: ScannerProcess(scannerPath).run,
-      newOutDir: () => Directory.systemTemp.createTemp('codecensus-it-'),
+      outputRoot: Directory.systemTemp.createTempSync('codecensus-it-out-'),
     );
     await tester.pumpWidget(
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),
@@ -183,7 +183,7 @@ void main() {
           .readAsBytesSync();
       controller = ScanController(
         runScan: ScannerProcess(scannerPath).run,
-        newOutDir: () => Directory.systemTemp.createTemp('codecensus-it-'),
+        outputRoot: Directory.systemTemp.createTempSync('codecensus-it-out-'),
       );
     });
 
@@ -300,7 +300,12 @@ void main() {
           ),
           control,
         ),
-        newOutDir: () async =>
+        outputRoot: Directory.systemTemp,
+        // Some tests provoke a CLI refusal that the app's own checks would
+        // catch first (an output folder inside the input), so they run the
+        // scanner without them.
+        preflight: (_, _) async => null,
+        createRunDir: (_) async =>
             outDir ?? Directory.systemTemp.createTemp('codecensus-it-'),
       );
       await tester.pumpWidget(

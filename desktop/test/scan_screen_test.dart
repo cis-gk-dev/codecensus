@@ -16,7 +16,10 @@ ScanController controller({
   ReportReader? readReport,
 }) => ScanController(
   runScan: runScan,
-  newOutDir: () async => Directory('/out'),
+  outputRoot: Directory('/out-root'),
+  createRunDir: fakeRunDir,
+  preflight: noPreflight,
+  discardRun: noDiscard,
   readReport: readReport ?? (_) async => summary,
 );
 

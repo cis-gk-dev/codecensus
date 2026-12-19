@@ -71,7 +71,7 @@ void main() {
     final scannerPath = bundledScannerPath(Platform.resolvedExecutable);
     final controller = ScanController(
       runScan: ScannerProcess(scannerPath).run,
-      newOutDir: () => Directory.systemTemp.createTemp('codecensus-it-'),
+      outputRoot: Directory.systemTemp.createTempSync('codecensus-it-'),
     );
     await tester.pumpWidget(
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),

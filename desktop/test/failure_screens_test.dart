@@ -27,7 +27,10 @@ ScanController controllerFor(
       run++;
       return outcomes[index];
     },
-    newOutDir: () async => Directory('/out'),
+    outputRoot: Directory('/'),
+    createRunDir: fakeRunDir,
+    preflight: noPreflight,
+    discardRun: noDiscard,
     readReport: readReport ?? (_) async => loadSummary('mixed-small'),
   );
 }

@@ -48,25 +48,36 @@ The bundled scanner is re-signed ad hoc, so its bytes differ from the archive's.
 
 ## The App Sandbox
 
-Release builds run in the App Sandbox. The app has `com.apple.security.files.user-selected.read-only` and no network entitlement. The scanner is signed with `com.apple.security.app-sandbox` and `com.apple.security.inherit` (`desktop/macos/Runner/Scanner.entitlements`), so it runs inside the app's sandbox and can read the folder the user picked. Debug and Profile builds keep the sandbox off.
+Release builds run in the App Sandbox with three entitlements (`desktop/macos/Runner/Release.entitlements`) and no network entitlement:
 
-Measured on macOS 27.2.1, Apple silicon, ad-hoc signed Release build, driving the real folder picker by its accessibility tree:
+- `com.apple.security.files.downloads.read-write`: the default output folder is `~/Downloads/codecensus`.
+- `com.apple.security.files.user-selected.read-write`: a folder the user picks with the system panel (to scan, or as another output folder), or drops on the window, can be read and written.
+- `com.apple.security.app-sandbox`.
 
-- Pick a folder in the system open panel, press 分析を開始: the scan succeeds and the totals appear (3 files, 15 lines of code for `fixtures/mixed-small`). The picked folder was outside the app's container.
-- The report is written under `~/Library/Containers/jp.codecensus.codecensusDesktop/Data/tmp/codecensus-*`, because `Directory.systemTemp` is the container's temporary folder in a sandbox.
-- Control: with the sandbox on but without `files.user-selected.read-only`, the open panel does not appear, so the entitlement is what grants the folder.
+The scanner is signed with `com.apple.security.app-sandbox` and `com.apple.security.inherit` (`desktop/macos/Runner/Scanner.entitlements`), so it runs inside the app's sandbox and has the same file access. Debug and Profile builds keep the sandbox off.
+
+Why Downloads. A sandboxed app's `Documents` is a hidden folder inside its container (`~/Library/Containers/jp.codecensus.codecensusDesktop/Data/Documents`), and so is its temp folder, so a report written there is hard for staff to find and hand over. Downloads is a real, visible folder that the downloads entitlement opens without a panel. The container's `Downloads` entry is a symbolic link to `~/Downloads`; the app resolves it, so the screen shows `/Users/<name>/Downloads/codecensus`. The Debug build (no sandbox) uses the same folder, so what developers see is what staff see. Windows keeps `Documents\codecensus`: there is no sandbox to work around, and Documents is where the Windows user already looks.
+
+Measured on macOS 27.2.1, Apple silicon, ad-hoc signed Release build built as `release.yml` builds it, driven through the accessibility tree and real mouse events, with a screenshot of the window per step:
+
+- Default root: the screen shows `/Users/<name>/Downloads/codecensus`. A scan writes `codecensus-<time>-<random>/` there, with both report files. 出力フォルダーを開く and HTMLレポートを開く open that real path (Chrome showed `/Users/<name>/Downloads/codecensus/codecensus-.../codecensus-report.html`).
+- Chosen root: 保存先を変更 opens the system panel, and a folder picked there (`~/cc-test-out-chosen`, outside the container) receives the run folder from the scanner child.
+- Folder picked in the panel: scans, totals as the CLI's.
+- Dropped folder: a folder dragged from a Finder window onto the app window (`~/cc-test-input`, outside the container) is selected, and the scanner reads it (3 files). A drop gives the app access to the dropped item, and the scanner inherits it, so no panel is needed. Control: a sandboxed process with the same entitlements but no panel or drop cannot list that folder ("you don't have permission").
+- No macOS prompt appeared for Downloads on this Mac. Another app's pending Automation prompt was on screen the whole time and was not touched.
 
 Consequences:
 
 - The signed scanner starts only as a child of the sandboxed app. Run on its own it is killed at once. The CLI archives are unaffected; only the copy inside the app is signed this way.
-- Report location is the container's temp folder. #83's "open report" and "open folder" buttons (`url_launcher` with a `file:` URI) were not tried under the sandbox. Another app opening a file in this container may show a macOS "access data from other apps" prompt. Check that before the feature ships, or write reports somewhere the user chooses with a read-write entitlement.
+- The chosen output folder lives in memory only. The grant for a picked folder lasts for the run of the app, so the app starts on the default again. A security-scoped bookmark would be needed to keep it across launches, and the app keeps no folder history (#64), so none is used.
+- A dropped folder that the user may not read (for example another user's) is refused by the check before the scan, as without the sandbox.
 
 ## The offline test in CI
 
 `desktop/tool/test_macos_bundle.sh` runs on `macos-latest` after the image is built. It approximates the clean-machine test with networking off:
 
 1. Opens the image, checks the Applications shortcut and copies the app to a fresh folder.
-2. Checks the architectures, the signature state, and the entitlements of the app (sandbox, user-selected read-only, no `network.*` key) and of the scanner (sandbox, inherit). Checks the scanner's machine code equals the release archive's for each architecture.
+2. Checks the architectures, the signature state, and the entitlements of the app (exactly sandbox, downloads read-write and user-selected read-write, so no `network.*` key) and of the scanner (sandbox, inherit). Checks the scanner's machine code equals the release archive's for each architecture.
 3. Scans `fixtures/mixed-small` with a copy of the bundled scanner's slice signed without the sandbox entitlements (the real one cannot run outside the app), and compares the report with a scan by the release binary.
 4. Creates a group, loads a `pf` rule that blocks outbound TCP and UDP for it (loopback stays open), and runs processes in that group (root drops to the runner's user and that group).
 5. Positive control: `curl https://github.com/` succeeds outside the group and fails inside it, and the block rule counts packets for it.
@@ -84,5 +95,6 @@ Before the first client release, on a Mac or VM with no developer tools, with Wi
 - [ ] Capture outbound connection attempts during the run and record the method and result on #73. For example `sudo nettop -p <pid> -L 0` or Little Snitch in alert mode, or Wireshark on the interface with the cable back in a host-only network.
 - [ ] Note the Gatekeeper wording and steps your macOS version shows, and fix this page if it differs.
 - [ ] On an Intel Mac, repeat the scan. CI proves only that the x86_64 slice exists and matches the release archive; it cannot run it on an arm64 runner.
+- [ ] Scan a folder, then press both open buttons and look for the report in `~/Downloads/codecensus`. Confirm no macOS prompt about Downloads or other apps' data appears, and that dropping a folder from Finder works.
 - [ ] Delete or replace `Contents/Helpers/codecensus` and check the missing-scanner screen appears (CI cannot read the screen).
 - [ ] After #28: confirm the signed image opens with no warning and `spctl --assess` accepts it after notarization.

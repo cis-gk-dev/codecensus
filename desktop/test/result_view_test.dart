@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import 'details_support.dart';
+import 'support.dart';
 
 /// Runs the app to a finished scan of the real report [name].
 Future<Directory> pumpFinishedScan(WidgetTester tester, String name) async {
@@ -19,7 +20,9 @@ Future<Directory> pumpFinishedScan(WidgetTester tester, String name) async {
   final controller = ScanController(
     runScan: (_, _) async =>
         ScanSucceeded(p.join(outDir.path, reportJsonFileName)),
-    newOutDir: () async => outDir,
+    outputRoot: Directory('/'),
+    createRunDir: (_) async => outDir,
+    preflight: noPreflight,
     readReport: (path) async => ReportSummary.fromJson(detailsReportRaw(name)),
   );
   await tester.pumpWidget(

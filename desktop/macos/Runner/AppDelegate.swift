@@ -3,6 +3,16 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    PanelState.clear()
+    super.applicationWillFinishLaunching(notification)
+  }
+
+  override func applicationWillTerminate(_ notification: Notification) {
+    PanelState.clear()
+    super.applicationWillTerminate(notification)
+  }
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
   }

@@ -24,7 +24,9 @@ void main() {
   Future<ScanState> scan(String scanner) async {
     final c = ScanController(
       runScan: ScannerProcess(scanner).run,
-      newOutDir: () async => Directory(p.join(temp.path, 'out')),
+      outputRoot: temp,
+      createRunDir: (_) async => Directory(p.join(temp.path, 'out')),
+      preflight: noPreflight,
     )..chooseFolder(Directory(p.join(temp.path, 'in')));
     await c.start();
     return c.state;
@@ -170,7 +172,9 @@ void main() {
     final c = ScanController(
       runScan: (request, control) =>
           ScannerProcess(scanner).run(request, control),
-      newOutDir: () async => Directory(p.join(temp.path, 'out')),
+      outputRoot: temp,
+      createRunDir: (_) async => Directory(p.join(temp.path, 'out')),
+      preflight: noPreflight,
     )..chooseFolder(Directory(p.join(temp.path, 'in')));
     await c.start();
     expect(c.state, isA<Succeeded>());
@@ -184,7 +188,9 @@ void main() {
   test('resetToDefaults returns a failed scan to its folder', () async {
     final c = ScanController(
       runScan: ScannerProcess(writeFakeScanner(temp, exitCode: 2)).run,
-      newOutDir: () async => Directory(p.join(temp.path, 'out')),
+      outputRoot: temp,
+      createRunDir: (_) async => Directory(p.join(temp.path, 'out')),
+      preflight: noPreflight,
     )..chooseFolder(Directory(p.join(temp.path, 'in')));
     await c.start();
     expect(c.state, isA<Failed>());

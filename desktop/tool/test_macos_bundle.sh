@@ -103,11 +103,19 @@ for target in "$app" "$scanner"; do
   fi
 done
 
-step "Entitlements: sandboxed, folder read by choice only, no network, scanner inherits"
+step "Entitlements: sandboxed, files only in Downloads and in folders the user picks, no network, scanner inherits"
 app_ent=$(entitlements "$app")
+# The default output folder is ~/Downloads/codecensus (downloads.read-write); the
+# folder to scan and any other output folder come from the system panel or a
+# drop (user-selected.read-write). Nothing else, so the list is compared whole.
+# get-task-allow is added by Xcode's ad-hoc "sign to run locally" and is not a grant.
 jq -e '.["com.apple.security.app-sandbox"] == true
-  and .["com.apple.security.files.user-selected.read-only"] == true
-  and ([keys[] | select(startswith("com.apple.security.network"))] | length == 0)' <<<"$app_ent" >/dev/null \
+  and ([keys[] | select(. != "com.apple.security.get-task-allow")] | sort)
+      == ["com.apple.security.app-sandbox",
+          "com.apple.security.files.downloads.read-write",
+          "com.apple.security.files.user-selected.read-write"]
+  and .["com.apple.security.files.downloads.read-write"] == true
+  and .["com.apple.security.files.user-selected.read-write"] == true' <<<"$app_ent" >/dev/null \
   || fail "unexpected app entitlements: $app_ent"
 scanner_ent=$(entitlements "$scanner")
 jq -e '.["com.apple.security.app-sandbox"] == true and .["com.apple.security.inherit"] == true' <<<"$scanner_ent" >/dev/null \

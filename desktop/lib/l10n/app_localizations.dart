@@ -142,6 +142,150 @@ abstract class AppLocalizations {
   /// **'分析はこのパソコン内で行います。結果は自動送信されません。'**
   String get localOnlyNotice;
 
+  /// No description provided for @folderHeading.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析するフォルダー'**
+  String get folderHeading;
+
+  /// No description provided for @dropHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。'**
+  String get dropHint;
+
+  /// No description provided for @dropActive.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドロップして選択'**
+  String get dropActive;
+
+  /// No description provided for @changeFolderHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。'**
+  String get changeFolderHint;
+
+  /// No description provided for @dropRefusedNotAFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルは分析できません。フォルダーを1つドロップしてください。'**
+  String get dropRefusedNotAFolder;
+
+  /// No description provided for @dropRefusedSeveral.
+  ///
+  /// In ja, this message translates to:
+  /// **'複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。'**
+  String get dropRefusedSeveral;
+
+  /// No description provided for @privacyHeading.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートに含める情報'**
+  String get privacyHeading;
+
+  /// No description provided for @privacyContents.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、公開されている一般的なライブラリの名前（例: jackson-databind）です。ライブラリの名前は、ハッシュ化されずにそのまま入ります。ソースコードの本文は入りません。'**
+  String get privacyContents;
+
+  /// No description provided for @privacyHashedLead.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル名やフォルダー名などの名前は「ハッシュ化」されます。元の名前に戻せない英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。'**
+  String get privacyHashedLead;
+
+  /// No description provided for @privacyExampleTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'例（架空のファイルです）'**
+  String get privacyExampleTitle;
+
+  /// No description provided for @privacyExampleOriginal.
+  ///
+  /// In ja, this message translates to:
+  /// **'元のパス'**
+  String get privacyExampleOriginal;
+
+  /// No description provided for @privacyExampleReport.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートでの表記'**
+  String get privacyExampleReport;
+
+  /// No description provided for @outputHeading.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートの保存先'**
+  String get outputHeading;
+
+  /// No description provided for @outputLocation.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先'**
+  String get outputLocation;
+
+  /// No description provided for @changeOutput.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先を変更'**
+  String get changeOutput;
+
+  /// No description provided for @outputNewFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析のたびに、この保存先の中に新しいフォルダーが作られます。前回の結果は上書きされません。'**
+  String get outputNewFolder;
+
+  /// No description provided for @outputRemains.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリを閉じたあとも、保存先のフォルダーとその中のレポートファイル2つ（codecensus-report.html と codecensus-report.json）が残ります。このアプリは、選んだフォルダーの場所を記録せず、保存先のフォルダーも自動では削除しません。不要になったら、フォルダーごと削除してください。'**
+  String get outputRemains;
+
+  /// No description provided for @osMemoryMac.
+  ///
+  /// In ja, this message translates to:
+  /// **'ただし、macOSのフォルダー選択画面の「フォルダへ移動」（Command+Shift+G）に入力した場所は、macOS自身がFinderの設定に履歴として残します。この履歴はこのアプリの外にあり、このアプリは消しません。'**
+  String get osMemoryMac;
+
+  /// No description provided for @osMemoryWindows.
+  ///
+  /// In ja, this message translates to:
+  /// **'ただし、Windowsのフォルダー選択画面は、最後に開いた場所をWindows自身がユーザーの設定（レジストリ）に残すことがあります。この記録はこのアプリの外にあり、このアプリは消しません。'**
+  String get osMemoryWindows;
+
+  /// No description provided for @problemInputMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだフォルダーが見つかりません。移動または削除された可能性があります。別のフォルダーを選択してください。'**
+  String get problemInputMissing;
+
+  /// No description provided for @problemInputNotFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだ項目はフォルダーではありません。フォルダーを選択してください。'**
+  String get problemInputNotFolder;
+
+  /// No description provided for @problemInputUnreadable.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだフォルダーを読み取れません。アクセス権限を確認するか、別のフォルダーを選択してください。'**
+  String get problemInputUnreadable;
+
+  /// No description provided for @problemOutputInsideInput.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先が、分析するフォルダーの中にあります。レポートが分析の対象に混ざらないよう、保存先を分析するフォルダーの外に変更してください。'**
+  String get problemOutputInsideInput;
+
+  /// No description provided for @problemOutputNotWritable.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先に書き込めません。書き込める保存先を選択してください。'**
+  String get problemOutputNotWritable;
+
   /// No description provided for @cancelScan.
   ///
   /// In ja, this message translates to:
