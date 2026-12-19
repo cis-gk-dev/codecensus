@@ -22,12 +22,16 @@ class ResultView extends StatefulWidget {
     required this.outDir,
     required this.openLocation,
     this.startDetails = DetailsWorker.start,
+    this.headingKey,
   });
 
   final ReportSummary summary;
   final Directory outDir;
   final LocationOpener openLocation;
   final DetailsStarter startDetails;
+
+  /// On the summary's heading; see [SummaryView.headingKey].
+  final Key? headingKey;
 
   @override
   State<ResultView> createState() => _ResultViewState();
@@ -72,6 +76,7 @@ class _ResultViewState extends State<ResultView> {
             summary: widget.summary,
             outDir: widget.outDir,
             openLocation: widget.openLocation,
+            headingKey: widget.headingKey,
           ),
         ),
         if (_detailsOpened)

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/scan_failure.dart';
 import 'failure_responses.dart';
+import 'focus_ring.dart';
 
 /// The screen for a scan with no result: what happened, the next step and its
 /// buttons. The scanner's raw stderr sits behind a collapsed 詳細 control and
@@ -86,27 +87,31 @@ class StderrDetails extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: ExpansionTile(
-        key: const ValueKey('failure-details'),
-        title: Text(l10n.failureDetails),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        expandedAlignment: Alignment.centerLeft,
-        children: [
-          Text(
-            l10n.failureDetailsNote,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          SelectableText(
-            [
-              if (exitCode != null) l10n.failureExitCode(exitCode!),
-              ...stderrTail,
-            ].join('\n'),
-            style: const TextStyle(fontFamily: 'monospace'),
-          ),
-        ],
+      child: FocusRing(
+        inset: true,
+        child: ExpansionTile(
+          key: const ValueKey('failure-details'),
+          title: Text(l10n.failureDetails),
+          // Clear of the focus ring drawn inside the tile.
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          expandedAlignment: Alignment.centerLeft,
+          children: [
+            Text(
+              l10n.failureDetailsNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              [
+                if (exitCode != null) l10n.failureExitCode(exitCode!),
+                ...stderrTail,
+              ].join('\n'),
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ],
+        ),
       ),
     );
   }

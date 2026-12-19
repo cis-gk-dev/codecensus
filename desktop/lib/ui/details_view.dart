@@ -11,6 +11,7 @@ import '../scan/details_worker.dart';
 import '../scan/report_details.dart';
 import '../scan/scan_request.dart';
 import '../scan/scanner_process.dart';
+import 'focus_ring.dart';
 import 'privacy_text.dart';
 import 'summary_view.dart';
 
@@ -652,19 +653,21 @@ class _SearchableTableState<T extends DetailsRow>
     double rowHeight,
   ) {
     final columns = widget.columns;
-    final minWidth = columns.fold<double>(
-      0,
-      (sum, c) => sum + scaler.scale(c.width),
-    );
     final scheme = Theme.of(context).colorScheme;
+    // No column is wider than half the table, so at large text the next
+    // column still shows beside it and tells the reader the table scrolls
+    // sideways. A cut value has its tooltip.
+    double widthOf(_Column<T> c, double tableWidth) =>
+        math.min(scaler.scale(c.width), tableWidth / 2);
     Widget cells(
-      String? Function(_Column<T> column) text, {
+      String? Function(_Column<T> column) text,
+      double tableWidth, {
       bool bold = false,
     }) => Row(
       children: [
         for (final c in columns)
           SizedBox(
-            width: scaler.scale(c.width),
+            width: widthOf(c, tableWidth),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: _Cell(text(c) ?? l10n.tableEmptyCell, bold: bold),
@@ -687,61 +690,71 @@ class _SearchableTableState<T extends DetailsRow>
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: (node, event) => _onKey(event, rowHeight),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: _focus.hasFocus ? scheme.primary : scheme.outlineVariant,
-                width: _focus.hasFocus ? 3 : 1,
+          child: FocusRing(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(4),
               ),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: SelectionArea(
-              focusNode: _focus,
-              child: LayoutBuilder(
-                builder: (context, constraints) => Scrollbar(
-                  controller: _horizontal,
-                  child: SingleChildScrollView(
-                    controller: _horizontal,
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: constraints.maxWidth > minWidth
-                          ? constraints.maxWidth
-                          : minWidth,
-                      child: Column(
-                        children: [
-                          SizedBox(
-                            height: rowHeight,
-                            child: ColoredBox(
-                              color: scheme.surfaceContainerHighest,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: cells((c) => c.header, bold: true),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: count == 0
-                                ? Center(child: Text(l10n.tableNoMatch))
-                                : Scrollbar(
-                                    controller: _vertical,
-                                    child: ListView.builder(
-                                      controller: _vertical,
-                                      itemExtent: rowHeight,
-                                      itemCount: count,
-                                      itemBuilder: (context, i) => _row(
-                                        l10n,
-                                        widget.rows[matches == null
-                                            ? i
-                                            : matches[i]],
-                                        cells,
-                                      ),
-                                    ),
+              child: SelectionArea(
+                focusNode: _focus,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tableWidth = constraints.maxWidth;
+                    final minWidth = columns.fold<double>(
+                      0,
+                      (sum, c) => sum + widthOf(c, tableWidth),
+                    );
+                    Widget fitted(
+                      String? Function(_Column<T> column) text, {
+                      bool bold = false,
+                    }) => cells(text, tableWidth, bold: bold);
+                    return Scrollbar(
+                      controller: _horizontal,
+                      child: SingleChildScrollView(
+                        controller: _horizontal,
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: constraints.maxWidth > minWidth
+                              ? constraints.maxWidth
+                              : minWidth,
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: rowHeight,
+                                child: ColoredBox(
+                                  color: scheme.surfaceContainerHighest,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: fitted((c) => c.header, bold: true),
                                   ),
+                                ),
+                              ),
+                              Expanded(
+                                child: count == 0
+                                    ? Center(child: Text(l10n.tableNoMatch))
+                                    : Scrollbar(
+                                        controller: _vertical,
+                                        child: ListView.builder(
+                                          controller: _vertical,
+                                          itemExtent: rowHeight,
+                                          itemCount: count,
+                                          itemBuilder: (context, i) => _row(
+                                            l10n,
+                                            widget.rows[matches == null
+                                                ? i
+                                                : matches[i]],
+                                            fitted,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ),

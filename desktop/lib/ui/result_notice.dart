@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/report_summary.dart';
 import '../scan/scanner_process.dart';
+import 'app_theme.dart';
 import 'failure_view.dart';
 
 /// What the user should read before the summary: for a partial scan (exit 3)
@@ -52,48 +53,57 @@ class ResultNotice extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           // errorContainer is dark at high contrast, so everything on it is
-          // onErrorContainer, as the color scheme pairs them.
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: onCard),
-            child: ExpansionTileTheme(
-              data: ExpansionTileThemeData(
-                textColor: onCard,
-                collapsedTextColor: onCard,
-                iconColor: onCard,
-                collapsedIconColor: onCard,
+          // onErrorContainer, as the color scheme pairs them; the retry
+          // button and the focus ring too, as the scheme's primary.
+          child: Theme(
+            data: themeFromScheme(
+              theme.colorScheme.copyWith(
+                primary: onCard,
+                onPrimary: theme.colorScheme.errorContainer,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.partialTitle,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: onCard,
+            ),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: onCard),
+              child: ExpansionTileTheme(
+                data: ExpansionTileThemeData(
+                  textColor: onCard,
+                  collapsedTextColor: onCard,
+                  iconColor: onCard,
+                  collapsedIconColor: onCard,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.partialTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: onCard,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(l10n.partialIntro),
-                  for (final reason in reasons) Text(reason),
-                  if (reasons.isEmpty) Text(l10n.partialUnknownReason),
-                  if (recoverable) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      '${l10n.failureNextStepLabel}: ${l10n.partialRecovery}',
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: onRetry,
-                      child: Text(l10n.retryScan),
+                    Text(l10n.partialIntro),
+                    for (final reason in reasons) Text(reason),
+                    if (reasons.isEmpty) Text(l10n.partialUnknownReason),
+                    if (recoverable) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${l10n.failureNextStepLabel}: ${l10n.partialRecovery}',
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: onRetry,
+                        child: Text(l10n.retryScan),
+                      ),
+                    ],
+                    StderrDetails(
+                      exitCode: partialCoverageExitCode,
+                      stderrTail: stderrTail,
                     ),
                   ],
-                  StderrDetails(
-                    exitCode: partialCoverageExitCode,
-                    stderrTail: stderrTail,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'a11y_support.dart';
+import 'localized_support.dart';
 
 Future<void> openLongValues(WidgetTester tester, AppLanguage language) async {
   await a11yScreens
@@ -141,6 +142,33 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.home);
         await tester.pump();
         expect(vertical().pixels, 0);
+      });
+
+      testWidgets('at 200% text the second column shows beside a wide first '
+          'one', (tester) async {
+        useAccessibility(tester, textScale: 2);
+        await openLongValues(tester, language);
+        final l10n = textsOf(language);
+        for (final (table, second) in [
+          ('coverage', l10n.columnStatus),
+          ('dependencies', l10n.columnRole),
+        ]) {
+          final grid = find.byKey(ValueKey('table:$table'));
+          final header = find.descendant(of: grid, matching: find.text(second));
+          // The page scrolls; the table stays where it starts sideways.
+          final area = find.descendant(
+            of: grid,
+            matching: find.byType(SelectionArea),
+          );
+          await reveal(tester, area);
+          final box = tester.getRect(area);
+          final text = tester.getRect(header);
+          expect(
+            text.left >= box.left && text.right <= box.right,
+            isTrue,
+            reason: '$table: "$second" at $text, table $box',
+          );
+        }
       });
     });
   }

@@ -19,11 +19,15 @@ class SummaryView extends StatelessWidget {
     required this.summary,
     required this.outDir,
     required this.openLocation,
+    this.headingKey,
   });
 
   final ReportSummary summary;
   final Directory outDir;
   final LocationOpener openLocation;
+
+  /// On the 分析結果 heading, for the screen to scroll it into view.
+  final Key? headingKey;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +35,7 @@ class SummaryView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Heading(l10n.scanResult, large: true, announce: true),
+        _Heading(key: headingKey, l10n.scanResult, large: true, announce: true),
         const SizedBox(height: 8),
         _CoverageSection(summary: summary),
         const SizedBox(height: 24),
@@ -48,7 +52,12 @@ class SummaryView extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.large = false, this.announce = false});
+  const _Heading(
+    this.text, {
+    super.key,
+    this.large = false,
+    this.announce = false,
+  });
 
   final String text;
   final bool large;

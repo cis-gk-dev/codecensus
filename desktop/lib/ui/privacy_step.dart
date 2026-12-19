@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../scan/scan_request.dart';
+import 'focus_ring.dart';
 import 'privacy_text.dart';
 
 /// The identifier a `hashed` report would show for the made-up example file
@@ -90,50 +91,58 @@ class PrivacyStep extends StatelessWidget {
             children: [
               Text(l10n.privacyExampleTitle, style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),
-              Text('${l10n.privacyExampleOriginal}: ${l10n.privacyExamplePath}'),
+              Text(
+                '${l10n.privacyExampleOriginal}: ${l10n.privacyExamplePath}',
+              ),
               const SizedBox(height: 4),
               exampleReport,
             ],
           ),
         ),
         const SizedBox(height: 12),
-        ExpansionTile(
-          key: const ValueKey('advanced-settings'),
-          title: Text(l10n.advancedSettingsTitle),
-          subtitle: Text(l10n.advancedSettingsSubtitle),
-          initiallyExpanded: false,
-          tilePadding: EdgeInsets.zero,
-          expandedAlignment: Alignment.centerLeft,
-          children: [
-            RadioGroup<Privacy>(
-              groupValue: privacy,
-              onChanged: (level) {
-                if (enabled && level != null) onChanged(level);
-              },
-              child: Column(
-                children: [
-                  for (final level in _levelOrder)
-                    RadioListTile<Privacy>(
-                      key: ValueKey('privacy-${level.cliValue}'),
-                      value: level,
-                      enabled: enabled,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(privacyName(l10n, level)),
-                      subtitle: Text(switch (level) {
-                        Privacy.aggregate => l10n.privacyOptionAggregate,
-                        Privacy.hashed => l10n.privacyOptionHashed,
-                        Privacy.plain => l10n.privacyOptionPlain,
-                      }),
-                    ),
-                ],
+        FocusRing(
+          inset: true,
+          child: ExpansionTile(
+            key: const ValueKey('advanced-settings'),
+            title: Text(l10n.advancedSettingsTitle),
+            subtitle: Text(l10n.advancedSettingsSubtitle),
+            initiallyExpanded: false,
+            // Clear of the focus ring drawn inside the tile.
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            expandedAlignment: Alignment.centerLeft,
+            children: [
+              RadioGroup<Privacy>(
+                groupValue: privacy,
+                onChanged: (level) {
+                  if (enabled && level != null) onChanged(level);
+                },
+                child: Column(
+                  children: [
+                    for (final level in _levelOrder)
+                      RadioListTile<Privacy>(
+                        key: ValueKey('privacy-${level.cliValue}'),
+                        value: level,
+                        enabled: enabled,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                        title: Text(privacyName(l10n, level)),
+                        subtitle: Text(switch (level) {
+                          Privacy.aggregate => l10n.privacyOptionAggregate,
+                          Privacy.hashed => l10n.privacyOptionHashed,
+                          Privacy.plain => l10n.privacyOptionPlain,
+                        }),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(l10n.privacyNotSaved),
-            ),
-            const SizedBox(height: 8),
-          ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(l10n.privacyNotSaved),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ],
     );

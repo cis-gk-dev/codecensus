@@ -70,6 +70,7 @@ void main() {
             useAccessibility(tester);
             final handle = tester.ensureSemantics();
             await screen.open(tester, language);
+            await scrollToTop(tester);
             await expectLater(
               tester,
               meetsGuideline(androidTapTargetGuideline),
