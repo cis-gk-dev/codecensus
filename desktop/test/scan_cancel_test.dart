@@ -17,7 +17,10 @@ final summary = loadSummary('mixed-small');
 
 ScanController controller(ScanRunner runScan) => ScanController(
   runScan: runScan,
-  newOutDir: () async => Directory('/out'),
+  outputRoot: Directory('/out-root'),
+  createRunDir: fakeRunDir,
+  preflight: noPreflight,
+  discardRun: noDiscard,
   readReport: (_) async => summary,
 );
 
@@ -151,7 +154,10 @@ void main() {
     final read = Completer<ReportSummary>();
     final c = ScanController(
       runScan: (_, _) async => const ScanSucceeded('/out/report.json'),
-      newOutDir: () async => Directory('/out'),
+      outputRoot: Directory('/out-root'),
+      createRunDir: fakeRunDir,
+      preflight: noPreflight,
+      discardRun: noDiscard,
       readReport: (_) => read.future,
     );
     c.chooseFolder(Directory('/data'));

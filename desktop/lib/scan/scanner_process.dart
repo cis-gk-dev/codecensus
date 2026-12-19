@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'cancelled_run.dart';
+import 'unfinished_run.dart';
 import 'scan_progress.dart';
 import 'scan_request.dart';
 
-export 'cancelled_run.dart' show reportJsonFileName;
+export 'unfinished_run.dart' show reportJsonFileName;
 
 const reportHtmlFileName = 'codecensus-report.html';
 
@@ -112,7 +112,7 @@ class ScannerProcess {
     exited = true;
     killTimer?.cancel();
     if (cancelRequested) {
-      await discardCancelledRun(request.outDir);
+      await discardUnfinishedRun(request.outDir);
       return const ScanCancelled();
     }
     final exitCode = results[2] as int;

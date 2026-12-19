@@ -11,17 +11,19 @@ const reportJsonFileName = 'codecensus-report.json';
 /// report.
 const reportTempPrefix = '.codecensus-report.tmp-';
 
-/// Marker left in a cancelled run's folder when it already holds a report.
+/// Marker left in an unfinished run's folder when it already holds a report.
 const incompleteMarkerFileName = 'codecensus-incomplete.txt';
 
-/// Tidies the folder of a run that was cancelled, after the scanner exited.
+/// Tidies the folder of a run that did not give a result (cancelled, or the
+/// scanner failed), after the scanner exited.
 ///
 /// Removes what the scanner left half-written. A folder without a report is
-/// then removed when empty. A folder that does hold a report (killed between
-/// the two report writes) gets [incompleteMarkerFileName] so it is not
-/// mistaken for a finished run. Only this folder is touched, and only files
-/// the scanner writes.
-Future<void> discardCancelledRun(Directory outDir) async {
+/// then removed when empty, so a run that gave nothing leaves nothing behind.
+/// A folder that does hold a report (killed between the two report writes, or
+/// cancelled after the scanner finished) gets [incompleteMarkerFileName] so it
+/// is not mistaken for a finished run. Only this folder is touched, and only
+/// files the scanner writes. Safe to call twice.
+Future<void> discardUnfinishedRun(Directory outDir) async {
   try {
     if (!await outDir.exists()) return;
     await for (final entry in outDir.list(followLinks: false)) {
@@ -33,8 +35,10 @@ Future<void> discardCancelledRun(Directory outDir) async {
     final hasReport = await File(p.join(outDir.path, reportJsonFileName))
         .exists();
     if (hasReport) {
-      await File(p.join(outDir.path, incompleteMarkerFileName))
-          .writeAsString('This run was cancelled before it finished.\n');
+      await File(p.join(outDir.path, incompleteMarkerFileName)).writeAsString(
+        'この分析は完了していません。このフォルダーのレポートは使用しないでください。\n'
+        'This run did not finish. Do not use the report in this folder.\n',
+      );
     } else {
       await outDir
           .delete(); // non-recursive: fails, and is ignored, unless empty

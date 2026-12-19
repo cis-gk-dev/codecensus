@@ -4,6 +4,8 @@ import 'dart:ui' show AppExitResponse;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n/app_localizations.dart';
@@ -23,11 +25,23 @@ Future<void> main() async {
       scannerUsable: await bundledScannerMatches(scannerPath),
       controller: ScanController(
         runScan: scanner.run,
-        newOutDir: () => Directory.systemTemp.createTemp('codecensus-'),
+        outputRoot: await defaultOutputRoot(),
       ),
       pickFolder: getDirectoryPath,
     ),
   );
+}
+
+/// Where run folders go until the user picks another place: `codecensus` in
+/// the user's Documents folder, where they find the reports again. The temp
+/// folder is only the fallback when the system gives no Documents folder.
+Future<Directory> defaultOutputRoot() async {
+  try {
+    final documents = await getApplicationDocumentsDirectory();
+    return Directory(p.join(documents.path, 'codecensus'));
+  } on Object {
+    return Directory(p.join(Directory.systemTemp.path, 'codecensus'));
+  }
 }
 
 class CodecensusApp extends StatelessWidget {
@@ -35,12 +49,16 @@ class CodecensusApp extends StatelessWidget {
     super.key,
     required this.controller,
     required this.pickFolder,
+    this.pickOutputFolder,
     this.openLocation = launchUrl,
     this.scannerUsable = true,
   });
 
   final ScanController controller;
   final FolderPicker pickFolder;
+
+  /// Picks the output location. Defaults to [pickFolder].
+  final FolderPicker? pickOutputFolder;
   final LocationOpener openLocation;
 
   /// False shows the missing-scanner screen instead of the scan screen.
@@ -64,6 +82,7 @@ class CodecensusApp extends StatelessWidget {
               child: ScanScreen(
                 controller: controller,
                 pickFolder: pickFolder,
+                pickOutputFolder: pickOutputFolder,
                 openLocation: openLocation,
               ),
             )

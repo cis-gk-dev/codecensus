@@ -63,7 +63,7 @@ void main() {
 
     final controller = ScanController(
       runScan: ScannerProcess(scannerPath).run,
-      newOutDir: () => Directory.systemTemp.createTemp('codecensus-it-'),
+      outputRoot: Directory.systemTemp.createTempSync('codecensus-it-out-'),
     );
     await tester.pumpWidget(
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),
@@ -182,7 +182,7 @@ void main() {
           .readAsBytesSync();
       controller = ScanController(
         runScan: ScannerProcess(scannerPath).run,
-        newOutDir: () => Directory.systemTemp.createTemp('codecensus-it-'),
+        outputRoot: Directory.systemTemp.createTempSync('codecensus-it-out-'),
       );
     });
 
