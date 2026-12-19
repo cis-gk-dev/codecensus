@@ -70,7 +70,8 @@ jobs:
           test -f desktop/build/windows/x64/runner/Debug/codecensus.exe
           test -f desktop/build/windows/x64/runner/Debug/codecensus_desktop.exe
       # The cancel tests need LARGE_DIR (see desktop/README.md) and are not run
-      # here yet, so select the two bundled-scanner tests by name.
+      # here yet, so select the two bundled-scanner tests by name. Name the
+      # file too: the folder also holds tests that need a large report.
       - name: Integration test with the bundled scanner
         working-directory: desktop
         run: |
@@ -78,4 +79,4 @@ jobs:
           $fixture = (Resolve-Path ../fixtures/mixed-small).Path
           ../target/debug/codecensus.exe scan $fixture --out $out.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter test integration_test -d windows --plain-name "bundled scanner" "--dart-define=FIXTURE_DIR=$fixture" "--dart-define=CLI_REPORT=$($out.FullName)\codecensus-report.json"
+          flutter test integration_test/scan_test.dart -d windows --plain-name "bundled scanner" "--dart-define=FIXTURE_DIR=$fixture" "--dart-define=CLI_REPORT=$($out.FullName)\codecensus-report.json"

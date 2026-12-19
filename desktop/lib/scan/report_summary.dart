@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 
 import 'scan_failure.dart';
+import 'json_fields.dart';
 import 'scan_request.dart';
 import 'scanner_process.dart';
 
@@ -52,10 +53,10 @@ class InventoryTotals {
 
   factory InventoryTotals.fromJson(Map<String, Object?> json) =>
       InventoryTotals(
-        files: _int(json, 'files'),
-        code: _int(json, 'code'),
-        comments: _int(json, 'comments'),
-        blanks: _int(json, 'blanks'),
+        files: jsonInt(json, 'files'),
+        code: jsonInt(json, 'code'),
+        comments: jsonInt(json, 'comments'),
+        blanks: jsonInt(json, 'blanks'),
       );
 
   final int files;
@@ -116,31 +117,31 @@ class ReportSummary {
   });
 
   factory ReportSummary.fromJson(Object? json) {
-    final root = _object(json, 'report');
-    final meta = _object(root['meta'], 'meta');
-    final coverage = _object(root['coverage'], 'coverage');
-    final inventory = _object(root['inventory'], 'inventory');
+    final root = jsonObject(json, 'report');
+    final meta = jsonObject(root['meta'], 'meta');
+    final coverage = jsonObject(root['coverage'], 'coverage');
+    final inventory = jsonObject(root['inventory'], 'inventory');
     InventoryTotals counts(String key) =>
-        InventoryTotals.fromJson(_object(inventory[key], 'inventory.$key'));
-    final languages = _object(inventory['languages'], 'inventory.languages');
+        InventoryTotals.fromJson(jsonObject(inventory[key], 'inventory.$key'));
+    final languages = jsonObject(inventory['languages'], 'inventory.languages');
     return ReportSummary(
-      collectorVersion: _string(meta, 'collector_version'),
-      schemaVersion: _string(meta, 'schema_version'),
-      privacy: Privacy.fromCliValue(_string(meta, 'privacy')),
-      filesTotal: _int(coverage, 'files_total'),
-      parsed: _int(coverage, 'parsed'),
-      countedOnly: _int(coverage, 'counted_only'),
-      skipped: _counts(coverage['skipped'], 'coverage.skipped'),
-      failed: _counts(coverage['failed'], 'coverage.failed'),
-      unreadableDirectories: _int(coverage, 'unreadable_directories'),
-      incompleteFirstParty: _int(coverage, 'incomplete_first_party'),
+      collectorVersion: jsonString(meta, 'collector_version'),
+      schemaVersion: jsonString(meta, 'schema_version'),
+      privacy: Privacy.fromCliValue(jsonString(meta, 'privacy')),
+      filesTotal: jsonInt(coverage, 'files_total'),
+      parsed: jsonInt(coverage, 'parsed'),
+      countedOnly: jsonInt(coverage, 'counted_only'),
+      skipped: jsonCounts(coverage['skipped'], 'coverage.skipped'),
+      failed: jsonCounts(coverage['failed'], 'coverage.failed'),
+      unreadableDirectories: jsonInt(coverage, 'unreadable_directories'),
+      incompleteFirstParty: jsonInt(coverage, 'incomplete_first_party'),
       inventoryTotals: counts('totals'),
       languages: [
         for (final MapEntry(:key, :value) in languages.entries)
           LanguageCounts(
             key,
             InventoryTotals.fromJson(
-              _object(value, 'inventory.languages.$key'),
+              jsonObject(value, 'inventory.languages.$key'),
             ),
           ),
       ],
@@ -193,31 +194,9 @@ ReportSummary _readSync(String path) {
   final json = jsonDecode(File(path).readAsStringSync());
   // Before the full parse: another major may have another shape, and that is
   // an incompatibility, not a damaged file.
-  final meta = _object(_object(json, 'report')['meta'], 'meta');
-  if (!isSupportedSchemaVersion(_string(meta, 'schema_version'))) {
+  final meta = jsonObject(jsonObject(json, 'report')['meta'], 'meta');
+  if (!isSupportedSchemaVersion(jsonString(meta, 'schema_version'))) {
     throw const ReportProblem(ScanFailureKind.reportIncompatible);
   }
   return ReportSummary.fromJson(json);
-}
-
-Map<String, Object?> _object(Object? value, String name) {
-  if (value is Map<String, Object?>) return value;
-  throw FormatException('$name is not an object');
-}
-
-String _string(Map<String, Object?> object, String key) {
-  final value = object[key];
-  if (value is String) return value;
-  throw FormatException('$key is not a string');
-}
-
-int _int(Map<String, Object?> object, String key) {
-  final value = object[key];
-  if (value is int) return value;
-  throw FormatException('$key is not an integer');
-}
-
-Map<String, int> _counts(Object? value, String name) {
-  final object = _object(value, name);
-  return {for (final key in object.keys) key: _int(object, key)};
 }
