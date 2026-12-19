@@ -338,6 +338,27 @@ fn the_inside_of_a_closed_key_block_is_not_a_high_entropy_value() {
 }
 
 #[test]
+fn many_closed_key_blocks_each_hide_only_their_own_lines() {
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
+    // Each repeat holds a key-value line inside a block, then a second block,
+    // then a key-value line outside both.
+    let block = format!(
+        "-----BEGIN PRIVATE KEY-----\nsigning_key={random}\n{body}\n-----END PRIVATE KEY-----\n\
+         -----BEGIN EC PRIVATE KEY-----\n{body}\n-----END EC PRIVATE KEY-----\n\
+         api_secret={random}\n"
+    );
+    let blocks = 2000;
+    assert_eq!(
+        kinds(&block.repeat(blocks), CONFIG),
+        vec![
+            (SecretKind::PrivateKeyPem, 2 * blocks as u64),
+            (SecretKind::HighEntropyValue, blocks as u64),
+        ]
+    );
+}
+
+#[test]
 fn a_private_key_block_never_hides_another_secret() {
     let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
     let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
