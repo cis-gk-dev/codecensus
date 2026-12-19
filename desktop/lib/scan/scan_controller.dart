@@ -127,6 +127,13 @@ class ScanController extends ChangeNotifier {
   /// itself is unchanged.
   DropRefusal? get dropRefusal => _dropRefusal;
 
+  Privacy _privacy = Privacy.hashed;
+
+  /// The level the next scan will use. It is `hashed` at launch and returns
+  /// to `hashed` as soon as a scan starts, so every scan is chosen afresh and
+  /// nothing is saved between scans or launches.
+  Privacy get privacy => _privacy;
+
   Future<void>? _running;
   Completer<void>? _cancel;
 
@@ -166,7 +173,18 @@ class ScanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> start() {
+  /// Sets the level of the next scan. Ignored while a scan runs.
+  void choosePrivacy(Privacy level) {
+    if (_busy || level == _privacy) return;
+    _privacy = level;
+    notifyListeners();
+  }
+
+  /// Starts a scan of the chosen folder at the chosen level. A `plain` scan
+  /// starts only when [plainConfirmed] says the user confirmed this very
+  /// scan; otherwise nothing starts and nothing is created.
+  Future<void> start({bool plainConfirmed = false}) {
+    if (_privacy == Privacy.plain && !plainConfirmed) return Future.value();
     final folder = switch (_state) {
       FolderChosen(:final folder) ||
       Succeeded(:final folder) ||
@@ -179,15 +197,17 @@ class ScanController extends ChangeNotifier {
     return _running = _scan(folder);
   }
 
-  /// Back to a chosen folder with the scan's default settings, so a scan the
-  /// scanner rejected can start again. The folder is the only setting the app
-  /// keeps today; settings added later reset here.
+  /// Back to a chosen folder with the scan's default settings (`hashed`), so
+  /// a scan the scanner rejected can start again. The folder is the only
+  /// setting the app keeps besides the level; settings added later reset here.
   void resetToDefaults() {
     final folder = switch (_state) {
       Failed(:final folder) => folder,
       _ => null,
     };
-    if (folder != null) _set(FolderChosen(folder));
+    if (folder == null) return;
+    _privacy = Privacy.hashed;
+    _set(FolderChosen(folder));
   }
 
   /// Stops the running scan and completes once the scanner has exited. Does
@@ -205,6 +225,9 @@ class ScanController extends ChangeNotifier {
   Future<void> _scan(Directory folder) async {
     final cancel = _cancel = Completer<void>();
     _dropRefusal = null;
+    // The level and its confirmation belong to this scan alone.
+    final privacy = _privacy;
+    _privacy = Privacy.hashed;
     _set(Scanning(folder));
     Directory? outDir;
     var scannerWroteReport = false;
@@ -216,7 +239,12 @@ class ScanController extends ChangeNotifier {
       } on FileSystemException {
         return _set(Refused(folder, PreflightProblem.outputNotWritable));
       }
-      final request = ScanRequest(input: folder, outDir: outDir);
+      final request = ScanRequest(
+        input: folder,
+        outDir: outDir,
+        privacy: privacy,
+        confirmPlain: privacy == Privacy.plain,
+      );
       final outcome = await runScan(
         request,
         ScanControl(

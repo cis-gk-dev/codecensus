@@ -8,20 +8,19 @@ import '../scan/dropped_items.dart';
 import '../scan/preflight.dart';
 import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
+import '../scan/scan_request.dart';
 import 'failure_view.dart';
 import 'folder_drop_area.dart';
+import 'plain_confirmation.dart';
+import 'privacy_step.dart';
 import 'result_notice.dart';
 import 'result_view.dart';
 import 'summary_view.dart';
 
+export 'privacy_step.dart' show privacyExampleHashed, privacyExamplePath;
+
 /// Returns the folder the user picked, or null when they cancelled.
 typedef FolderPicker = Future<String?> Function();
-
-/// A made-up file and the identifier a `hashed` report would show for it. Not
-/// a real scan: the identifier only has the shape of the real one (16 hex
-/// characters), and the real one changes with every scan.
-const privacyExamplePath = '顧客資料/案件A/請求書発行.java';
-const privacyExampleHashed = 'a3f19c7e02b58d64';
 
 class ScanScreen extends StatelessWidget {
   const ScanScreen({
@@ -40,6 +39,18 @@ class ScanScreen extends StatelessWidget {
   Future<void> _choose() async {
     final path = await pickFolder();
     if (path != null) controller.chooseFolder(Directory(path));
+  }
+
+  /// Every way to start a scan comes here, so a `plain` scan always asks
+  /// first, the retry buttons included. Cancelling the question starts
+  /// nothing and puts the level back to `hashed`.
+  Future<void> _start(BuildContext context) async {
+    final plain = controller.privacy == Privacy.plain;
+    if (plain && !await confirmPlainScan(context)) {
+      controller.choosePrivacy(Privacy.hashed);
+      return;
+    }
+    await controller.start(plainConfirmed: plain);
   }
 
   Future<void> _chooseOutput() async {
@@ -93,7 +104,7 @@ class ScanScreen extends StatelessWidget {
                                     summary: summary,
                                     partial: partial,
                                     stderrTail: stderrTail,
-                                    onRetry: controller.start,
+                                    onRetry: () => _start(context),
                                   ),
                                   ResultView(
                                     key: ValueKey(outDir.path),
@@ -108,7 +119,7 @@ class ScanScreen extends StatelessWidget {
                             padding: const EdgeInsets.only(bottom: 24),
                             child: FailureView(
                               failure: failure,
-                              onRetry: controller.start,
+                              onRetry: () => _start(context),
                               onResetToDefaults: controller.resetToDefaults,
                             ),
                           ),
@@ -126,7 +137,11 @@ class ScanScreen extends StatelessWidget {
                         ),
                         _Section(
                           heading: l10n.privacyHeading,
-                          child: const _PrivacyStep(),
+                          child: PrivacyStep(
+                            privacy: controller.privacy,
+                            enabled: !scanning,
+                            onChanged: controller.choosePrivacy,
+                          ),
                         ),
                         _Section(
                           heading: l10n.outputHeading,
@@ -150,7 +165,7 @@ class ScanScreen extends StatelessWidget {
                         child: _ActionBar(
                           state: state,
                           canStart: folder != null && !scanning,
-                          onStart: controller.start,
+                          onStart: () => _start(context),
                           onCancel: controller.cancel,
                           onChooseFolder: _choose,
                           onChooseOutput: _chooseOutput,
@@ -370,54 +385,6 @@ class _FolderStep extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// What the report holds and what `hashed` means, with a made-up example.
-class _PrivacyStep extends StatelessWidget {
-  const _PrivacyStep();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.privacyContents),
-        const SizedBox(height: 8),
-        Text(l10n.privacyHashedLead),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.privacyExampleTitle, style: theme.textTheme.labelLarge),
-              const SizedBox(height: 8),
-              Text('${l10n.privacyExampleOriginal}: $privacyExamplePath'),
-              const SizedBox(height: 4),
-              Text.rich(
-                TextSpan(
-                  text: '${l10n.privacyExampleReport}: ',
-                  children: const [
-                    TextSpan(
-                      text: privacyExampleHashed,
-                      style: TextStyle(fontFamily: 'monospace'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

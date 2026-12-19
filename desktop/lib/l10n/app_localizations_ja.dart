@@ -56,11 +56,85 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyContents =>
-      'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、公開されている一般的なライブラリの名前（例: jackson-databind）です。ライブラリの名前は、ハッシュ化されずにそのまま入ります。ソースコードの本文は入りません。';
+      'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、使用しているライブラリの情報です。ソースコードの本文は入りません。コミットメッセージと、作成者の名前とメールアドレスも、どの設定でも入りません。';
 
   @override
   String get privacyHashedLead =>
-      'ファイル名やフォルダー名などの名前は「ハッシュ化」されます。元の名前に戻せない英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。';
+      'ファイル名、フォルダー名、クラス名、関数名、社内ライブラリの名前、分析したフォルダーの名前は「ハッシュ化」されます。元の名前に戻せない16桁の英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。';
+
+  @override
+  String get privacyHashedLinkable =>
+      'ただし、同じレポートの中では、同じ名前に同じ符号が付きます。繰り返し出てくる符号は同じファイルや同じライブラリだと分かるため、互いに結び付けて読めます。';
+
+  @override
+  String get privacyHashedClear =>
+      '次のものは、ハッシュ化されずにそのまま入ります。公開されている一般的なライブラリの名前（例: jackson-databind）と、バージョン番号です。バージョン番号には、このプロジェクト自身のもの（例: 1.4.0-SNAPSHOT）と、社内ライブラリのものも含まれます。';
+
+  @override
+  String get privacyAggregateLead =>
+      'ファイル、フォルダー、クラス、関数、社内ライブラリなど、名前のあるものの一覧は、レポートに入りません。入るのは、合計や分布などの集計値だけです。';
+
+  @override
+  String get privacyAggregateClear =>
+      '例外として、公開されている一般的なライブラリの名前（例: jackson-databind）と、そのバージョン番号は、そのまま入ります。社内ライブラリは、件数だけが入ります。';
+
+  @override
+  String get privacyPlainLead =>
+      '分析したフォルダーからの相対パス、分析したフォルダー自身の名前、ファイル名、フォルダー名、クラス名、関数名、パッケージ名、社内ライブラリの名前とバージョン番号が、そのまま入ります。レポートを受け取った人は、これらを読めます。';
+
+  @override
+  String get privacyPlainAuthors => '作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。';
+
+  @override
+  String get privacyExampleAggregate => 'ファイルの一覧は入りません（ファイル数などの合計だけが入ります）';
+
+  @override
+  String privacyCurrent(String level) {
+    return '現在の設定: $level';
+  }
+
+  @override
+  String get privacyNameAggregate => '集計のみ（aggregate）';
+
+  @override
+  String get privacyNameHashed => 'ハッシュ化（hashed）';
+
+  @override
+  String get privacyNamePlain => '平文（plain）';
+
+  @override
+  String get advancedSettingsTitle => '詳細設定';
+
+  @override
+  String get advancedSettingsSubtitle => '通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。';
+
+  @override
+  String get privacyOptionAggregate => '名前の一覧を入れず、集計値だけを入れます。';
+
+  @override
+  String get privacyOptionHashed => '名前を符号に置き換えます。標準の設定です。';
+
+  @override
+  String get privacyOptionPlain => '実際の名前をそのまま入れます。分析のたびに確認します。';
+
+  @override
+  String get privacyNotSaved => 'この設定は保存されません。分析を始めるたびに、ハッシュ化に戻ります。';
+
+  @override
+  String get plainConfirmTitle => '平文で分析しますか？';
+
+  @override
+  String get plainConfirmBody =>
+      'レポートに、実際のファイルパス、フォルダー名、ファイル名、クラス名、関数名、社内ライブラリの名前などがそのまま入ります。レポートを受け取った人は、これらを読めます。作成者の名前とメールアドレス、ソースコードの本文は入りません。';
+
+  @override
+  String get plainConfirmAsk => 'この分析を平文で行いますか？ 次の分析では、改めて確認します。';
+
+  @override
+  String get plainConfirmCancel => 'キャンセル';
+
+  @override
+  String get plainConfirmOk => '平文で分析する';
 
   @override
   String get privacyExampleTitle => '例（架空のファイルです）';
@@ -359,15 +433,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyAggregateDescription =>
-      '集計のみ（aggregate）: ファイル名や名前などの識別子は、レポートに含まれません。';
+      '集計のみ（aggregate）: ファイル、フォルダー、クラス、関数、社内ライブラリの名前は、レポートに含まれません。公開されている一般的なライブラリの名前と、バージョン番号は、そのまま記録されます。';
 
   @override
   String get privacyHashedDescription =>
-      'ハッシュ化（hashed）: ファイルのパスなどは、ハッシュ値で記録されます。公開されている有名なライブラリの名前は、そのまま記録されます。';
+      'ハッシュ化（hashed）: ファイルのパスや名前などは、ハッシュ値で記録されます。公開されている一般的なライブラリの名前と、バージョン番号は、そのまま記録されます。';
 
   @override
   String get privacyPlainDescription =>
-      '平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。';
+      '平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。作成者の名前とメールアドレスは記録されません。';
 
   @override
   String get tableSearchHint => '表示中の項目から検索';

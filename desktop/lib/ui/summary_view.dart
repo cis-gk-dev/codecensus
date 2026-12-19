@@ -375,7 +375,6 @@ class _Versions extends StatelessWidget {
     final rows = <(String, String)>[
       (l10n.collectorVersion, summary.collectorVersion),
       (l10n.schemaVersion, summary.schemaVersion),
-      (l10n.privacyLevel, summary.privacy.cliValue),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
