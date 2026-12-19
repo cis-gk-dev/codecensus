@@ -22,7 +22,7 @@ use codecensus::summary::{FinishedReport, ScanSummary};
 #[command(
     name = "codecensus",
     about = "Offline collector of code and orchestration facts",
-    after_help = "Exit codes:\n  0  scan complete, full coverage\n  1  failure, no report written\n  2  usage error\n  3  report written, partial coverage (a first-party file failed or was over --max-file-size, or a directory was unreadable)"
+    after_help = "Exit codes:\n  0  scan complete, full coverage\n  1  failure, no report written\n  2  usage error\n  3  report written, partial coverage (a first-party file not matched by a .gitignore failed or was over --max-file-size, or a directory was unreadable)"
 )]
 struct Cli {
     #[command(subcommand)]

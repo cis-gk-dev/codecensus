@@ -73,8 +73,9 @@ pub struct CoverageCounts {
     pub failed: u64,
     /// Directories that could not be listed (`coverage.unreadable_directories`).
     pub unreadable_directories: u64,
-    /// First-party files that failed or were over `--max-file-size`
-    /// (`coverage.incomplete_first_party`). Non-zero makes the scan partial.
+    /// First-party files, not matched by a `.gitignore`, that failed or were
+    /// over `--max-file-size` (`coverage.incomplete_first_party`). Non-zero
+    /// makes the scan partial.
     pub incomplete_first_party: u64,
 }
 

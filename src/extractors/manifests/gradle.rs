@@ -8,7 +8,7 @@
 //! catalog reference) is not evaluated: a version that needs it is
 //! `unresolved`, a repository URL that needs it is `custom`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use crate::extract::{FileInput, FileKey, PackageSystem, RegistryKind};
 use crate::report::{BuildSystem, DependencyRole, RegistrySource, RuntimeKind, Scope};
@@ -216,6 +216,9 @@ struct Reader {
     repo_url: Option<String>,
     repo_open: bool,
     included: Vec<String>,
+    /// Plugin ids applied to this build: in `plugins { ... }` without
+    /// `apply false`, or with `apply plugin:`.
+    applied: BTreeSet<String>,
 }
 
 impl Reader {
@@ -326,6 +329,12 @@ impl Reader {
             other => Some(other.to_string()),
         };
         let Some(name) = name else { return };
+        let not_applied = tokens
+            .windows(2)
+            .any(|w| matches!(w, [Tok::Word(a), Tok::Word(f)] if a == "apply" && f == "false"));
+        if !not_applied {
+            self.applied.insert(name.clone());
+        }
         let version = tokens
             .iter()
             .position(|t| matches!(t, Tok::Word(w) if w == "version"))
@@ -424,6 +433,7 @@ impl Reader {
     fn apply_plugin(&mut self, tokens: &[Tok]) {
         if first_word(tokens) == Some("apply") {
             if let Some(name) = named(tokens, "plugin") {
+                self.applied.insert(name.to_string());
                 self.project.deps.push(RawDep {
                     system: PackageSystem::GradlePlugin,
                     role: DependencyRole::Plugin,
@@ -501,6 +511,7 @@ fn read(system: BuildSystem, is_settings: bool, text: &str) -> Reader {
         repo_url: None,
         repo_open: false,
         included: Vec::new(),
+        applied: BTreeSet::new(),
     };
     walk(&tokenize(text), &mut reader);
     reader
@@ -516,6 +527,14 @@ pub(super) fn build(file: &FileInput, kotlin: bool, text: &str) -> Project {
     let mut project = read(system, false, text).project;
     project.props_file = file.resolve_relative("gradle.properties");
     project
+}
+
+/// The plugin ids a `build.gradle` or `build.gradle.kts` applies to itself,
+/// read with the same block walker as [`build`]: one line or many, Groovy or
+/// Kotlin DSL, `plugins { ... }` or `apply plugin:`. A plugin declared
+/// `apply false` is not applied.
+pub(in crate::extractors) fn applied_plugins(text: &str) -> BTreeSet<String> {
+    read(BuildSystem::GradleGroovy, false, text).applied
 }
 
 /// A `settings.gradle` or `settings.gradle.kts`: the projects it includes and

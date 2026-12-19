@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::extract::FileInput;
-use crate::extractors::manifests::xml;
+use crate::extractors::manifests::{gradle, xml};
 use crate::report::{
     AppServer, BaseImageFamily as F, CiSystem, DeploymentKind, IacKind, Infra, KubernetesKind as K,
     ScheduleKind,
@@ -222,7 +222,7 @@ fn deployment(file: &FileInput, name: &str, text: &str, found: &mut Found, seen:
             }
         }
         "build.gradle" | "build.gradle.kts" => {
-            for plugin in gradle_plugins(text) {
+            for plugin in gradle::applied_plugins(text) {
                 match plugin.as_str() {
                     "war" => bump(&mut found.deployment, DeploymentKind::War, 1),
                     "ear" => bump(&mut found.deployment, DeploymentKind::Ear, 1),
@@ -239,32 +239,6 @@ fn deployment(file: &FileInput, name: &str, text: &str, found: &mut Found, seen:
         bump(&mut found.deployment, DeploymentKind::SystemdTimer, 1);
         seen.use_of(Hit::Sched(ScheduleKind::SystemdTimer));
     }
-}
-
-/// Plugin ids a Gradle build applies, in the forms `id 'war'`, `id("war")`,
-/// `apply plugin: 'war'` and `` `war` ``. The line is read for the id only.
-fn gradle_plugins(text: &str) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    for line in text.lines() {
-        let squeezed: String = line
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .map(|c| if c == '"' { '\'' } else { c })
-            .collect();
-        for prefix in ["id'", "id('", "applyplugin:'", "plugin:'"] {
-            if let Some(rest) = squeezed.strip_prefix(prefix) {
-                if let Some(end) = rest.find('\'') {
-                    out.insert(rest[..end].to_string());
-                }
-            }
-        }
-        if let Some(rest) = squeezed.strip_prefix('`') {
-            if let Some(end) = rest.find('`') {
-                out.insert(rest[..end].to_string());
-            }
-        }
-    }
-    out
 }
 
 /// `server.xml` and `context.xml`: the root element tells Tomcat from Liberty.
@@ -478,7 +452,7 @@ fn kubernetes(entries: &[yaml::Entry], found: &mut Found) {
 
 #[cfg(test)]
 mod tests {
-    use super::{dockerfile, gradle_plugins, image_family, kubernetes, Found};
+    use super::{dockerfile, image_family, kubernetes, Found};
     use crate::extractors::touchpoints::yaml;
     use crate::report::{BaseImageFamily as F, KubernetesKind as K};
 
@@ -527,13 +501,5 @@ mod tests {
         assert_eq!(found.kubernetes_kinds.get(&K::Service), Some(&1));
         assert_eq!(found.kubernetes_kinds.values().sum::<u64>(), 2);
         assert_eq!(found.kubernetes_files, 1);
-    }
-
-    #[test]
-    fn gradle_war_plugin_forms() {
-        for line in ["id 'war'", "id(\"war\")", "apply plugin: 'war'", "`war`"] {
-            assert!(gradle_plugins(line).contains("war"), "{line}");
-        }
-        assert!(!gradle_plugins("// id 'war'").contains("war"));
     }
 }
