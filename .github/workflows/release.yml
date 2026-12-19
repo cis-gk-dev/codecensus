@@ -8,6 +8,8 @@ on:
       - scripts/install-dist.py
       - scripts/compare-release.py
       - desktop/windows/**
+      - desktop/macos/**
+      - desktop/tool/**
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -329,8 +331,130 @@ jobs:
             installer-out/codecensus-desktop-setup-*-x64.exe.sha256
           if-no-files-found: error
 
+  macos-app:
+    # The macOS desktop app (#73). Like the installer above, it bundles the
+    # scanners that the build job made for the CLI archives, so the app and its
+    # scanner come from one run and one version. The arm64 and x86_64 scanners
+    # are joined with lipo into one universal binary for one universal app.
+    # The CLI artifacts are not touched.
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      # Keep in step with FLUTTER_VERSION in desktop.yml.
+      FLUTTER_VERSION: "3.47.5"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-aarch64-apple-darwin
+          path: scanner-archive/aarch64-apple-darwin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-x86_64-apple-darwin
+          path: scanner-archive/x86_64-apple-darwin
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Take the scanners from the release archives
+        id: scanner
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            mkdir -p "scanner-unpacked/$target"
+            tar -xf "scanner-archive/$target/codecensus-$target.tar.xz" -C "scanner-unpacked/$target"
+          done
+          arm64=$(find "$PWD/scanner-unpacked/aarch64-apple-darwin" -name codecensus -type f)
+          x86_64=$(find "$PWD/scanner-unpacked/x86_64-apple-darwin" -name codecensus -type f)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          # The runner is arm64, so only the arm64 scanner runs here.
+          reported=$("$arm64" version)
+          test "${reported%%$'\n'*}" = "codecensus $version"
+          lipo "$x86_64" -verify_arch x86_64
+          mkdir scanner-universal
+          lipo -create "$arm64" "$x86_64" -output scanner-universal/codecensus
+          lipo -archs scanner-universal/codecensus
+          {
+            echo "version=$version"
+            echo "arm64=$arm64"
+            echo "x86_64=$x86_64"
+            echo "universal=$PWD/scanner-universal/codecensus"
+          } >> "$GITHUB_OUTPUT"
+      - name: Build the desktop app
+        working-directory: desktop
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+          # Read by tool/bundle_scanner_macos.sh instead of target/release.
+          CODECENSUS_SCANNER: ${{ steps.scanner.outputs.universal }}
+        run: |
+          flutter pub get
+          flutter build macos --release "--dart-define=CODECENSUS_VERSION=$SCANNER_VERSION"
+
+      # #28 must provision the Developer ID certificate, a notarization
+      # profile and the keychain before enabling the signing steps. The Xcode
+      # build signs the app and scanner ad hoc; these replace that signature.
+      # Nested code is signed before the app that contains it. With signing
+      # on, set EXPECTED_SIGNATURE=developer-id on the test step below.
+      - name: Sign the app with Developer ID
+        if: ${{ false && runner.os == 'macOS' }}
+        env:
+          SIGNING_IDENTITY: ${{ secrets.APPLE_DEVELOPER_ID }}
+        run: |
+          app=desktop/build/macos/Build/Products/Release/codecensus_desktop.app
+          find "$app/Contents/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --timestamp --options runtime --sign "$SIGNING_IDENTITY" {} \;
+          codesign --force --timestamp --options runtime --entitlements desktop/macos/Runner/Scanner.entitlements --sign "$SIGNING_IDENTITY" "$app/Contents/Helpers/codecensus"
+          codesign --force --timestamp --options runtime --entitlements desktop/macos/Runner/Release.entitlements --sign "$SIGNING_IDENTITY" "$app"
+
+      - name: Build the disk image
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+        run: |
+          mkdir dmg-out
+          desktop/tool/package_macos_dmg.sh \
+            desktop/build/macos/Build/Products/Release/codecensus_desktop.app \
+            "dmg-out/codecensus-desktop-$SCANNER_VERSION-macos-universal.dmg"
+
+      - name: Sign and notarize the disk image
+        if: ${{ false && runner.os == 'macOS' }}
+        env:
+          SIGNING_IDENTITY: ${{ secrets.APPLE_DEVELOPER_ID }}
+        run: |
+          dmg=$(ls dmg-out/codecensus-desktop-*-macos-universal.dmg)
+          codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$dmg"
+          xcrun notarytool submit "$dmg" --keychain-profile codecensus-release --wait
+          xcrun stapler staple "$dmg"
+
+      - name: Generate SHA-256
+        run: |
+          cd dmg-out
+          dmg=$(ls codecensus-desktop-*-macos-universal.dmg)
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+          shasum -a 256 -c "$dmg.sha256"
+      - name: Test the disk image with outbound traffic blocked
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+          ARM64_SCANNER: ${{ steps.scanner.outputs.arm64 }}
+          X86_64_SCANNER: ${{ steps.scanner.outputs.x86_64 }}
+        run: >-
+          desktop/tool/test_macos_bundle.sh
+          "dmg-out/codecensus-desktop-$SCANNER_VERSION-macos-universal.dmg"
+          fixtures/mixed-small
+          "$SCANNER_VERSION"
+          "arm64=$ARM64_SCANNER"
+          "x86_64=$X86_64_SCANNER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: codecensus-desktop-macos
+          path: |
+            dmg-out/codecensus-desktop-*-macos-universal.dmg
+            dmg-out/codecensus-desktop-*-macos-universal.dmg.sha256
+          if-no-files-found: error
+
   publish:
-    needs: [collect, installer]
+    needs: [collect, installer, macos-app]
     if: >-
       github.event_name == 'push' &&
       github.ref_type == 'tag' &&
@@ -346,6 +470,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: codecensus-desktop-windows
+          path: artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: codecensus-desktop-macos
           path: artifacts
       - name: Publish GitHub Release
         env:

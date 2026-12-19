@@ -32,16 +32,29 @@ Future<void> main() async {
   );
 }
 
-/// Where run folders go until the user picks another place: `codecensus` in
-/// the user's Documents folder, where they find the reports again. The temp
-/// folder is only the fallback when the system gives no Documents folder.
-Future<Directory> defaultOutputRoot() async {
+/// Where run folders go until the user picks another place: `codecensus` in a
+/// folder the user opens themselves, so they can find a report and hand it on.
+///
+/// macOS uses Downloads. The Release build is sandboxed, where Documents is a
+/// hidden folder inside the app's container, but `files.downloads.read-write`
+/// reaches the real Downloads folder. The sandbox reports it as a symbolic
+/// link inside the container, so the link is resolved: the screen then shows
+/// `/Users/<name>/Downloads/codecensus`, a path the user can find. Windows has
+/// no sandbox and keeps Documents. The temp folder is only the fallback when
+/// the system gives no such folder.
+Future<Directory> defaultOutputRoot({bool? macOS}) async {
   try {
-    final documents = await getApplicationDocumentsDirectory();
-    return Directory(p.join(documents.path, 'codecensus'));
+    final base = (macOS ?? Platform.isMacOS)
+        ? await getDownloadsDirectory()
+        : await getApplicationDocumentsDirectory();
+    if (base != null) {
+      final resolved = await base.resolveSymbolicLinks();
+      return Directory(p.join(resolved, 'codecensus'));
+    }
   } on Object {
-    return Directory(p.join(Directory.systemTemp.path, 'codecensus'));
+    // Fall through to the temp folder.
   }
+  return Directory(p.join(Directory.systemTemp.path, 'codecensus'));
 }
 
 class CodecensusApp extends StatelessWidget {

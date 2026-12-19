@@ -165,6 +165,18 @@ void main() {
     await step(tester, '04-second-result');
   });
 
+  test('the default output root is a folder the user can open', () async {
+    final root = await defaultOutputRoot();
+    expect(p.basename(root.path), 'codecensus');
+    expect(
+      p.basename(p.dirname(root.path)),
+      Platform.isMacOS ? 'Downloads' : 'Documents',
+    );
+    // Not the sandbox container (Release) or the temp folder.
+    expect(root.path, isNot(contains('Containers')));
+    expect(root.path, isNot(startsWith(Directory.systemTemp.path)));
+  });
+
   testWidgets('a dropped folder is selected, a dropped file is refused', (
     tester,
   ) async {

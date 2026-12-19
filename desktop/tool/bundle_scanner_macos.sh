@@ -22,3 +22,13 @@ fi
 helpers="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
 mkdir -p "$helpers"
 cp -f "$source_binary" "$helpers/codecensus"
+
+# A sandboxed app can only start a child that carries the sandbox and inherit
+# entitlements. An unsandboxed app must not sign the child that way, so follow
+# the app's own entitlements file.
+app_entitlements="$SRCROOT/${CODE_SIGN_ENTITLEMENTS:?}"
+sandboxed=$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "$app_entitlements" 2>/dev/null || echo false)
+if [ "$sandboxed" = true ]; then
+  codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" \
+    --entitlements "$SRCROOT/Runner/Scanner.entitlements" "$helpers/codecensus"
+fi
