@@ -180,7 +180,8 @@ sudo_pid=$!
 sleep 10
 app_pid=$(pgrep -P "$sudo_pid" | head -n 1 || true)
 [ -n "$app_pid" ] || { cat "$work/app.log"; fail "the app is not running after 10 s"; }
-[ "$(ps -o gid= -p "$app_pid" | tr -d ' ')" = "$group_id" ] || fail "the app is not running in group $group"
+ps -axo pid,ppid,uid,gid,rgid,comm | grep -e PID -e codecensus || true
+[ "$(ps -o rgid= -p "$app_pid" | tr -d ' ')" = "$group_id" ] || fail "the app (pid $app_pid) is not running in group $group"
 connections=$(lsof -nP -a -p "$app_pid" -i 2>/dev/null | grep -v -e '127.0.0.1' -e '\[::1\]' -e COMMAND || true)
 [ -z "$connections" ] || fail "the app holds network sockets: $connections"
 kill "$app_pid"
