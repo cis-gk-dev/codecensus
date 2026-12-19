@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_language.dart';
 import 'l10n/app_localizations.dart';
 import 'panel_state.dart';
 import 'scan/scan_controller.dart';
@@ -21,8 +22,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final scannerPath = bundledScannerPath(Platform.resolvedExecutable);
   final scanner = ScannerProcess(scannerPath);
+  final language = await loadLanguage();
+  await language.applyNative();
   runApp(
     CodecensusApp(
+      language: language,
       scannerUsable: await bundledScannerMatches(scannerPath),
       controller: ScanController(
         runScan: scanner.run,
@@ -31,6 +35,25 @@ Future<void> main() async {
       pickFolder: forgettingPanel(getDirectoryPath),
     ),
   );
+}
+
+/// The saved language choice, with the store that keeps it. A missing or
+/// unreadable file starts in Japanese, and so does a system with no support
+/// folder (the choice then lasts until quit).
+Future<LanguageController> loadLanguage({
+  Future<Directory> Function() supportFolder = getApplicationSupportDirectory,
+  Future<void> Function(AppLanguage language) onChanged = setNativeMenuLanguage,
+}) async {
+  try {
+    final store = LanguageStore.inSupportFolder(await supportFolder());
+    return LanguageController(
+      initial: await store.load(),
+      store: store,
+      onChanged: onChanged,
+    );
+  } on Object {
+    return LanguageController(onChanged: onChanged);
+  }
 }
 
 /// Where run folders go until the user picks another place: `codecensus` in a
@@ -58,11 +81,12 @@ Future<Directory> defaultOutputRoot({bool? macOS}) async {
   return Directory(p.join(Directory.systemTemp.path, 'codecensus'));
 }
 
-class CodecensusApp extends StatelessWidget {
+class CodecensusApp extends StatefulWidget {
   const CodecensusApp({
     super.key,
     required this.controller,
     required this.pickFolder,
+    this.language,
     this.pickOutputFolder,
     this.openLocation = launchUrl,
     this.scannerUsable = true,
@@ -70,6 +94,9 @@ class CodecensusApp extends StatelessWidget {
 
   final ScanController controller;
   final FolderPicker pickFolder;
+
+  /// The language on screen. Defaults to an unsaved Japanese one.
+  final LanguageController? language;
 
   /// Picks the output location. Defaults to [pickFolder].
   final FolderPicker? pickOutputFolder;
@@ -79,28 +106,50 @@ class CodecensusApp extends StatelessWidget {
   final bool scannerUsable;
 
   @override
+  State<CodecensusApp> createState() => _CodecensusAppState();
+}
+
+class _CodecensusAppState extends State<CodecensusApp> {
+  late final LanguageController _ownLanguage = LanguageController();
+
+  LanguageController get _language => widget.language ?? _ownLanguage;
+
+  @override
+  void dispose() {
+    _ownLanguage.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      home: scannerUsable
-          ? _CancelScanOnExit(
-              controller: controller,
-              child: ScanScreen(
-                controller: controller,
-                pickFolder: pickFolder,
-                pickOutputFolder: pickOutputFolder,
-                openLocation: openLocation,
-              ),
-            )
-          : const MissingScannerScreen(),
+    // Only the locale changes with the language. The home widget, and so the
+    // scan screen's state and the controller, stay as they are.
+    return ListenableBuilder(
+      listenable: _language,
+      builder: (context, _) => MaterialApp(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        locale: _language.value.locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+        home: widget.scannerUsable
+            ? _CancelScanOnExit(
+                controller: widget.controller,
+                child: ScanScreen(
+                  controller: widget.controller,
+                  language: _language,
+                  pickFolder: widget.pickFolder,
+                  pickOutputFolder: widget.pickOutputFolder,
+                  openLocation: widget.openLocation,
+                ),
+              )
+            : MissingScannerScreen(language: _language),
+      ),
     );
   }
 }

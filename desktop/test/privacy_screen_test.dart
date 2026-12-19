@@ -82,7 +82,7 @@ void main() {
       for (final level in Privacy.values) {
         expect(find.byKey(ValueKey('privacy-${level.cliValue}')), findsNothing);
       }
-      expect(find.text('現在の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
 
       await tester.tap(find.text(advanced));
       await tester.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
       expect(find.textContaining('1.4.0-SNAPSHOT'), findsOneWidget);
 
       await choose(tester, Privacy.aggregate);
-      expect(find.text('現在の設定: 集計のみ（aggregate）'), findsOneWidget);
+      expect(find.text('次の分析の設定: 集計のみ（aggregate）'), findsOneWidget);
       expect(aggregateNote, findsOneWidget);
       expect(hashedNote, findsNothing);
       expect(find.textContaining('「ハッシュ化」されます'), findsNothing);
@@ -114,14 +114,14 @@ void main() {
       expect(find.textContaining('社内ライブラリは、件数だけが入ります'), findsOneWidget);
 
       await choose(tester, Privacy.plain);
-      expect(find.text('現在の設定: 平文（plain）'), findsOneWidget);
+      expect(find.text('次の分析の設定: 平文（plain）'), findsOneWidget);
       expect(plainNote, findsOneWidget);
       expect(aggregateNote, findsNothing);
       expect(find.textContaining('相対パス'), findsOneWidget);
 
       await tester.tap(find.text(advanced));
       await tester.pumpAndSettle();
-      expect(find.text('現在の設定: 平文（plain）'), findsOneWidget);
+      expect(find.text('次の分析の設定: 平文（plain）'), findsOneWidget);
       expect(plainNote, findsOneWidget);
     });
 
@@ -184,7 +184,7 @@ void main() {
       expect(c.state, isA<FolderChosen>());
       expect(c.privacy, Privacy.hashed);
       expect(selected(tester), Privacy.hashed);
-      expect(find.text('現在の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
     });
 
     testWidgets('Escape cancels it too', (tester) async {
@@ -247,7 +247,7 @@ void main() {
       await tester.tap(find.text('平文で分析する'));
       await tester.pumpAndSettle();
       expect(selected(tester), Privacy.hashed);
-      expect(find.text('現在の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
 
       await choose(tester, Privacy.plain);
       await pressStart(tester);
@@ -303,7 +303,7 @@ void main() {
       final second = newController();
       await pumpApp(tester, second);
       expect(second.privacy, Privacy.hashed);
-      expect(find.text('現在の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
       await tester.tap(find.text(advanced));
       await tester.pumpAndSettle();
       expect(selected(tester), Privacy.hashed);

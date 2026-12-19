@@ -13,7 +13,7 @@ class ReasonText {
 
 typedef _Reason = ReasonText Function(AppLocalizations l10n);
 
-/// The one place a report reason key gets its Japanese text. Keys are the
+/// The one place a report reason key gets its text, in both languages. Keys are the
 /// `snake_case` values of `SkipReason` and `FailureKind` in
 /// `src/engine/vocab.rs`; a test compares them with the report schema.
 final Map<(OmissionKind, String), _Reason> _reasons = {
@@ -39,7 +39,7 @@ final Map<(OmissionKind, String), _Reason> _reasons = {
 
 Set<(OmissionKind, String)> get knownReasons => _reasons.keys.toSet();
 
-/// The Japanese label and explanation for [key]. A key the table does not
+/// The label and explanation for [key], in the language of [l10n]. A key the table does not
 /// know shows itself with a generic explanation, so a newer scanner's report
 /// still displays.
 ReasonText explainReason(

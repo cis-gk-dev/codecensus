@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_language.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/dropped_items.dart';
 import '../scan/preflight.dart';
@@ -11,13 +12,14 @@ import '../scan/scan_progress.dart';
 import '../scan/scan_request.dart';
 import 'failure_view.dart';
 import 'folder_drop_area.dart';
+import 'language_switch.dart';
 import 'plain_confirmation.dart';
 import 'privacy_step.dart';
 import 'result_notice.dart';
 import 'result_view.dart';
 import 'summary_view.dart';
 
-export 'privacy_step.dart' show privacyExampleHashed, privacyExamplePath;
+export 'privacy_step.dart' show privacyExampleHashed;
 
 /// Returns the folder the user picked, or null when they cancelled.
 typedef FolderPicker = Future<String?> Function();
@@ -26,12 +28,14 @@ class ScanScreen extends StatelessWidget {
   const ScanScreen({
     super.key,
     required this.controller,
+    required this.language,
     required this.pickFolder,
     FolderPicker? pickOutputFolder,
     this.openLocation = launchUrl,
   }) : pickOutputFolder = pickOutputFolder ?? pickFolder;
 
   final ScanController controller;
+  final LanguageController language;
   final FolderPicker pickFolder;
   final FolderPicker pickOutputFolder;
   final LocationOpener openLocation;
@@ -62,7 +66,10 @@ class ScanScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: [LanguageSwitch(language: language)],
+      ),
       body: FolderDropArea(
         onDropped: controller.chooseDropped,
         builder: (context, dragging) => ListenableBuilder(

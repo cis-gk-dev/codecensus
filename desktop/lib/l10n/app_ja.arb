@@ -26,7 +26,7 @@
   "privacyPlainLead": "分析したフォルダーからの相対パス、分析したフォルダー自身の名前、ファイル名、フォルダー名、クラス名、関数名、パッケージ名、社内ライブラリの名前とバージョン番号が、そのまま入ります。レポートを受け取った人は、これらを読めます。",
   "privacyPlainAuthors": "作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。",
   "privacyExampleAggregate": "ファイルの一覧は入りません（ファイル数などの合計だけが入ります）",
-  "privacyCurrent": "現在の設定: {level}",
+  "privacyCurrent": "次の分析の設定: {level}",
   "@privacyCurrent": {
     "placeholders": {
       "level": {"type": "String"}
@@ -49,6 +49,7 @@
   "privacyExampleTitle": "例（架空のファイルです）",
   "privacyExampleOriginal": "元のパス",
   "privacyExampleReport": "レポートでの表記",
+  "privacyExamplePath": "顧客資料/案件A/請求書発行.java",
 
   "outputHeading": "レポートの保存先",
   "outputLocation": "保存先",

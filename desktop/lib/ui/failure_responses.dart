@@ -21,7 +21,7 @@ class FailureResponse {
   final List<RecoveryAction> actions;
 }
 
-/// The one place a [ScanFailureKind] gets its Japanese text and next action.
+/// The one place a [ScanFailureKind] gets its text (both languages) and next action.
 /// A new kind does not compile until it has a row here.
 FailureResponse failureResponse(ScanFailureKind kind) => switch (kind) {
   ScanFailureKind.scannerMissing => FailureResponse(

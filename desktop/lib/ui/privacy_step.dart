@@ -4,10 +4,10 @@ import '../l10n/app_localizations.dart';
 import '../scan/scan_request.dart';
 import 'privacy_text.dart';
 
-/// A made-up file and the identifier a `hashed` report would show for it. Not
-/// a real scan: the identifier only has the shape of the real one (16 hex
-/// characters), and the real one changes with every scan.
-const privacyExamplePath = '顧客資料/案件A/請求書発行.java';
+/// The identifier a `hashed` report would show for the made-up example file
+/// (`privacyExamplePath` in the ARB files, one per language). Not a real scan:
+/// the identifier only has the shape of the real one (16 hex characters), and
+/// the real one changes with every scan.
 const privacyExampleHashed = 'a3f19c7e02b58d64';
 
 /// The levels in the order the choice lists them: the default first.
@@ -60,7 +60,7 @@ class PrivacyStep extends StatelessWidget {
         '${l10n.privacyExampleReport}: ${l10n.privacyExampleAggregate}',
       ),
       Privacy.plain => Text(
-        '${l10n.privacyExampleReport}: $privacyExamplePath',
+        '${l10n.privacyExampleReport}: ${l10n.privacyExamplePath}',
       ),
     };
     return Column(
@@ -90,7 +90,7 @@ class PrivacyStep extends StatelessWidget {
             children: [
               Text(l10n.privacyExampleTitle, style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),
-              Text('${l10n.privacyExampleOriginal}: $privacyExamplePath'),
+              Text('${l10n.privacyExampleOriginal}: ${l10n.privacyExamplePath}'),
               const SizedBox(height: 4),
               exampleReport,
             ],

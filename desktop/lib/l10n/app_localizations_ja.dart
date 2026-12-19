@@ -90,7 +90,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String privacyCurrent(String level) {
-    return '現在の設定: $level';
+    return '次の分析の設定: $level';
   }
 
   @override
@@ -144,6 +144,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyExampleReport => 'レポートでの表記';
+
+  @override
+  String get privacyExamplePath => '顧客資料/案件A/請求書発行.java';
 
   @override
   String get outputHeading => 'レポートの保存先';

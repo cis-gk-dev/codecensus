@@ -1,5 +1,5 @@
 /// Why a scan produced no result. Each kind has one row in
-/// `lib/ui/failure_responses.dart`, which holds its Japanese text and next
+/// `lib/ui/failure_responses.dart`, which holds its text and next
 /// action.
 ///
 /// Exit codes are the CLI's (`after_help` in `src/main.rs`): 1 is a failure
