@@ -8,7 +8,8 @@
 //!
 //! Each occurrence counts under one kind: the first rule that claims its text.
 //! A private key block spans lines and is read from the whole text first; it
-//! claims everything from its `BEGIN` marker to its `END` marker. Then rules
+//! claims its `BEGIN` marker and its body, through its `END` marker when it
+//! has one. Then rules
 //! run per line in a fixed order: specific token formats, then connection
 //! strings, then password assignments (which claim the key through the
 //! value), then (in config files) high-entropy values. A rule skips text that
@@ -181,11 +182,25 @@ fn is_base64_line(line: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
 }
 
+/// A key's lines: split on line breaks and on `\n` escapes, as a key inlined
+/// in a JSON or code string has them.
+fn key_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.split('\n').flat_map(|line| line.split("\\n"))
+}
+
+/// A line of a key body: base64 with `=` only as trailing padding.
+fn is_body_line(line: &str) -> bool {
+    let line = line.trim().trim_end_matches("\\r");
+    is_base64_line(line) && !line.trim_end_matches('=').contains('=')
+}
+
 /// A `-----BEGIN [RSA |EC |...]PRIVATE KEY[ BLOCK]-----` marker followed,
-/// within a few lines (or `\n` escapes), by a base64 body. Returns the stretch
-/// of text each counted block covers: through the end of its `-----END
-/// ...-----` marker, or through the part of the body that was read when there
-/// is no such marker before the next `-----BEGIN `.
+/// within a few lines (or `\n` escapes), by a base64 body. Returns the
+/// stretches of text the counted blocks claim. A block claims its `BEGIN`
+/// marker, and the rest of that line only when it is body. With an `END`
+/// marker before the next `-----BEGIN `, it claims the lines after the marker
+/// line through the end of the `END` marker. Without one, it claims the body
+/// lines that follow, up to the first line that is not body.
 fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
     const MARKER: &str = "-----BEGIN ";
     const END: &str = "-----END ";
@@ -212,19 +227,30 @@ fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
             continue;
         }
         hit(hits, SecretKind::PrivateKeyPem);
-        let own = &after[..after.find(MARKER).unwrap_or(after.len())];
-        let length = match own.find(END) {
-            Some(e) => {
-                let closing = &after[e + END.len()..];
-                e + END.len() + closing.find("-----").map_or(closing.len(), |c| c + 5)
-            }
-            None => own
-                .char_indices()
-                .nth(BODY_CHARS)
-                .map_or(own.len(), |(i, _)| i),
-        };
         let start = span(text, after).start;
-        blocks.push(at..start + length);
+        blocks.push(at..start);
+        let own = &after[..after.find(MARKER).unwrap_or(after.len())];
+        let mut lines = key_lines(own);
+        let first = lines.next().unwrap_or_default();
+        if let Some(e) = own.find(END) {
+            let closing = key_lines(&own[e + END.len()..]).next().unwrap_or_default();
+            let close = closing.find("-----").map_or(closing.len(), |c| c + 5);
+            let through = span(text, closing).start + close;
+            let from = match lines.next() {
+                Some(next) if e >= first.len() && !is_body_line(first) => span(text, next).start,
+                _ => start,
+            };
+            blocks.push(from..through);
+            continue;
+        }
+        if is_body_line(first) {
+            blocks.push(span(text, first));
+        }
+        blocks.extend(
+            lines
+                .take_while(|line| is_body_line(line))
+                .map(|line| span(text, line)),
+        );
     }
     blocks
 }
