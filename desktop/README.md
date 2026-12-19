@@ -22,6 +22,12 @@ Where the scanner lands, and where the app looks for it (`bundledScannerPath`, r
 | macOS | `codecensus_desktop.app/Contents/Helpers/codecensus`, copied by the Xcode build phase `tool/bundle_scanner_macos.sh` |
 | Windows | `codecensus.exe` beside `codecensus_desktop.exe`, installed by `windows/CMakeLists.txt` |
 
+## macOS app
+
+The release workflow builds a universal `.dmg` with the app and the scanner from the same release, and tests it with outbound traffic blocked. Release builds run in the App Sandbox. See [docs/desktop-macos-bundle.md](../docs/desktop-macos-bundle.md) for install, how to open an unsigned app, the sandbox result, signing status (#28) and what a human still checks.
+
+`tool/bundle_scanner_macos.sh` signs the copied scanner with `macos/Runner/Scanner.entitlements` (sandbox and inherit) when the app's own entitlements turn the sandbox on, which only the Release build does. A scanner signed that way starts only as a child of the sandboxed app. `tool/package_macos_dmg.sh` and `tool/test_macos_bundle.sh` make and test the disk image.
+
 ## Windows installer
 
 `windows/installer/` builds a per-user Inno Setup installer that bundles the app, the scanner from the same release and the Visual C++ runtime. The release workflow builds and tests it; see [docs/desktop-windows-installer.md](../docs/desktop-windows-installer.md) for install, checksum, signing status (#28) and the offline test.
@@ -67,5 +73,5 @@ The cancel tests need a folder that keeps the scanner busy for several seconds. 
 - Measured in the profile build on macOS (Apple M5), report of 145 MB with 103,290 coverage rows, 42,240 dependencies and 7,920 runtime targets (`flutter drive --driver=test_driver/integration_test.dart --target=integration_test/details_test.dart -d macos --profile --dart-define=DETAILS_DIR=<report folder>`): first frame with the loading indicator 14 ms, details visible 351 ms after the view is built, 0 of 900 frames over 16.7 ms while scrolling the coverage table, a search over all rows answered in 531 ms with 0 slow frames. The one slow frame (29.5 ms) is the one that builds the four tables when loading finishes. Parsing alone takes about 230 ms for the 145 MB report in an AOT build, against about 590 ms to decode all of it.
 - `lib/scan/scan_controller.dart` holds the screen state as a sealed type: idle, folderChosen, scanning, cancelling, cancelled, succeeded or failed.
 - Strings are in `lib/l10n/app_ja.arb`. `flutter gen-l10n` writes the Dart files next to it; they are committed.
-- The macOS App Sandbox is off. A sandboxed child process cannot read arbitrary user folders, and the app is distributed outside the App Store. Signing and notarization are tracked in #28.
+- The macOS App Sandbox is on in Release builds and off in Debug and Profile builds (so `flutter run` and the integration test read any folder). The app may read only folders the user picks (`files.user-selected.read-only`), has no network entitlement, and the scanner inherits the app's sandbox. Signing and notarization are tracked in #28.
 - Each scan writes to a new folder under the system temp directory. Choosing and showing the output location is a later ticket under #61.
