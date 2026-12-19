@@ -1,9 +1,13 @@
 ; Inno Setup script for the codecensus desktop app. Build it with
 ; build-installer.ps1, which stages the Flutter Release folder and passes:
-;   /DAppVersion=<codecensus version>  /DSourceDir=<staged app folder>
+;   /DAppVersion=<codecensus version>  /DAppVersionNumeric=<major.minor.patch.0>
+;   /DSourceDir=<staged app folder>
 ;   /DOutputDir=<folder for the setup exe>
 #ifndef AppVersion
   #error AppVersion is required (build-installer.ps1 passes it)
+#endif
+#ifndef AppVersionNumeric
+  #error AppVersionNumeric is required (build-installer.ps1 passes it)
 #endif
 #ifndef SourceDir
   #error SourceDir is required (build-installer.ps1 passes it)
@@ -17,6 +21,15 @@ AppId={{7B3D2733-BA2F-4EDB-A564-7D734EC89F99}
 AppName=Codecensus
 AppVersion={#AppVersion}
 AppPublisher=codecensus
+; The installer's own Windows version resource. SignPath Foundation requires
+; the product name and one product version in every signed file, so it carries
+; the same version as the app and the scanner (docs/code-signing-policy.md).
+VersionInfoVersion={#AppVersionNumeric}
+VersionInfoTextVersion={#AppVersion}
+VersionInfoProductName=Codecensus
+VersionInfoProductVersion={#AppVersionNumeric}
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoDescription=Codecensus Setup
 DefaultDirName={autopf}\codecensus
 DefaultGroupName=codecensus
 DisableProgramGroupPage=yes

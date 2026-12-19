@@ -14,20 +14,30 @@
     codecensus_desktop.exe                 the Windows app (installer job)
     codecensus-desktop-setup-*-x64.exe     the installer (installer job)
 
-  SignPath Foundation requires the product name to be enforced. The scanner has
-  no Windows version resource yet, so it has none to enforce. The version is not
-  enforced for the app, whose Windows version comes from desktop/pubspec.yaml,
-  not from the scanner's Cargo.toml. See #94.
+  SignPath Foundation requires metadata restrictions on every signed binary:
+  the product name is the project name and the product version is the same in
+  every file of a build. All three files carry them in their Windows version
+  resource, and SignPath refuses a file whose resource differs:
+    codecensus.exe                         from build.rs, with Cargo.toml's version
+    codecensus_desktop.exe                 from Runner.rc, with the Flutter build name
+    codecensus-desktop-setup-*-x64.exe     from codecensus.iss, with build-installer.ps1 -Version
+  The release workflow passes the Cargo.toml version as the "version" parameter
+  of each signing request, so one number is checked against all three files.
+  scripts/assert-windows-version.ps1 checks the same values in CI before any
+  request is made. See #94.
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
   <zip-file>
-    <pe-file path="codecensus.exe" min-matches="0">
+    <pe-file path="codecensus.exe" min-matches="0" product-name="Codecensus" product-version="${version}">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="codecensus_desktop.exe" min-matches="0" product-name="Codecensus">
+    <pe-file path="codecensus_desktop.exe" min-matches="0" product-name="Codecensus" product-version="${version}">
       <authenticode-sign/>
     </pe-file>
-    <pe-file path="codecensus-desktop-setup-*-x64.exe" min-matches="0" product-name="Codecensus">
+    <pe-file path="codecensus-desktop-setup-*-x64.exe" min-matches="0" product-name="Codecensus" product-version="${version}">
       <authenticode-sign/>
     </pe-file>
   </zip-file>

@@ -7,6 +7,9 @@ on:
       - dist-workspace.toml
       - scripts/install-dist.py
       - scripts/compare-release.py
+      - scripts/assert-windows-version.ps1
+      - build.rs
+      - .signpath/**
       - desktop/windows/**
       - desktop/macos/**
       - desktop/tool/**
@@ -29,6 +32,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       compare: ${{ steps.plan.outputs.compare }}
       sign_windows: ${{ steps.signing.outputs.windows }}
+      version: ${{ steps.signing.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,11 +61,15 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "compare=$COMPARE" >> "$GITHUB_OUTPUT"
       - name: Decide whether to sign the Windows binaries
-        # SignPath signs only tag builds, and only when the repository has all
+        # SignPath signs only a tag push, and only when the repository has all
         # four settings listed in docs/code-signing-policy.md. Without them
-        # every signing step below is skipped and the release is unsigned.
+        # every signing step below is skipped and the release is unsigned. A
+        # manual run never signs, even on a tag ref. The version is the one
+        # the signing requests check in every signed file.
         id: signing
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           CONFIGURED: >-
             ${{ vars.SIGNPATH_ORGANIZATION_ID != '' &&
             vars.SIGNPATH_PROJECT_SLUG != '' &&
@@ -70,10 +78,20 @@ jobs:
         shell: bash
         run: |
           windows=false
-          if [[ "$GITHUB_REF_TYPE" == tag && "$CONFIGURED" == true ]]; then
-            windows=true
+          if [[ "$EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag && "$CONFIGURED" == true ]]; then
+            # The signing policy promises that releases come from main. SignPath
+            # records the tag, not the branch, so check the commit here.
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+            case "$status" in
+              identical|behind) windows=true ;;
+              *)
+                echo "::error::$GITHUB_REF_NAME is not on main (compare status: $status), so it cannot be signed. Tag a commit that is on main."
+                exit 1
+                ;;
+            esac
           fi
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -118,6 +136,19 @@ jobs:
           dist build "${tag_args[@]}" --artifacts=local --target "$TARGET"
           git diff --exit-code -- Cargo.lock
 
+      # SignPath Foundation requires the product name and version in every signed
+      # file, so read them back from the built archive before anything is signed.
+      - name: Check the Windows version resource of codecensus.exe
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          Expand-Archive "target/distrib/codecensus-$env:TARGET.zip" -DestinationPath "$env:RUNNER_TEMP/version-check"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/version-check" -Recurse -Filter codecensus.exe | Select-Object -First 1
+          (Get-Item $exe.FullName).VersionInfo | Format-List ProductName, ProductVersion, FileVersion, OriginalFilename
+          scripts/assert-windows-version.ps1 -Path $exe.FullName -ProductName Codecensus -Version $env:VERSION
+
       # Windows: SignPath Foundation signs codecensus.exe (docs/code-signing-policy.md).
       # The unsigned archive is kept for the reproducibility comparison.
       - name: Keep the unsigned archive for the comparison
@@ -157,6 +188,8 @@ jobs:
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
           github-artifact-id: ${{ steps.signpath-scanner-input.outputs.artifact-id }}
           wait-for-completion-timeout-in-seconds: 3600
+          parameters: |
+            version: "${{ needs.plan.outputs.version }}"
           output-artifact-directory: signing/signed
       - name: Put the signed scanner into the archive
         if: env.SIGN_WINDOWS == 'true'
@@ -239,7 +272,7 @@ jobs:
           merge-multiple: true
           path: rebuild
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: needs.plan.outputs.compare == 'true' && needs.plan.outputs.sign_windows == 'true'
+        if: needs.plan.outputs.sign_windows == 'true'
         with:
           pattern: unsigned-*
           merge-multiple: true
@@ -252,15 +285,24 @@ jobs:
         run: |
           # The signed Windows archive cannot match an unsigned rebuild, so
           # compare the archive from before signing. Signing is the only step
-          # between the two.
-          first=artifacts
+          # between the two. reproducibility.json then records both hashes:
+          # original_sha256 is the unsigned archive that the rebuild is
+          # compared with, and published_sha256 is the signed archive that
+          # users download. The unsigned archive is published beside it as
+          # <name>.unsigned.zip, so anyone can compare the two files.
           if [[ "$SIGN_WINDOWS" == true ]]; then
             mkdir compare-unsigned
             cp artifacts/* compare-unsigned/
             cp unsigned/*.zip compare-unsigned/
-            first=compare-unsigned
+            python scripts/compare-release.py compare-unsigned rebuild artifacts > artifacts/reproducibility.json
+            for zip in unsigned/*.zip; do
+              name=$(basename "$zip" .zip).unsigned.zip
+              cp "$zip" "artifacts/$name"
+              (cd artifacts && sha256sum "$name" > "$name.sha256")
+            done
+          else
+            python scripts/compare-release.py artifacts rebuild > artifacts/reproducibility.json
           fi
-          python scripts/compare-release.py "$first" rebuild > artifacts/reproducibility.json
       - name: Generate CycloneDX SBOM
         shell: bash
         run: |
@@ -351,7 +393,9 @@ jobs:
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+          # SignPath's origin verification asks for a build without caches from
+          # earlier runs.
+          cache: false
       - name: Take the scanner from the release archive
         id: scanner
         shell: bash
@@ -372,7 +416,17 @@ jobs:
           SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
         run: |
           flutter pub get
-          flutter build windows --release "--dart-define=CODECENSUS_VERSION=$env:SCANNER_VERSION"
+          # --build-name gives codecensus_desktop.exe the scanner's version in
+          # its Windows version resource (Runner.rc), as SignPath requires.
+          flutter build windows --release "--dart-define=CODECENSUS_VERSION=$env:SCANNER_VERSION" "--build-name=$env:SCANNER_VERSION"
+      - name: Check the Windows version resources of the app and the scanner
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+        run: |
+          foreach ($exe in 'desktop/build/windows/x64/runner/Release/codecensus_desktop.exe', 'target/release/codecensus.exe') {
+            (Get-Item $exe).VersionInfo | Format-List ProductName, ProductVersion, FileVersion, OriginalFilename
+            scripts/assert-windows-version.ps1 -Path $exe -ProductName Codecensus -Version $env:SCANNER_VERSION
+          }
       # SignPath Foundation signs the app, then the installer that carries it.
       # codecensus.exe inside both is already signed: it comes from the CLI
       # archive that the build job signed.
@@ -398,6 +452,8 @@ jobs:
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
           github-artifact-id: ${{ steps.signpath-app-input.outputs.artifact-id }}
           wait-for-completion-timeout-in-seconds: 3600
+          parameters: |
+            version: "${{ needs.plan.outputs.version }}"
           output-artifact-directory: signing/app-signed
       - name: Put the signed app into the release folder
         if: env.SIGN_WINDOWS == 'true'
@@ -416,6 +472,13 @@ jobs:
           -Version $env:SCANNER_VERSION
           -AppDir desktop/build/windows/x64/runner/Release
           -OutDir installer-out
+      - name: Check the Windows version resource of the installer
+        env:
+          SCANNER_VERSION: ${{ steps.scanner.outputs.version }}
+        run: |
+          $setup = Get-Item installer-out/codecensus-desktop-setup-*-x64.exe
+          $setup.VersionInfo | Format-List ProductName, ProductVersion, FileVersion, OriginalFilename
+          scripts/assert-windows-version.ps1 -Path $setup.FullName -ProductName Codecensus -Version $env:SCANNER_VERSION
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         id: signpath-installer-input
@@ -434,6 +497,8 @@ jobs:
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
           github-artifact-id: ${{ steps.signpath-installer-input.outputs.artifact-id }}
           wait-for-completion-timeout-in-seconds: 3600
+          parameters: |
+            version: "${{ needs.plan.outputs.version }}"
           output-artifact-directory: installer-signed
       - name: Put the signed installer into the output folder
         if: env.SIGN_WINDOWS == 'true'
@@ -596,7 +661,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [collect, installer, macos-app]
+    needs: [plan, collect, installer, macos-app]
     if: >-
       github.event_name == 'push' &&
       github.ref_type == 'tag' &&
@@ -621,9 +686,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SIGN_WINDOWS: ${{ needs.plan.outputs.sign_windows }}
         shell: bash
         run: |
           release_args=(--verify-tag --generate-notes)
+          if [[ "$SIGN_WINDOWS" == true ]]; then
+            # SignPath Foundation requires this line on the release page.
+            release_args+=(--notes "## Code signing policy
+
+          Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). The Windows binaries are signed. See the [code signing policy]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/code-signing-policy.md).")
+          fi
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             release_args+=(--prerelease)
           fi

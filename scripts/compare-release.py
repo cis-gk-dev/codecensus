@@ -1,4 +1,14 @@
-"""Compare release archives from two workflow builds of the same commit."""
+"""Compare release archives from two workflow builds of the same commit.
+
+    compare-release.py FIRST REBUILD [PUBLISHED]
+
+Each entry records original_sha256 (FIRST) and rebuild_sha256 (REBUILD), which
+are what the comparison is about. When Windows signing is on, FIRST holds the
+archives from before signing, and PUBLISHED holds the archives that get
+published. An archive whose published hash differs from original_sha256 also
+gets published_sha256, the hash users download, and unsigned_archive, the name
+under which the compared archive is published next to it.
+"""
 
 import hashlib
 import json
@@ -37,7 +47,8 @@ def archives(directory):
     return result
 
 
-first, second = map(lambda arg: archives(Path(arg)), sys.argv[1:])
+first, second, *rest = map(lambda arg: archives(Path(arg)), sys.argv[1:])
+published = rest[0] if rest else {}
 if first.keys() != second.keys():
     sys.exit(f"Builds produced different archive sets: {sorted(first)} and {sorted(second)}")
 
@@ -50,5 +61,8 @@ for name in sorted(first):
         entry["changed_files"] = sorted(
             file for file in before.keys() | after.keys() if before.get(file) != after.get(file)
         )
+    if name in published and digest(published[name]) != original:
+        entry["published_sha256"] = digest(published[name])
+        entry["unsigned_archive"] = name.removesuffix(".zip") + ".unsigned.zip"
     results[name] = entry
 print(json.dumps(results, indent=2))

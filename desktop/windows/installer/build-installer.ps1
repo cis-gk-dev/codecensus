@@ -17,6 +17,10 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Inno's version resource needs four numbers; the text version keeps the rest.
+if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)') { throw "Version '$Version' does not start with major.minor.patch" }
+$versionNumeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+
 $AppDir = (Resolve-Path $AppDir).Path
 foreach ($required in 'codecensus_desktop.exe', 'codecensus.exe', 'flutter_windows.dll') {
   if (-not (Test-Path (Join-Path $AppDir $required))) {
@@ -60,7 +64,7 @@ if (-not $iscc) {
 }
 Write-Host "Inno Setup: $iscc"
 
-& $iscc "/DAppVersion=$Version" "/DSourceDir=$stage" "/DOutputDir=$OutDir" (Join-Path $PSScriptRoot 'codecensus.iss')
+& $iscc "/DAppVersion=$Version" "/DAppVersionNumeric=$versionNumeric" "/DSourceDir=$stage" "/DOutputDir=$OutDir" (Join-Path $PSScriptRoot 'codecensus.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 Remove-Item -Recurse -Force $stage
 
