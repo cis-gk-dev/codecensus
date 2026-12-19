@@ -95,7 +95,7 @@ void main() {
       expect(find.textContaining('「ハッシュ化」されます'), findsOneWidget);
       expect(find.textContaining('ソースコードの本文は入りません'), findsOneWidget);
       expect(find.text('例（架空のファイルです）'), findsOneWidget);
-      expect(find.textContaining(privacyExamplePath), findsOneWidget);
+      expect(find.textContaining('顧客資料/案件A/請求書発行.java'), findsOneWidget);
       expect(find.textContaining(privacyExampleHashed), findsOneWidget);
     },
   );

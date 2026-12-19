@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_language.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/dropped_items.dart';
 import '../scan/preflight.dart';
@@ -10,6 +11,7 @@ import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
 import 'failure_view.dart';
 import 'folder_drop_area.dart';
+import 'language_switch.dart';
 import 'result_notice.dart';
 import 'result_view.dart';
 import 'summary_view.dart';
@@ -17,22 +19,24 @@ import 'summary_view.dart';
 /// Returns the folder the user picked, or null when they cancelled.
 typedef FolderPicker = Future<String?> Function();
 
-/// A made-up file and the identifier a `hashed` report would show for it. Not
-/// a real scan: the identifier only has the shape of the real one (16 hex
-/// characters), and the real one changes with every scan.
-const privacyExamplePath = '顧客資料/案件A/請求書発行.java';
+/// The identifier a `hashed` report would show for the made-up example file
+/// (`privacyExamplePath` in the ARB files, one per language). Not a real scan:
+/// the identifier only has the shape of the real one (16 hex characters), and
+/// the real one changes with every scan.
 const privacyExampleHashed = 'a3f19c7e02b58d64';
 
 class ScanScreen extends StatelessWidget {
   const ScanScreen({
     super.key,
     required this.controller,
+    required this.language,
     required this.pickFolder,
     FolderPicker? pickOutputFolder,
     this.openLocation = launchUrl,
   }) : pickOutputFolder = pickOutputFolder ?? pickFolder;
 
   final ScanController controller;
+  final LanguageController language;
   final FolderPicker pickFolder;
   final FolderPicker pickOutputFolder;
   final LocationOpener openLocation;
@@ -51,7 +55,10 @@ class ScanScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: [LanguageSwitch(language: language)],
+      ),
       body: FolderDropArea(
         onDropped: controller.chooseDropped,
         builder: (context, dragging) => ListenableBuilder(
@@ -401,7 +408,9 @@ class _PrivacyStep extends StatelessWidget {
             children: [
               Text(l10n.privacyExampleTitle, style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),
-              Text('${l10n.privacyExampleOriginal}: $privacyExamplePath'),
+              Text(
+                '${l10n.privacyExampleOriginal}: ${l10n.privacyExamplePath}',
+              ),
               const SizedBox(height: 4),
               Text.rich(
                 TextSpan(

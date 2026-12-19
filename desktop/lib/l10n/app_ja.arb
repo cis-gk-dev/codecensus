@@ -22,6 +22,7 @@
   "privacyExampleTitle": "例（架空のファイルです）",
   "privacyExampleOriginal": "元のパス",
   "privacyExampleReport": "レポートでの表記",
+  "privacyExamplePath": "顧客資料/案件A/請求書発行.java",
 
   "outputHeading": "レポートの保存先",
   "outputLocation": "保存先",

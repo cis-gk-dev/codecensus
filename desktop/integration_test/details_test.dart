@@ -55,6 +55,7 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
+        locale: const Locale('ja'),
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: ListView(

@@ -110,6 +110,10 @@ jobs:
       # preferences (#64). The check runs the shipped Swift on a seeded domain.
       - name: Check the folder panel leaves no path in the preferences
         run: desktop/tool/test_panel_state.sh
+      # The runner's menu bar follows the app language (#70). The check runs the
+      # shipped Swift on the titles in MainMenu.xib.
+      - name: Check the macOS menu follows the app language
+        run: desktop/tool/test_menu_language.sh
       # The cancel tests need LARGE_DIR (see desktop/README.md) and are not run
       # here yet, so select the two bundled-scanner tests by name.
       - name: Integration test with the bundled scanner
