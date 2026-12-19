@@ -338,6 +338,38 @@ fn a_private_key_block_claims_its_text() {
 }
 
 #[test]
+fn a_private_key_block_never_claims_the_secrets_after_it() {
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
+    let expected = vec![
+        (SecretKind::PrivateKeyPem, 1),
+        (SecretKind::PasswordAssignment, 1),
+        (SecretKind::HighEntropyValue, 1),
+    ];
+    // No END marker: the claim stops at the first line that is not body.
+    let unclosed = format!(
+        "-----BEGIN PRIVATE KEY-----\n{body}\n{body}\nDB_PASSWORD=Hunt3rTw0Qz\napi_token={random}\n"
+    );
+    assert_eq!(kinds(&unclosed, CONFIG), expected);
+    // An END line without its closing dashes ends the claim at that line.
+    let open_end = format!(
+        "-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY\npassword=Hunt3rTw0Qz\napi_token={random}\n"
+    );
+    assert_eq!(kinds(&open_end, CONFIG), expected);
+    // The BEGIN marker claims only itself, not the rest of its line.
+    assert_eq!(
+        kinds(
+            &format!("x = \"-----BEGIN PRIVATE KEY-----\"  ; password = \"Hunt3rTw0Qz\"\n{body}\n"),
+            CODE
+        ),
+        vec![
+            (SecretKind::PrivateKeyPem, 1),
+            (SecretKind::PasswordAssignment, 1)
+        ],
+    );
+}
+
+#[test]
 fn distinct_secrets_on_one_line_count_separately() {
     let github = ["gh", "p_", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"].concat();
     let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
