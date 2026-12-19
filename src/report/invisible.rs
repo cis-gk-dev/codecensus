@@ -61,11 +61,12 @@ pub struct InvisibleLogic {
     /// annotation processor service file) and `annotation_processor_classes`
     /// (Java classes that extend `AbstractProcessor`). Input kinds are found by
     /// file name or extension, and by content for `openapi_documents` (a
-    /// top-level `openapi` or `swagger` key whose value starts with a digit; in
-    /// YAML, within the first 40 lines), `jaxb_bindings` and
+    /// top-level `openapi` or `swagger` key whose value is text starting with
+    /// a digit, so a JSON number such as `3.1` does not count but `"3.1.0"`
+    /// and an unquoted YAML `3.0.0` do; in YAML, within the first 40 lines), `jaxb_bindings` and
     /// `mybatis_generator_configs` (the XML root). Output kinds are found by a
-    /// generator header in the first 2000 bytes of a source file of a
-    /// language the generator emits. See `src/extractors/invisible/files.rs`.
+    /// generator header in the first 2000 bytes of any source file the
+    /// extractor reads, whatever its language. See `src/extractors/invisible/files.rs`.
     pub generators: BTreeMap<GeneratorKind, u64>,
     /// ORM and data-mapping files and statements, keyed by kind
     /// (`hibernate_mapping_files`, `jpa_orm_files`, `mybatis_mapper_files`,
@@ -103,8 +104,10 @@ pub struct EmbeddedSql {
     /// quotes or `(`, they start the way a statement does (`SELECT`,
     /// `INSERT INTO`, `UPDATE .. SET`, `DELETE FROM`, `MERGE INTO`, `CALL`,
     /// `{call`, `EXEC`/`EXECUTE`). The exact rule is `looks_like_sql` in
-    /// `src/extractors/invisible/literal.rs`. Only the first fragment of a
-    /// concatenation is read.
+    /// `src/extractors/invisible/literal.rs`. Each string literal is checked
+    /// on its own: the parts of a concatenation are not joined, so a
+    /// statement split across literals is not counted, and a later part that
+    /// looks like SQL is.
     pub literals: u64,
     /// Count of uses of a query API or query annotation, keyed by API (for
     /// example `jpa_query_annotation`, `jdbc_statement`, `dapper`, `pdo`). A

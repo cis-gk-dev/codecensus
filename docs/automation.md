@@ -88,7 +88,7 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not read: binary, oversized, minified, symlink, special or excluded. Generated and vendored files land here too when they are binary, minified or oversized. |
+| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special or excluded. A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
 | `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |

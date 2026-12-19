@@ -117,7 +117,7 @@ pub struct MonthCommits {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Authors {
     /// Distinct authors of non-merge commits: the author email with ASCII
-    /// letters lowercased, or the author name when the email is empty.
+    /// letters lowercased, or the author name when the email is empty or only whitespace.
     pub count: u64,
     /// Commits per author, most first. Each entry is one author; `id` is
     /// absent in `aggregate`.

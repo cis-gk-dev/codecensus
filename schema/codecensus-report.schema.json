@@ -98,7 +98,7 @@
           "type": "array"
         },
         "count": {
-          "description": "Distinct authors of non-merge commits: the author email with ASCII\nletters lowercased, or the author name when the email is empty.",
+          "description": "Distinct authors of non-merge commits: the author email with ASCII\nletters lowercased, or the author name when the email is empty or only whitespace.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1548,7 +1548,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Files recorded but not read for content, by reason (`binary`,\n`oversized`, `minified`, `symlink`, `special`, `excluded`). Only\nreasons that occurred appear.",
+          "description": "Files recorded but not counted or parsed, by reason (`binary`,\n`oversized`, `minified`, `symlink`, `special`, `excluded`). Only\nreasons that occurred appear.",
           "type": "object"
         },
         "unknown_extensions": {
@@ -2694,7 +2694,7 @@
       "description": "SQL inside code of one language.",
       "properties": {
         "literals": {
-          "description": "Count of string literals that look like SQL: after leading whitespace,\nquotes or `(`, they start the way a statement does (`SELECT`,\n`INSERT INTO`, `UPDATE .. SET`, `DELETE FROM`, `MERGE INTO`, `CALL`,\n`{call`, `EXEC`/`EXECUTE`). The exact rule is `looks_like_sql` in\n`src/extractors/invisible/literal.rs`. Only the first fragment of a\nconcatenation is read.",
+          "description": "Count of string literals that look like SQL: after leading whitespace,\nquotes or `(`, they start the way a statement does (`SELECT`,\n`INSERT INTO`, `UPDATE .. SET`, `DELETE FROM`, `MERGE INTO`, `CALL`,\n`{call`, `EXEC`/`EXECUTE`). The exact rule is `looks_like_sql` in\n`src/extractors/invisible/literal.rs`. Each string literal is checked\non its own: the parts of a concatenation are not joined, so a\nstatement split across literals is not counted, and a later part that\nlooks like SQL is.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2951,7 +2951,7 @@
               "type": "null"
             }
           ],
-          "description": "Line counts. `null` when the file has no recognized language or its\ntext was not read, as for a binary, oversized or minified file."
+          "description": "Line counts. `null` when the file has no recognized language or was\nskipped. A binary or oversized file is not read at all; a minified\nfile is read to detect it, so it has `encoding` and `line_endings`,\nbut is not counted."
         },
         "origin": {
           "$ref": "#/$defs/Origin",
@@ -6404,7 +6404,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Inputs and outputs of code generators, keyed by kind (for example\n`proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each\nvalue counts files, except `grpc_services` (`service` declarations in\n`.proto` files), `annotation_processor_registrations` (entries in the\nannotation processor service file) and `annotation_processor_classes`\n(Java classes that extend `AbstractProcessor`). Input kinds are found by\nfile name or extension, and by content for `openapi_documents` (a\ntop-level `openapi` or `swagger` key whose value starts with a digit; in\nYAML, within the first 40 lines), `jaxb_bindings` and\n`mybatis_generator_configs` (the XML root). Output kinds are found by a\ngenerator header in the first 2000 bytes of a source file of a\nlanguage the generator emits. See `src/extractors/invisible/files.rs`.",
+          "description": "Inputs and outputs of code generators, keyed by kind (for example\n`proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each\nvalue counts files, except `grpc_services` (`service` declarations in\n`.proto` files), `annotation_processor_registrations` (entries in the\nannotation processor service file) and `annotation_processor_classes`\n(Java classes that extend `AbstractProcessor`). Input kinds are found by\nfile name or extension, and by content for `openapi_documents` (a\ntop-level `openapi` or `swagger` key whose value is text starting with\na digit, so a JSON number such as `3.1` does not count but `\"3.1.0\"`\nand an unquoted YAML `3.0.0` do; in YAML, within the first 40 lines), `jaxb_bindings` and\n`mybatis_generator_configs` (the XML root). Output kinds are found by a\ngenerator header in the first 2000 bytes of any source file the\nextractor reads, whatever its language. See `src/extractors/invisible/files.rs`.",
           "type": "object"
         },
         "orm_mappings": {

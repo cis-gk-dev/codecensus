@@ -67,7 +67,7 @@ pub struct CoverageCounts {
     pub parsed: u64,
     /// Files read and counted but not parsed (`coverage.counted_only`).
     pub counted_only: u64,
-    /// Files recorded but not read, for any reason (`coverage.skipped`).
+    /// Files recorded but not counted or parsed, for any reason (`coverage.skipped`).
     pub skipped: u64,
     /// Files that failed, of any error kind (`coverage.failed`).
     pub failed: u64,

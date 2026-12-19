@@ -262,7 +262,7 @@ pub struct Coverage {
     pub files_with_syntax_errors: u64,
     /// Read and counted (lines, encoding), but no extractor parsed it.
     pub counted_only: u64,
-    /// Files recorded but not read for content, by reason (`binary`,
+    /// Files recorded but not counted or parsed, by reason (`binary`,
     /// `oversized`, `minified`, `symlink`, `special`, `excluded`). Only
     /// reasons that occurred appear.
     pub skipped: BTreeMap<SkipReason, u64>,
@@ -372,8 +372,10 @@ pub struct FileFacts {
     pub encoding: Option<Encoding>,
     /// Line ending style of the file. `null` when the file was not read.
     pub line_endings: Option<LineEnding>,
-    /// Line counts. `null` when the file has no recognized language or its
-    /// text was not read, as for a binary, oversized or minified file.
+    /// Line counts. `null` when the file has no recognized language or was
+    /// skipped. A binary or oversized file is not read at all; a minified
+    /// file is read to detect it, so it has `encoding` and `line_endings`,
+    /// but is not counted.
     pub lines: Option<Lines>,
 }
 
