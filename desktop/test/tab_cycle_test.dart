@@ -86,12 +86,17 @@ void main() {
       l10n.startScan,
     ];
 
-    for (final partial in [false, true]) {
+    for (final (partial, scale) in [
+      (false, 1.0),
+      (true, 1.0),
+      (false, 2.0),
+      (true, 2.0),
+    ]) {
       testWidgets(
         '${language.name}: the result heading is in view after every scan '
-        '(partial: $partial)',
+        '(partial: $partial, ${scale * 100}% text)',
         (tester) async {
-          useAccessibility(tester);
+          useAccessibility(tester, textScale: scale);
           await pumpA11yApp(
             tester,
             fakeController(
