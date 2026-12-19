@@ -286,6 +286,112 @@ fn a_value_is_counted_by_the_first_rule_that_claims_it() {
         CONFIG,
         SecretKind::ConnectionStringPassword,
     );
+    // A token or a connection URL under a password key is the token or the URL.
+    let github = ["gh", "p_", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"].concat();
+    let url = "postgres://app:Tr0ub4dor@db/app";
+    for style in [CODE, CONFIG] {
+        one(
+            &format!("password = '{github}'"),
+            style,
+            SecretKind::GithubToken,
+        );
+        one(
+            &format!("\"db_password\": \"{url}\""),
+            style,
+            SecretKind::ConnectionStringPassword,
+        );
+    }
+    // A password assignment claims its value; the entropy rule skips it.
+    one(
+        "secret_password: q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi",
+        CONFIG,
+        SecretKind::PasswordAssignment,
+    );
+}
+
+#[test]
+fn a_private_key_block_claims_its_text() {
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
+    // Armor headers inside the block are part of the key, not config values.
+    let block = format!(
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----\nComment: signing key\nKey: {random}\n\n{body}\n-----END PGP PRIVATE KEY BLOCK-----\n"
+    );
+    one(&block, CONFIG, SecretKind::PrivateKeyPem);
+    let block = format!(
+        "-----BEGIN PRIVATE KEY-----\nsigning_key={random}\n{body}\n-----END PRIVATE KEY-----\n"
+    );
+    one(&block, CONFIG, SecretKind::PrivateKeyPem);
+    // Without an END marker a block claims only the part of the body read, and
+    // never reaches into the next block.
+    let expected = vec![
+        (SecretKind::PrivateKeyPem, 1),
+        (SecretKind::HighEntropyValue, 1),
+    ];
+    let filler = format!("{body}\n").repeat(12);
+    let unclosed = format!("-----BEGIN PRIVATE KEY-----\n{filler}api_secret={random}\n");
+    assert_eq!(kinds(&unclosed, CONFIG), expected);
+    let unclosed = format!(
+        "-----BEGIN PRIVATE KEY-----\n{body}\n-----BEGIN PUBLIC KEY-----\napi_secret={random}\n-----END PUBLIC KEY-----\n"
+    );
+    assert_eq!(kinds(&unclosed, CONFIG), expected);
+}
+
+#[test]
+fn distinct_secrets_on_one_line_count_separately() {
+    let github = ["gh", "p_", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"].concat();
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
+    assert_eq!(
+        kinds(
+            &format!("password = \"abc12345\"; token = \"{github}\""),
+            CODE
+        ),
+        vec![
+            (SecretKind::GithubToken, 1),
+            (SecretKind::PasswordAssignment, 1)
+        ],
+    );
+    assert_eq!(
+        kinds("password = \"abc12345\", passwd = \"def67890\"", CODE),
+        vec![(SecretKind::PasswordAssignment, 2)],
+    );
+    assert_eq!(
+        kinds(
+            &format!("Server=db;Database=app;Password=Tr0ub4dor; token={github}"),
+            CODE
+        ),
+        vec![
+            (SecretKind::GithubToken, 1),
+            (SecretKind::ConnectionStringPassword, 1)
+        ],
+    );
+    // A token after the end of a one-line key block is not part of the block.
+    assert_eq!(
+        kinds(
+            &format!(
+                "k = \"-----BEGIN PRIVATE KEY-----\\n{body}\\n-----END PRIVATE KEY-----\", t = \"{github}\""
+            ),
+            CODE
+        ),
+        vec![
+            (SecretKind::PrivateKeyPem, 1),
+            (SecretKind::GithubToken, 1)
+        ],
+    );
+    // A secret on the line after a block counts.
+    assert_eq!(
+        kinds(
+            &format!(
+                "-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----\napi_secret={random}\n"
+            ),
+            CONFIG
+        ),
+        vec![
+            (SecretKind::PrivateKeyPem, 1),
+            (SecretKind::HighEntropyValue, 1)
+        ],
+    );
 }
 
 #[test]

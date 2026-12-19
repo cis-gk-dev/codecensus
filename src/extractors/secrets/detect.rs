@@ -6,10 +6,13 @@
 //! code never slices a line by a computed byte index; it uses offsets that the
 //! regex engine or `str::find` returned, which are always char boundaries.
 //!
-//! Rules run per line in a fixed order, and a stretch of a line is a hit of
-//! the first rule that claims it: specific token formats, then connection
-//! strings, then password assignments, then (in config files) high-entropy
-//! values. A private key block spans lines and is read from the whole text.
+//! Each occurrence counts under one kind: the first rule that claims its text.
+//! A private key block spans lines and is read from the whole text first; it
+//! claims everything from its `BEGIN` marker to its `END` marker. Then rules
+//! run per line in a fixed order: specific token formats, then connection
+//! strings, then password assignments (which claim the key through the
+//! value), then (in config files) high-entropy values. A rule skips text that
+//! an earlier rule claimed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -93,9 +96,9 @@ fn rules() -> &'static Rules {
 /// Counts the likely secrets in one file's text, by kind.
 pub(super) fn scan(text: &str, style: Style) -> Hits {
     let mut hits = Hits::new();
-    private_keys(text, &mut hits);
+    let blocks = private_keys(text, &mut hits);
     for line in text.lines() {
-        let mut taken: Vec<Range<usize>> = Vec::new();
+        let mut taken = claimed_by_blocks(&blocks, span(text, line));
         tokens(line, &mut taken, &mut hits);
         if line.len() > MAX_LINE {
             continue;
@@ -111,6 +114,24 @@ pub(super) fn scan(text: &str, style: Style) -> Hits {
 
 fn hit(hits: &mut Hits, kind: SecretKind) {
     *hits.entry(kind).or_default() += 1;
+}
+
+/// Where `part`, a subslice of `whole`, sits in it. Used to compare stretches,
+/// never to slice.
+fn span(whole: &str, part: &str) -> Range<usize> {
+    let start = part.as_ptr() as usize - whole.as_ptr() as usize;
+    debug_assert!(start + part.len() <= whole.len());
+    start..start + part.len()
+}
+
+/// The parts of `line` (a stretch of the text) that key blocks claim, in the
+/// line's own offsets.
+fn claimed_by_blocks(blocks: &[Range<usize>], line: Range<usize>) -> Vec<Range<usize>> {
+    blocks
+        .iter()
+        .filter(|b| b.start < line.end && line.start < b.end)
+        .map(|b| b.start.max(line.start) - line.start..b.end.min(line.end) - line.start)
+        .collect()
 }
 
 fn overlaps(taken: &[Range<usize>], range: &Range<usize>) -> bool {
@@ -161,9 +182,15 @@ fn is_base64_line(line: &str) -> bool {
 }
 
 /// A `-----BEGIN [RSA |EC |...]PRIVATE KEY[ BLOCK]-----` marker followed,
-/// within a few lines (or `\n` escapes), by a base64 body.
-fn private_keys(text: &str, hits: &mut Hits) {
+/// within a few lines (or `\n` escapes), by a base64 body. Returns the stretch
+/// of text each counted block covers: through the end of its `-----END
+/// ...-----` marker, or through the part of the body that was read when there
+/// is no such marker before the next `-----BEGIN `.
+fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
     const MARKER: &str = "-----BEGIN ";
+    const END: &str = "-----END ";
+    const BODY_CHARS: usize = 600;
+    let mut blocks = Vec::new();
     for (at, _) in text.match_indices(MARKER) {
         let rest = &text[at + MARKER.len()..];
         let Some(end) = rest.find("-----") else {
@@ -178,12 +205,28 @@ fn private_keys(text: &str, hits: &mut Hits) {
         {
             continue;
         }
-        let body: String = rest[end + 5..].chars().take(600).collect();
+        let after = &rest[end + 5..];
+        let body: String = after.chars().take(BODY_CHARS).collect();
         let body = body.replace("\\r", "").replace("\\n", "\n");
-        if body.lines().take(6).any(is_base64_line) {
-            hit(hits, SecretKind::PrivateKeyPem);
+        if !body.lines().take(6).any(is_base64_line) {
+            continue;
         }
+        hit(hits, SecretKind::PrivateKeyPem);
+        let own = &after[..after.find(MARKER).unwrap_or(after.len())];
+        let length = match own.find(END) {
+            Some(e) => {
+                let closing = &after[e + END.len()..];
+                e + END.len() + closing.find("-----").map_or(closing.len(), |c| c + 5)
+            }
+            None => own
+                .char_indices()
+                .nth(BODY_CHARS)
+                .map_or(own.len(), |(i, _)| i),
+        };
+        let start = span(text, after).start;
+        blocks.push(at..start + length);
     }
+    blocks
 }
 
 /// A password that no one chose: empty, a word that names the field, a
@@ -288,11 +331,11 @@ fn password(line: &str, style: Style, taken: &mut Vec<Range<usize>>, hits: &mut 
     for keyword in ["password", "passwd", "passphrase"] {
         for (start, _) in lower.match_indices(keyword) {
             let end = start + keyword.len();
-            let range = start..end;
-            if overlaps(taken, &range) {
+            let Some(value) = assigned_value(line, &lower, start, end, style) else {
                 continue;
-            }
-            if assigned_literal(line, &lower, start, end, style) {
+            };
+            let range = start..value.end;
+            if !overlaps(taken, &range) {
                 taken.push(range);
                 hit(hits, SecretKind::PasswordAssignment);
             }
@@ -300,21 +343,25 @@ fn password(line: &str, style: Style, taken: &mut Vec<Range<usize>>, hits: &mut 
     }
 }
 
-/// True when the key that ends at `end` is given a literal that is not a
-/// placeholder: `key = "v"`, `"key": "v"`, `key => 'v'`, `key=v` (config files
-/// only), `setKey("v")`.
-fn assigned_literal(line: &str, lower: &str, start: usize, end: usize, style: Style) -> bool {
+/// Where the literal is, when the key that ends at `end` is given one that is
+/// not a placeholder: `key = "v"`, `"key": "v"`, `key => 'v'`, `key=v` (config
+/// files only), `setKey("v")`.
+fn assigned_value(
+    line: &str,
+    lower: &str,
+    start: usize,
+    end: usize,
+    style: Style,
+) -> Option<Range<usize>> {
     let tail = &line[end..];
-    let Some(next) = tail.chars().next() else {
-        return false;
-    };
+    let next = tail.chars().next()?;
     if !matches!(next, '"' | '\'' | '`' | ']' | ' ' | '\t' | '=' | ':' | '(') {
-        return false;
+        return None;
     }
     let value = if next == '(' {
         let before = &lower[..start];
         if !(before.ends_with("set") || before.ends_with("with") || before.ends_with('.')) {
-            return false;
+            return None;
         }
         quoted(tail[1..].trim_start())
     } else {
@@ -322,15 +369,12 @@ fn assigned_literal(line: &str, lower: &str, start: usize, end: usize, style: St
         let rest = if let Some(rest) = after_key.strip_prefix("=>") {
             rest
         } else if after_key.starts_with("==") || after_key.starts_with("::") {
-            return false;
-        } else if let Some(rest) = after_key
-            .strip_prefix(":=")
-            .or_else(|| after_key.strip_prefix('='))
-            .or_else(|| after_key.strip_prefix(':'))
-        {
-            rest
+            return None;
         } else {
-            return false;
+            after_key
+                .strip_prefix(":=")
+                .or_else(|| after_key.strip_prefix('='))
+                .or_else(|| after_key.strip_prefix(':'))?
         };
         let rest = rest.trim_start();
         match quoted(rest) {
@@ -339,9 +383,9 @@ fn assigned_literal(line: &str, lower: &str, start: usize, end: usize, style: St
             None => None,
         }
     };
-    value.is_some_and(|v| {
-        v.len() <= MAX_VALUE && !v.contains(char::is_whitespace) && !is_placeholder(v)
-    })
+    value
+        .filter(|v| v.len() <= MAX_VALUE && !v.contains(char::is_whitespace) && !is_placeholder(v))
+        .map(|v| span(line, v))
 }
 
 /// Words of a key: split on non-alphanumerics and on lower-to-upper camel
@@ -456,13 +500,7 @@ fn entropy(line: &str, taken: &[Range<usize>], hits: &mut Hits) {
         && !is_placeholder(value)
         && !value.contains("EXAMPLE")
         && entropy_bits(value) >= MIN_ENTROPY_BITS;
-    if plausible && !already_counted(line, value, taken) {
+    if plausible && !overlaps(taken, &span(line, value)) {
         hit(hits, SecretKind::HighEntropyValue);
     }
-}
-
-/// True when an earlier rule claimed the value's place on the line.
-fn already_counted(line: &str, value: &str, taken: &[Range<usize>]) -> bool {
-    line.find(value)
-        .is_some_and(|at| overlaps(taken, &(at..at + value.len())))
 }

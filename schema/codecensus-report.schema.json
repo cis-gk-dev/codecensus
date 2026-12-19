@@ -9031,7 +9031,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/SecretCount"
           },
-          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The order of the rules, and when one piece of text\ncounts under two kinds, is described on `SecretKind`.",
+          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. Each occurrence counts under one kind: the first rule\nthat claims its text. `private_key_pem` claims its block from the\n`BEGIN` marker through the `END` marker; the other rules read each line\nin the order listed above, from `aws_access_key` to\n`high_entropy_value` (config files only). A token or connection URL under a `password` key\ncounts under the token's kind or `connection_string_password` only.\nDistinct secrets on one line count separately.",
           "type": "object"
         },
         "total": {
