@@ -40,7 +40,7 @@ These steps come from Apple's documented Gatekeeper behavior and are not yet con
 
 The `macos-app` job runs after the CLI archives. It takes `codecensus` out of the `aarch64-apple-darwin` and `x86_64-apple-darwin` archives built in the same run and joins them with `lipo` into one universal scanner, so the app carries the CLI release's machine code for both architectures. The app is built with `--dart-define=CODECENSUS_VERSION=<Cargo.toml version>`. At startup it runs `Contents/Helpers/codecensus version` and compares the first line, as on Windows. A missing, crashing or different scanner shows the missing-scanner screen.
 
-One universal image was chosen over one image per architecture so staff on mixed fleets get one file. It costs a larger download (about 26 MB).
+One universal image was chosen over one image per architecture so staff on mixed fleets get one file. It costs a larger download (about 33 MB).
 
 Disk image, not zip: the image gives the familiar drag-to-Applications install, keeps the signature and attributes intact, and can be signed, notarized and stapled as a whole later. A zip would be smaller but leaves the app in the Downloads folder.
 
