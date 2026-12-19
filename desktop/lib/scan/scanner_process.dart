@@ -4,36 +4,48 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'unfinished_run.dart';
+import 'scan_failure.dart';
 import 'scan_progress.dart';
 import 'scan_request.dart';
+import 'unfinished_run.dart';
 
 export 'unfinished_run.dart' show reportJsonFileName;
 
 const reportHtmlFileName = 'codecensus-report.html';
 
 /// The scanner wrote a report but coverage is partial (a first-party file
-/// failed or was over the size cap). The summary shows why, so it is not a
-/// failed scan. Exit 1 means no report was written.
+/// failed or was over the size cap, or a directory was unreadable). The
+/// summary shows why, so it is not a failed scan. Exit 1 means no report was
+/// written; exit 2 is left to clap's usage errors (`Outcome` in `src/scan.rs`).
 const partialCoverageExitCode = 3;
 
 sealed class ScanOutcome {
   const ScanOutcome();
 }
 
-/// The scanner wrote a report: it exited 0, or with partial coverage. The
-/// report file is not read here.
+/// The scanner exited 0, or 3 for partial coverage ([partial]). The report
+/// file is not read here, and may turn out to be missing or unusable.
 class ScanSucceeded extends ScanOutcome {
-  const ScanSucceeded(this.reportJsonPath);
+  const ScanSucceeded(
+    this.reportJsonPath, {
+    this.partial = false,
+    this.stderrTail = const [],
+  });
 
   final String reportJsonPath;
+  final bool partial;
+
+  /// The end of the scanner's stderr, for the details view only.
+  final List<String> stderrTail;
 }
 
 /// Any other end. [exitCode] is null when the scanner never started.
+/// [stderrTail] is for the details view only.
 class ScanFailed extends ScanOutcome {
-  const ScanFailed(this.exitCode);
+  const ScanFailed(this.exitCode, [this.stderrTail = const []]);
 
   final int? exitCode;
+  final List<String> stderrTail;
 }
 
 /// The user stopped the scan and the scanner has exited. Whatever the
@@ -104,9 +116,10 @@ class ScannerProcess {
     );
     // A pipe nobody reads fills up and stalls the scanner, so both streams
     // are drained until it exits.
+    final tail = StderrTail();
     final results = await Future.wait([
       process.stdout.drain<void>(),
-      _readProgress(process.stderr, control.reportProgress),
+      _readStderr(process.stderr, control.reportProgress, tail),
       process.exitCode,
     ]);
     exited = true;
@@ -117,20 +130,30 @@ class ScannerProcess {
     }
     final exitCode = results[2] as int;
     if (exitCode != 0 && exitCode != partialCoverageExitCode) {
-      return ScanFailed(exitCode);
+      return ScanFailed(exitCode, tail.lines);
     }
-    return ScanSucceeded(p.join(request.outDir.path, reportJsonFileName));
+    return ScanSucceeded(
+      p.join(request.outDir.path, reportJsonFileName),
+      partial: exitCode == partialCoverageExitCode,
+      stderrTail: tail.lines,
+    );
   }
 
-  static Future<void> _readProgress(
+  /// Progress lines go to [report]; every other line goes to [tail].
+  static Future<void> _readStderr(
     Stream<List<int>> stderr,
     void Function(ScanProgress) report,
+    StderrTail tail,
   ) => stderr
       .transform(const Utf8Decoder(allowMalformed: true))
       .transform(const LineSplitter())
       .forEach((line) {
         final progress = parseProgressLine(line);
-        if (progress != null) report(progress);
+        if (progress != null) {
+          report(progress);
+        } else {
+          tail.add(line);
+        }
       });
 }
 

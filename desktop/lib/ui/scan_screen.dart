@@ -8,7 +8,9 @@ import '../scan/dropped_items.dart';
 import '../scan/preflight.dart';
 import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
+import 'failure_view.dart';
 import 'folder_drop_area.dart';
+import 'result_notice.dart';
 import 'summary_view.dart';
 
 /// Returns the folder the user picked, or null when they cancelled.
@@ -66,7 +68,6 @@ class ScanScreen extends StatelessWidget {
               Refused(:final folder) ||
               Failed(:final folder) => folder,
             };
-            final summary = state is Succeeded ? state : null;
             return Column(
               children: [
                 Expanded(
@@ -75,15 +76,42 @@ class ScanScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(24),
                       children: [
                         const _OfflineBanner(),
-                        if (summary != null)
-                          Padding(
+                        switch (state) {
+                          Succeeded(
+                            :final summary,
+                            :final outDir,
+                            :final partial,
+                            :final stderrTail,
+                          ) =>
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ResultNotice(
+                                    summary: summary,
+                                    partial: partial,
+                                    stderrTail: stderrTail,
+                                    onRetry: controller.start,
+                                  ),
+                                  SummaryView(
+                                    summary: summary,
+                                    outDir: outDir,
+                                    openLocation: openLocation,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          Failed(:final failure) => Padding(
                             padding: const EdgeInsets.only(bottom: 24),
-                            child: SummaryView(
-                              summary: summary.summary,
-                              outDir: summary.outDir,
-                              openLocation: openLocation,
+                            child: FailureView(
+                              failure: failure,
+                              onRetry: controller.start,
+                              onResetToDefaults: controller.resetToDefaults,
                             ),
                           ),
+                          _ => const SizedBox.shrink(),
+                        },
                         _Section(
                           heading: l10n.folderHeading,
                           child: _FolderStep(
@@ -175,7 +203,6 @@ class _ActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final error = TextStyle(color: Theme.of(context).colorScheme.error);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,10 +219,15 @@ class _ActionBar extends StatelessWidget {
             onChooseFolder: onChooseFolder,
             onChooseOutput: onChooseOutput,
           ),
-          Failed() => Text(l10n.scanFailed, style: error),
-          Idle() || FolderChosen() || Succeeded() => const SizedBox.shrink(),
+          Idle() ||
+          FolderChosen() ||
+          Succeeded() ||
+          Failed() => const SizedBox.shrink(),
         },
-        if (state is! Idle && state is! FolderChosen && state is! Succeeded)
+        if (state is Scanning ||
+            state is Cancelling ||
+            state is Cancelled ||
+            state is Refused)
           const SizedBox(height: 12),
         Wrap(
           spacing: 12,

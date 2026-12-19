@@ -19,6 +19,7 @@ import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
+import 'package:codecensus_desktop/scan/scan_failure.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/scan/scanner_check.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
@@ -256,5 +257,187 @@ void main() {
       expect(controller.state, isA<Cancelled>());
       expectEarlierReportIntact();
     });
+  });
+
+  // The CLI's own exit codes, through the real app and the bundled scanner.
+  // Needs a POSIX file system: some cases rely on directory permissions.
+  group('failure screens (real scanner)', () {
+    late Directory temp;
+    late String scannerPath;
+
+    setUp(() {
+      temp = Directory.systemTemp.createTempSync('codecensus-exit-');
+      scannerPath = bundledScannerPath(Platform.resolvedExecutable);
+    });
+
+    tearDown(() {
+      Process.runSync('chmod', ['-R', 'u+rwx', temp.path]);
+      temp.deleteSync(recursive: true);
+    });
+
+    /// A small tree to scan, created in [temp].
+    Directory tree(String name) {
+      final dir = Directory(p.join(temp.path, name))..createSync();
+      File(p.join(dir.path, 'a.py')).writeAsStringSync('print(1)\n');
+      return dir;
+    }
+
+    /// Runs the app on [folder] to its end. [outDir] and [privacy] replace
+    /// the app's defaults, which is how a CLI refusal is provoked.
+    Future<ScanController> runApp(
+      WidgetTester tester,
+      String folder, {
+      Directory? outDir,
+      Privacy privacy = Privacy.hashed,
+    }) async {
+      final scanner = ScannerProcess(scannerPath);
+      final controller = ScanController(
+        runScan: (request, control) => scanner.run(
+          ScanRequest(
+            input: request.input,
+            outDir: request.outDir,
+            privacy: privacy,
+          ),
+          control,
+        ),
+        outputRoot: Directory.systemTemp,
+        // Some tests provoke a CLI refusal that the app's own checks would
+        // catch first (an output folder inside the input), so they run the
+        // scanner without them.
+        preflight: (_, _) async => null,
+        createRunDir: (_) async =>
+            outDir ?? Directory.systemTemp.createTemp('codecensus-it-'),
+      );
+      await tester.pumpWidget(
+        CodecensusApp(controller: controller, pickFolder: () async => folder),
+      );
+      await tester.tap(find.text('分析するフォルダーを選択'));
+      await tester.pump();
+      await tester.tap(find.text('分析を開始'));
+      await tester.pump();
+      final deadline = DateTime.now().add(const Duration(minutes: 2));
+      while (controller.state is Scanning) {
+        expect(DateTime.now().isBefore(deadline), isTrue, reason: 'timed out');
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      return controller;
+    }
+
+    /// Optionally holds the failure screen open (seconds), so it can be
+    /// captured by window id: `--dart-define=HOLD_SCREEN_SECONDS=30`.
+    Future<void> hold(WidgetTester tester) async {
+      const seconds = int.fromEnvironment('HOLD_SCREEN_SECONDS');
+      if (seconds > 0) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: seconds)),
+        );
+      }
+    }
+
+    void expectFailure(
+      ScanController c,
+      ScanFailureKind kind,
+      int exitCode,
+      String message,
+    ) {
+      expect(c.state, isA<Failed>());
+      final failure = (c.state as Failed).failure;
+      expect(failure.kind, kind);
+      expect(failure.exitCode, exitCode);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('分析結果'), findsNothing);
+      // Raw stderr stays collapsed until asked for.
+      expect(find.textContaining('error:'), findsNothing);
+    }
+
+    testWidgets('exit 1: plain privacy without --confirm-plain', (
+      tester,
+    ) async {
+      final c = await runApp(tester, tree('in').path, privacy: Privacy.plain);
+      expectFailure(
+        c,
+        ScanFailureKind.scanFailed,
+        1,
+        '分析に失敗しました。レポートは作成されていません。',
+      );
+      expect(find.text('もう一度分析する'), findsOneWidget);
+
+      await tester.tap(find.text('詳細'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('--confirm-plain'), findsOneWidget);
+      await hold(tester);
+    }, skip: Platform.isWindows);
+
+    testWidgets('exit 1: output folder inside the input with foreign files', (
+      tester,
+    ) async {
+      final input = tree('in');
+      final out = Directory(p.join(input.path, 'out'))..createSync();
+      File(p.join(out.path, 'notes.txt')).writeAsStringSync('mine');
+      final c = await runApp(tester, input.path, outDir: out);
+      expectFailure(
+        c,
+        ScanFailureKind.scanFailed,
+        1,
+        '分析に失敗しました。レポートは作成されていません。',
+      );
+      expect(File(p.join(out.path, reportJsonFileName)).existsSync(), isFalse);
+    }, skip: Platform.isWindows);
+
+    testWidgets('exit 1: unwritable destination', (tester) async {
+      final locked = Directory(p.join(temp.path, 'locked'))..createSync();
+      Process.runSync('chmod', ['555', locked.path]);
+      final c = await runApp(
+        tester,
+        tree('in').path,
+        outDir: Directory(p.join(locked.path, 'out')),
+      );
+      expectFailure(
+        c,
+        ScanFailureKind.scanFailed,
+        1,
+        '分析に失敗しました。レポートは作成されていません。',
+      );
+    }, skip: Platform.isWindows || Platform.environment['USER'] == 'root');
+
+    testWidgets('exit 2: a usage error from the scanner itself', (
+      tester,
+    ) async {
+      // A folder argument that clap reads as a flag.
+      final c = await runApp(tester, '--not-a-folder');
+      expectFailure(
+        c,
+        ScanFailureKind.usageRejected,
+        2,
+        'スキャナーが分析の設定を受け付けませんでした。',
+      );
+      expect(find.text('設定を初期状態に戻す'), findsOneWidget);
+    });
+
+    testWidgets('exit 3: an unreadable folder gives a partial report', (
+      tester,
+    ) async {
+      final input = tree('in');
+      final locked = Directory(p.join(input.path, 'locked'))..createSync();
+      File(p.join(locked.path, 'b.py')).writeAsStringSync('x = 1\n');
+      Process.runSync('chmod', ['000', locked.path]);
+      final c = await runApp(tester, input.path);
+
+      expect(c.state, isA<Succeeded>());
+      final state = c.state as Succeeded;
+      expect(state.partial, isTrue);
+      expect(state.summary.unreadableDirectories, 1);
+      expect(find.text('一部のファイルを分析できませんでした'), findsOneWidget);
+      expect(find.text('分析結果'), findsOneWidget);
+      expect(
+        File(p.join(state.outDir.path, reportHtmlFileName)).existsSync(),
+        isTrue,
+      );
+      await hold(tester);
+    }, skip: Platform.isWindows || Platform.environment['USER'] == 'root');
   });
 }

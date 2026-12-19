@@ -70,17 +70,17 @@ void main() {
     expect(find.text('プライバシー設定: hashed'), findsOneWidget);
   });
 
-  testWidgets('a non-zero exit shows one generic failure message', (
+  testWidgets('a failed scan shows its message; one table row per kind', (
     tester,
   ) async {
-    final c = controller(runScan: (_, _) async => const ScanFailed(3));
+    final c = controller(runScan: (_, _) async => const ScanFailed(1));
     await pumpApp(tester, c);
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pumpAndSettle();
     expect(c.state, isA<Failed>());
-    expect(find.text('分析できませんでした。もう一度お試しください。'), findsOneWidget);
+    expect(find.text('分析に失敗しました。レポートは作成されていません。'), findsOneWidget);
   });
 
   testWidgets('an unreadable report is a failure, not an old result', (
