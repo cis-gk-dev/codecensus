@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -74,22 +75,27 @@ Future<void> pumpA11yApp(
   String pickedOutput = '/out-root',
   bool scannerUsable = true,
   void Function(Uri)? onOpen,
-}) => tester.pumpWidget(
-  RepaintBoundary(
-    key: screenshotKey,
-    child: CodecensusApp(
-      controller: controller,
-      language: unsavedLanguage(language),
-      pickFolder: () async => picked,
-      pickOutputFolder: () async => pickedOutput,
-      openLocation: (uri) async {
-        onOpen?.call(uri);
-        return true;
-      },
-      scannerUsable: scannerUsable,
+}) {
+  // The debug banner would cover the language switch's focus ring.
+  WidgetsApp.debugAllowBannerOverride = false;
+  addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+  return tester.pumpWidget(
+    RepaintBoundary(
+      key: screenshotKey,
+      child: CodecensusApp(
+        controller: controller,
+        language: unsavedLanguage(language),
+        pickFolder: () async => picked,
+        pickOutputFolder: () async => pickedOutput,
+        openLocation: (uri) async {
+          onOpen?.call(uri);
+          return true;
+        },
+        scannerUsable: scannerUsable,
+      ),
     ),
-  ),
-);
+  );
+}
 
 /// One screen the app can show, and how to reach it.
 class A11yScreen {
@@ -99,7 +105,7 @@ class A11yScreen {
   final Future<void> Function(WidgetTester tester, AppLanguage language) open;
 }
 
-/// Scrolls the screen's list until [finder] is built and in view.
+/// Scrolls the screen's page until [finder] is in the middle of the view.
 Future<void> reveal(WidgetTester tester, Finder finder) async {
   final position = tester
       .state<ScrollableState>(find.byType(Scrollable).first)
@@ -112,7 +118,8 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
     position.jumpTo(position.pixels + 200);
     await tester.pump();
   }
-  await tester.ensureVisible(finder);
+  // In the middle of the view, so the control round a label is whole too.
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
 }
 
@@ -479,36 +486,71 @@ Future<Uint8List> pixelsOf(WidgetTester tester, Rect rect) async {
 
 /// Lets a fade finish. An animation starts counting at the first frame it is
 /// built in, so one pump starts it and the next one runs it to the end.
+/// A [Material] shape change starts its clock one frame later still.
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// True when the focused control paints differently from the same control
-/// without focus: the focus ring or highlight is visible. A ring that a
-/// control draws itself goes away when the focus is taken off it; the
-/// highlight a Material button paints only shows while keys are in use, so
-/// the keyboard highlight is also switched off to compare.
-Future<bool> focusIsVisible(WidgetTester tester) async {
+/// The WCAG contrast ratio of two RGBA pixels at [i] in [a] and [b].
+double _pixelContrast(Uint8List a, Uint8List b, int i) {
+  double luminance(Uint8List px) {
+    double channel(int v) {
+      final c = v / 255;
+      return c <= 0.04045
+          ? c / 12.92
+          : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+    }
+
+    return 0.2126 * channel(px[i]) +
+        0.7152 * channel(px[i + 1]) +
+        0.0722 * channel(px[i + 2]);
+  }
+
+  final la = luminance(a);
+  final lb = luminance(b);
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+/// Null when the focused control shows a clearly visible focus indicator,
+/// else why not. The bar is WCAG 2.2 "Focus Appearance" (2.4.13): the pixels
+/// that change by at least 3:1 between the focused and the unfocused control
+/// cover at least the area of a 2 px line round the control. A 10% tint or a
+/// slightly lighter fill changes many pixels by far less than 3:1 and fails.
+/// The control is compared with the keyboard highlight on (focused) and with
+/// the focus taken off it.
+Future<String?> focusProblem(WidgetTester tester) async {
+  FocusManager.instance.highlightStrategy =
+      FocusHighlightStrategy.alwaysTraditional;
   await settle(tester);
   final focused = FocusManager.instance.primaryFocus!;
-  final box = focused.context!.findRenderObject()! as RenderBox;
-  final topLeft = box.localToGlobal(Offset.zero);
-  final rect = (topLeft & box.size)
-      .inflate(6)
+  // A text field's focus is on its text; the field is the box drawn round it.
+  var box = focused.context!.findRenderObject()! as RenderBox;
+  focused.context!.visitAncestorElements((e) {
+    if (e.widget is! InputDecorator) return true;
+    box = e.findRenderObject()! as RenderBox;
+    return false;
+  });
+  final control = box.localToGlobal(Offset.zero) & box.size;
+  final rect = control
+      .inflate(8)
       .intersect(Offset.zero & tester.view.physicalSize);
-  final with_ = await pixelsOf(tester, rect);
-
-  FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
-  await settle(tester);
-  final withoutHighlight = await pixelsOf(tester, rect);
-  FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic;
+  final withFocus = await pixelsOf(tester, rect);
 
   focused.unfocus();
   await settle(tester);
   final withoutFocus = await pixelsOf(tester, rect);
   focused.requestFocus();
   await settle(tester);
-  return !listEquals(with_, withoutHighlight) ||
-      !listEquals(with_, withoutFocus);
+  FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic;
+
+  var strong = 0;
+  for (var i = 0; i < withFocus.length; i += 4) {
+    if (_pixelContrast(withFocus, withoutFocus, i) >= 3) strong++;
+  }
+  final needed = 2 * (2 * control.width + 2 * control.height);
+  if (strong >= needed) return null;
+  return '$strong pixels change by 3:1 or more, $needed needed '
+      '(a 2 px line round ${control.size})';
 }

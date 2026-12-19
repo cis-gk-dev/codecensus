@@ -5,7 +5,6 @@ import 'package:codecensus_desktop/app_language.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:codecensus_desktop/ui/details_view.dart';
-import 'package:codecensus_desktop/ui/focus_ring.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,70 +206,30 @@ void main() {
         });
       });
 
-      testWidgets('the focus is visible on every stop of the idle screen', (
-        tester,
-      ) async {
-        useAccessibility(tester);
-        await pumpA11yApp(tester, fakeController(), language);
-        for (var i = 0; i < 5; i++) {
-          await press(tester, LogicalKeyboardKey.tab);
-          expect(
-            await focusIsVisible(tester),
-            isTrue,
-            reason: 'no focus indication on "${focusLabel()}"',
+      // Every Tab stop of every screen, in the normal and the high-contrast
+      // theme: the indicator changes a 2 px line round the control by 3:1.
+      for (final highContrast in [false, true]) {
+        for (final screen in a11yScreens) {
+          testWidgets(
+            'the focus is clearly visible on every stop: ${screen.name}'
+            '${highContrast ? ', high contrast' : ''}',
+            (tester) async {
+              useAccessibility(tester, highContrast: highContrast);
+              await screen.open(tester, language);
+              final stops = await tabStops(tester);
+              expect(stops, isNotEmpty);
+              for (final stop in stops) {
+                await tabTo(tester, stop);
+                expect(
+                  await focusProblem(tester),
+                  isNull,
+                  reason: 'focus indicator on "$stop" (stops $stops)',
+                );
+              }
+            },
           );
         }
-      });
-
-      testWidgets('a switch draws a solid ring round itself while focused', (
-        tester,
-      ) async {
-        useAccessibility(tester);
-        await pumpA11yApp(tester, fakeController(), language);
-        Color ringColor() =>
-            (tester
-                        .widget<DecoratedBox>(
-                          find
-                              .descendant(
-                                of: find.byType(FocusRing).first,
-                                matching: find.byType(DecoratedBox),
-                              )
-                              .first,
-                        )
-                        .decoration
-                    as BoxDecoration)
-                .border!
-                .top
-                .color;
-        expect(ringColor(), Colors.transparent);
-        await tabTo(tester, AppLanguage.en.nativeName);
-        expect(
-          ringColor(),
-          Theme.of(tester.element(find.byType(FocusRing).first))
-              .colorScheme
-              .primary,
-        );
-        await tabTo(tester, l10n.chooseFolder);
-        expect(ringColor(), Colors.transparent);
-      });
-
-      testWidgets('the focus is visible on every stop of the result', (
-        tester,
-      ) async {
-        useAccessibility(tester);
-        await openResult(tester, language);
-        await scrollToTop(tester);
-        final seen = <String>[];
-        for (var i = 0; i < 9; i++) {
-          await press(tester, LogicalKeyboardKey.tab);
-          seen.add(focusLabel() ?? '');
-          expect(
-            await focusIsVisible(tester),
-            isTrue,
-            reason: 'no focus indication on "${focusLabel()}" (stops $seen)',
-          );
-        }
-      });
+      }
 
       testWidgets('Tab never lands on a view that is hidden', (tester) async {
         useAccessibility(tester);
