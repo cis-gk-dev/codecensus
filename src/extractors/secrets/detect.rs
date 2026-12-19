@@ -130,9 +130,10 @@ fn overlaps(taken: &[Range<usize>], range: &Range<usize>) -> bool {
         .any(|t| t.start < range.end && range.start < t.end)
 }
 
-/// Whether `range` overlaps one of `blocks`, which are in text order and do
-/// not overlap each other, so their ends are in order too. Only the first
-/// block that ends after `range` starts can overlap it.
+/// Whether `range` overlaps one of `blocks`. Their starts and their ends
+/// both never decrease. Two blocks can nest only when chained markers share
+/// dashes, and then they share an end. So the first block that ends after
+/// `range` starts has the smallest start of any block that could overlap it.
 fn in_block(blocks: &[Range<usize>], range: &Range<usize>) -> bool {
     let next = blocks.partition_point(|b| b.end <= range.start);
     blocks.get(next).is_some_and(|b| b.start < range.end)
@@ -183,9 +184,10 @@ fn is_base64_line(line: &str) -> bool {
 /// within a few lines (or `\n` escapes), by a base64 body. Returns, for each
 /// counted block with a line that starts with an `END` marker before the next
 /// `-----BEGIN `, the text from the line after the `BEGIN` line up to that
-/// `END` line, in text order and never overlapping: the body and any armor headers. A body line never takes the
-/// `key=value` shape the entropy rule reads, so a block with no `END` line
-/// returns nothing.
+/// `END` line: the body and any armor headers. Starts and ends both never
+/// decrease; chained markers that share dashes give nested ranges with one
+/// end. A body line never takes the `key=value` shape the entropy rule
+/// reads, so a block with no `END` line returns nothing.
 fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
     const MARKER: &str = "-----BEGIN ";
     let mut inside = Vec::new();
