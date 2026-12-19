@@ -11020,7 +11020,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.22.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.23.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
