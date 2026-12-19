@@ -11,13 +11,9 @@ import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const summary = ReportSummary(
-  collectorVersion: '0.1.0',
-  schemaVersion: '0.20.0',
-  privacy: Privacy.hashed,
-  filesTotal: 3,
-  inventoryTotals: InventoryTotals(files: 3, code: 15, comments: 5, blanks: 3),
-);
+import 'support.dart';
+
+final summary = loadSummary('mixed-small');
 
 ScanController controller(ScanRunner runScan) => ScanController(
   runScan: runScan,
@@ -148,6 +144,26 @@ void main() {
 
     exit.complete();
     expect(await response, AppExitResponse.exit);
+    expect(c.state, isA<Cancelled>());
+  });
+
+  test('cancelling while the report is being read ends Cancelled', () async {
+    final read = Completer<ReportSummary>();
+    final c = ScanController(
+      runScan: (_, _) async => const ScanSucceeded('/out/report.json'),
+      newOutDir: () async => Directory('/out'),
+      readReport: (_) => read.future,
+    );
+    c.chooseFolder(Directory('/data'));
+    final started = c.start();
+    await pumpEventQueue();
+    expect(c.state, isA<Scanning>());
+
+    final cancelled = c.cancel();
+    read.complete(summary);
+    await cancelled;
+    await started;
+
     expect(c.state, isA<Cancelled>());
   });
 

@@ -1,11 +1,15 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
-import '../scan/report_summary.dart';
 import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
+import 'failure_view.dart';
+import 'result_notice.dart';
+import 'result_view.dart';
+import 'summary_view.dart';
 
 /// Returns the folder the user picked, or null when they cancelled.
 typedef FolderPicker = Future<String?> Function();
@@ -15,10 +19,12 @@ class ScanScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.pickFolder,
+    this.openLocation = launchUrl,
   });
 
   final ScanController controller;
   final FolderPicker pickFolder;
+  final LocationOpener openLocation;
 
   Future<void> _choose() async {
     final path = await pickFolder();
@@ -84,12 +90,33 @@ class ScanScreen extends StatelessWidget {
                   ),
                   Cancelling() => _Working(label: l10n.cancelling),
                   Cancelled() => Text(l10n.scanCancelled),
-                  Succeeded(:final summary) => _Result(summary: summary),
-                  Failed() => Text(
-                    l10n.scanFailed,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  Succeeded(
+                    :final summary,
+                    :final outDir,
+                    :final partial,
+                    :final stderrTail,
+                  ) =>
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ResultNotice(
+                          summary: summary,
+                          partial: partial,
+                          stderrTail: stderrTail,
+                          onRetry: controller.start,
+                        ),
+                        ResultView(
+                          key: ValueKey(outDir.path),
+                          summary: summary,
+                          outDir: outDir,
+                          openLocation: openLocation,
+                        ),
+                      ],
                     ),
+                  Failed(:final failure) => FailureView(
+                    failure: failure,
+                    onRetry: controller.start,
+                    onResetToDefaults: controller.resetToDefaults,
                   ),
                 },
                 const SizedBox(height: 24),
@@ -141,46 +168,6 @@ class _Working extends StatelessWidget {
           const SizedBox(height: 8),
           LinearProgressIndicator(value: done / total),
         ],
-      ],
-    );
-  }
-}
-
-class _Result extends StatelessWidget {
-  const _Result({required this.summary});
-
-  final ReportSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final totals = summary.inventoryTotals;
-    final rows = <(String, String)>[
-      (l10n.collectorVersion, summary.collectorVersion),
-      (l10n.schemaVersion, summary.schemaVersion),
-      (l10n.privacyLevel, summary.privacy.cliValue),
-      (l10n.filesTotal, '${summary.filesTotal}'),
-      (l10n.inventoryFiles, '${totals.files}'),
-      (l10n.inventoryCode, '${totals.code}'),
-      (l10n.inventoryComments, '${totals.comments}'),
-      (l10n.inventoryBlanks, '${totals.blanks}'),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.scanResult,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-        const SizedBox(height: 8),
-        for (final (label, value) in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Text('$label: $value', key: ValueKey('result:$label')),
-          ),
       ],
     );
   }

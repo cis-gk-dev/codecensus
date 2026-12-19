@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n/app_localizations.dart';
 import 'scan/scan_controller.dart';
@@ -11,6 +12,7 @@ import 'scan/scanner_check.dart';
 import 'scan/scanner_process.dart';
 import 'ui/missing_scanner_screen.dart';
 import 'ui/scan_screen.dart';
+import 'ui/summary_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,11 +35,13 @@ class CodecensusApp extends StatelessWidget {
     super.key,
     required this.controller,
     required this.pickFolder,
+    this.openLocation = launchUrl,
     this.scannerUsable = true,
   });
 
   final ScanController controller;
   final FolderPicker pickFolder;
+  final LocationOpener openLocation;
 
   /// False shows the missing-scanner screen instead of the scan screen.
   final bool scannerUsable;
@@ -57,7 +61,11 @@ class CodecensusApp extends StatelessWidget {
       home: scannerUsable
           ? _CancelScanOnExit(
               controller: controller,
-              child: ScanScreen(controller: controller, pickFolder: pickFolder),
+              child: ScanScreen(
+                controller: controller,
+                pickFolder: pickFolder,
+                openLocation: openLocation,
+              ),
             )
           : const MissingScannerScreen(),
     );
