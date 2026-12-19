@@ -191,14 +191,146 @@ abstract class AppLocalizations {
   /// No description provided for @privacyContents.
   ///
   /// In ja, this message translates to:
-  /// **'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、公開されている一般的なライブラリの名前（例: jackson-databind）です。ライブラリの名前は、ハッシュ化されずにそのまま入ります。ソースコードの本文は入りません。'**
+  /// **'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、使用しているライブラリの情報です。ソースコードの本文は入りません。コミットメッセージと、作成者の名前とメールアドレスも、どの設定でも入りません。'**
   String get privacyContents;
 
   /// No description provided for @privacyHashedLead.
   ///
   /// In ja, this message translates to:
-  /// **'ファイル名やフォルダー名などの名前は「ハッシュ化」されます。元の名前に戻せない英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。'**
+  /// **'ファイル名、フォルダー名、クラス名、関数名、社内ライブラリの名前、分析したフォルダーの名前は「ハッシュ化」されます。元の名前に戻せない16桁の英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。'**
   String get privacyHashedLead;
+
+  /// No description provided for @privacyHashedLinkable.
+  ///
+  /// In ja, this message translates to:
+  /// **'ただし、同じレポートの中では、同じ名前に同じ符号が付きます。繰り返し出てくる符号は同じファイルや同じライブラリだと分かるため、互いに結び付けて読めます。'**
+  String get privacyHashedLinkable;
+
+  /// No description provided for @privacyHashedClear.
+  ///
+  /// In ja, this message translates to:
+  /// **'次のものは、ハッシュ化されずにそのまま入ります。公開されている一般的なライブラリの名前（例: jackson-databind）と、バージョン番号です。バージョン番号には、このプロジェクト自身のもの（例: 1.4.0-SNAPSHOT）と、社内ライブラリのものも含まれます。'**
+  String get privacyHashedClear;
+
+  /// No description provided for @privacyAggregateLead.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル、フォルダー、クラス、関数、社内ライブラリなど、名前のあるものの一覧は、レポートに入りません。入るのは、合計や分布などの集計値だけです。'**
+  String get privacyAggregateLead;
+
+  /// No description provided for @privacyAggregateClear.
+  ///
+  /// In ja, this message translates to:
+  /// **'例外として、公開されている一般的なライブラリの名前（例: jackson-databind）と、そのバージョン番号は、そのまま入ります。社内ライブラリは、件数だけが入ります。'**
+  String get privacyAggregateClear;
+
+  /// No description provided for @privacyPlainLead.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析したフォルダーからの相対パス、分析したフォルダー自身の名前、ファイル名、フォルダー名、クラス名、関数名、パッケージ名、社内ライブラリの名前とバージョン番号が、そのまま入ります。レポートを受け取った人は、これらを読めます。'**
+  String get privacyPlainLead;
+
+  /// No description provided for @privacyPlainAuthors.
+  ///
+  /// In ja, this message translates to:
+  /// **'作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。'**
+  String get privacyPlainAuthors;
+
+  /// No description provided for @privacyExampleAggregate.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルの一覧は入りません（ファイル数などの合計だけが入ります）'**
+  String get privacyExampleAggregate;
+
+  /// No description provided for @privacyCurrent.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の分析の設定: {level}'**
+  String privacyCurrent(String level);
+
+  /// No description provided for @privacyNameAggregate.
+  ///
+  /// In ja, this message translates to:
+  /// **'集計のみ（aggregate）'**
+  String get privacyNameAggregate;
+
+  /// No description provided for @privacyNameHashed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ハッシュ化（hashed）'**
+  String get privacyNameHashed;
+
+  /// No description provided for @privacyNamePlain.
+  ///
+  /// In ja, this message translates to:
+  /// **'平文（plain）'**
+  String get privacyNamePlain;
+
+  /// No description provided for @advancedSettingsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細設定'**
+  String get advancedSettingsTitle;
+
+  /// No description provided for @advancedSettingsSubtitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。'**
+  String get advancedSettingsSubtitle;
+
+  /// No description provided for @privacyOptionAggregate.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前の一覧を入れず、集計値だけを入れます。'**
+  String get privacyOptionAggregate;
+
+  /// No description provided for @privacyOptionHashed.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前を符号に置き換えます。標準の設定です。'**
+  String get privacyOptionHashed;
+
+  /// No description provided for @privacyOptionPlain.
+  ///
+  /// In ja, this message translates to:
+  /// **'実際の名前をそのまま入れます。分析のたびに確認します。'**
+  String get privacyOptionPlain;
+
+  /// No description provided for @privacyNotSaved.
+  ///
+  /// In ja, this message translates to:
+  /// **'この設定は保存されません。分析を始めるたびに、ハッシュ化に戻ります。'**
+  String get privacyNotSaved;
+
+  /// No description provided for @plainConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'平文で分析しますか？'**
+  String get plainConfirmTitle;
+
+  /// No description provided for @plainConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'レポートに、実際のファイルパス、フォルダー名、ファイル名、クラス名、関数名、社内ライブラリの名前などがそのまま入ります。レポートを受け取った人は、これらを読めます。作成者の名前とメールアドレス、ソースコードの本文は入りません。'**
+  String get plainConfirmBody;
+
+  /// No description provided for @plainConfirmAsk.
+  ///
+  /// In ja, this message translates to:
+  /// **'この分析を平文で行いますか？ 次の分析では、改めて確認します。'**
+  String get plainConfirmAsk;
+
+  /// No description provided for @plainConfirmCancel.
+  ///
+  /// In ja, this message translates to:
+  /// **'キャンセル'**
+  String get plainConfirmCancel;
+
+  /// No description provided for @plainConfirmOk.
+  ///
+  /// In ja, this message translates to:
+  /// **'平文で分析する'**
+  String get plainConfirmOk;
 
   /// No description provided for @privacyExampleTitle.
   ///
@@ -719,19 +851,19 @@ abstract class AppLocalizations {
   /// No description provided for @privacyAggregateDescription.
   ///
   /// In ja, this message translates to:
-  /// **'集計のみ（aggregate）: ファイル名や名前などの識別子は、レポートに含まれません。'**
+  /// **'集計のみ（aggregate）: ファイル、フォルダー、クラス、関数、社内ライブラリの名前は、レポートに含まれません。公開されている一般的なライブラリの名前と、バージョン番号は、そのまま記録されます。'**
   String get privacyAggregateDescription;
 
   /// No description provided for @privacyHashedDescription.
   ///
   /// In ja, this message translates to:
-  /// **'ハッシュ化（hashed）: ファイルのパスなどは、ハッシュ値で記録されます。公開されている有名なライブラリの名前は、そのまま記録されます。'**
+  /// **'ハッシュ化（hashed）: ファイルのパスや名前などは、ハッシュ値で記録されます。公開されている一般的なライブラリの名前と、バージョン番号は、そのまま記録されます。'**
   String get privacyHashedDescription;
 
   /// No description provided for @privacyPlainDescription.
   ///
   /// In ja, this message translates to:
-  /// **'平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。'**
+  /// **'平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。作成者の名前とメールアドレスは記録されません。'**
   String get privacyPlainDescription;
 
   /// No description provided for @tableSearchHint.

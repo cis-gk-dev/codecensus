@@ -79,7 +79,8 @@ class ScannerProcess {
   /// How long a stopped scanner gets to exit before it is killed outright.
   final Duration killGrace;
 
-  /// `scan <folder> --out <dir> --privacy <level>`.
+  /// `scan <folder> --out <dir> --privacy <level>`, plus `--confirm-plain`
+  /// only for a plain scan the user confirmed.
   static List<String> arguments(ScanRequest request) => [
     'scan',
     request.input.path,
@@ -87,6 +88,7 @@ class ScannerProcess {
     request.outDir.path,
     '--privacy',
     request.privacy.cliValue,
+    if (request.confirmPlain) '--confirm-plain',
   ];
 
   /// Progress is read from stderr and never decides the outcome: only the

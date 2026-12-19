@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../scan/details_worker.dart';
 import '../scan/report_summary.dart';
 import 'details_view.dart';
+import 'privacy_text.dart';
 import 'summary_view.dart';
 
 enum _Mode { summary, details }
@@ -41,6 +42,8 @@ class _ResultViewState extends State<ResultView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        PrivacyBanner(privacy: widget.summary.privacy),
+        const SizedBox(height: 16),
         SegmentedButton<_Mode>(
           segments: [
             ButtonSegment(value: _Mode.summary, label: Text(l10n.viewSummary)),

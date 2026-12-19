@@ -61,11 +61,93 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyContents =>
-      'The report contains numbers such as the file count, the lines per language, and the length and complexity of functions, plus the names of well-known public libraries (for example: jackson-databind). Library names are included as they are, without hashing. No source code text is included.';
+      'The report contains numbers such as the file count, the lines per language, and the length and complexity of functions, plus information about the libraries in use. No source code text is included. Commit messages, and the names and email addresses of authors, are not included at any setting.';
 
   @override
   String get privacyHashedLead =>
-      'Names such as file names and folder names are hashed. Each is replaced by a string of letters and digits that cannot be turned back into the original, so the report does not reveal the original names. The strings change with every scan.';
+      'File names, folder names, class names, function names, the names of in-house libraries and the name of the scanned folder are hashed. Each is replaced by a 16-character string of letters and digits that cannot be turned back into the original, so the report does not reveal the original names. The strings change with every scan.';
+
+  @override
+  String get privacyHashedLinkable =>
+      'Within the same report, however, the same name always gets the same string. A string that appears repeatedly is recognizable as the same file or the same library, so the entries can be linked to one another.';
+
+  @override
+  String get privacyHashedClear =>
+      'The following are included as they are, without hashing: the names of well-known public libraries (for example: jackson-databind) and version numbers. Version numbers include this project\'s own (for example: 1.4.0-SNAPSHOT) and those of in-house libraries.';
+
+  @override
+  String get privacyAggregateLead =>
+      'No list of named items, such as files, folders, classes, functions or in-house libraries, is included in the report. Only totals and distributions are included.';
+
+  @override
+  String get privacyAggregateClear =>
+      'As an exception, the names of well-known public libraries (for example: jackson-databind) and their version numbers are included as they are. For in-house libraries, only the count is included.';
+
+  @override
+  String get privacyPlainLead =>
+      'Paths relative to the scanned folder, the name of the scanned folder itself, file names, folder names, class names, function names, package names, and the names and version numbers of in-house libraries are included as they are. Anyone who receives the report can read them.';
+
+  @override
+  String get privacyPlainAuthors =>
+      'The names and email addresses of authors (the people who made commits) are not included, even in plain text.';
+
+  @override
+  String get privacyExampleAggregate =>
+      'No list of files is included (only totals such as the file count)';
+
+  @override
+  String privacyCurrent(String level) {
+    return 'Next scan\'s setting: $level';
+  }
+
+  @override
+  String get privacyNameAggregate => 'Aggregate only (aggregate)';
+
+  @override
+  String get privacyNameHashed => 'Hashed (hashed)';
+
+  @override
+  String get privacyNamePlain => 'Plain text (plain)';
+
+  @override
+  String get advancedSettingsTitle => 'Advanced settings';
+
+  @override
+  String get advancedSettingsSubtitle =>
+      'You normally do not need to change this. Here you can choose how names are handled in the report.';
+
+  @override
+  String get privacyOptionAggregate =>
+      'No list of names is included, only totals.';
+
+  @override
+  String get privacyOptionHashed =>
+      'Names are replaced by strings. This is the standard setting.';
+
+  @override
+  String get privacyOptionPlain =>
+      'The real names are included as they are. You are asked to confirm for every scan.';
+
+  @override
+  String get privacyNotSaved =>
+      'This setting is not saved. It goes back to hashed every time you start a scan.';
+
+  @override
+  String get plainConfirmTitle => 'Scan in plain text?';
+
+  @override
+  String get plainConfirmBody =>
+      'The report will contain the real file paths, folder names, file names, class names, function names, the names of in-house libraries and similar names, as they are. Anyone who receives the report can read them. The names and email addresses of authors and the source code text are not included.';
+
+  @override
+  String get plainConfirmAsk =>
+      'Do you want to run this scan in plain text? You will be asked again for the next scan.';
+
+  @override
+  String get plainConfirmCancel => 'Cancel';
+
+  @override
+  String get plainConfirmOk => 'Scan in plain text';
 
   @override
   String get privacyExampleTitle => 'Example (a made-up file)';
@@ -392,15 +474,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyAggregateDescription =>
-      'Aggregate only (aggregate): identifiers such as file names and other names are not included in the report.';
+      'Aggregate only (aggregate): the names of files, folders, classes, functions and in-house libraries are not included in the report. The names of well-known public libraries and version numbers are recorded as they are.';
 
   @override
   String get privacyHashedDescription =>
-      'Hashed (hashed): file paths and similar values are recorded as hash values. The names of well-known public libraries are recorded as they are.';
+      'Hashed (hashed): file paths, names and similar values are recorded as hash values. The names of well-known public libraries and version numbers are recorded as they are.';
 
   @override
   String get privacyPlainDescription =>
-      'Plain text (plain): paths relative to the scanned folder, and the real names, are recorded as they are.';
+      'Plain text (plain): paths relative to the scanned folder, and the real names, are recorded as they are. The names and email addresses of authors are not recorded.';
 
   @override
   String get tableSearchHint => 'Search the items shown';
