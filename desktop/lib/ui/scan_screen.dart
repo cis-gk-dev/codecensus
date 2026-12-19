@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_language.dart';
@@ -11,6 +13,7 @@ import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
 import '../scan/scan_request.dart';
 import 'failure_view.dart';
+import 'focus_ring.dart';
 import 'folder_drop_area.dart';
 import 'language_switch.dart';
 import 'plain_confirmation.dart';
@@ -54,9 +57,51 @@ class _ScanScreenState extends State<ScanScreen> {
   LocationOpener get openLocation => widget.openLocation;
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_revealFocus);
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeListener(_revealFocus);
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Scrolls the focused control fully into view, whichever side of the view
+  /// it is on. Tab traversal only scrolls toward the direction of travel, so
+  /// when the order wraps round through the app bar or the start bar, the
+  /// control it lands on can be above (or, going back, below) the view.
+  /// The focus ring round it is revealed too, clear of the start bar's
+  /// shadow; a control taller than the view shows from its top.
+  void _revealFocus() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null || !context.mounted || !_scroll.hasClients) return;
+    if (Scrollable.maybeOf(context)?.position != _scroll.position) return;
+    // A text field's focus is on its text; the field is the box round it.
+    var drawn = context;
+    context.visitAncestorElements((e) {
+      if (e.widget is! InputDecorator) return true;
+      drawn = e;
+      return false;
+    });
+    final box = drawn.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return;
+    final rect = (Offset.zero & box.size).inflate(ringGap + ringWidth + 8);
+    final atTop = viewport.getOffsetToReveal(box, 0, rect: rect).offset;
+    final atBottom = viewport.getOffsetToReveal(box, 1, rect: rect).offset;
+    final position = _scroll.position;
+    final target = atBottom > atTop || position.pixels > atTop
+        ? atTop
+        : math.max(position.pixels, atBottom);
+    final clamped = target.clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (clamped != position.pixels) position.jumpTo(clamped);
   }
 
   Future<void> _choose() async {
@@ -119,84 +164,91 @@ class _ScanScreenState extends State<ScanScreen> {
                 children: [
                   Expanded(
                     child: _Centered(
-                      child: ListView(
+                      // Built whole, not lazily: a control scrolled out of
+                      // a lazy list is disposed and drops out of the Tab
+                      // order. The long tables virtualize their own rows.
+                      child: SingleChildScrollView(
                         controller: _scroll,
                         padding: const EdgeInsets.all(24),
-                        children: [
-                          const _OfflineBanner(),
-                          _Order(0, switch (state) {
-                            Succeeded(
-                              :final summary,
-                              :final outDir,
-                              :final partial,
-                              :final stderrTail,
-                            ) =>
-                              Padding(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const _OfflineBanner(),
+                            _Order(0, switch (state) {
+                              Succeeded(
+                                :final summary,
+                                :final outDir,
+                                :final partial,
+                                :final stderrTail,
+                              ) =>
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 24),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ResultNotice(
+                                        summary: summary,
+                                        partial: partial,
+                                        stderrTail: stderrTail,
+                                        onRetry: () => _start(context),
+                                      ),
+                                      ResultView(
+                                        key: ValueKey(outDir.path),
+                                        summary: summary,
+                                        outDir: outDir,
+                                        openLocation: openLocation,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              Failed(:final failure) => Padding(
                                 padding: const EdgeInsets.only(bottom: 24),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    ResultNotice(
-                                      summary: summary,
-                                      partial: partial,
-                                      stderrTail: stderrTail,
-                                      onRetry: () => _start(context),
-                                    ),
-                                    ResultView(
-                                      key: ValueKey(outDir.path),
-                                      summary: summary,
-                                      outDir: outDir,
-                                      openLocation: openLocation,
-                                    ),
-                                  ],
+                                child: FailureView(
+                                  failure: failure,
+                                  onRetry: () => _start(context),
+                                  onResetToDefaults: controller.resetToDefaults,
                                 ),
                               ),
-                            Failed(:final failure) => Padding(
-                              padding: const EdgeInsets.only(bottom: 24),
-                              child: FailureView(
-                                failure: failure,
-                                onRetry: () => _start(context),
-                                onResetToDefaults: controller.resetToDefaults,
+                              _ => const SizedBox.shrink(),
+                            }),
+                            _Order(
+                              1,
+                              _Section(
+                                heading: l10n.folderHeading,
+                                child: _FolderStep(
+                                  folder: folder,
+                                  dragging: dragging,
+                                  refusal: controller.dropRefusal,
+                                  busy: scanning,
+                                  onChoose: _choose,
+                                ),
                               ),
                             ),
-                            _ => const SizedBox.shrink(),
-                          }),
-                          _Order(
-                            1,
-                            _Section(
-                              heading: l10n.folderHeading,
-                              child: _FolderStep(
-                                folder: folder,
-                                dragging: dragging,
-                                refusal: controller.dropRefusal,
-                                busy: scanning,
-                                onChoose: _choose,
+                            _Order(
+                              2,
+                              _Section(
+                                heading: l10n.privacyHeading,
+                                child: PrivacyStep(
+                                  privacy: controller.privacy,
+                                  enabled: !scanning,
+                                  onChanged: controller.choosePrivacy,
+                                ),
                               ),
                             ),
-                          ),
-                          _Order(
-                            2,
-                            _Section(
-                              heading: l10n.privacyHeading,
-                              child: PrivacyStep(
-                                privacy: controller.privacy,
-                                enabled: !scanning,
-                                onChanged: controller.choosePrivacy,
+                            _Order(
+                              3,
+                              _Section(
+                                heading: l10n.outputHeading,
+                                child: _OutputStep(
+                                  root: controller.outputRoot,
+                                  busy: scanning,
+                                  onChange: _chooseOutput,
+                                ),
                               ),
                             ),
-                          ),
-                          _Order(
-                            3,
-                            _Section(
-                              heading: l10n.outputHeading,
-                              child: _OutputStep(
-                                root: controller.outputRoot,
-                                busy: scanning,
-                                onChange: _chooseOutput,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
