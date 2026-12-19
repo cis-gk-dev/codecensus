@@ -6,14 +6,13 @@
 //! code never slices a line by a computed byte index; it uses offsets that the
 //! regex engine or `str::find` returned, which are always char boundaries.
 //!
-//! Each occurrence counts under one kind: the first rule that claims its text.
-//! A private key block spans lines and is read from the whole text first; it
-//! claims its `BEGIN` marker and its body, through its `END` marker when it
-//! has one. Then rules
-//! run per line in a fixed order: specific token formats, then connection
+//! Rules run per line in a fixed order, and a stretch of a line is a hit of
+//! the first rule that claims it: specific token formats, then connection
 //! strings, then password assignments (which claim the key through the
-//! value), then (in config files) high-entropy values. A rule skips text that
-//! an earlier rule claimed.
+//! value), then (in config files) high-entropy values. A private key block
+//! spans lines and is read from the whole text. It claims nothing from the
+//! per-line rules, except that the entropy rule skips the lines between its
+//! `BEGIN` line and an `END` line.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -97,16 +96,16 @@ fn rules() -> &'static Rules {
 /// Counts the likely secrets in one file's text, by kind.
 pub(super) fn scan(text: &str, style: Style) -> Hits {
     let mut hits = Hits::new();
-    let blocks = private_keys(text, &mut hits);
+    let inside_blocks = private_keys(text, &mut hits);
     for line in text.lines() {
-        let mut taken = claimed_by_blocks(&blocks, span(text, line));
+        let mut taken = Vec::new();
         tokens(line, &mut taken, &mut hits);
         if line.len() > MAX_LINE {
             continue;
         }
         connection(line, &mut taken, &mut hits);
         password(line, style, &mut taken, &mut hits);
-        if style == Style::Config {
+        if style == Style::Config && !overlaps(&inside_blocks, &span(text, line)) {
             entropy(line, &taken, &mut hits);
         }
     }
@@ -123,16 +122,6 @@ fn span(whole: &str, part: &str) -> Range<usize> {
     let start = part.as_ptr() as usize - whole.as_ptr() as usize;
     debug_assert!(start + part.len() <= whole.len());
     start..start + part.len()
-}
-
-/// The parts of `line` (a stretch of the text) that key blocks claim, in the
-/// line's own offsets.
-fn claimed_by_blocks(blocks: &[Range<usize>], line: Range<usize>) -> Vec<Range<usize>> {
-    blocks
-        .iter()
-        .filter(|b| b.start < line.end && line.start < b.end)
-        .map(|b| b.start.max(line.start) - line.start..b.end.min(line.end) - line.start)
-        .collect()
 }
 
 fn overlaps(taken: &[Range<usize>], range: &Range<usize>) -> bool {
@@ -182,30 +171,16 @@ fn is_base64_line(line: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
 }
 
-/// A key's lines: split on line breaks and on `\n` escapes, as a key inlined
-/// in a JSON or code string has them.
-fn key_lines(text: &str) -> impl Iterator<Item = &str> {
-    text.split('\n').flat_map(|line| line.split("\\n"))
-}
-
-/// A line of a key body: base64 with `=` only as trailing padding.
-fn is_body_line(line: &str) -> bool {
-    let line = line.trim().trim_end_matches("\\r");
-    is_base64_line(line) && !line.trim_end_matches('=').contains('=')
-}
-
 /// A `-----BEGIN [RSA |EC |...]PRIVATE KEY[ BLOCK]-----` marker followed,
-/// within a few lines (or `\n` escapes), by a base64 body. Returns the
-/// stretches of text the counted blocks claim. A block claims its `BEGIN`
-/// marker, and the rest of that line only when it is body. With an `END`
-/// marker before the next `-----BEGIN `, it claims the lines after the marker
-/// line through the end of the `END` marker. Without one, it claims the body
-/// lines that follow, up to the first line that is not body.
+/// within a few lines (or `\n` escapes), by a base64 body. Returns, for each
+/// counted block with a line that starts with an `END` marker before the next
+/// `-----BEGIN `, the text from the line after the `BEGIN` line up to that
+/// `END` line: the body and any armor headers. A body line never takes the
+/// `key=value` shape the entropy rule reads, so a block with no `END` line
+/// returns nothing.
 fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
     const MARKER: &str = "-----BEGIN ";
-    const END: &str = "-----END ";
-    const BODY_CHARS: usize = 600;
-    let mut blocks = Vec::new();
+    let mut inside = Vec::new();
     for (at, _) in text.match_indices(MARKER) {
         let rest = &text[at + MARKER.len()..];
         let Some(end) = rest.find("-----") else {
@@ -221,38 +196,25 @@ fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
             continue;
         }
         let after = &rest[end + 5..];
-        let body: String = after.chars().take(BODY_CHARS).collect();
+        let body: String = after.chars().take(600).collect();
         let body = body.replace("\\r", "").replace("\\n", "\n");
         if !body.lines().take(6).any(is_base64_line) {
             continue;
         }
         hit(hits, SecretKind::PrivateKeyPem);
-        let start = span(text, after).start;
-        blocks.push(at..start);
         let own = &after[..after.find(MARKER).unwrap_or(after.len())];
-        let mut lines = key_lines(own);
-        let first = lines.next().unwrap_or_default();
-        if let Some(e) = own.find(END) {
-            let closing = key_lines(&own[e + END.len()..]).next().unwrap_or_default();
-            let close = closing.find("-----").map_or(closing.len(), |c| c + 5);
-            let through = span(text, closing).start + close;
-            let from = match lines.next() {
-                Some(next) if e >= first.len() && !is_body_line(first) => span(text, next).start,
-                _ => start,
-            };
-            blocks.push(from..through);
+        let Some(newline) = own.find('\n') else {
             continue;
+        };
+        let below = &own[newline + 1..];
+        let end_line = below
+            .lines()
+            .find(|line| line.trim_start().starts_with("-----END "));
+        if let Some(end_line) = end_line {
+            inside.push(span(text, below).start..span(text, end_line).start);
         }
-        if is_body_line(first) {
-            blocks.push(span(text, first));
-        }
-        blocks.extend(
-            lines
-                .take_while(|line| is_body_line(line))
-                .map(|line| span(text, line)),
-        );
     }
-    blocks
+    inside
 }
 
 /// A password that no one chose: empty, a word that names the field, a

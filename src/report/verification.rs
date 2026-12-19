@@ -322,14 +322,15 @@ pub struct Secrets {
     /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
     /// `google_api_key`, `connection_string_password`, `password_assignment`
     /// and `high_entropy_value`. A kind with no hit is absent. Values are
-    /// never recorded. Each occurrence counts under one kind: the first rule
-    /// that claims its text. `private_key_pem` claims its `BEGIN` marker and
-    /// its body through the `END` marker, or, with no `END` marker, the base64
-    /// lines that follow. The other rules read each line in the order listed
-    /// above, from `aws_access_key` to `high_entropy_value` (config files
-    /// only). A token or connection URL under a `password` key counts under the
-    /// token's kind or `connection_string_password` only. Distinct secrets on
-    /// one line count separately.
+    /// never recorded. The per-line rules run in the order listed above, from
+    /// `aws_access_key` to `high_entropy_value` (config files only), and a
+    /// later rule skips text an earlier one took. A token or connection URL
+    /// under a `password` key counts under the token's kind or
+    /// `connection_string_password` only. A key block counts as
+    /// `private_key_pem`, and the lines between its `BEGIN` line and its `END`
+    /// line are not counted as `high_entropy_value`. A token or password
+    /// inside a block still counts under its own kind. Distinct secrets on one
+    /// line count separately.
     pub kinds: BTreeMap<SecretKind, SecretCount>,
 }
 
@@ -349,21 +350,22 @@ impl SecretCount {
     }
 }
 
-/// A kind of likely secret, from a closed list of detection rules. Each
-/// occurrence counts under one kind: the first rule that claims its text. A
-/// key block (`private_key_pem`) is found in the whole file first. It claims
-/// its `BEGIN` marker and its body through the `END` marker, or, with no `END`
-/// marker, the base64 lines that follow. Nothing it claims counts again. Each
-/// line is then read by the other rules in order: the token formats
+/// A kind of likely secret, from a closed list of detection rules. A key block
+/// (`private_key_pem`) is found in the whole file, apart from the per-line
+/// rules. Each line is read by the other rules in order: the token formats
 /// (`aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
 /// `google_api_key`), then `connection_string_password`, then
 /// `password_assignment`, then, in config files, `high_entropy_value`. A later
-/// rule skips text an earlier one claimed. A token or a connection URL assigned
-/// to a `password` key counts under the token's kind or
-/// `connection_string_password` only. A value that `password_assignment`
-/// counted is not counted again as `high_entropy_value`. Distinct secrets on
-/// one line count separately. See `src/extractors/secrets/detect.rs`. Only the
-/// kind is counted, never the value.
+/// rule skips text an earlier one took. `password_assignment` takes the key
+/// through the value, so a token or a connection URL assigned to a `password`
+/// key counts under the token's kind or `connection_string_password` only, and
+/// a value it counted is not counted again as `high_entropy_value`. The lines
+/// between a key block's `BEGIN` line and a line that starts with its `END`
+/// marker (its body and armor headers) are not read as `high_entropy_value`.
+/// The token and password rules still read them, so a secret inside a block
+/// can count under its own kind as well as `private_key_pem`. Distinct secrets
+/// on one line count separately. See `src/extractors/secrets/detect.rs`. Only
+/// the kind is counted, never the value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SecretKind {

@@ -310,7 +310,7 @@ fn a_value_is_counted_by_the_first_rule_that_claims_it() {
 }
 
 #[test]
-fn a_private_key_block_claims_its_text() {
+fn the_inside_of_a_closed_key_block_is_not_a_high_entropy_value() {
     let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
     let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
     // Armor headers inside the block are part of the key, not config values.
@@ -322,8 +322,8 @@ fn a_private_key_block_claims_its_text() {
         "-----BEGIN PRIVATE KEY-----\nsigning_key={random}\n{body}\n-----END PRIVATE KEY-----\n"
     );
     one(&block, CONFIG, SecretKind::PrivateKeyPem);
-    // Without an END marker a block claims only the part of the body read, and
-    // never reaches into the next block.
+    // Without an END line, or past the next BEGIN marker, the entropy rule
+    // reads the lines as usual.
     let expected = vec![
         (SecretKind::PrivateKeyPem, 1),
         (SecretKind::HighEntropyValue, 1),
@@ -338,7 +338,7 @@ fn a_private_key_block_claims_its_text() {
 }
 
 #[test]
-fn a_private_key_block_never_claims_the_secrets_after_it() {
+fn a_private_key_block_never_hides_another_secret() {
     let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
     let random = "q8Zk2VnR7xLw0TgYb3HsJc9PdFa4UeMi";
     let expected = vec![
@@ -346,17 +346,55 @@ fn a_private_key_block_never_claims_the_secrets_after_it() {
         (SecretKind::PasswordAssignment, 1),
         (SecretKind::HighEntropyValue, 1),
     ];
-    // No END marker: the claim stops at the first line that is not body.
     let unclosed = format!(
         "-----BEGIN PRIVATE KEY-----\n{body}\n{body}\nDB_PASSWORD=Hunt3rTw0Qz\napi_token={random}\n"
     );
     assert_eq!(kinds(&unclosed, CONFIG), expected);
-    // An END line without its closing dashes ends the claim at that line.
     let open_end = format!(
         "-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY\npassword=Hunt3rTw0Qz\napi_token={random}\n"
     );
     assert_eq!(kinds(&open_end, CONFIG), expected);
-    // The BEGIN marker claims only itself, not the rest of its line.
+    // An END marker later in a comment does not close the block.
+    let stray_end = format!(
+        "-----BEGIN RSA PRIVATE KEY-----\n{body}\nDB_PASSWORD=Hunt3rTw0Qz\nAPI_TOKEN={random}\n# footer: -----END RSA PRIVATE KEY-----\n"
+    );
+    assert_eq!(kinds(&stray_end, CONFIG), expected);
+    // A bare token that looks like base64 after a block with no END line.
+    let aws = "AKIAQ7WERT2YUIOP3ASD";
+    let google = "AIzaSyQ7wErT9yUiOp3AsDfGh5JkLz8XcVbNm2Q";
+    for (token, kind) in [
+        (aws, SecretKind::AwsAccessKey),
+        (google, SecretKind::GoogleApiKey),
+    ] {
+        assert_eq!(
+            scan(
+                &format!("-----BEGIN PRIVATE KEY-----\n{body}\n{token}\n"),
+                CONFIG
+            ),
+            [(kind, 1), (SecretKind::PrivateKeyPem, 1)].into(),
+        );
+    }
+    let pem_and_password = vec![
+        (SecretKind::PrivateKeyPem, 1),
+        (SecretKind::PasswordAssignment, 1),
+    ];
+    // A password between the BEGIN and END lines.
+    assert_eq!(
+        kinds(
+            &format!("-----BEGIN PRIVATE KEY-----\n{body}\npassword=Hunt3rTw0Qz\n-----END PRIVATE KEY-----\n"),
+            CONFIG
+        ),
+        pem_and_password,
+    );
+    // A password between BEGIN and END markers on one line.
+    assert_eq!(
+        kinds(
+            &format!("a = \"-----BEGIN PRIVATE KEY-----\"; password = \"Hunt3rTw0Qz\"; b = \"-----END PRIVATE KEY-----\"\n{body}\n"),
+            CODE
+        ),
+        pem_and_password,
+    );
+    // The rest of the BEGIN line.
     assert_eq!(
         kinds(
             &format!("x = \"-----BEGIN PRIVATE KEY-----\"  ; password = \"Hunt3rTw0Qz\"\n{body}\n"),
