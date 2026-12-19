@@ -10,8 +10,10 @@ import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_failure.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
+import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:codecensus_desktop/ui/failure_responses.dart';
+import 'package:codecensus_desktop/ui/privacy_text.dart';
 import 'package:codecensus_desktop/ui/result_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +69,25 @@ const reportPath = '/out/codecensus-report.json';
     ),
   };
 }
+
+/// Opens the advanced settings (when closed) and picks [level].
+Future<void> pickLevel(WidgetTester tester, Privacy level) async {
+  final radio = find.byKey(ValueKey('privacy-${level.cliValue}'));
+  if (radio.evaluate().isEmpty) {
+    final tile = find.byKey(const ValueKey('advanced-settings'));
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(radio);
+  await tester.pumpAndSettle();
+  await tester.tap(radio);
+  await tester.pump();
+}
+
+/// The `meta.privacy` of the details reports, by level.
+String reportFor(Privacy level) => 'maven-springboot-${level.cliValue}';
 
 void main() {
   for (final language in AppLanguage.values) {
@@ -350,6 +371,189 @@ void main() {
           expect(seen, contains(l10n.limitsTitle));
         });
       }
+
+      for (final level in Privacy.values) {
+        testWidgets('privacy step: ${level.cliValue}', (tester) async {
+          useDefaultWindow(tester);
+          await pumpApp(
+            tester,
+            fakeController(),
+            unsavedLanguage(language),
+            picked: '/data/project-a',
+          );
+          await pickLevel(tester, level);
+          final seen = await scrollThrough(tester, language);
+          expect(seen, contains(l10n.privacyCurrent(privacyName(l10n, level))));
+          expect(seen, contains(l10n.privacyContents));
+          expect(
+            seen,
+            containsAll(switch (level) {
+              Privacy.hashed => [
+                l10n.privacyHashedLead,
+                l10n.privacyHashedLinkable,
+                l10n.privacyHashedClear,
+                '${l10n.privacyExampleReport}: a3f19c7e02b58d64',
+              ],
+              Privacy.aggregate => [
+                l10n.privacyAggregateLead,
+                l10n.privacyAggregateClear,
+                '${l10n.privacyExampleReport}: '
+                    '${l10n.privacyExampleAggregate}',
+              ],
+              Privacy.plain => [
+                l10n.privacyPlainLead,
+                l10n.privacyPlainAuthors,
+                '${l10n.privacyExampleReport}: ${l10n.privacyExamplePath}',
+              ],
+            }),
+          );
+          expect(seen, contains(l10n.advancedSettingsTitle));
+          expect(seen, contains(l10n.advancedSettingsSubtitle));
+          expect(seen, contains(l10n.privacyOptionAggregate));
+          expect(seen, contains(l10n.privacyOptionHashed));
+          expect(seen, contains(l10n.privacyOptionPlain));
+          expect(seen, contains(l10n.privacyNotSaved));
+          for (final other in Privacy.values) {
+            expect(seen, contains(privacyName(l10n, other)));
+          }
+        });
+      }
+
+      testWidgets('plain confirmation: shown, then cancelled', (tester) async {
+        useDefaultWindow(tester);
+        var scans = 0;
+        await pumpApp(
+          tester,
+          fakeController(
+            runScan: (_, _) async {
+              scans++;
+              return const ScanFailed(1);
+            },
+          ),
+          unsavedLanguage(language),
+          picked: '/data/project-a',
+        );
+        await tester.tap(find.text(l10n.chooseFolder));
+        await tester.pump();
+        await pickLevel(tester, Privacy.plain);
+        await tester.tap(find.text(l10n.startScan));
+        await tester.pumpAndSettle();
+        final dialog = find.byKey(const ValueKey('plain-confirmation'));
+        expect(dialog, findsOneWidget);
+        for (final text in [
+          l10n.plainConfirmTitle,
+          l10n.plainConfirmBody,
+          l10n.plainConfirmAsk,
+          l10n.plainConfirmCancel,
+          l10n.plainConfirmOk,
+        ]) {
+          expect(
+            find.descendant(of: dialog, matching: find.text(text)),
+            findsOneWidget,
+          );
+        }
+        expect(tester.takeException(), isNull);
+        expectNoJapanese(tester, language);
+
+        await tester.tap(find.text(l10n.plainConfirmCancel));
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(scans, 0);
+        expect(
+          find.text(l10n.privacyCurrent(privacyName(l10n, Privacy.hashed))),
+          findsOneWidget,
+        );
+        await scrollThrough(tester, language);
+      });
+
+      for (final level in Privacy.values) {
+        testWidgets('banner and next scan setting: ${level.cliValue}', (
+          tester,
+        ) async {
+          useDefaultWindow(tester);
+          await pumpApp(
+            tester,
+            fakeController(
+              runScan: (_, _) async => const ScanSucceeded(reportPath),
+              readReport: (_) async =>
+                  ReportSummary.fromJson(detailsReportRaw(reportFor(level))),
+            ),
+            unsavedLanguage(language),
+            picked: '/data/project-a',
+          );
+          await tester.tap(find.text(l10n.chooseFolder));
+          await tester.pump();
+          await pickLevel(tester, level);
+          await tester.tap(find.text(l10n.startScan));
+          await tester.pumpAndSettle();
+          if (level == Privacy.plain) {
+            await tester.tap(find.text(l10n.plainConfirmOk));
+            await tester.pumpAndSettle();
+          }
+          tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .jumpTo(0);
+          await tester.pump();
+          final banner = find.byKey(const ValueKey('result-privacy-banner'));
+          expect(banner, findsOneWidget);
+          expect(
+            find.descendant(
+              of: banner,
+              matching: find.text('${l10n.privacyLevel}: ${level.cliValue}'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: banner,
+              matching: find.text(privacyDescription(l10n, level)),
+            ),
+            findsOneWidget,
+          );
+          // The level comes back to hashed when a scan starts, so the privacy
+          // section names the next scan, not the one that ran.
+          final seen = await scrollThrough(tester, language);
+          expect(
+            seen,
+            contains(l10n.privacyCurrent(privacyName(l10n, Privacy.hashed))),
+          );
+        });
+      }
+
+      testWidgets('banner is repeated in the details view', (tester) async {
+        useDefaultWindow(tester);
+        final outDir = outDirWith(detailsReportBytes(reportFor(Privacy.plain)));
+        await pumpApp(
+          tester,
+          fakeController(
+            runScan: (_, _) async =>
+                ScanSucceeded(p.join(outDir.path, reportJsonFileName)),
+            readReport: (_) async => ReportSummary.fromJson(
+              detailsReportRaw(reportFor(Privacy.hashed)),
+            ),
+            runDir: outDir,
+          ),
+          unsavedLanguage(language),
+          picked: '/data/project-a',
+        );
+        await chooseAndStart(tester, language);
+        final toggle = find.descendant(
+          of: find.byType(ResultView),
+          matching: find.text(l10n.viewDetails),
+        );
+        await tester.scrollUntilVisible(
+          toggle,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(toggle);
+        await tester.pump();
+        await pumpUntil(tester, find.text(l10n.metaTitle));
+        final seen = await scrollThrough(tester, language);
+        expect(seen, contains(privacyDescription(l10n, Privacy.plain)));
+        expect(seen, contains(privacyDescription(l10n, Privacy.hashed)));
+      });
 
       testWidgets('missing scanner', (tester) async {
         useDefaultWindow(tester);
