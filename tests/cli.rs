@@ -131,6 +131,18 @@ fn version_prints_collector_and_schema_versions() {
 }
 
 #[test]
+fn version_flags_print_what_the_version_command_prints() {
+    let command = codecensus().arg("version").output().unwrap();
+    assert!(command.status.success());
+    for flag in ["--version", "-V"] {
+        let output = codecensus().arg(flag).output().unwrap();
+        assert!(output.status.success(), "{flag}");
+        assert_eq!(output.stdout, command.stdout, "{flag}");
+        assert!(output.stderr.is_empty(), "{flag}");
+    }
+}
+
+#[test]
 fn fixture_reports_match_snapshots_and_validate_against_schema() {
     let validator = jsonschema::validator_for(&published_schema()).expect("schema compiles");
     for name in fixture_names() {

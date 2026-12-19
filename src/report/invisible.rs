@@ -19,52 +19,107 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// The `invisible_logic` section.
+/// The `invisible_logic` section: counts of logic that reading the source
+/// does not show, by closed kind. Only counts are kept, never SQL text, string
+/// literals or names, so the section is the same at `plain`, `hashed` and
+/// `aggregate` privacy. A kind with a count of zero is absent from its map.
+/// Counts are heuristics over syntax. Generated files are read only for
+/// generator headers, and vendored files are not read.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct InvisibleLogic {
+    /// Facts about SQL files: how many there are, the objects they create and
+    /// the routines they define.
     pub sql: SqlFacts,
-    /// SQL-looking string literals and query API calls, per language.
+    /// SQL inside code, keyed by language (`java`, `csharp`, `js`, `php`).
+    /// Each value counts SQL-looking string literals and query API uses in that
+    /// language's first-party files.
     pub embedded_sql: BTreeMap<CodeLanguage, EmbeddedSql>,
-    /// Reflection, `eval` and other late-bound calls, per language.
+    /// Reflection, `eval` and other late-bound calls, keyed by language
+    /// (`java`, `csharp`, `js`, `php`) and then by pattern (for example
+    /// `class_lookup`, `member_invoke`, `code_eval`, `variable_call`). Each
+    /// value counts occurrences in that language's first-party files.
     pub dynamic_code: BTreeMap<CodeLanguage, BTreeMap<DynamicKind, u64>>,
-    /// Config-driven wiring: XML bean, mapping and container configuration.
+    /// Config-driven wiring: XML bean, Struts, servlet, filter and container
+    /// configuration, and code registrations. Keys name the kind (for example
+    /// `spring_xml_files`, `spring_beans`, `servlets`). A value counts files
+    /// (`spring_xml_files`, `struts_config_files`), XML elements (such as
+    /// `spring_beans`, `struts_actions`, `servlets`, `filters`,
+    /// `unity_registrations`), C# registration calls (`csharp_di_registrations`)
+    /// or Java `@Bean` methods (`java_bean_methods`). An XML kind is told by
+    /// content: the root element, or for `unity`, `castle` and `autofac` a
+    /// section anywhere in the file. Servlet and filter counts also need the
+    /// file name `web.xml`. See `src/extractors/invisible/xml.rs`.
     pub wiring: BTreeMap<WiringKind, u64>,
-    /// Template files and template code blocks.
+    /// Template files and template code blocks, keyed by template engine
+    /// (for example `razor_code_blocks`, `thymeleaf_files`, `twig_files`).
+    /// Each value counts files, or blocks for `razor_code_blocks`.
     pub templates: BTreeMap<TemplateKind, u64>,
-    /// Inputs and outputs of code generators.
+    /// Inputs and outputs of code generators, keyed by kind (for example
+    /// `proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each
+    /// value counts files, except `grpc_services` (`service` declarations in
+    /// `.proto` files), `annotation_processor_registrations` (entries in the
+    /// annotation processor service file) and `annotation_processor_classes`
+    /// (Java classes that extend `AbstractProcessor`). Input kinds are found by
+    /// file name or extension, and by content for `openapi_documents` (a
+    /// top-level `openapi` or `swagger` key whose value is text starting with
+    /// a digit, so a JSON number such as `3.1` does not count but `"3.1.0"`
+    /// and an unquoted YAML `3.0.0` do; in YAML, within the first 40 lines), `jaxb_bindings` and
+    /// `mybatis_generator_configs` (the XML root). Output kinds are found by a
+    /// generator header in the first 2000 bytes of a Java, C#, JavaScript or
+    /// TypeScript, PHP, Python or `.h` file, whatever generator the header
+    /// names. Other files are not checked, so a protocol buffer header in a
+    /// `.pb.go`, `.cc` or `.kt` file is not counted (`is_source`). See `src/extractors/invisible/files.rs`.
     pub generators: BTreeMap<GeneratorKind, u64>,
-    /// ORM and data-mapping files.
+    /// ORM and data-mapping files and statements, keyed by kind
+    /// (`hibernate_mapping_files`, `jpa_orm_files`, `mybatis_mapper_files`,
+    /// `mybatis_statements`, `edmx_files`, `dbml_files`). Each value counts
+    /// files, or statements for `mybatis_statements`.
     pub orm_mappings: BTreeMap<OrmMappingKind, u64>,
 }
 
-/// `.sql` files and what they define.
+/// Facts about `.sql` and related SQL files, and what they define.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SqlFacts {
-    /// Files with a SQL extension (`.sql`, `.ddl`, `.pks`, `.pkb`, `.prc`,
-    /// `.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`).
+    /// Count of first-party files with a SQL extension (`.sql`, `.ddl`, `.pks`,
+    /// `.pkb`, `.prc`, `.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`), in any letter
+    /// case.
     pub files: u64,
-    /// `CREATE` statements for objects that are not routines. Comments and
-    /// string literals are skipped, so a keyword inside one is not a hit.
+    /// Count of `CREATE` statements for objects that are not routines, keyed
+    /// by `create_table`, `create_view`, `create_index`, `create_sequence` or
+    /// `create_synonym`. Comments and string literals are skipped, so a keyword
+    /// inside one is not a hit. A MySQL `/*! ... */` executable comment is read
+    /// as code.
     pub ddl: BTreeMap<DdlKind, u64>,
-    /// Routine and trigger definitions, by the dialect their markers show.
+    /// Count of routine and trigger definitions, keyed by SQL dialect
+    /// (`tsql`, `pl_pgsql`, `mysql`, `pl_sql`, `other`) and then by routine
+    /// kind (`procedure`, `function`, `package`, `trigger`). The dialect is
+    /// read from markers in the routine's header and body, and from a `GO` or
+    /// `DELIMITER` line elsewhere in the file. See
+    /// `src/extractors/invisible/sql.rs`.
     pub routines: BTreeMap<SqlDialect, BTreeMap<RoutineKind, u64>>,
 }
 
 /// SQL inside code of one language.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct EmbeddedSql {
-    /// String literals that look like SQL: after leading whitespace they start
-    /// `SELECT` (with a `FROM`, a `*` or a comma), `INSERT INTO`, `UPDATE .. SET`,
-    /// `DELETE FROM`, `MERGE INTO`, `CALL`, `{call`, or `EXEC`/`EXECUTE` of a
-    /// qualified, bracketed or `sp_`-style name. Only the first fragment of a
-    /// concatenation is read.
+    /// Count of string literals that look like SQL: after leading whitespace,
+    /// quotes or `(`, they start the way a statement does (`SELECT`,
+    /// `INSERT INTO`, `UPDATE .. SET`, `DELETE FROM`, `MERGE INTO`, `CALL`,
+    /// `{call`, `EXEC`/`EXECUTE`). The exact rule is `looks_like_sql` in
+    /// `src/extractors/invisible/literal.rs`. Each string literal is checked
+    /// on its own: the parts of a concatenation are not joined, so a
+    /// statement split across literals is not counted, and a later part that
+    /// looks like SQL is.
     pub literals: u64,
-    /// Uses of a query API or query annotation. A literal passed to one is
-    /// also in `literals`: the two measures overlap on purpose.
+    /// Count of uses of a query API or query annotation, keyed by API (for
+    /// example `jpa_query_annotation`, `jdbc_statement`, `dapper`, `pdo`). A
+    /// literal passed to one is also in `literals`: the two measures overlap
+    /// on purpose.
     pub query_apis: BTreeMap<QueryApi, u64>,
 }
 
-/// Languages the section reads source for.
+/// A source language the section reads: `java`, `csharp`, `js` or `php`. Used
+/// as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CodeLanguage {
@@ -74,6 +129,8 @@ pub enum CodeLanguage {
     Php,
 }
 
+/// A kind of SQL object created by a non-routine `CREATE` statement: table,
+/// view, index, sequence or synonym.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DdlKind {
@@ -109,6 +166,7 @@ pub enum SqlDialect {
     Other,
 }
 
+/// A kind of SQL routine definition: procedure, function, package or trigger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RoutineKind {
@@ -148,6 +206,9 @@ pub enum QueryApi {
     PhpDbFunction,
 }
 
+/// A kind of dynamic or late-bound call. Each value in the map counts
+/// occurrences of that pattern. The patterns for each language are named by
+/// the variant descriptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DynamicKind {
@@ -186,6 +247,9 @@ pub enum DynamicKind {
     CreateFunction,
 }
 
+/// A kind of config-driven wiring. Counts are of files, XML elements, calls or
+/// annotated methods, as the variant says: XML bean, Struts, servlet and filter
+/// configuration, DI container configuration, and code registrations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WiringKind {
@@ -222,6 +286,10 @@ pub enum WiringKind {
     JavaBeanMethods,
 }
 
+/// A kind of template, recognized from file extension or name, a `views` or
+/// `templates` folder (PHP), a `th:` attribute (Thymeleaf) or code blocks
+/// (Razor): Razor, PHP, Laravel, Thymeleaf, Freemarker, Velocity, Twig, Smarty,
+/// Handlebars, EJS and Mustache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TemplateKind {
@@ -252,6 +320,11 @@ pub enum TemplateKind {
     MustacheFiles,
 }
 
+/// A kind of code generator input or output, recognized from file name,
+/// extension, XML root, a top-level `openapi` or `swagger` key, `service`
+/// lines in `.proto` files, a class that extends `AbstractProcessor`, or a
+/// generator header in the first 2000 bytes of a source file. See
+/// `src/extractors/invisible/files.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GeneratorKind {
@@ -286,10 +359,14 @@ pub enum GeneratorKind {
     CxfOutput,
     /// Files with the Apache Axis `WSDL2Java` output header.
     AxisOutput,
-    /// Files with the protocol buffer compiler header.
+    /// Files with the protocol buffer compiler header, among the file types
+    /// checked for generator headers (see `generators`); a `.pb.go` file is
+    /// not checked.
     ProtobufOutput,
 }
 
+/// A kind of ORM or data-mapping file or statement: Hibernate, JPA, MyBatis,
+/// Entity Framework `.edmx` and LINQ to SQL `.dbml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OrmMappingKind {

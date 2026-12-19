@@ -51,6 +51,7 @@ pub enum GitLimit {
 /// What the history walk saw, recorded under `coverage.git`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct GitCoverage {
+    /// Whether git facts were read, and if not why.
     pub status: GitStatus,
     /// Scan roots that hold a repository.
     pub repositories_found: u64,
@@ -84,6 +85,7 @@ pub struct Git {
     /// Commits per calendar month (UTC, author date), oldest first. Months
     /// with no commits are left out.
     pub timeline: Vec<MonthCommits>,
+    /// Who made the commits: the author count and commits per author.
     pub authors: Authors,
     /// Files with at least one commit in the history read.
     pub files_with_history: u64,
@@ -96,66 +98,92 @@ pub struct Git {
     /// One record per file with history, sorted by identifier. Empty in
     /// `aggregate`.
     pub files: Vec<FileHistory>,
+    /// Pairs of files that changed in the same commits.
     pub co_change: CoChange,
 }
 
+/// Non-merge commits in one calendar month.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MonthCommits {
+    /// Calendar year (UTC, author date).
     pub year: i32,
-    /// 1 to 12.
+    /// Calendar month, 1 to 12 (UTC, author date).
     pub month: u8,
+    /// Non-merge commits with an author date in that month.
     pub commits: u64,
 }
 
+/// The commit authors of the history read.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Authors {
-    /// Distinct authors (by email, case-insensitive). The only author figure
-    /// that survives in `aggregate`.
+    /// Distinct authors of non-merge commits: the author email with ASCII
+    /// letters lowercased, or the author name when the email is empty or only whitespace.
     pub count: u64,
     /// Commits per author, most first. Each entry is one author; `id` is
     /// absent in `aggregate`.
     pub commits: Vec<AuthorCommits>,
 }
 
+/// Commits made by one author.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct AuthorCommits {
     /// A salted hash, never a name or email. Absent in `aggregate`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub id: Option<Ident>,
+    /// Non-merge commits by this author.
     pub commits: u64,
 }
 
+/// The commit history of one file under a scan root. Files that `coverage`
+/// lists as skipped, `--exclude` matches included, can have a record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FileHistory {
+    /// Identifier of the file: a salted hash in `hashed`, the relative path in
+    /// `plain`.
     pub id: Ident,
     /// Non-merge commits that touched the file.
     pub commits: u64,
-    /// Lines added and removed over those commits. Binary files and blobs over
-    /// 1 MiB count zero lines.
+    /// Lines added over those commits. Binary files and blobs over 1 MiB count
+    /// zero lines.
     pub lines_added: u64,
+    /// Lines removed over the same commits, with the same limits as
+    /// `lines_added`.
     pub lines_removed: u64,
-    /// Days since the file's first and latest change read.
+    /// Days since the file's first change read, at scan time.
     pub first_change_age_days: u64,
+    /// Days since the file's latest change read, at scan time.
     pub last_change_age_days: u64,
+    /// Distinct authors of the commits that touched the file.
     pub distinct_authors: u64,
     /// Commits per author for this file, most first. Ties by identifier.
     pub authors: Vec<FileAuthor>,
 }
 
+/// One author's commits to one file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FileAuthor {
+    /// Salted hash of the author, never a name or email. Matches an
+    /// `authors.commits[].id` in `hashed` and `plain`.
     pub author: Ident,
+    /// Non-merge commits by this author that touched the file.
     pub commits: u64,
 }
 
-/// Files changed together. A commit that touches more than
-/// `max_files_per_commit` files (a bulk rename, a reformat) is left out.
+/// Files changed together. A commit that changes more than
+/// `max_files_per_commit` scanned files (a bulk rename, a reformat) is left
+/// out of co-change.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CoChange {
     /// Pairs are listed when they changed together in at least this many commits.
     pub min_support: u64,
+    /// Most scanned files a commit may change and still count toward
+    /// co-change. Files no longer in the tree do not count toward this limit.
+    /// Commits that change more are left out of co-change, and still count in
+    /// `commits` and `files`.
     pub max_files_per_commit: u64,
+    /// Commits left out of co-change because they changed more than
+    /// `max_files_per_commit` scanned files.
     pub bulk_commits_skipped: u64,
     /// Pairs at or above `min_support`. In `aggregate` this is all that remains.
     pub pairs_total: u64,
@@ -163,9 +191,12 @@ pub struct CoChange {
     pub pairs: Vec<CoChangePair>,
 }
 
+/// Two files that changed together in at least `min_support` commits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CoChangePair {
+    /// Identifier of one file of the pair: the smaller of the two identifiers.
     pub a: Ident,
+    /// Identifier of the other file of the pair.
     pub b: Ident,
     /// Commits in which both files changed.
     pub commits: u64,

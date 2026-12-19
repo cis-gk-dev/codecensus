@@ -10,16 +10,23 @@ use serde::Serialize;
 
 use super::ecosystems::Tally;
 
+/// JavaScript and TypeScript facts. Every map key but `react_majors` comes from
+/// a fixed vocabulary.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct JsFacts {
     /// First-party JavaScript and TypeScript source files read (`js_files` plus
     /// `ts_files`).
     pub source_files: u64,
+    /// Libraries, frameworks and build tools found. Key is the indicator;
+    /// value is the files that show it and the evidence count.
     pub indicators: BTreeMap<JsIndicator, Tally>,
-    /// Calls of a hook, by name from a fixed list. See [`JsHook`].
+    /// Calls of `useX(...)` or `React.useX(...)` with an uppercase `X`, by
+    /// name from a fixed list. Other such names count under `custom`. A hook
+    /// called through another object (`RR.useSelector()`) is not counted.
     pub hooks: BTreeMap<JsHook, u64>,
     /// Files by module system. A file that has both counts in both.
     pub modules: BTreeMap<JsModule, u64>,
+    /// Files by extension family and counts of components and `any` types.
     pub counts: BTreeMap<JsCount, u64>,
     /// The major version a `package.json` declares for `react`, and how many
     /// `package.json` files declare it. The key is a number of at most three
@@ -27,15 +34,19 @@ pub struct JsFacts {
     pub react_majors: BTreeMap<u16, u64>,
 }
 
+/// PHP facts. Every map key comes from a fixed vocabulary.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct PhpFacts {
     /// First-party PHP source files read.
     pub source_files: u64,
+    /// Frameworks and CMSs found. Key is the indicator; value is the files that
+    /// show it and the evidence count.
     pub indicators: BTreeMap<PhpIndicator, Tally>,
-    /// Calls of a removed or deprecated function, by family. See [`PhpRemovedApi`].
+    /// Calls of a removed or deprecated function, by family.
     pub removed_apis: BTreeMap<PhpRemovedApi, u64>,
-    /// Reads of a superglobal.
+    /// Uses of a superglobal, reads and writes.
     pub superglobals: BTreeMap<PhpSuperglobal, u64>,
+    /// Counts of declarations, `eval`, dynamic includes and other constructs.
     pub counts: BTreeMap<PhpCount, u64>,
 }
 
@@ -52,8 +63,14 @@ pub enum JsIndicator {
     ReduxToolkit,
     /// `mobx`, `mobx-react`, `mobx-react-lite`.
     Mobx,
+    /// An `import` statement or `require(...)` call of `zustand` or a subpath
+    /// of it. A dynamic `import('zustand')` is not counted.
     Zustand,
+    /// An `import` statement or `require(...)` call of `recoil` or a subpath
+    /// of it. A dynamic `import('recoil')` is not counted.
     Recoil,
+    /// An `import` statement or `require(...)` call of `jotai` or a subpath of
+    /// it. A dynamic `import('jotai')` is not counted.
     Jotai,
     /// `react-query`, `@tanstack/react-query`.
     ReactQuery,
@@ -92,18 +109,26 @@ pub enum JsIndicator {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JsHook {
+    /// `useState`.
     UseState,
+    /// `useEffect`.
     UseEffect,
+    /// `useContext`.
     UseContext,
+    /// `useReducer`.
     UseReducer,
+    /// `useMemo`.
     UseMemo,
+    /// `useCallback`.
     UseCallback,
+    /// `useRef`.
     UseRef,
     /// Any other `use` followed by an uppercase letter (`useLayoutEffect`
     /// included). The name is never emitted.
     Custom,
 }
 
+/// A JavaScript module system, told apart by the statements a file contains.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JsModule {
@@ -113,6 +138,7 @@ pub enum JsModule {
     Commonjs,
 }
 
+/// A count of JavaScript and TypeScript files, components or `any` types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum JsCount {
@@ -175,20 +201,32 @@ pub enum PhpRemovedApi {
     MagicQuotes,
 }
 
+/// A PHP superglobal variable. Each name counts the uses of that variable,
+/// reads and writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PhpSuperglobal {
+    /// `$_GET`.
     Get,
+    /// `$_POST`.
     Post,
+    /// `$_REQUEST`.
     Request,
+    /// `$_COOKIE`.
     Cookie,
+    /// `$_SESSION`.
     Session,
+    /// `$_SERVER`.
     Server,
+    /// `$_FILES`.
     Files,
+    /// `$_ENV`.
     Env,
+    /// `$GLOBALS`.
     Globals,
 }
 
+/// A count of PHP declarations and constructs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PhpCount {

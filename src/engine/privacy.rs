@@ -28,6 +28,8 @@ use super::vocab::{EntityKind, ScanEntityKind};
 const HASH_HEX_LEN: usize = 16;
 const SALT_LEN: usize = 32;
 
+/// How identifiers (file paths, type and function names, dependency names)
+/// appear in the Report. Chosen with `--privacy`; recorded in `meta.privacy`.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, clap::ValueEnum,
 )]

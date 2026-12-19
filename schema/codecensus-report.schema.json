@@ -22,10 +22,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Identifier of the file. `None` in `aggregate`."
         },
         "kind": {
-          "$ref": "#/$defs/ArtifactKind"
+          "$ref": "#/$defs/ArtifactKind",
+          "description": "Whether the file is a jar or an assembly."
         },
         "version": {
           "anyOf": [
@@ -35,7 +37,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The version read from a jar's file name. `None` for an assembly, whose\nversion is not read, and for a jar whose name gave none."
         }
       },
       "required": [
@@ -44,15 +47,25 @@
       "type": "object"
     },
     "ArtifactKind": {
-      "enum": [
-        "jar",
-        "dll"
-      ],
-      "type": "string"
+      "description": "The kind of a committed binary artifact.",
+      "oneOf": [
+        {
+          "const": "jar",
+          "description": "A `.jar` file.",
+          "type": "string"
+        },
+        {
+          "const": "dll",
+          "description": "A .NET assembly, a `.dll` file.",
+          "type": "string"
+        }
+      ]
     },
     "AuthorCommits": {
+      "description": "Commits made by one author.",
       "properties": {
         "commits": {
+          "description": "Non-merge commits by this author.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -75,6 +88,7 @@
       "type": "object"
     },
     "Authors": {
+      "description": "The commit authors of the history read.",
       "properties": {
         "commits": {
           "description": "Commits per author, most first. Each entry is one author; `id` is\nabsent in `aggregate`.",
@@ -84,7 +98,7 @@
           "type": "array"
         },
         "count": {
-          "description": "Distinct authors (by email, case-insensitive). The only author figure\nthat survives in `aggregate`.",
+          "description": "Distinct authors of non-merge commits: the author email with ASCII\nletters lowercased, or the author name when the email is empty or only whitespace.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -100,11 +114,8 @@
       "description": "A build or dependency-management system, told apart by the file it reads.",
       "oneOf": [
         {
-          "enum": [
-            "maven",
-            "ant",
-            "ivy"
-          ],
+          "const": "maven",
+          "description": "A `pom.xml`.",
           "type": "string"
         },
         {
@@ -115,6 +126,16 @@
         {
           "const": "gradle_kotlin",
           "description": "`build.gradle.kts`.",
+          "type": "string"
+        },
+        {
+          "const": "ant",
+          "description": "A `build.xml`.",
+          "type": "string"
+        },
+        {
+          "const": "ivy",
+          "description": "An `ivy.xml`.",
           "type": "string"
         },
         {
@@ -178,7 +199,7 @@
           "description": "Salted hash of the bucket's smallest fingerprint."
         },
         "locations": {
-          "description": "Capped, in a fixed order.",
+          "description": "The locations listed, capped per bucket and in a fixed order; see\n`locations_total`. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/CloneLocation"
           },
@@ -207,9 +228,11 @@
       "type": "object"
     },
     "CloneLocation": {
+      "description": "One place a bucket's code occurs: a file and, when the code sits in one,\na function.",
       "properties": {
         "file": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file, as in `files[].id`."
         },
         "function": {
           "anyOf": [
@@ -273,6 +296,7 @@
           "type": "integer"
         },
         "files": {
+          "description": "Parsed first-party files counted. 1 in a `files` record.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -300,7 +324,7 @@
           "description": "Copies per bucket (all buckets, not only those listed): how many times\nits code occurs, summed over its locations."
         },
         "buckets": {
-          "description": "Buckets as a list, largest first. Capped; see `buckets_total`. Empty in\n`aggregate`.",
+          "description": "Buckets as a list, most copies (`occurrences`) first, then most\n`fingerprints`. Capped; see `buckets_total`. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/CloneBucket"
           },
@@ -313,7 +337,7 @@
           "type": "integer"
         },
         "files": {
-          "description": "One record per file that holds at least one normalized window. Empty\nin `aggregate`.",
+          "description": "One record per parsed first-party file, files shorter than one window\nincluded. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/FileClones"
           },
@@ -321,6 +345,7 @@
         },
         "languages": {
           "additionalProperties": false,
+          "description": "The same counts per language of the parsed files. The key is the\nlanguage name; a language with no parsed file has no entry.",
           "properties": {
             ".NET Resource": {
               "$ref": "#/$defs/CloneStats"
@@ -1325,7 +1350,8 @@
           "type": "object"
         },
         "parameters": {
-          "$ref": "#/$defs/CloneParameters"
+          "$ref": "#/$defs/CloneParameters",
+          "description": "The window sizes the detection ran with."
         },
         "totals": {
           "$ref": "#/$defs/CloneStats",
@@ -1344,14 +1370,16 @@
       "type": "object"
     },
     "CoChange": {
-      "description": "Files changed together. A commit that touches more than\n`max_files_per_commit` files (a bulk rename, a reformat) is left out.",
+      "description": "Files changed together. A commit that changes more than\n`max_files_per_commit` scanned files (a bulk rename, a reformat) is left\nout of co-change.",
       "properties": {
         "bulk_commits_skipped": {
+          "description": "Commits left out of co-change because they changed more than\n`max_files_per_commit` scanned files.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "max_files_per_commit": {
+          "description": "Most scanned files a commit may change and still count toward\nco-change. Files no longer in the tree do not count toward this limit.\nCommits that change more are left out of co-change, and still count in\n`commits` and `files`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1386,12 +1414,15 @@
       "type": "object"
     },
     "CoChangePair": {
+      "description": "Two files that changed together in at least `min_support` commits.",
       "properties": {
         "a": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of one file of the pair: the smaller of the two identifiers."
         },
         "b": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the other file of the pair."
         },
         "commits": {
           "description": "Commits in which both files changed.",
@@ -1444,10 +1475,12 @@
           "description": "The group (Maven). Present for a public coordinate that has one, and\nfor every coordinate in `plain`."
         },
         "system": {
-          "$ref": "#/$defs/PackageSystem"
+          "$ref": "#/$defs/PackageSystem",
+          "description": "The package ecosystem whose naming scheme the coordinate follows."
         },
         "visibility": {
-          "$ref": "#/$defs/Visibility"
+          "$ref": "#/$defs/Visibility",
+          "description": "Whether the coordinate is public, declared in the scan or not public.\nDecides whether it is named in clear."
         }
       },
       "required": [
@@ -1471,6 +1504,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Files that failed, by error kind (`io`, `parse`, `internal`). Only\nkinds that occurred appear.",
           "type": "object"
         },
         "files": {
@@ -1481,6 +1515,7 @@
           "type": "array"
         },
         "files_total": {
+          "description": "Number of files listed under the scan roots, once per root: a file\nunder two roots, or a root passed twice, counts twice. Symlinks and\nother non-regular entries count; directories do not.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1513,6 +1548,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Files recorded but not counted or parsed, by reason (`binary`,\n`oversized`, `minified`, `symlink`, `special`, `excluded`). Only\nreasons that occurred appear.",
           "type": "object"
         },
         "unknown_extensions": {
@@ -2165,6 +2201,7 @@
       "type": "object"
     },
     "CsharpFacts": {
+      "description": "C# facts. Every map key comes from a fixed vocabulary.",
       "properties": {
         "attributes": {
           "additionalProperties": {
@@ -2172,6 +2209,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Uses of each attribute, by name from a fixed list. Attributes not on\nthe list are counted under `other`.",
           "type": "object"
         },
         "counts": {
@@ -2180,12 +2218,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Files of a markup kind and blocks inside them, code-behind `.cs` files,\nand `async` and `await` uses in C# source.",
           "type": "object"
         },
         "indicators": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
+          "description": "Frameworks, API families and host configuration found. Key is the\nindicator; value is the files that show it and the evidence count.",
           "type": "object"
         },
         "namespaces": {
@@ -2194,6 +2234,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Import statements by namespace family (`System`, `Microsoft`,\n`Interop`).",
           "type": "object"
         },
         "source_files": {
@@ -2247,6 +2288,7 @@
       "type": "object"
     },
     "DeclaredVersion": {
+      "description": "The version a declaration states.",
       "properties": {
         "max": {
           "anyOf": [
@@ -2260,6 +2302,7 @@
           "description": "For `range`: the highest version the constraint names, exclusive unless\n`max_inclusive`. Absent when the range has no ceiling."
         },
         "max_inclusive": {
+          "description": "True when `max` is an inclusive bound. Omitted when false.",
           "type": "boolean"
         },
         "min": {
@@ -2274,7 +2317,8 @@
           "description": "For `range`: the lowest version the constraint names. An exclusive lower\nbound (`>1.2`) is reported as written."
         },
         "status": {
-          "$ref": "#/$defs/VersionStatus"
+          "$ref": "#/$defs/VersionStatus",
+          "description": "How the version was stated and whether it could be read."
         },
         "value": {
           "anyOf": [
@@ -2294,15 +2338,17 @@
       "type": "object"
     },
     "Dependencies": {
+      "description": "The `dependencies` section: manifests, declared dependencies, repositories\nand committed binary artifacts.",
       "properties": {
         "artifacts": {
-          "description": "Committed binary artifacts (jars).",
+          "description": "Committed binary artifacts (jars and .NET assemblies). In `aggregate`\nonly those with a public coordinate are listed.",
           "items": {
             "$ref": "#/$defs/Artifact"
           },
           "type": "array"
         },
         "dependencies": {
+          "description": "One record per declaration, of every role. In `aggregate` only the\ndeclarations whose coordinate is public are listed; `summary` counts\nthem all.",
           "items": {
             "$ref": "#/$defs/Dependency"
           },
@@ -2323,7 +2369,8 @@
           "type": "array"
         },
         "summary": {
-          "$ref": "#/$defs/DependencySummary"
+          "$ref": "#/$defs/DependencySummary",
+          "description": "Counts over every declaration, including those not listed below."
         }
       },
       "required": [
@@ -2336,12 +2383,15 @@
       "type": "object"
     },
     "Dependency": {
+      "description": "One dependency declaration.",
       "properties": {
         "build_system": {
-          "$ref": "#/$defs/BuildSystem"
+          "$ref": "#/$defs/BuildSystem",
+          "description": "The build system of the declaring manifest."
         },
         "coordinate": {
-          "$ref": "#/$defs/Coordinate"
+          "$ref": "#/$defs/Coordinate",
+          "description": "The package the declaration names. Named in clear only for a public\ncoordinate or in `plain`; otherwise an identifier."
         },
         "manifest": {
           "anyOf": [
@@ -2355,13 +2405,16 @@
           "description": "The manifest that declares it. `None` in `aggregate`."
         },
         "role": {
-          "$ref": "#/$defs/DependencyRole"
+          "$ref": "#/$defs/DependencyRole",
+          "description": "What the declaration is for."
         },
         "scope": {
-          "$ref": "#/$defs/Scope"
+          "$ref": "#/$defs/Scope",
+          "description": "The scope or configuration it is declared in."
         },
         "version": {
-          "$ref": "#/$defs/DeclaredVersion"
+          "$ref": "#/$defs/DeclaredVersion",
+          "description": "The version it states."
         }
       },
       "required": [
@@ -2409,6 +2462,7 @@
       ]
     },
     "DependencySummary": {
+      "description": "Counts over every dependency declaration, repository, lockfile and manifest\nread. These hold at every privacy level.",
       "properties": {
         "by_role": {
           "additionalProperties": {
@@ -2416,6 +2470,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Declarations by role.",
           "type": "object"
         },
         "by_scope": {
@@ -2433,6 +2488,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Declarations of every role, by how the version was stated.",
           "type": "object"
         },
         "by_visibility": {
@@ -2470,7 +2526,8 @@
           "type": "object"
         },
         "private_dependency_indicators": {
-          "$ref": "#/$defs/PrivateIndicators"
+          "$ref": "#/$defs/PrivateIndicators",
+          "description": "Counts that show where a build may need something that is not public."
         },
         "registries": {
           "additionalProperties": {
@@ -2499,36 +2556,43 @@
       "description": "Summary of a list of non-negative integers. Percentiles use the\nnearest-rank method, so each is a value that occurs in the list. All zero\nwhen `count` is zero.",
       "properties": {
         "count": {
+          "description": "Number of values summarized.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "max": {
+          "description": "Largest value.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "min": {
+          "description": "Smallest value.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "p50": {
+          "description": "50th percentile (median), nearest-rank.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "p90": {
+          "description": "90th percentile, nearest-rank.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "p99": {
+          "description": "99th percentile, nearest-rank.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "sum": {
+          "description": "Sum of the values.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2549,16 +2613,20 @@
       "description": "The `ecosystems` section. A language with no files has an all-empty entry.",
       "properties": {
         "csharp": {
-          "$ref": "#/$defs/CsharpFacts"
+          "$ref": "#/$defs/CsharpFacts",
+          "description": "Frameworks, descriptors and API families found in C# and .NET files."
         },
         "java": {
-          "$ref": "#/$defs/JavaFacts"
+          "$ref": "#/$defs/JavaFacts",
+          "description": "Frameworks, descriptors and API families found in Java source, JSP and\nFacelets pages, and XML config files."
         },
         "js": {
-          "$ref": "#/$defs/JsFacts"
+          "$ref": "#/$defs/JsFacts",
+          "description": "Libraries, build tools and language features found in JavaScript and\nTypeScript source, `package.json` and `.parcelrc` files, and HTML\n`<script src>` tags. See `src/extractors/ecosystems/`."
         },
         "php": {
-          "$ref": "#/$defs/PhpFacts"
+          "$ref": "#/$defs/PhpFacts",
+          "description": "Frameworks, removed APIs and language features found in PHP files."
         }
       },
       "required": [
@@ -2570,6 +2638,7 @@
       "type": "object"
     },
     "EdgeKind": {
+      "description": "What kind of reference an edge records: `import`, `extends`, `implements`\nor `injects`.",
       "oneOf": [
         {
           "const": "import",
@@ -2594,6 +2663,7 @@
       ]
     },
     "EdgeSummary": {
+      "description": "Counts of the references of one language, one per edge record. Counted at\nevery privacy level, so they stay when the edge list is empty.",
       "properties": {
         "by_kind": {
           "additionalProperties": {
@@ -2603,9 +2673,11 @@
           "type": "object"
         },
         "by_status": {
-          "$ref": "#/$defs/StatusCounts"
+          "$ref": "#/$defs/StatusCounts",
+          "description": "The edges split by resolution status."
         },
         "total": {
+          "description": "Number of edges of every kind and status.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2622,7 +2694,7 @@
       "description": "SQL inside code of one language.",
       "properties": {
         "literals": {
-          "description": "String literals that look like SQL: after leading whitespace they start\n`SELECT` (with a `FROM`, a `*` or a comma), `INSERT INTO`, `UPDATE .. SET`,\n`DELETE FROM`, `MERGE INTO`, `CALL`, `{call`, or `EXEC`/`EXECUTE` of a\nqualified, bracketed or `sp_`-style name. Only the first fragment of a\nconcatenation is read.",
+          "description": "Count of string literals that look like SQL: after leading whitespace,\nquotes or `(`, they start the way a statement does (`SELECT`,\n`INSERT INTO`, `UPDATE .. SET`, `DELETE FROM`, `MERGE INTO`, `CALL`,\n`{call`, `EXEC`/`EXECUTE`). The exact rule is `looks_like_sql` in\n`src/extractors/invisible/literal.rs`. Each string literal is checked\non its own: the parts of a concatenation are not joined, so a\nstatement split across literals is not counted, and a later part that\nlooks like SQL is.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2633,7 +2705,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Uses of a query API or query annotation. A literal passed to one is\nalso in `literals`: the two measures overlap on purpose.",
+          "description": "Count of uses of a query API or query annotation, keyed by API (for\nexample `jpa_query_annotation`, `jdbc_statement`, `dapper`, `pdo`). A\nliteral passed to one is also in `literals`: the two measures overlap\non purpose.",
           "type": "object"
         }
       },
@@ -2685,11 +2757,14 @@
       ]
     },
     "FileAuthor": {
+      "description": "One author's commits to one file.",
       "properties": {
         "author": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Salted hash of the author, never a name or email. Matches an\n`authors.commits[].id` in `hashed` and `plain`."
         },
         "commits": {
+          "description": "Non-merge commits by this author that touched the file.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2702,7 +2777,7 @@
       "type": "object"
     },
     "FileClones": {
-      "description": "Token counts of a set of files.",
+      "description": "Clone token counts of one file, with the fields of `CloneStats` beside\n`id`.",
       "properties": {
         "cross_file_tokens": {
           "description": "Of the duplicated tokens, those whose shared fingerprint also occurs in\nanother file. The rest are repeated only within their own file.",
@@ -2717,12 +2792,14 @@
           "type": "integer"
         },
         "files": {
+          "description": "Parsed first-party files counted. 1 in a `files` record.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: a salted hash in `hashed`, the relative path in\n`plain`."
         },
         "tokens": {
           "description": "Normalized tokens.",
@@ -2741,8 +2818,10 @@
       "type": "object"
     },
     "FileCoverage": {
+      "description": "What happened to one file: its status and, when it was parsed with errors,\na syntax-error flag. The status fields sit inline in the record.",
       "oneOf": [
         {
+          "description": "Read, and parsed by at least one extractor beyond counting.",
           "properties": {
             "status": {
               "const": "parsed",
@@ -2755,6 +2834,7 @@
           "type": "object"
         },
         {
+          "description": "Read and counted (lines, encoding), but no extractor parsed it.",
           "properties": {
             "status": {
               "const": "counted_only",
@@ -2767,9 +2847,11 @@
           "type": "object"
         },
         {
+          "description": "Recorded but not read for content.",
           "properties": {
             "reason": {
-              "$ref": "#/$defs/SkipReason"
+              "$ref": "#/$defs/SkipReason",
+              "description": "Why the file was not read."
             },
             "status": {
               "const": "skipped",
@@ -2783,9 +2865,11 @@
           "type": "object"
         },
         {
+          "description": "The read or an extractor failed on the file.",
           "properties": {
             "error": {
-              "$ref": "#/$defs/FailureKind"
+              "$ref": "#/$defs/FailureKind",
+              "description": "The kind of failure. Messages are never recorded."
             },
             "status": {
               "const": "failed",
@@ -2801,7 +2885,8 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: a salted hash in `hashed`, the path relative to\nthe scan root in `plain`."
         },
         "syntax_errors": {
           "description": "Present and true when the file parsed but with error nodes in its\nsyntax tree. Left out otherwise.",
@@ -2814,6 +2899,7 @@
       "type": "object"
     },
     "FileFacts": {
+      "description": "Inventory facts about one file.",
       "properties": {
         "encoding": {
           "anyOf": [
@@ -2827,10 +2913,12 @@
           "description": "`None` when the file was not read."
         },
         "gitignored": {
+          "description": "Whether a `.gitignore` matches the file.",
           "type": "boolean"
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: a salted hash in `hashed`, the path relative to\nthe scan root in `plain`."
         },
         "language": {
           "anyOf": [
@@ -2840,7 +2928,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Language detected from the file name. `null` when none is recognized."
         },
         "line_endings": {
           "anyOf": [
@@ -2850,7 +2939,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Line ending style of the file. `null` when the file was not read."
         },
         "lines": {
           "anyOf": [
@@ -2860,12 +2950,15 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Line counts. `null` when the file has no recognized language or was\nskipped. A binary or oversized file is not read at all; a minified\nfile is read to detect it, so it has `encoding` and `line_endings`,\nbut is not counted."
         },
         "origin": {
-          "$ref": "#/$defs/Origin"
+          "$ref": "#/$defs/Origin",
+          "description": "Whether the file is first-party, generated or vendored."
         },
         "size_bytes": {
+          "description": "File size in bytes on disk.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2880,6 +2973,7 @@
       "type": "object"
     },
     "FileHistory": {
+      "description": "The commit history of one file under a scan root. Files that `coverage`\nlists as skipped, `--exclude` matches included, can have a record.",
       "properties": {
         "authors": {
           "description": "Commits per author for this file, most first. Ties by identifier.",
@@ -2895,31 +2989,35 @@
           "type": "integer"
         },
         "distinct_authors": {
+          "description": "Distinct authors of the commits that touched the file.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "first_change_age_days": {
-          "description": "Days since the file's first and latest change read.",
+          "description": "Days since the file's first change read, at scan time.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: a salted hash in `hashed`, the relative path in\n`plain`."
         },
         "last_change_age_days": {
+          "description": "Days since the file's latest change read, at scan time.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "lines_added": {
-          "description": "Lines added and removed over those commits. Binary files and blobs over\n1 MiB count zero lines.",
+          "description": "Lines added over those commits. Binary files and blobs over 1 MiB count\nzero lines.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "lines_removed": {
+          "description": "Lines removed over the same commits, with the same limits as\n`lines_added`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2938,21 +3036,26 @@
       "type": "object"
     },
     "FileTokens": {
+      "description": "Token, character and byte counts of one readable text file.",
       "properties": {
         "bytes": {
+          "description": "Size of the file on disk, in bytes.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "chars": {
+          "description": "Unicode scalar values of the decoded text.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: a salted hash in `hashed`, the path relative to\nthe scan root in `plain`."
         },
         "tokens": {
+          "description": "Tokens in the `o200k_base` encoding.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -2967,16 +3070,16 @@
       "type": "object"
     },
     "FunctionKind": {
+      "description": "What kind of function a record describes: `method`, `constructor`,\n`function` or `accessor`.",
       "oneOf": [
-        {
-          "enum": [
-            "constructor"
-          ],
-          "type": "string"
-        },
         {
           "const": "method",
           "description": "A function declared in a type, operators and destructors included.",
+          "type": "string"
+        },
+        {
+          "const": "constructor",
+          "description": "A constructor of a type.",
           "type": "string"
         },
         {
@@ -2992,13 +3095,16 @@
       ]
     },
     "FunctionRecord": {
+      "description": "Measurements of one function.",
       "properties": {
         "cognitive": {
+          "description": "Cognitive complexity by the SonarSource rules.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "cyclomatic": {
+          "description": "Cyclomatic complexity: 1 plus one for each decision point the language\nreports.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -3008,13 +3114,16 @@
           "description": "The file holding the function."
         },
         "halstead": {
-          "$ref": "#/$defs/Halstead"
+          "$ref": "#/$defs/Halstead",
+          "description": "Halstead base counts over the function's own tokens."
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the function: a salted hash in `hashed`, the file path\nwith the qualified function name and parameter types in `plain`."
         },
         "kind": {
-          "$ref": "#/$defs/FunctionKind"
+          "$ref": "#/$defs/FunctionKind",
+          "description": "What kind of function it is."
         },
         "length_lines": {
           "description": "Lines from the first line of the declaration to its last.",
@@ -3023,11 +3132,13 @@
           "type": "integer"
         },
         "max_nesting": {
+          "description": "Depth of the deepest stack of nested structural blocks in the function.\n0 when the body has none.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "parameters": {
+          "description": "Number of declared parameters.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -3050,27 +3161,34 @@
       "description": "Distributions over every function of one language.",
       "properties": {
         "cognitive": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of cognitive complexity per function, by the SonarSource\nrules."
         },
         "count": {
+          "description": "Number of functions.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "cyclomatic": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of cyclomatic complexity per function: 1 plus one for each\ndecision point."
         },
         "halstead": {
-          "$ref": "#/$defs/HalsteadStats"
+          "$ref": "#/$defs/HalsteadStats",
+          "description": "Distributions of the Halstead base counts per function."
         },
         "length_lines": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of function length, in lines from the first line of the\ndeclaration to its last."
         },
         "max_nesting": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of the deepest nesting of structural blocks per function."
         },
         "parameters": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of the number of declared parameters per function."
         }
       },
       "required": [
@@ -3088,7 +3206,8 @@
       "description": "History facts. Counts cover non-merge commits reachable from `HEAD` that\nthe walk reached; `coverage.git` says whether a limit cut it short.",
       "properties": {
         "authors": {
-          "$ref": "#/$defs/Authors"
+          "$ref": "#/$defs/Authors",
+          "description": "Who made the commits: the author count and commits per author."
         },
         "authors_per_file": {
           "additionalProperties": false,
@@ -3109,7 +3228,8 @@
           "type": "integer"
         },
         "co_change": {
-          "$ref": "#/$defs/CoChange"
+          "$ref": "#/$defs/CoChange",
+          "description": "Pairs of files that changed in the same commits."
         },
         "commits": {
           "description": "Non-merge commits read, across all repositories.",
@@ -3209,7 +3329,8 @@
           "type": "integer"
         },
         "status": {
-          "$ref": "#/$defs/GitStatus"
+          "$ref": "#/$defs/GitStatus",
+          "description": "Whether git facts were read, and if not why."
         },
         "stopped": {
           "anyOf": [
@@ -3277,6 +3398,7 @@
       "description": "The dependency graph: nodes, edges and summary statistics.\n\nNodes are files, types, packages and external dependency targets. Edges\nare `import`, `extends`, `implements` and `injects` references, each with a\nresolution status. Resolution is best-effort and syntax-based: it matches\nnames against what the scan declared, with no compiler or classpath.\n\n`languages` holds the summary statistics in every privacy level. `nodes`\nand `edges` hold one record per entity and are empty in `aggregate`. An\nedge record carries identifiers, its kind and its status; it never carries\na name.",
       "properties": {
         "edges": {
+          "description": "One record per reference. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/GraphEdge"
           },
@@ -3284,6 +3406,7 @@
         },
         "languages": {
           "additionalProperties": false,
+          "description": "Summary statistics per language, keyed by language name. JavaScript,\nJSX, TypeScript and TSX share the `JavaScript` entry. Present at every\nprivacy level.",
           "properties": {
             ".NET Resource": {
               "$ref": "#/$defs/LanguageGraph"
@@ -4288,6 +4411,7 @@
           "type": "object"
         },
         "nodes": {
+          "description": "One record per node. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/GraphNode"
           },
@@ -4302,15 +4426,19 @@
       "type": "object"
     },
     "GraphEdge": {
+      "description": "One reference from a file or type to a target.",
       "properties": {
         "from": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the referencing node: the declaring type when a type\nmakes the reference, otherwise its file."
         },
         "kind": {
-          "$ref": "#/$defs/EdgeKind"
+          "$ref": "#/$defs/EdgeKind",
+          "description": "What kind of reference it is."
         },
         "status": {
-          "$ref": "#/$defs/ResolutionStatus"
+          "$ref": "#/$defs/ResolutionStatus",
+          "description": "Where the target was found."
         },
         "to": {
           "anyOf": [
@@ -4332,15 +4460,19 @@
       "type": "object"
     },
     "GraphNode": {
+      "description": "One node of the dependency graph.",
       "properties": {
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the node: a salted hash in `hashed`, a readable name or\npath in `plain`."
         },
         "kind": {
-          "$ref": "#/$defs/NodeKind"
+          "$ref": "#/$defs/NodeKind",
+          "description": "What the node stands for."
         },
         "language": {
-          "$ref": "#/$defs/LanguageKey"
+          "$ref": "#/$defs/LanguageKey",
+          "description": "The language whose graph holds the node, by language name. The\nJavaScript family is one language, `JavaScript`."
         },
         "parent": {
           "anyOf": [
@@ -4398,18 +4530,23 @@
       "type": "object"
     },
     "HalsteadStats": {
+      "description": "Distributions of the four Halstead base counts over functions.",
       "properties": {
         "distinct_operands": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of distinct operands (n2) per function."
         },
         "distinct_operators": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of distinct operators (n1) per function."
         },
         "total_operands": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of total operands (N2) per function."
         },
         "total_operators": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of total operators (N1) per function."
         }
       },
       "required": [
@@ -4421,6 +4558,7 @@
       "type": "object"
     },
     "HostOsFamily": {
+      "description": "Operating system family of the host that ran the scan: `linux`, `macos`,\n`windows`, or `other` for any other system.",
       "enum": [
         "linux",
         "macos",
@@ -4434,10 +4572,11 @@
       "type": "string"
     },
     "Infra": {
+      "description": "How first-party files build, package and ship the system: container,\nKubernetes, Helm, infrastructure-as-code, CI, deployment and server files.\nCounts are of files or declarations by closed kind. File names, image\nnames, registries, tags and service names are never recorded. A kind with\nno evidence is absent from its map. Privacy level does not change this\nsection.",
       "properties": {
         "application_platforms": {
           "additionalProperties": false,
-          "description": "Application and web servers whose config or descriptor files exist.",
+          "description": "Count of application and web server configuration or descriptor files,\nkeyed by server (`tomcat`, `jetty`, `wildfly`, `weblogic`, `websphere`,\n`glassfish`, `liberty`, `iis`, `nginx`, `apache_httpd`). A server is\nrecognized from the file's name, or from `server.xml` and\n`context.xml`: a `Server` root in `server.xml` or a `Context` root in\n`context.xml` is `tomcat`, and a `server` root with a `featureManager`\nelement is `liberty`. Any other `server.xml` is not counted.",
           "properties": {
             "apache_httpd": {
               "format": "uint64",
@@ -4494,7 +4633,7 @@
         },
         "base_images": {
           "additionalProperties": false,
-          "description": "`FROM` stages by base image family. A stage that builds on an earlier\nstage is not counted; an image outside the list is `other`, and a\nreference through a build argument is `unresolved`.",
+          "description": "Count of Dockerfile `FROM` stages by base image family (`openjdk`,\n`node`, `nginx`, `alpine`, `ubuntu`, ...). Registry, name and tag are\ndropped. A stage that builds on an earlier stage is not counted; an\nimage outside the list is `other`, and a reference through a variable is\n`unresolved`.",
           "properties": {
             "alpine": {
               "format": "uint64",
@@ -4681,7 +4820,7 @@
         },
         "ci": {
           "additionalProperties": false,
-          "description": "CI configuration files by system.",
+          "description": "Count of CI configuration files, keyed by system (`github_actions`,\n`gitlab_ci`, `jenkins`, `azure_pipelines`, `circleci`, `bitbucket`) and\nrecognized from the file's name or path: a `.yml` or `.yaml` file with\ndirectories named `.github` and `workflows` in its path; a `config.yml`\nor `config.yaml` with a `.circleci` directory in its path;\n`.gitlab-ci.yml`\nor `.yaml`; `azure-pipelines.yml` or `.yaml`; `bitbucket-pipelines.yml`;\nand `Jenkinsfile`, `Jenkinsfile.*` or `*.jenkinsfile`.",
           "properties": {
             "azure_pipelines": {
               "format": "uint64",
@@ -4717,13 +4856,14 @@
           "type": "object"
         },
         "compose_files": {
+          "description": "Count of Docker Compose files: YAML files named `docker-compose*` or\n`compose.*`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "compose_images": {
           "additionalProperties": false,
-          "description": "Compose `image:` entries by family.",
+          "description": "Count of `image:` entries of block-style compose services by image\nfamily, with the same keys as `base_images`.",
           "properties": {
             "alpine": {
               "format": "uint64",
@@ -4909,7 +5049,7 @@
           "type": "object"
         },
         "compose_services": {
-          "description": "Services across all compose files.",
+          "description": "Count of services declared in block style under a top-level\n`services:` across all compose files; a service written in flow style\n(`web: {image: nginx}`) is not counted.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4920,24 +5060,24 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Packaging and deployment descriptors, one per file or declaration.",
+          "description": "Count of packaging and deployment descriptors, keyed by `war`, `ear`,\n`iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per\nfile or build declaration.",
           "type": "object"
         },
         "dockerfiles": {
-          "description": "Dockerfiles and Containerfiles.",
+          "description": "Count of files named `Dockerfile`, `Containerfile`, `Dockerfile.*`,\n`Containerfile.*`, `*.dockerfile` or `*.containerfile`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "helm_charts": {
-          "description": "`Chart.yaml` files.",
+          "description": "Count of Helm `Chart.yaml` files with a top-level `apiVersion` and\n`name`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "iac": {
           "additionalProperties": false,
-          "description": "Infrastructure-as-code files by tool.",
+          "description": "Count of infrastructure-as-code files, keyed by `terraform` (a `.tf`\nfile) or `cloudformation` (a YAML, JSON, `.template` or `.cfn` file whose\ntext contains `AWSTemplateFormatVersion`, or `Resources` and\n`Type: AWS::`, or `\"Resources\"` and `\"Type\": \"AWS::`, in any of those\nfile types, written with exactly that spacing and quoting).",
           "properties": {
             "cloudformation": {
               "format": "uint64",
@@ -4953,14 +5093,14 @@
           "type": "object"
         },
         "kubernetes_files": {
-          "description": "Files with at least one Kubernetes resource.",
+          "description": "Count of YAML files with at least one Kubernetes resource, a document\nwith a top-level `apiVersion` and `kind`. CI files, compose files and\nHelm `Chart.yaml` files are not counted here, and a `kind` that has a\n`{` (a template expression) is skipped.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "kubernetes_kinds": {
           "additionalProperties": false,
-          "description": "Kubernetes resources by `kind`.",
+          "description": "Count of Kubernetes resources, one per YAML document, keyed by the\nresource `kind` (`deployment`, `service`, `config_map`, ...; `other` for\na `kind` not in the list).",
           "properties": {
             "cluster_role": {
               "format": "uint64",
@@ -5128,7 +5268,7 @@
         },
         "generated": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Generated files with a recognized language and readable text."
+          "description": "Generated files with a recognized language that were read, as for\n`totals`."
         },
         "gitignored_files": {
           "description": "Files matched by a `.gitignore`. They are counted like any other file.",
@@ -6169,7 +6309,7 @@
         },
         "totals": {
           "$ref": "#/$defs/LineCounts",
-          "description": "First-party files with a recognized language and readable text."
+          "description": "First-party files with a recognized language that were read: not\nskipped (minified or oversized, for example) and not failed."
         },
         "unrecognized_files": {
           "description": "First-party readable text files with no recognized language.",
@@ -6179,7 +6319,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Vendored files with a recognized language and readable text."
+          "description": "Vendored files with a recognized language that were read, as for\n`totals`."
         }
       },
       "required": [
@@ -6198,11 +6338,11 @@
       "type": "object"
     },
     "InvisibleLogic": {
-      "description": "The `invisible_logic` section.",
+      "description": "The `invisible_logic` section: counts of logic that reading the source\ndoes not show, by closed kind. Only counts are kept, never SQL text, string\nliterals or names, so the section is the same at `plain`, `hashed` and\n`aggregate` privacy. A kind with a count of zero is absent from its map.\nCounts are heuristics over syntax. Generated files are read only for\ngenerator headers, and vendored files are not read.",
       "properties": {
         "dynamic_code": {
           "additionalProperties": false,
-          "description": "Reflection, `eval` and other late-bound calls, per language.",
+          "description": "Reflection, `eval` and other late-bound calls, keyed by language\n(`java`, `csharp`, `js`, `php`) and then by pattern (for example\n`class_lookup`, `member_invoke`, `code_eval`, `variable_call`). Each\nvalue counts occurrences in that language's first-party files.",
           "properties": {
             "csharp": {
               "additionalProperties": {
@@ -6241,7 +6381,7 @@
         },
         "embedded_sql": {
           "additionalProperties": false,
-          "description": "SQL-looking string literals and query API calls, per language.",
+          "description": "SQL inside code, keyed by language (`java`, `csharp`, `js`, `php`).\nEach value counts SQL-looking string literals and query API uses in that\nlanguage's first-party files.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/EmbeddedSql"
@@ -6264,7 +6404,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Inputs and outputs of code generators.",
+          "description": "Inputs and outputs of code generators, keyed by kind (for example\n`proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each\nvalue counts files, except `grpc_services` (`service` declarations in\n`.proto` files), `annotation_processor_registrations` (entries in the\nannotation processor service file) and `annotation_processor_classes`\n(Java classes that extend `AbstractProcessor`). Input kinds are found by\nfile name or extension, and by content for `openapi_documents` (a\ntop-level `openapi` or `swagger` key whose value is text starting with\na digit, so a JSON number such as `3.1` does not count but `\"3.1.0\"`\nand an unquoted YAML `3.0.0` do; in YAML, within the first 40 lines), `jaxb_bindings` and\n`mybatis_generator_configs` (the XML root). Output kinds are found by a\ngenerator header in the first 2000 bytes of a Java, C#, JavaScript or\nTypeScript, PHP, Python or `.h` file, whatever generator the header\nnames. Other files are not checked, so a protocol buffer header in a\n`.pb.go`, `.cc` or `.kt` file is not counted (`is_source`). See `src/extractors/invisible/files.rs`.",
           "type": "object"
         },
         "orm_mappings": {
@@ -6273,11 +6413,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "ORM and data-mapping files.",
+          "description": "ORM and data-mapping files and statements, keyed by kind\n(`hibernate_mapping_files`, `jpa_orm_files`, `mybatis_mapper_files`,\n`mybatis_statements`, `edmx_files`, `dbml_files`). Each value counts\nfiles, or statements for `mybatis_statements`.",
           "type": "object"
         },
         "sql": {
-          "$ref": "#/$defs/SqlFacts"
+          "$ref": "#/$defs/SqlFacts",
+          "description": "Facts about SQL files: how many there are, the objects they create and\nthe routines they define."
         },
         "templates": {
           "additionalProperties": {
@@ -6285,7 +6426,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Template files and template code blocks.",
+          "description": "Template files and template code blocks, keyed by template engine\n(for example `razor_code_blocks`, `thymeleaf_files`, `twig_files`).\nEach value counts files, or blocks for `razor_code_blocks`.",
           "type": "object"
         },
         "wiring": {
@@ -6294,7 +6435,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Config-driven wiring: XML bean, mapping and container configuration.",
+          "description": "Config-driven wiring: XML bean, Struts, servlet, filter and container\nconfiguration, and code registrations. Keys name the kind (for example\n`spring_xml_files`, `spring_beans`, `servlets`). A value counts files\n(`spring_xml_files`, `struts_config_files`), XML elements (such as\n`spring_beans`, `struts_actions`, `servlets`, `filters`,\n`unity_registrations`), C# registration calls (`csharp_di_registrations`)\nor Java `@Bean` methods (`java_bean_methods`). An XML kind is told by\ncontent: the root element, or for `unity`, `castle` and `autofac` a\nsection anywhere in the file. Servlet and filter counts also need the\nfile name `web.xml`. See `src/extractors/invisible/xml.rs`.",
           "type": "object"
         }
       },
@@ -6310,6 +6451,7 @@
       "type": "object"
     },
     "JavaFacts": {
+      "description": "Java facts. Every map key comes from a fixed vocabulary.",
       "properties": {
         "annotations": {
           "additionalProperties": {
@@ -6317,6 +6459,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Uses of each annotation, by name from a fixed list. Annotations not on\nthe list are counted under `other`.",
           "type": "object"
         },
         "counts": {
@@ -6325,12 +6468,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Files of a markup kind and blocks inside JSP files.",
           "type": "object"
         },
         "indicators": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
+          "description": "Frameworks, specifications and server descriptors found. Key is the\nindicator; value is the files that show it and the evidence count.",
           "type": "object"
         },
         "namespaces": {
@@ -6339,6 +6484,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Import statements by namespace family (`javax`, `jakarta`).",
           "type": "object"
         },
         "source_files": {
@@ -6358,6 +6504,7 @@
       "type": "object"
     },
     "JsFacts": {
+      "description": "JavaScript and TypeScript facts. Every map key but `react_majors` comes from\na fixed vocabulary.",
       "properties": {
         "counts": {
           "additionalProperties": {
@@ -6365,6 +6512,7 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Files by extension family and counts of components and `any` types.",
           "type": "object"
         },
         "hooks": {
@@ -6373,13 +6521,14 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Calls of a hook, by name from a fixed list. See [`JsHook`].",
+          "description": "Calls of `useX(...)` or `React.useX(...)` with an uppercase `X`, by\nname from a fixed list. Other such names count under `custom`. A hook\ncalled through another object (`RR.useSelector()`) is not counted.",
           "type": "object"
         },
         "indicators": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
+          "description": "Libraries, frameworks and build tools found. Key is the indicator;\nvalue is the files that show it and the evidence count.",
           "type": "object"
         },
         "modules": {
@@ -6424,10 +6573,12 @@
       "description": "Summary of one language's graph. The `file_level` and `package_level`\ngraphs hold only internal edges between distinct nodes, collapsed so that\ntwo nodes have at most one edge per direction. An edge to a package (an\non-demand import) counts at package level only.",
       "properties": {
         "edges": {
-          "$ref": "#/$defs/EdgeSummary"
+          "$ref": "#/$defs/EdgeSummary",
+          "description": "Every reference counted once, by kind and resolution status."
         },
         "file_level": {
-          "$ref": "#/$defs/LevelStats"
+          "$ref": "#/$defs/LevelStats",
+          "description": "The graph whose nodes are files."
         },
         "files": {
           "description": "Files parsed for this language.",
@@ -6445,7 +6596,8 @@
           "type": "object"
         },
         "package_level": {
-          "$ref": "#/$defs/LevelStats"
+          "$ref": "#/$defs/LevelStats",
+          "description": "The graph whose nodes are packages or namespaces. All zero for a\nlanguage that has none, such as JavaScript."
         }
       },
       "required": [
@@ -6797,6 +6949,7 @@
       "type": "string"
     },
     "LanguageMetrics": {
+      "description": "Function and type distributions for one language.",
       "properties": {
         "files": {
           "description": "Files parsed for this language.",
@@ -6805,10 +6958,12 @@
           "type": "integer"
         },
         "functions": {
-          "$ref": "#/$defs/FunctionStats"
+          "$ref": "#/$defs/FunctionStats",
+          "description": "Distributions over every function of the language."
         },
         "types": {
-          "$ref": "#/$defs/TypeStats"
+          "$ref": "#/$defs/TypeStats",
+          "description": "Distributions over every type of the language."
         }
       },
       "required": [
@@ -6819,23 +6974,28 @@
       "type": "object"
     },
     "LanguageTests": {
+      "description": "Test and production source counts for one language.",
       "properties": {
         "production_files": {
+          "description": "Count of first-party source files in this language that are not test\nfiles.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "production_lines": {
+          "description": "Count of lines with code in this language's non-test first-party source\nfiles.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "test_files": {
+          "description": "Count of test files in this language.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "test_lines": {
+          "description": "Count of lines with code in this language's test files.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -6853,7 +7013,8 @@
       "description": "Degree and cycle statistics of one level of the graph.",
       "properties": {
         "cycles": {
-          "$ref": "#/$defs/Cycles"
+          "$ref": "#/$defs/Cycles",
+          "description": "Strongly connected components of this level's graph."
         },
         "edges": {
           "description": "Distinct edges between distinct nodes.",
@@ -6866,6 +7027,7 @@
           "description": "Edges entering each node, over every node of the level."
         },
         "nodes": {
+          "description": "Number of nodes at this level: the language's files at file level, its\ndeclared packages at package level.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -6885,23 +7047,28 @@
       "type": "object"
     },
     "LineCounts": {
+      "description": "Line counts summed over a group of files, by tokei's rules for each file's\nlanguage.",
       "properties": {
         "blanks": {
+          "description": "Empty lines and lines of whitespace only.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "code": {
+          "description": "Lines holding code.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comments": {
+          "description": "Lines holding only comment text.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "files": {
+          "description": "Number of files in the group.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -6939,18 +7106,22 @@
       ]
     },
     "Lines": {
+      "description": "Line counts of one file, by tokei's rules for its language. A line holding\ncode and a comment counts as code. Embedded languages (JavaScript inside\nHTML) are not split out.",
       "properties": {
         "blanks": {
+          "description": "Empty lines and lines of whitespace only.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "code": {
+          "description": "Lines holding code.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comments": {
+          "description": "Lines holding only comment text.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -6967,7 +7138,8 @@
       "description": "A lockfile beside a manifest.",
       "properties": {
         "kind": {
-          "$ref": "#/$defs/LockfileKind"
+          "$ref": "#/$defs/LockfileKind",
+          "description": "Which package manager wrote the lockfile."
         },
         "packages": {
           "description": "Packages the lockfile pins, counted without reading what they are. 0\nwhen the file could not be read.",
@@ -7013,9 +7185,11 @@
       ]
     },
     "Manifest": {
+      "description": "One project manifest in the scan.",
       "properties": {
         "build_system": {
-          "$ref": "#/$defs/BuildSystem"
+          "$ref": "#/$defs/BuildSystem",
+          "description": "The build system the manifest belongs to."
         },
         "children": {
           "description": "Direct child projects.",
@@ -7024,12 +7198,14 @@
           "type": "integer"
         },
         "depth": {
+          "description": "Length of the chain of parents above this manifest in the scan. 0 when\nit has no parent in the scan.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the manifest file: a salted hash in `hashed`, the relative\npath in `plain`."
         },
         "lockfiles": {
           "description": "Lockfiles beside this manifest.",
@@ -7114,6 +7290,7 @@
       "description": "Per-function and per-type measurements from parsing source code. Raw\nvalues only: no thresholds, scores, grades or labels.\n\nCounts cover first-party files. `languages` holds distributions in every\nprivacy level; `functions` and `types` hold one record per entity and are\nempty in `aggregate`.",
       "properties": {
         "functions": {
+          "description": "One record per function in first-party files. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/FunctionRecord"
           },
@@ -7121,6 +7298,7 @@
         },
         "languages": {
           "additionalProperties": false,
+          "description": "Distributions per language, keyed by language name. Present at every\nprivacy level. A language with no parsed first-party file has no entry.",
           "properties": {
             ".NET Resource": {
               "$ref": "#/$defs/LanguageMetrics"
@@ -8125,6 +8303,7 @@
           "type": "object"
         },
         "types": {
+          "description": "One record per named type in first-party files. Empty in `aggregate`.",
           "items": {
             "$ref": "#/$defs/TypeRecord"
           },
@@ -8192,20 +8371,23 @@
       "type": "object"
     },
     "MonthCommits": {
+      "description": "Non-merge commits in one calendar month.",
       "properties": {
         "commits": {
+          "description": "Non-merge commits with an author date in that month.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "month": {
-          "description": "1 to 12.",
+          "description": "Calendar month, 1 to 12 (UTC, author date).",
           "format": "uint8",
           "maximum": 255,
           "minimum": 0,
           "type": "integer"
         },
         "year": {
+          "description": "Calendar year (UTC, author date).",
           "format": "int32",
           "type": "integer"
         }
@@ -8218,6 +8400,7 @@
       "type": "object"
     },
     "NodeKind": {
+      "description": "What a graph node stands for: `file`, `type`, `package` or `external`.",
       "oneOf": [
         {
           "enum": [
@@ -8239,6 +8422,7 @@
       ]
     },
     "Options": {
+      "description": "Scan options recorded in the Report. Counts and limits only, no paths or\nother identifiers.",
       "properties": {
         "max_file_size_bytes": {
           "description": "Files larger than this many bytes are skipped as `oversized`.",
@@ -8311,6 +8495,7 @@
       ]
     },
     "PhpFacts": {
+      "description": "PHP facts. Every map key comes from a fixed vocabulary.",
       "properties": {
         "counts": {
           "additionalProperties": {
@@ -8318,12 +8503,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "description": "Counts of declarations, `eval`, dynamic includes and other constructs.",
           "type": "object"
         },
         "indicators": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
+          "description": "Frameworks and CMSs found. Key is the indicator; value is the files that\nshow it and the evidence count.",
           "type": "object"
         },
         "removed_apis": {
@@ -8332,7 +8519,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Calls of a removed or deprecated function, by family. See [`PhpRemovedApi`].",
+          "description": "Calls of a removed or deprecated function, by family.",
           "type": "object"
         },
         "source_files": {
@@ -8342,55 +8529,12 @@
           "type": "integer"
         },
         "superglobals": {
-          "additionalProperties": false,
-          "description": "Reads of a superglobal.",
-          "properties": {
-            "cookie": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "env": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "files": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "get": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "globals": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "post": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "request": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "server": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "session": {
-              "format": "uint64",
-              "minimum": 0,
-              "type": "integer"
-            }
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
           },
+          "description": "Uses of a superglobal, reads and writes.",
           "type": "object"
         }
       },
@@ -8405,15 +8549,31 @@
     },
     "Platform": {
       "description": "A language platform a runtime target is for.",
-      "enum": [
-        "java",
-        "dotnet",
-        "node",
-        "php"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "java",
+          "description": "The JVM: Maven, Gradle, Ant and Ivy builds.",
+          "type": "string"
+        },
+        {
+          "const": "dotnet",
+          "description": ".NET: `.csproj`, `.vbproj` and `.fsproj` projects.",
+          "type": "string"
+        },
+        {
+          "const": "node",
+          "description": "Node.js: `package.json` engine constraints.",
+          "type": "string"
+        },
+        {
+          "const": "php",
+          "description": "PHP: `composer.json` requirements.",
+          "type": "string"
+        }
+      ]
     },
     "PrivacyLevel": {
+      "description": "How identifiers (file paths, type and function names, dependency names)\nappear in the Report. Chosen with `--privacy`; recorded in `meta.privacy`.",
       "oneOf": [
         {
           "const": "aggregate",
@@ -8501,12 +8661,15 @@
       "type": "string"
     },
     "Registry": {
+      "description": "One repository declaration: a place packages are fetched from or, for an\nnpm `publishConfig.registry`, published to.",
       "properties": {
         "build_system": {
-          "$ref": "#/$defs/BuildSystem"
+          "$ref": "#/$defs/BuildSystem",
+          "description": "The build system of the declaring file."
         },
         "kind": {
-          "$ref": "#/$defs/RegistryKind"
+          "$ref": "#/$defs/RegistryKind",
+          "description": "What kind of repository its URL points at. The host is never kept."
         },
         "manifest": {
           "anyOf": [
@@ -8516,10 +8679,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The file that declares it, a manifest or a settings file. `None` in\n`aggregate`."
         },
         "source": {
-          "$ref": "#/$defs/RegistrySource"
+          "$ref": "#/$defs/RegistrySource",
+          "description": "Whether it was declared in a project file or a settings file."
         }
       },
       "required": [
@@ -8620,6 +8785,7 @@
       ]
     },
     "ResolutionStatus": {
+      "description": "Where an edge's target was found: `internal` (declared in the scan),\n`external` (outside the scan) or `unresolved` (not found).",
       "oneOf": [
         {
           "const": "internal",
@@ -8639,6 +8805,7 @@
       ]
     },
     "RuntimeKind": {
+      "description": "What a runtime target version says: a source level, a target level, a\n`--release` level, a toolchain request, the `java.version` property, a .NET\nframework family or an engine constraint bound.",
       "oneOf": [
         {
           "const": "source",
@@ -8698,9 +8865,11 @@
       ]
     },
     "RuntimeTarget": {
+      "description": "One runtime or language version a build file declares.",
       "properties": {
         "kind": {
-          "$ref": "#/$defs/RuntimeKind"
+          "$ref": "#/$defs/RuntimeKind",
+          "description": "What the version says: a source level, a target level, a `release`\nlevel, a `toolchain` request, the `java_version_property`, a .NET\nframework family or an engine constraint bound."
         },
         "manifest": {
           "anyOf": [
@@ -8710,13 +8879,16 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The manifest that declares it. `None` in `aggregate`."
         },
         "platform": {
-          "$ref": "#/$defs/Platform"
+          "$ref": "#/$defs/Platform",
+          "description": "The language platform the version is for."
         },
         "version": {
-          "$ref": "#/$defs/Version"
+          "$ref": "#/$defs/Version",
+          "description": "The declared version."
         }
       },
       "required": [
@@ -8730,57 +8902,22 @@
       "description": "Runtime and language targets the build files declare.",
       "properties": {
         "summary": {
-          "additionalProperties": false,
-          "description": "Declarations by platform, kind and version.",
-          "properties": {
-            "dotnet": {
+          "additionalProperties": {
+            "additionalProperties": {
               "additionalProperties": {
-                "additionalProperties": {
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "type": "object"
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
               },
               "type": "object"
             },
-            "java": {
-              "additionalProperties": {
-                "additionalProperties": {
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              "type": "object"
-            },
-            "node": {
-              "additionalProperties": {
-                "additionalProperties": {
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              "type": "object"
-            },
-            "php": {
-              "additionalProperties": {
-                "additionalProperties": {
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              "type": "object"
-            }
+            "type": "object"
           },
+          "description": "Declarations by platform, kind and version.",
           "type": "object"
         },
         "targets": {
+          "description": "One record per declaration. Holds the same declarations `summary` counts.",
           "items": {
             "$ref": "#/$defs/RuntimeTarget"
           },
@@ -8794,16 +8931,36 @@
       "type": "object"
     },
     "Scope": {
+      "description": "The scope or configuration a dependency is declared in. Maven reads the\n`scope` element of a dependency and of a `dependencyManagement` entry, and\nIvy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).\nA Maven dependency or `dependencyManagement` entry with no scope, or an Ivy\n`conf` of `default` or `master` or none, is `compile`. See\n`src/extractors/manifests/`.",
       "oneOf": [
         {
-          "enum": [
-            "compile",
-            "provided",
-            "runtime",
-            "test",
-            "system",
-            "import"
-          ],
+          "const": "compile",
+          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
+          "type": "string"
+        },
+        {
+          "const": "provided",
+          "description": "The Maven `provided` scope, Gradle configurations starting with\n`compileOnly` or `provided`, and an Ivy `provided` conf.",
+          "type": "string"
+        },
+        {
+          "const": "runtime",
+          "description": "The Maven `runtime` scope, Gradle configurations starting with\n`runtime`, and an Ivy `runtime` conf.",
+          "type": "string"
+        },
+        {
+          "const": "test",
+          "description": "The Maven `test` scope, Gradle configurations starting with `test` or\ncontaining `androidTest`, packages of a .NET project that sets\n`IsTestProject` to `true`, and an Ivy `test` conf.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "The Maven `system` scope.",
+          "type": "string"
+        },
+        {
+          "const": "import",
+          "description": "The Maven `import` scope and a Gradle `platform(...)` dependency: a\nbill of materials.",
           "type": "string"
         },
         {
@@ -8813,7 +8970,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`).",
+          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -8828,19 +8985,22 @@
         },
         {
           "const": "other",
-          "description": "No scope stated, or a configuration not listed above.",
+          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management). A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
           "type": "string"
         }
       ]
     },
     "SecretCount": {
+      "description": "Counts of the likely secrets of one kind.",
       "properties": {
         "files": {
+          "description": "Count of files with at least one likely secret of this kind.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "occurrences": {
+          "description": "Count of likely secrets of this kind across all files.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -8853,7 +9013,7 @@
       "type": "object"
     },
     "Secrets": {
-      "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one and no location is kept.",
+      "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one, no file name and no location is kept. Detection is\nby patterns and entropy over readable first-party text files, comments\nincluded. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.",
       "properties": {
         "files_scanned": {
           "description": "Readable first-party text files scanned.",
@@ -8862,6 +9022,7 @@
           "type": "integer"
         },
         "files_with_secrets": {
+          "description": "Count of scanned files with at least one likely secret.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -8870,10 +9031,11 @@
           "additionalProperties": {
             "$ref": "#/$defs/SecretCount"
           },
+          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The order of the rules, and when one piece of text\ncounts under two kinds, is described on `SecretKind`.",
           "type": "object"
         },
         "total": {
-          "description": "Likely secrets of all kinds. The sum of `kinds[..].occurrences`.",
+          "description": "Count of likely secrets of all kinds. The sum of\n`kinds[..].occurrences`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -8920,11 +9082,11 @@
       ]
     },
     "SqlFacts": {
-      "description": "`.sql` files and what they define.",
+      "description": "Facts about `.sql` and related SQL files, and what they define.",
       "properties": {
         "ddl": {
           "additionalProperties": false,
-          "description": "`CREATE` statements for objects that are not routines. Comments and\nstring literals are skipped, so a keyword inside one is not a hit.",
+          "description": "Count of `CREATE` statements for objects that are not routines, keyed\nby `create_table`, `create_view`, `create_index`, `create_sequence` or\n`create_synonym`. Comments and string literals are skipped, so a keyword\ninside one is not a hit. A MySQL `/*! ... */` executable comment is read\nas code.",
           "properties": {
             "create_index": {
               "format": "uint64",
@@ -8955,14 +9117,14 @@
           "type": "object"
         },
         "files": {
-          "description": "Files with a SQL extension (`.sql`, `.ddl`, `.pks`, `.pkb`, `.prc`,\n`.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`).",
+          "description": "Count of first-party files with a SQL extension (`.sql`, `.ddl`, `.pks`,\n`.pkb`, `.prc`, `.fnc`, `.trg`, `.plsql`, `.tsql`, `.psql`), in any letter\ncase.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "routines": {
           "additionalProperties": false,
-          "description": "Routine and trigger definitions, by the dialect their markers show.",
+          "description": "Count of routine and trigger definitions, keyed by SQL dialect\n(`tsql`, `pl_pgsql`, `mysql`, `pl_sql`, `other`) and then by routine\nkind (`procedure`, `function`, `package`, `trigger`). The dialect is\nread from markers in the routine's header and body, and from a `GO` or\n`DELIMITER` line elsewhere in the file. See\n`src/extractors/invisible/sql.rs`.",
           "properties": {
             "mysql": {
               "additionalProperties": {
@@ -9019,16 +9181,19 @@
       "description": "Counts of edges by resolution status.",
       "properties": {
         "external": {
+          "description": "Edges whose target is outside the scan.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "internal": {
+          "description": "Edges whose target is declared in the scan.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "unresolved": {
+          "description": "Edges whose target was not found.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -9064,7 +9229,7 @@
       "type": "object"
     },
     "Tests": {
-      "description": "The `tests` section. Test code is found by file-name and directory\nconvention; a first-party source file outside the convention is production\ncode. Test functions, assertions, mocks and lines are read in test files\nonly, so a name that merely looks like a test elsewhere is not a hit.",
+      "description": "The `tests` section: whether first-party code has tests, as counts. Test\ncode is found by file-name and directory convention; a first-party source\nfile outside the convention is production code. Files that `coverage` lists\nas skipped (minified or oversized, for example) are not read and are in no\ncount here. Test functions and assertions are read in test files, so a name\nthat merely looks like a test elsewhere is not a hit. Frameworks, mocks and\nend-to-end tools are read in test files too, and also from first-party\n`package.json` files and first-party Cypress and Playwright config files, so\na library that a manifest lists counts even when no test file shows it. A\n`package.json` under `node_modules/` is not read. No test name is recorded.\nThe section is the same at every privacy level.",
       "properties": {
         "assertions": {
           "additionalProperties": {
@@ -9072,18 +9237,18 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Assertion calls by kind. See [`Assertion`].",
+          "description": "Count of assertion calls in test files, keyed by what the call checks\n(`equal`, `not_equal`, `true`, `false`, `null`, `not_null`, `same`,\n`not_same`, `throws`, `contains`, `fluent`, `fail`, `other`), the same\nacross frameworks.",
           "type": "object"
         },
         "assertions_total": {
-          "description": "Assertion calls in test files. The sum of `assertions`.",
+          "description": "Count of assertion calls in test files. The sum of `assertions`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "e2e": {
           "additionalProperties": false,
-          "description": "End-to-end test frameworks seen in test files, `package.json` files and\ntheir config files.",
+          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress` or\n`playwright`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
           "properties": {
             "cypress": {
               "$ref": "#/$defs/Tally"
@@ -9101,7 +9266,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Test frameworks seen: imports and attributes in test files, and\n`package.json` dependencies.",
+          "description": "Test frameworks seen, keyed like `functions` except that `other` is\nnot a key. Evidence is imports, attributes, PHP base classes and\n`jest.` and `vi.` calls in test files, and the `dependencies`,\n`devDependencies` and `peerDependencies` of first-party `package.json`\nfiles. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "functions": {
@@ -9110,11 +9275,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Test functions by the framework their file names. `other` when the\nfile's imports do not name one.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
@@ -9138,35 +9304,35 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen in test files.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
-          "description": "Lines with code in first-party source files that are not test files.",
+          "description": "Count of lines with code in first-party source files that are not test\nfiles.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "test_files": {
-          "description": "Test files, by convention.",
+          "description": "Count of first-party source files that are test files by file-name or\ndirectory convention.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "test_functions": {
-          "description": "Test functions in test files: methods with a test attribute or\nannotation, and `it`/`test` calls.",
+          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a string title and\na second argument (a title-only `it('todo')` is not counted). The sum of\n`functions`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "test_lines": {
-          "description": "Lines with code (not blank, not only a comment) in test files.",
+          "description": "Count of lines with code (not blank, not only a comment) in test files.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "test_to_production_permille": {
-          "description": "`test_lines` per thousand `production_lines`, rounded down. `None`\nwhen there is no production code.",
+          "description": "`test_lines` per thousand `production_lines`, rounded down, in parts\nper thousand. Null when `production_lines` is zero.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9191,10 +9357,11 @@
       "type": "object"
     },
     "Text": {
-      "description": "The `text` section: how much of the comment and identifier text is\nnon-ASCII or Japanese. Counts, plus shares per thousand of the totals.\n\nJapanese means a character in Hiragana, Katakana (half-width included) or\nthe CJK ideograph blocks (Kanji, which Chinese text shares). Non-ASCII\nmeans any character above U+007F, Japanese included. Comments are comment\nnodes of the syntax tree; a string that looks like a comment is not one.\nIdentifiers are identifier tokens, each occurrence once, so library names\nthat the code calls count in the denominator.",
+      "description": "The `text` section: how much of the comment and identifier text of\nfirst-party source files is non-ASCII or Japanese. Counts, plus shares per\nthousand of the totals. Files that `coverage` lists as skipped are not read.\nOnly counts are kept, never comment or identifier text. The section is the\nsame at every privacy level.\n\nJapanese means a character in Hiragana, Katakana (half-width included), the\nmark `々`, or the main CJK ideograph blocks (Kanji, which Chinese text\nshares). Ideographs in CJK Extension C and later count as non-ASCII but not\nJapanese; see `is_japanese` in `src/extractors/text.rs`. Non-ASCII\nmeans any character above U+007F, Japanese included. Comments are comment\nnodes of the syntax tree; a string that looks like a comment is not one.\nIdentifiers are identifier tokens, each occurrence once, so library names\nthat the code calls count in the denominator.",
       "properties": {
         "languages": {
           "additionalProperties": false,
+          "description": "The same counts as `totals`, split by `SourceLanguage`.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/TextCounts"
@@ -9215,10 +9382,12 @@
           "type": "object"
         },
         "shares": {
-          "$ref": "#/$defs/TextShares"
+          "$ref": "#/$defs/TextShares",
+          "description": "Shares derived from `totals`, in parts per thousand."
         },
         "totals": {
-          "$ref": "#/$defs/TextCounts"
+          "$ref": "#/$defs/TextCounts",
+          "description": "Counts over all first-party source files read."
         }
       },
       "required": [
@@ -9229,70 +9398,82 @@
       "type": "object"
     },
     "TextCounts": {
+      "description": "Counts of files, comments, comment characters and identifiers, with how\nmany of each are non-ASCII or Japanese.",
       "properties": {
         "comment_chars": {
-          "description": "Characters in all comments, comment markers included.",
+          "description": "Count of characters in all comments, comment markers included.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comment_chars_japanese": {
+          "description": "Count of Japanese characters in all comments.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comment_chars_non_ascii": {
+          "description": "Count of non-ASCII characters in all comments.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comments": {
+          "description": "Count of comments.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comments_japanese": {
+          "description": "Count of comments with at least one Japanese character.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "comments_non_ascii": {
+          "description": "Count of comments with at least one non-ASCII character.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "files": {
-          "description": "Source files read.",
+          "description": "Count of first-party source files read.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "files_with_japanese_comments": {
+          "description": "Count of files with at least one comment that has a Japanese character.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "files_with_non_ascii_comments": {
+          "description": "Count of files with at least one comment that has a non-ASCII\ncharacter.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "files_with_non_ascii_identifiers": {
+          "description": "Count of files with at least one identifier that has a non-ASCII\ncharacter.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "identifiers": {
+          "description": "Count of identifier occurrences, each occurrence once.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "identifiers_japanese": {
+          "description": "Count of identifier occurrences with at least one Japanese character.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "identifiers_non_ascii": {
+          "description": "Count of identifier occurrences with at least one non-ASCII character.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -9316,9 +9497,10 @@
       "type": "object"
     },
     "TextShares": {
-      "description": "Shares of the totals in parts per thousand, rounded down. `None` when the\ndenominator is zero.",
+      "description": "Shares of the totals in parts per thousand, rounded down. Each is null\nwhen its denominator is zero.",
       "properties": {
         "comment_chars_japanese_permille": {
+          "description": "`comment_chars_japanese` per thousand `comment_chars`. Null when there\nare no comment characters.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9327,6 +9509,7 @@
           ]
         },
         "comment_chars_non_ascii_permille": {
+          "description": "`comment_chars_non_ascii` per thousand `comment_chars`. Null when there\nare no comment characters.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9335,6 +9518,7 @@
           ]
         },
         "comments_japanese_permille": {
+          "description": "`comments_japanese` per thousand `comments`. Null when there are no\ncomments.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9343,6 +9527,7 @@
           ]
         },
         "comments_non_ascii_permille": {
+          "description": "`comments_non_ascii` per thousand `comments`. Null when there are no\ncomments.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9351,6 +9536,7 @@
           ]
         },
         "identifiers_japanese_permille": {
+          "description": "`identifiers_japanese` per thousand `identifiers`. Null when there are\nno identifiers.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9359,6 +9545,7 @@
           ]
         },
         "identifiers_non_ascii_permille": {
+          "description": "`identifiers_non_ascii` per thousand `identifiers`. Null when there are\nno identifiers.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -9370,23 +9557,28 @@
       "type": "object"
     },
     "TokenCounts": {
+      "description": "Token, character and byte counts summed over a group of files.",
       "properties": {
         "bytes": {
+          "description": "Size of the files on disk, in bytes.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "chars": {
+          "description": "Unicode scalar values of the decoded text.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "files": {
+          "description": "Number of files in the group.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "tokens": {
+          "description": "Tokens in the `o200k_base` encoding. An approximation of any one\nmodel's count.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -9401,6 +9593,7 @@
       "type": "object"
     },
     "Tokenizer": {
+      "description": "The tokenizer that produced the token counts. The only value is `o200k_base`.",
       "oneOf": [
         {
           "const": "o200k_base",
@@ -9420,10 +9613,12 @@
           "type": "array"
         },
         "generated": {
-          "$ref": "#/$defs/TokenCounts"
+          "$ref": "#/$defs/TokenCounts",
+          "description": "Generated readable text files."
         },
         "languages": {
           "additionalProperties": false,
+          "description": "First-party counts keyed by language name. Files with no recognized\nlanguage are in `totals` only.",
           "properties": {
             ".NET Resource": {
               "$ref": "#/$defs/TokenCounts"
@@ -10428,13 +10623,16 @@
           "type": "object"
         },
         "tokenizer": {
-          "$ref": "#/$defs/Tokenizer"
+          "$ref": "#/$defs/Tokenizer",
+          "description": "The tokenizer the token counts were made with."
         },
         "totals": {
-          "$ref": "#/$defs/TokenCounts"
+          "$ref": "#/$defs/TokenCounts",
+          "description": "First-party readable text files, including those with no recognized\nlanguage. Minified files are not read and are not counted."
         },
         "vendored": {
-          "$ref": "#/$defs/TokenCounts"
+          "$ref": "#/$defs/TokenCounts",
+          "description": "Vendored readable text files."
         }
       },
       "required": [
@@ -10448,11 +10646,11 @@
       "type": "object"
     },
     "Touchpoints": {
-      "description": "What the code and configuration reach out to. Every `Tally` counts files\nand references: an import counts once for a file with no other use of the\nsame kind, and each use (a created or declared type, a call, a connection\nstring) counts one.",
+      "description": "What the code and configuration of first-party files reach out to. Each\nmap is keyed by a closed kind and holds a `Tally` of `files` and\n`evidence`: a file that only imports a library adds one to `evidence` for\nthat kind, and a file with uses of it (a created or declared type, a call,\na connection string, a configuration entry) adds one per use. A `class`\nattribute in an XML configuration file (a Spring bean, for example) is\nevidence for the kind its class name maps to. The\nevidence lists below name the main sources; the full rules are in\n`src/extractors/touchpoints/`. Names, hosts and credentials are not\nrecorded, only the kind. A kind with no evidence is absent from its map.\nPrivacy level does not change this section.",
       "properties": {
         "cloud": {
           "additionalProperties": false,
-          "description": "Cloud SDKs, by package family, from imports and manifests.",
+          "description": "Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence\nis the package or namespace prefix of an import, of a package a\nmanifest declares, or of a `class` attribute in XML configuration (a\nSpring bean, for example). Each value is the files and evidence\nshowing that family.",
           "properties": {
             "aws": {
               "$ref": "#/$defs/Tally"
@@ -10468,7 +10666,7 @@
         },
         "config_keys": {
           "additionalProperties": false,
-          "description": "Configuration keys from a fixed allowlist, and how often they are set.\nValues are never read into the Report, only the key's name when it is\na variant of [`ConfigKey`].",
+          "description": "Occurrences of allowlisted configuration keys, keyed by a fixed\nvocabulary (for example `database_url`, `database_password`,\n`server_port`, `broker_url`). Each value is the number of times that\nkey appears across first-party configuration files: `.properties`, YAML\nand `.env` files, `appsettings*.json` and `local.settings.json`, and XML\n(`.xml` other than `pom.xml`, and `.config`), where XML keys are\n`appSettings` entries and `property` names. A YAML or JSON key is its\nfull dotted path, so `Values.AWS_REGION` is not `aws_region`, and a YAML\nmapping header such as `cron:` counts. `connection_string` counts the\nentries of a `ConnectionStrings` JSON object or `connectionStrings` XML\nelement; a key named `ConnectionString` elsewhere is not counted.\nMatching ignores case and `.`, `-`,\n`_`, `:` and spaces. Values are not recorded, and a key outside the\nallowlist is not counted.",
           "properties": {
             "active_profiles": {
               "format": "uint64",
@@ -10597,23 +10795,23 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Database drivers and connection-string types.",
+          "description": "Database kinds in use, keyed by vendor (`mysql`, `postgresql`,\n`oracle`, `sql_server`, `mongodb`, `redis`, ...). `other_jdbc` is JDBC\nin use with the vendor not told: a `jdbc:` URL whose subprotocol the\nJDBC vendor table does not map (`jdbc:odbc:` and `jdbc:mongodb:` among\nthem), or vendor-neutral JDBC (`DriverManager`, `JdbcTemplate`,\n`java.sql.Connection`, `javax.sql.DataSource`). The same code can report\n`other_jdbc` and a vendor, so `other_jdbc` is not a second database.\n`other` is a database whose vendor has no key here or cannot be told,\nsuch as a `new PDO(...)` whose DSN is not a string literal or a\n`ConnectionStrings` value of no recognized shape. Evidence includes\ndriver and client imports, manifest packages, types such as\n`SqlConnection`, PHP connect functions such as `mysqli_connect`,\nconnection strings (`jdbc:` URLs, URL schemes, PDO DSNs, ADO.NET\nstrings, driver class names) and driver names under keys such as\n`DB_CONNECTION`. Each value is the files and evidence showing that\nkind.",
           "type": "object"
         },
         "file_io": {
           "$ref": "#/$defs/Tally",
-          "description": "Reads and writes by file path: `File`, `fs`, `fopen`."
+          "description": "Files and evidence for reads and writes by file path: Java and .NET\nfile types, JS `fs` modules and calls, PHP file functions such as\n`fopen`. Zeros when none is found."
         },
         "http_clients": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "REST and HTTP client libraries.",
+          "description": "HTTP and REST client libraries in use, keyed by library (for example\n`spring_rest_template`, `okhttp`, `dotnet_http_client`, `axios`,\n`fetch`, `guzzle`, `curl`). `other_js` is one of these JS libraries\nthat has no key of its own: `got`, `superagent`, `ky`, `needle`,\n`request` or `request-promise`. Evidence includes imports, manifest\npackages, created types and calls. Each value is the files and evidence\nshowing that client.",
           "type": "object"
         },
         "protocols": {
           "additionalProperties": false,
-          "description": "Mail, file transfer and directory protocols.",
+          "description": "Mail, file transfer and directory protocols in use, keyed by `smtp`,\n`ftp`, `sftp` or `ldap`. Evidence includes client imports, manifest\npackages,\ncreated types, PHP functions such as `mail`, URL schemes, a\n`<mailSettings><smtp>` element in .NET configuration, and a bare `smtp`\nvalue under a driver key such as `MAIL_MAILER` or a PHP config\n`'mailer'`. Each value is the files and evidence showing that\nprotocol.",
           "properties": {
             "ftp": {
               "$ref": "#/$defs/Tally"
@@ -10634,21 +10832,21 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Message queues and brokers.",
+          "description": "Message queue and broker kinds in use, keyed by product (`jms`,\n`activemq`, `rabbitmq`, `kafka`, `ibm_mq`, `msmq`, `azure_service_bus`,\n`sqs`, `google_pubsub`; `amqp` is an `amqp://` or `amqps://` URL with\nthe broker unknown). Evidence includes client imports, manifest\npackages, types such as `KafkaTemplate`, URLs, and driver names under\nkeys such as `QUEUE_CONNECTION`. Each value is the files and evidence\nshowing that kind. Queue and topic names are not recorded.",
           "type": "object"
         },
         "schedules": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Cron and batch definitions.",
+          "description": "Scheduled and batch job mechanisms in use, keyed by mechanism\n(`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,\n`js_scheduler`, `laravel_schedule`, `crontab`, `windows_task`,\n`systemd_timer`). Evidence includes scheduler imports and annotations,\nmanifest packages, the Hangfire `RecurringJob` and `BackgroundJob`\ntypes, Laravel `$schedule` calls, and file kinds such as a `crontab`,\n`*.cron` or `*.crontab` file or a `.timer` unit. Each value is the files\nand evidence showing that mechanism.",
           "type": "object"
         },
         "web_services": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "SOAP, WCF and WSDL.",
+          "description": "SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack),\n`wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file). Evidence\nfor `soap_api` includes an import or type of a SOAP or WCF stack in\ncode, a SOAP or WCF package a manifest declares, and a\n`<client><endpoint>` element in an XML configuration file. Each value is\nthe files and evidence showing that kind; a `.wsdl` or `.asmx` file\ncounts one piece of evidence.",
           "type": "object"
         }
       },
@@ -10666,6 +10864,7 @@
       "type": "object"
     },
     "TypeKind": {
+      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct and `trait` a PHP trait.",
       "enum": [
         "class",
         "interface",
@@ -10678,27 +10877,34 @@
       "type": "string"
     },
     "TypeRecord": {
+      "description": "Measurements of one named type.",
       "properties": {
         "fields": {
+          "description": "Number of fields the type declares. What counts as a field depends on\nthe language: for instance declared variables, properties and record\ncomponents, but not enum members.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "file": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "The file holding the type."
         },
         "id": {
-          "$ref": "#/$defs/Ident"
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the type: a salted hash in `hashed`, the file path with\nthe qualified type name in `plain`."
         },
         "kind": {
-          "$ref": "#/$defs/TypeKind"
+          "$ref": "#/$defs/TypeKind",
+          "description": "What kind of type declaration it is."
         },
         "length_lines": {
+          "description": "Lines from the first line of the declaration to its last.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "methods": {
+          "description": "Number of methods the type declares. Constructors are not counted.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -10718,18 +10924,22 @@
       "description": "Distributions over every type of one language.",
       "properties": {
         "count": {
+          "description": "Number of types.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "fields": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of the number of fields per type."
         },
         "length_lines": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of type length, in lines from the first line of the\ndeclaration to its last."
         },
         "methods": {
-          "$ref": "#/$defs/Distribution"
+          "$ref": "#/$defs/Distribution",
+          "description": "Distribution of the number of methods per type."
         }
       },
       "required": [
@@ -10810,61 +11020,77 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.20.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.21.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
     "clones": {
-      "$ref": "#/$defs/Clones"
+      "$ref": "#/$defs/Clones",
+      "description": "Duplicated code: windows of normalized tokens that occur in more than one place."
     },
     "coverage": {
-      "$ref": "#/$defs/Coverage"
+      "$ref": "#/$defs/Coverage",
+      "description": "What the collector saw, parsed, skipped or failed on, counted per file."
     },
     "dependencies": {
-      "$ref": "#/$defs/Dependencies"
+      "$ref": "#/$defs/Dependencies",
+      "description": "Dependencies declared in build manifests, with the manifests, repositories and committed artifacts around them."
     },
     "ecosystems": {
-      "$ref": "#/$defs/Ecosystems"
+      "$ref": "#/$defs/Ecosystems",
+      "description": "Frameworks and products the code shows evidence of, per language."
     },
     "git": {
       "$ref": "#/$defs/Git",
       "description": "History facts, read by the engine from a repository at a scan root."
     },
     "graph": {
-      "$ref": "#/$defs/Graph"
+      "$ref": "#/$defs/Graph",
+      "description": "The dependency graph of files, types and packages, with edge and cycle statistics."
     },
     "infra": {
-      "$ref": "#/$defs/Infra"
+      "$ref": "#/$defs/Infra",
+      "description": "Container, orchestration, infrastructure-as-code, CI and deployment files, counted by kind."
     },
     "inventory": {
-      "$ref": "#/$defs/Inventory"
+      "$ref": "#/$defs/Inventory",
+      "description": "Files, line counts, encodings, line endings and origin."
     },
     "invisible_logic": {
-      "$ref": "#/$defs/InvisibleLogic"
+      "$ref": "#/$defs/InvisibleLogic",
+      "description": "Logic that reading the source alone misses: SQL files, embedded SQL, dynamic code, XML wiring, templates, generators and ORM mappings."
     },
     "meta": {
-      "$ref": "#/$defs/Meta"
+      "$ref": "#/$defs/Meta",
+      "description": "Provenance of the Report: tool version, schema version, scan time and options."
     },
     "metrics": {
-      "$ref": "#/$defs/Metrics"
+      "$ref": "#/$defs/Metrics",
+      "description": "Per-function and per-type measurements read from the syntax tree."
     },
     "runtimes": {
-      "$ref": "#/$defs/Runtimes"
+      "$ref": "#/$defs/Runtimes",
+      "description": "Runtime and language targets that build files declare."
     },
     "secrets": {
-      "$ref": "#/$defs/Secrets"
+      "$ref": "#/$defs/Secrets",
+      "description": "Likely secrets counted by kind. No value or location is kept."
     },
     "tests": {
-      "$ref": "#/$defs/Tests"
+      "$ref": "#/$defs/Tests",
+      "description": "Test code found by file-name and directory convention, with counts by language and framework."
     },
     "text": {
-      "$ref": "#/$defs/Text"
+      "$ref": "#/$defs/Text",
+      "description": "How much of the comment and identifier text is non-ASCII or Japanese."
     },
     "tokens": {
-      "$ref": "#/$defs/Tokens"
+      "$ref": "#/$defs/Tokens",
+      "description": "Token, character and byte counts per readable text file."
     },
     "touchpoints": {
-      "$ref": "#/$defs/Touchpoints"
+      "$ref": "#/$defs/Touchpoints",
+      "description": "What the code and configuration reach out to: databases, queues, HTTP clients, protocols, cloud SDKs and allow-listed configuration keys."
     }
   },
   "required": [

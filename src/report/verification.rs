@@ -12,7 +12,8 @@ use serde::Serialize;
 
 use super::ecosystems::Tally;
 
-/// A source language the `tests` and `text` sections read with a parser.
+/// A source language the `tests` and `text` sections read with a parser: Java,
+/// C#, JavaScript, TypeScript and PHP. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -23,50 +24,100 @@ pub enum SourceLanguage {
     Php,
 }
 
-/// The `tests` section. Test code is found by file-name and directory
-/// convention; a first-party source file outside the convention is production
-/// code. Test functions, assertions, mocks and lines are read in test files
-/// only, so a name that merely looks like a test elsewhere is not a hit.
+/// The `tests` section: whether first-party code has tests, as counts. Test
+/// code is found by file-name and directory convention; a first-party source
+/// file outside the convention is production code. Files that `coverage` lists
+/// as skipped (minified or oversized, for example) are not read and are in no
+/// count here. Test functions and assertions are read in test files, so a name
+/// that merely looks like a test elsewhere is not a hit. Frameworks, mocks and
+/// end-to-end tools are read in test files too, and also from first-party
+/// `package.json` files and first-party Cypress and Playwright config files, so
+/// a library that a manifest lists counts even when no test file shows it. A
+/// `package.json` under `node_modules/` is not read. No test name is recorded.
+/// The section is the same at every privacy level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Tests {
-    /// Test files, by convention.
+    /// Count of first-party source files that are test files by file-name or
+    /// directory convention.
     pub test_files: u64,
-    /// Test functions in test files: methods with a test attribute or
-    /// annotation, and `it`/`test` calls.
+    /// Count of test functions in test files: methods with a test attribute
+    /// or annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,
+    /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
+    /// extends `*TestCase` or `*Test`, or any method with `#[Test]` or an
+    /// `@test` doc tag), and JS `it` and `test` calls with a string title and
+    /// a second argument (a title-only `it('todo')` is not counted). The sum of
+    /// `functions`.
     pub test_functions: u64,
-    /// Assertion calls in test files. The sum of `assertions`.
+    /// Count of assertion calls in test files. The sum of `assertions`.
     pub assertions_total: u64,
-    /// Lines with code (not blank, not only a comment) in test files.
+    /// Count of lines with code (not blank, not only a comment) in test files.
     pub test_lines: u64,
-    /// Lines with code in first-party source files that are not test files.
+    /// Count of lines with code in first-party source files that are not test
+    /// files.
     pub production_lines: u64,
-    /// `test_lines` per thousand `production_lines`, rounded down. `None`
-    /// when there is no production code.
+    /// `test_lines` per thousand `production_lines`, rounded down, in parts
+    /// per thousand. Null when `production_lines` is zero.
     pub test_to_production_permille: Option<u64>,
+    /// Test and production file and line counts, keyed by language (`java`,
+    /// `csharp`, `javascript`, `typescript`, `php`). A language with no source
+    /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
-    /// Test functions by the framework their file names. `other` when the
-    /// file's imports do not name one.
+    /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
+    /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
+    /// `phpunit`). Java reads it from the imports, or from an annotation that
+    /// only one JUnit version has. JS reads it from the imports and from `jest.`
+    /// and `vi.` calls. C# reads it from the test attribute, and for
+    /// `[Theory]` also from the `using` directives. PHP is `phpunit`. `other`
+    /// is a Java or JS test function whose file shows no framework by those
+    /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
-    /// Assertion calls by kind. See [`Assertion`].
+    /// Count of assertion calls in test files, keyed by what the call checks
+    /// (`equal`, `not_equal`, `true`, `false`, `null`, `not_null`, `same`,
+    /// `not_same`, `throws`, `contains`, `fluent`, `fail`, `other`), the same
+    /// across frameworks.
     pub assertions: BTreeMap<Assertion, u64>,
-    /// Test frameworks seen: imports and attributes in test files, and
-    /// `package.json` dependencies.
+    /// Test frameworks seen, keyed like `functions` except that `other` is
+    /// not a key. Evidence is imports, attributes, PHP base classes and
+    /// `jest.` and `vi.` calls in test files, and the `dependencies`,
+    /// `devDependencies` and `peerDependencies` of first-party `package.json`
+    /// files. Each value counts files and pieces of evidence.
     pub frameworks: BTreeMap<TestFramework, Tally>,
-    /// Mocking libraries seen in test files.
+    /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
+    /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are
+    /// read from imports and calls in test files, and `sinon` also from the
+    /// dependencies of first-party `package.json` files, so it can count in a
+    /// repository with no test that uses it. Each value counts files and pieces of evidence.
     pub mocking: BTreeMap<MockLibrary, Tally>,
-    /// End-to-end test frameworks seen in test files, `package.json` files and
-    /// their config files.
+    /// End-to-end test frameworks seen, keyed by `selenium`, `cypress` or
+    /// `playwright`. They are read from imports in test files (and `cy.` calls
+    /// for Cypress), from the dependencies of first-party `package.json` files,
+    /// and from the first-party config files `cypress.config.*`, `cypress.json`
+    /// and `playwright.config.*`.
+    /// Each value counts files and pieces of evidence.
     pub e2e: BTreeMap<E2eFramework, Tally>,
 }
 
+/// Test and production source counts for one language.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LanguageTests {
+    /// Count of test files in this language.
     pub test_files: u64,
+    /// Count of lines with code in this language's test files.
     pub test_lines: u64,
+    /// Count of first-party source files in this language that are not test
+    /// files.
     pub production_files: u64,
+    /// Count of lines with code in this language's non-test first-party source
+    /// files.
     pub production_lines: u64,
 }
 
+/// A unit test framework. Recognized from imports, attributes, PHP base classes
+/// and calls in test files and from first-party `package.json` dependencies. `other` marks a Java or JS test
+/// function whose file shows no listed framework (by an import, an annotation
+/// that names a JUnit version, or for JS a `jest.` or `vi.` call). It is a key
+/// of `functions` only, never of `frameworks`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TestFramework {
@@ -82,7 +133,8 @@ pub enum TestFramework {
     /// `using Microsoft.VisualStudio.TestTools.UnitTesting`.
     Mstest,
     /// A `jest.` call, an import of `@jest/*` or `@testing-library/jest-dom`,
-    /// or `jest` in a `package.json`.
+    /// or `jest`, `ts-jest`, `babel-jest` or an `@jest/*` package in a
+    /// `package.json`.
     Jest,
     /// An import of `vitest`, a `vi.` call, or `vitest` in a `package.json`.
     Vitest,
@@ -90,7 +142,8 @@ pub enum TestFramework {
     Mocha,
     /// PHPUnit imports, a base class named `*TestCase`, `#[Test]` or `@test`.
     Phpunit,
-    /// A test function in a file whose imports name no listed framework.
+    /// A Java or JS test function in a file that shows no listed framework.
+    /// Only a key of `functions`.
     Other,
 }
 
@@ -118,6 +171,8 @@ pub enum Assertion {
     Other,
 }
 
+/// A mocking library, recognized from imports and calls in test files, and
+/// `sinon` in a first-party `package.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MockLibrary {
@@ -138,6 +193,10 @@ pub enum MockLibrary {
     PhpunitMock,
 }
 
+/// An end-to-end test framework: Selenium, Cypress or Playwright. Recognized
+/// from imports in test files (and `cy.` calls for Cypress), first-party
+/// `package.json` dependencies, and the first-party config files
+/// `cypress.config.*`, `cypress.json` and `playwright.config.*`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
@@ -146,38 +205,61 @@ pub enum E2eFramework {
     Playwright,
 }
 
-/// The `text` section: how much of the comment and identifier text is
-/// non-ASCII or Japanese. Counts, plus shares per thousand of the totals.
+/// The `text` section: how much of the comment and identifier text of
+/// first-party source files is non-ASCII or Japanese. Counts, plus shares per
+/// thousand of the totals. Files that `coverage` lists as skipped are not read.
+/// Only counts are kept, never comment or identifier text. The section is the
+/// same at every privacy level.
 ///
-/// Japanese means a character in Hiragana, Katakana (half-width included) or
-/// the CJK ideograph blocks (Kanji, which Chinese text shares). Non-ASCII
+/// Japanese means a character in Hiragana, Katakana (half-width included), the
+/// mark `々`, or the main CJK ideograph blocks (Kanji, which Chinese text
+/// shares). Ideographs in CJK Extension C and later count as non-ASCII but not
+/// Japanese; see `is_japanese` in `src/extractors/text.rs`. Non-ASCII
 /// means any character above U+007F, Japanese included. Comments are comment
 /// nodes of the syntax tree; a string that looks like a comment is not one.
 /// Identifiers are identifier tokens, each occurrence once, so library names
 /// that the code calls count in the denominator.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Text {
+    /// Counts over all first-party source files read.
     pub totals: TextCounts,
+    /// Shares derived from `totals`, in parts per thousand.
     pub shares: TextShares,
+    /// The same counts as `totals`, split by `SourceLanguage`.
     pub languages: BTreeMap<SourceLanguage, TextCounts>,
 }
 
+/// Counts of files, comments, comment characters and identifiers, with how
+/// many of each are non-ASCII or Japanese.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TextCounts {
-    /// Source files read.
+    /// Count of first-party source files read.
     pub files: u64,
+    /// Count of files with at least one comment that has a Japanese character.
     pub files_with_japanese_comments: u64,
+    /// Count of files with at least one comment that has a non-ASCII
+    /// character.
     pub files_with_non_ascii_comments: u64,
+    /// Count of files with at least one identifier that has a non-ASCII
+    /// character.
     pub files_with_non_ascii_identifiers: u64,
+    /// Count of comments.
     pub comments: u64,
+    /// Count of comments with at least one non-ASCII character.
     pub comments_non_ascii: u64,
+    /// Count of comments with at least one Japanese character.
     pub comments_japanese: u64,
-    /// Characters in all comments, comment markers included.
+    /// Count of characters in all comments, comment markers included.
     pub comment_chars: u64,
+    /// Count of non-ASCII characters in all comments.
     pub comment_chars_non_ascii: u64,
+    /// Count of Japanese characters in all comments.
     pub comment_chars_japanese: u64,
+    /// Count of identifier occurrences, each occurrence once.
     pub identifiers: u64,
+    /// Count of identifier occurrences with at least one non-ASCII character.
     pub identifiers_non_ascii: u64,
+    /// Count of identifier occurrences with at least one Japanese character.
     pub identifiers_japanese: u64,
 }
 
@@ -199,33 +281,58 @@ impl TextCounts {
     }
 }
 
-/// Shares of the totals in parts per thousand, rounded down. `None` when the
-/// denominator is zero.
+/// Shares of the totals in parts per thousand, rounded down. Each is null
+/// when its denominator is zero.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TextShares {
+    /// `comments_non_ascii` per thousand `comments`. Null when there are no
+    /// comments.
     pub comments_non_ascii_permille: Option<u64>,
+    /// `comments_japanese` per thousand `comments`. Null when there are no
+    /// comments.
     pub comments_japanese_permille: Option<u64>,
+    /// `comment_chars_non_ascii` per thousand `comment_chars`. Null when there
+    /// are no comment characters.
     pub comment_chars_non_ascii_permille: Option<u64>,
+    /// `comment_chars_japanese` per thousand `comment_chars`. Null when there
+    /// are no comment characters.
     pub comment_chars_japanese_permille: Option<u64>,
+    /// `identifiers_non_ascii` per thousand `identifiers`. Null when there are
+    /// no identifiers.
     pub identifiers_non_ascii_permille: Option<u64>,
+    /// `identifiers_japanese` per thousand `identifiers`. Null when there are
+    /// no identifiers.
     pub identifiers_japanese_permille: Option<u64>,
 }
 
 /// The `secrets` section: likely secrets counted by kind. Only counts: no
-/// value, no part of one and no location is kept.
+/// value, no part of one, no file name and no location is kept. Detection is
+/// by patterns and entropy over readable first-party text files, comments
+/// included. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Secrets {
     /// Readable first-party text files scanned.
     pub files_scanned: u64,
+    /// Count of scanned files with at least one likely secret.
     pub files_with_secrets: u64,
-    /// Likely secrets of all kinds. The sum of `kinds[..].occurrences`.
+    /// Count of likely secrets of all kinds. The sum of
+    /// `kinds[..].occurrences`.
     pub total: u64,
+    /// Files and occurrences by secret kind: `aws_access_key`,
+    /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
+    /// `google_api_key`, `connection_string_password`, `password_assignment`
+    /// and `high_entropy_value`. A kind with no hit is absent. Values are
+    /// never recorded. The order of the rules, and when one piece of text
+    /// counts under two kinds, is described on `SecretKind`.
     pub kinds: BTreeMap<SecretKind, SecretCount>,
 }
 
+/// Counts of the likely secrets of one kind.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SecretCount {
+    /// Count of files with at least one likely secret of this kind.
     pub files: u64,
+    /// Count of likely secrets of this kind across all files.
     pub occurrences: u64,
 }
 
@@ -236,8 +343,17 @@ impl SecretCount {
     }
 }
 
-/// A closed list. A stretch of a line is a hit of the first rule that matches
-/// it, in this order.
+/// A kind of likely secret, from a closed list of detection rules. A key block
+/// (`private_key_pem`) is found in the whole file, apart from the per-line
+/// rules, which can count text inside the block again. Each line is read by
+/// the other rules in order: the token formats (`aws_access_key`, `jwt`,
+/// `github_token`, `slack_token`, `stripe_key`, `google_api_key`), then
+/// `connection_string_password`, then `password_assignment`, then, in config
+/// files, `high_entropy_value`. A later rule skips text an earlier one took,
+/// except `password_assignment`, which matches on the key word: a token or a
+/// connection URL assigned to a `password` key counts under both kinds. See
+/// `src/extractors/secrets/detect.rs`. Only the kind is counted, never the
+/// value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SecretKind {

@@ -31,20 +31,23 @@ use crate::privacy::Ident;
 /// The `clones` section.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Clones {
+    /// The window sizes the detection ran with.
     pub parameters: CloneParameters,
     /// All parsed first-party files together.
     pub totals: CloneStats,
+    /// The same counts per language of the parsed files. The key is the
+    /// language name; a language with no parsed file has no entry.
     pub languages: BTreeMap<LanguageKey, CloneStats>,
     /// Buckets of fingerprints that occur in two or more locations.
     pub buckets_total: u64,
     /// Copies per bucket (all buckets, not only those listed): how many times
     /// its code occurs, summed over its locations.
     pub bucket_sizes: Distribution,
-    /// Buckets as a list, largest first. Capped; see `buckets_total`. Empty in
-    /// `aggregate`.
+    /// Buckets as a list, most copies (`occurrences`) first, then most
+    /// `fingerprints`. Capped; see `buckets_total`. Empty in `aggregate`.
     pub buckets: Vec<CloneBucket>,
-    /// One record per file that holds at least one normalized window. Empty
-    /// in `aggregate`.
+    /// One record per parsed first-party file, files shorter than one window
+    /// included. Empty in `aggregate`.
     pub files: Vec<FileClones>,
 }
 
@@ -62,6 +65,7 @@ pub struct CloneParameters {
 /// Token counts of a set of files.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CloneStats {
+    /// Parsed first-party files counted. 1 in a `files` record.
     pub files: u64,
     /// Normalized tokens.
     pub tokens: u64,
@@ -82,8 +86,12 @@ impl CloneStats {
     }
 }
 
+/// Clone token counts of one file, with the fields of `CloneStats` beside
+/// `id`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FileClones {
+    /// Identifier of the file: a salted hash in `hashed`, the relative path in
+    /// `plain`.
     pub id: Ident,
     #[serde(flatten)]
     pub stats: CloneStats,
@@ -102,12 +110,16 @@ pub struct CloneBucket {
     pub occurrences: u64,
     /// Distinct locations (all of them, not only those listed).
     pub locations_total: u64,
-    /// Capped, in a fixed order.
+    /// The locations listed, capped per bucket and in a fixed order; see
+    /// `locations_total`. Empty in `aggregate`.
     pub locations: Vec<CloneLocation>,
 }
 
+/// One place a bucket's code occurs: a file and, when the code sits in one,
+/// a function.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CloneLocation {
+    /// Identifier of the file, as in `files[].id`.
     pub file: Ident,
     /// The function the window starts in, when there is one. Matches an `id`
     /// in `metrics.functions`.
