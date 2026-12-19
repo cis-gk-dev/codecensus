@@ -176,9 +176,9 @@ run_in_offline_group "$work/plain/codecensus" scan "$fixture" --privacy hashed -
 
 step "Start the packaged app in the blocked group"
 run_in_offline_group "$app/Contents/MacOS/codecensus_desktop" >"$work/app.log" 2>&1 &
-sudo_pid=$!
 sleep 10
-app_pid=$(pgrep -P "$sudo_pid" | head -n 1 || true)
+# sudo runs the app in a child process; pick the app by its path in the copy this script made.
+app_pid=$(ps -axo pid=,comm= | awk -v exe="$app/Contents/MacOS/codecensus_desktop" '$2 == exe {print $1; exit}')
 [ -n "$app_pid" ] || { cat "$work/app.log"; fail "the app is not running after 10 s"; }
 ps -axo pid,ppid,uid,gid,rgid,comm | grep -e PID -e codecensus || true
 [ "$(ps -o rgid= -p "$app_pid" | tr -d ' ')" = "$group_id" ] || fail "the app (pid $app_pid) is not running in group $group"
