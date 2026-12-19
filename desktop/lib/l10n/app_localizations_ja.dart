@@ -56,9 +56,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get scanFailed => '分析できませんでした。もう一度お試しください。';
-
-  @override
   String get scannerUnavailableTitle => '分析用のスキャナーを起動できません';
 
   @override
@@ -238,4 +235,103 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get sharingNotice =>
       'このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。';
+
+  @override
+  String get failureNextStepLabel => '次の操作';
+
+  @override
+  String get retryScan => 'もう一度分析する';
+
+  @override
+  String get resetSettings => '設定を初期状態に戻す';
+
+  @override
+  String get failureDetails => '詳細';
+
+  @override
+  String get failureDetailsNote => 'スキャナーが出力した内容です。フォルダー名などが含まれることがあります。';
+
+  @override
+  String failureExitCode(int code) {
+    return '終了コード: $code';
+  }
+
+  @override
+  String get failureScannerMissing => '分析用のスキャナーを起動できませんでした。';
+
+  @override
+  String get failureScannerMissingNext => 'アプリを再インストールしてください。';
+
+  @override
+  String get failureScanFailed => '分析に失敗しました。レポートは作成されていません。';
+
+  @override
+  String get failureScanFailedNext => '分析するフォルダーと出力先にアクセスできるか確認して、もう一度お試しください。';
+
+  @override
+  String get failureUsageRejected => 'スキャナーが分析の設定を受け付けませんでした。';
+
+  @override
+  String get failureUsageRejectedNext => '設定を初期状態に戻して、もう一度お試しください。';
+
+  @override
+  String get failureUnexpectedExit => 'スキャナーが途中で予期せず終了しました。レポートは作成されていません。';
+
+  @override
+  String get failureUnexpectedExitNext =>
+      'もう一度お試しください。繰り返し起きる場合は、アプリを再起動してください。';
+
+  @override
+  String get failureReportMissing => '分析は終了しましたが、レポートのファイルが見つかりません。';
+
+  @override
+  String get failureReportMissingNext => 'もう一度分析してください。';
+
+  @override
+  String get failureReportUnreadable => 'レポートを読み取れませんでした。';
+
+  @override
+  String get failureReportUnreadableNext => 'ファイルが壊れている可能性があります。もう一度分析してください。';
+
+  @override
+  String get failureReportIncompatible => 'レポートの形式が、このアプリに対応していません。';
+
+  @override
+  String get failureReportIncompatibleNext =>
+      'アプリとスキャナーのバージョンが一致していない可能性があります。アプリを再インストールしてください。';
+
+  @override
+  String get failurePrivacyMismatch =>
+      'レポートのプライバシー設定が、指定した設定と一致しません。安全のため、結果は表示しません。';
+
+  @override
+  String get failurePrivacyMismatchNext =>
+      'もう一度分析してください。解決しない場合は、アプリを再インストールしてください。';
+
+  @override
+  String get partialTitle => '一部のファイルを分析できませんでした';
+
+  @override
+  String get partialIntro => 'レポートは作成されました。分析できた範囲の結果を、以下で確認できます。';
+
+  @override
+  String partialUnreadableDirectories(int count) {
+    return 'アクセス権限などの理由で開けなかったフォルダーが$count個あります。中のファイルは数えていません。';
+  }
+
+  @override
+  String partialIncompleteFiles(int count) {
+    return '読み取りに失敗した、またはサイズの上限を超えたファイルが$count件あります。';
+  }
+
+  @override
+  String get partialUnknownReason => '理由は、下の「読み取らなかったファイル」で確認できます。';
+
+  @override
+  String get partialRecovery =>
+      'フォルダーやファイルのアクセス権限を確認してから、もう一度分析すると、結果が増えることがあります。';
+
+  @override
+  String get completeExclusionsNote =>
+      'バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。';
 }

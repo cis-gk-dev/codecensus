@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../scan/scan_controller.dart';
 import '../scan/scan_progress.dart';
+import 'failure_view.dart';
+import 'result_notice.dart';
 import 'summary_view.dart';
 
 /// Returns the folder the user picked, or null when they cancelled.
@@ -87,16 +89,32 @@ class ScanScreen extends StatelessWidget {
                   ),
                   Cancelling() => _Working(label: l10n.cancelling),
                   Cancelled() => Text(l10n.scanCancelled),
-                  Succeeded(:final summary, :final outDir) => SummaryView(
-                    summary: summary,
-                    outDir: outDir,
-                    openLocation: openLocation,
-                  ),
-                  Failed() => Text(
-                    l10n.scanFailed,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  Succeeded(
+                    :final summary,
+                    :final outDir,
+                    :final partial,
+                    :final stderrTail,
+                  ) =>
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ResultNotice(
+                          summary: summary,
+                          partial: partial,
+                          stderrTail: stderrTail,
+                          onRetry: controller.start,
+                        ),
+                        SummaryView(
+                          summary: summary,
+                          outDir: outDir,
+                          openLocation: openLocation,
+                        ),
+                      ],
                     ),
+                  Failed(:final failure) => FailureView(
+                    failure: failure,
+                    onRetry: controller.start,
+                    onResetToDefaults: controller.resetToDefaults,
                   ),
                 },
                 const SizedBox(height: 24),
