@@ -870,6 +870,35 @@ mod tests {
         assert_eq!(name_hits(Lang::Js, "got"), vec![Hit::Http(H::OtherJs)]);
     }
 
+    /// The schema description of `http_clients` names the libraries that map
+    /// to `other_js`. It must list exactly the rows of the table.
+    #[test]
+    fn the_other_js_description_lists_the_table_rows() {
+        let schema = crate::schema::report_schema();
+        let description = schema["$defs"]["Touchpoints"]["properties"]["http_clients"]
+            ["description"]
+            .as_str()
+            .expect("http_clients has a description")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let (_, after) = description
+            .split_once("has no key of its own:")
+            .expect("the description introduces the other_js list");
+        let (list, _) = after
+            .split_once(". Evidence")
+            .expect("the list ends the sentence");
+        let mut described: Vec<&str> = list.split('`').skip(1).step_by(2).collect();
+        described.sort_unstable();
+        let mut table: Vec<&str> = super::JS_MODULES
+            .iter()
+            .filter(|(_, hit)| *hit == Hit::Http(H::OtherJs))
+            .map(|(name, _)| *name)
+            .collect();
+        table.sort_unstable();
+        assert_eq!(described, table);
+    }
+
     #[test]
     fn one_name_can_be_a_queue_and_a_cloud_family() {
         let hits = name_hits(

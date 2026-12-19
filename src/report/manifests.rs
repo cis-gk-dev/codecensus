@@ -74,6 +74,7 @@ pub enum Platform {
 }
 
 /// What a runtime target version says: a source level, a target level, a
+/// `--release` level, a toolchain request, the `java.version` property, a .NET
 /// framework family or an engine constraint bound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -123,22 +124,28 @@ pub enum DependencyRole {
     BuildScript,
 }
 
-/// The scope or configuration a dependency is declared in.
+/// The scope or configuration a dependency is declared in. Maven reads the
+/// `scope` element of a dependency and of a `dependencyManagement` entry, and
+/// Ivy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).
+/// A declaration with no Maven scope, or an Ivy `conf` of `default` or `master`
+/// or none, is `compile`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Scope {
-    /// The Maven `compile` scope (also the default), Gradle `compile`, `api` and
-    /// `implementation`, npm `dependencies`, composer `require`, and a .NET
-    /// package reference.
+    /// The Maven `compile` scope (also the default, for a dependency and for a
+    /// `dependencyManagement` entry), Gradle `compile`, `api` and
+    /// `implementation`, npm `dependencies`, composer `require`, a .NET package
+    /// reference, and an Ivy `compile`, `default` or `master` conf.
     Compile,
-    /// The Maven `provided` scope, and Gradle configurations starting with
-    /// `compileOnly` or `provided`.
+    /// The Maven `provided` scope, Gradle configurations starting with
+    /// `compileOnly` or `provided`, and an Ivy `provided` conf.
     Provided,
-    /// The Maven `runtime` scope, and Gradle configurations starting with
-    /// `runtime`.
+    /// The Maven `runtime` scope, Gradle configurations starting with
+    /// `runtime`, and an Ivy `runtime` conf.
     Runtime,
-    /// The Maven `test` scope, Gradle configurations starting with `test`, and
-    /// packages of a .NET test project.
+    /// The Maven `test` scope, Gradle configurations starting with `test` or
+    /// containing `androidTest`, packages of a .NET test project, and an Ivy
+    /// `test` conf.
     Test,
     /// The Maven `system` scope.
     System,
@@ -153,8 +160,11 @@ pub enum Scope {
     Peer,
     /// `optionalDependencies`.
     Optional,
-    /// A scope or configuration not listed above, or a declaration that has none
-    /// (plugins, parents, managed entries).
+    /// A Maven scope, Gradle configuration or Ivy conf not listed above, and
+    /// declarations that carry no scope: build plugins (Maven and Gradle),
+    /// Maven parents, dependencies of a Gradle `buildscript`, and .NET
+    /// `PackageVersion` entries (central package management). A Maven
+    /// `dependencyManagement` entry without a scope is `compile`, not `other`.
     Other,
 }
 
@@ -442,8 +452,9 @@ pub struct RuntimeTarget {
     pub manifest: Option<Ident>,
     /// The language platform the version is for.
     pub platform: Platform,
-    /// What the version says: a source level, a target level, a framework
-    /// family or an engine constraint bound.
+    /// What the version says: a source level, a target level, a `release`
+    /// level, a `toolchain` request, the `java_version_property`, a .NET
+    /// framework family or an engine constraint bound.
     pub kind: RuntimeKind,
     /// The declared version.
     pub version: Version,

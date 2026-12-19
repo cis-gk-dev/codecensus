@@ -41,8 +41,12 @@ pub struct InvisibleLogic {
     pub dynamic_code: BTreeMap<CodeLanguage, BTreeMap<DynamicKind, u64>>,
     /// Config-driven wiring: XML bean, Struts, servlet, filter and container
     /// configuration, and code registrations. Keys name the kind (for example
-    /// `spring_xml_files`, `spring_beans`, `servlets`). Each value counts files
-    /// or elements, as the key's name says.
+    /// `spring_xml_files`, `spring_beans`, `servlets`). A value counts files
+    /// (`spring_xml_files`, `struts_config_files`), XML elements (such as
+    /// `spring_beans`, `struts_actions`, `servlets`, `filters`,
+    /// `unity_registrations`), C# registration calls (`csharp_di_registrations`)
+    /// or Java `@Bean` methods (`java_bean_methods`). An XML file is told by its
+    /// content (the root element), not by its name alone.
     pub wiring: BTreeMap<WiringKind, u64>,
     /// Template files and template code blocks, keyed by template engine
     /// (for example `razor_code_blocks`, `thymeleaf_files`, `twig_files`).
@@ -50,9 +54,15 @@ pub struct InvisibleLogic {
     pub templates: BTreeMap<TemplateKind, u64>,
     /// Inputs and outputs of code generators, keyed by kind (for example
     /// `proto_files`, `xsd_files`, `openapi_documents`, `jaxb_output`). Each
-    /// value counts files, or entries and declarations where the key names
-    /// them. Output kinds are found by a header in the first 2000 bytes of a
-    /// generated or first-party source file.
+    /// value counts files, except `grpc_services` (`service` declarations in
+    /// `.proto` files), `annotation_processor_registrations` (entries in the
+    /// annotation processor service file) and `annotation_processor_classes`
+    /// (Java classes that extend `AbstractProcessor`). Input kinds are found by
+    /// file name or extension, and by content for `openapi_documents` (a
+    /// top-level `openapi` or `swagger` key in a JSON or YAML file),
+    /// `jaxb_bindings` and `mybatis_generator_configs` (the XML root). Output
+    /// kinds are found by a header in the first 2000 bytes of a generated or
+    /// first-party source file.
     pub generators: BTreeMap<GeneratorKind, u64>,
     /// ORM and data-mapping files and statements, keyed by kind
     /// (`hibernate_mapping_files`, `jpa_orm_files`, `mybatis_mapper_files`,
@@ -224,9 +234,9 @@ pub enum DynamicKind {
     CreateFunction,
 }
 
-/// A kind of config-driven wiring. Counts are of files or of elements, as the
-/// variant says: XML bean, Struts, servlet and filter configuration, DI
-/// container configuration, and code registrations.
+/// A kind of config-driven wiring. Counts are of files, XML elements, calls or
+/// annotated methods, as the variant says: XML bean, Struts, servlet and filter
+/// configuration, DI container configuration, and code registrations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WiringKind {
@@ -297,7 +307,9 @@ pub enum TemplateKind {
 }
 
 /// A kind of code generator input or output, recognized from file name,
-/// extension, XML root or a generator header in the first 2000 bytes of a file.
+/// extension, XML root, a top-level `openapi` or `swagger` key, a class that
+/// extends `AbstractProcessor`, or a generator header in the first 2000 bytes
+/// of a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GeneratorKind {

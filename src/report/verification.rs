@@ -26,17 +26,24 @@ pub enum SourceLanguage {
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
 /// code is found by file-name and directory convention; a first-party source
-/// file outside the convention is production code. Test functions, assertions
-/// and mocks are read in test files only, so a name that merely looks like a
-/// test elsewhere is not a hit. No test name is recorded. The section is the
-/// same at every privacy level.
+/// file outside the convention is production code. Test functions and
+/// assertions are read in test files only, so a name that merely looks like a
+/// test elsewhere is not a hit. Frameworks, mocks and end-to-end tools are read
+/// in test files too, and also from the `package.json` files of the tree and
+/// the Cypress and Playwright config files, so a library that a manifest lists
+/// counts even when no test file shows it. No test name is recorded. The
+/// section is the same at every privacy level.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Tests {
     /// Count of first-party source files that are test files by file-name or
     /// directory convention.
     pub test_files: u64,
     /// Count of test functions in test files: methods with a test attribute
-    /// or annotation, and `it`/`test` calls. The sum of `functions`.
+    /// or annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,
+    /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
+    /// extends `*TestCase` or `*Test`, or any method with `#[Test]` or an
+    /// `@test` doc tag), and JS `it` and `test` calls with a title. The sum of
+    /// `functions`.
     pub test_functions: u64,
     /// Count of assertion calls in test files. The sum of `assertions`.
     pub assertions_total: u64,
@@ -52,27 +59,35 @@ pub struct Tests {
     /// `csharp`, `javascript`, `typescript`, `php`). A language with no source
     /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
-    /// Count of test functions, keyed by the framework their file names
-    /// (`junit4`, `junit5`, `testng`, `xunit`, `nunit`, `mstest`, `jest`,
-    /// `vitest`, `mocha`, `phpunit`). `other` when the file's imports do not
-    /// name one.
+    /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
+    /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
+    /// `phpunit`). Java reads it from the imports, or from an annotation that
+    /// only one JUnit version has. JS reads it from the imports and from `jest.`
+    /// and `vi.` calls. C# reads it from the test attribute, and PHP is always
+    /// `phpunit`. `other` is a Java or JS test function whose file shows no
+    /// framework by those rules; a C# or PHP function is never `other`.
     pub functions: BTreeMap<TestFramework, u64>,
     /// Count of assertion calls in test files, keyed by what the call checks
     /// (`equal`, `not_equal`, `true`, `false`, `null`, `not_null`, `same`,
     /// `not_same`, `throws`, `contains`, `fluent`, `fail`, `other`), the same
     /// across frameworks.
     pub assertions: BTreeMap<Assertion, u64>,
-    /// Test frameworks seen, keyed like `functions`: imports and attributes in
-    /// test files, and `package.json` dependencies. Each value counts files
-    /// and pieces of evidence.
+    /// Test frameworks seen, keyed like `functions` except that `other` is
+    /// never a key: imports and attributes in test files, and the
+    /// `dependencies`, `devDependencies` and `peerDependencies` of any
+    /// `package.json`. Each value counts files and pieces of evidence.
     pub frameworks: BTreeMap<TestFramework, Tally>,
-    /// Mocking libraries seen in test files, keyed by library (`mockito`,
-    /// `easymock`, `powermock`, `moq`, `nsubstitute`, `fakeiteasy`,
-    /// `jest_mock`, `vitest_mock`, `sinon`, `prophecy`, `mockery`,
-    /// `phpunit_mock`). Each value counts files and pieces of evidence.
+    /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
+    /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are
+    /// read from imports and calls in test files, and `sinon` also from the
+    /// dependencies of any `package.json`, so it can count in a repository with
+    /// no test that uses it. Each value counts files and pieces of evidence.
     pub mocking: BTreeMap<MockLibrary, Tally>,
-    /// End-to-end test frameworks seen in test files, `package.json` files and
-    /// their config files, keyed by `selenium`, `cypress` or `playwright`.
+    /// End-to-end test frameworks seen, keyed by `selenium`, `cypress` or
+    /// `playwright`. They are read from imports in test files (and `cy.` calls
+    /// for Cypress), from the dependencies of any `package.json`, and from the
+    /// config files `cypress.config.*`, `cypress.json` and `playwright.config.*`.
     /// Each value counts files and pieces of evidence.
     pub e2e: BTreeMap<E2eFramework, Tally>,
 }
@@ -93,8 +108,10 @@ pub struct LanguageTests {
 }
 
 /// A unit test framework. Recognized from imports, attributes and calls in test
-/// files and from `package.json` dependencies. `other` marks a test function
-/// whose file imports no listed framework.
+/// files and from `package.json` dependencies. `other` marks a Java or JS test
+/// function whose file shows no listed framework (by an import, an annotation
+/// that names a JUnit version, or for JS a `jest.` or `vi.` call). It is a key
+/// of `functions` only, never of `frameworks`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TestFramework {
@@ -110,7 +127,8 @@ pub enum TestFramework {
     /// `using Microsoft.VisualStudio.TestTools.UnitTesting`.
     Mstest,
     /// A `jest.` call, an import of `@jest/*` or `@testing-library/jest-dom`,
-    /// or `jest` in a `package.json`.
+    /// or `jest`, `ts-jest`, `babel-jest` or an `@jest/*` package in a
+    /// `package.json`.
     Jest,
     /// An import of `vitest`, a `vi.` call, or `vitest` in a `package.json`.
     Vitest,
@@ -118,7 +136,8 @@ pub enum TestFramework {
     Mocha,
     /// PHPUnit imports, a base class named `*TestCase`, `#[Test]` or `@test`.
     Phpunit,
-    /// A test function in a file whose imports name no listed framework.
+    /// A Java or JS test function in a file that shows no listed framework.
+    /// Only a key of `functions`.
     Other,
 }
 
@@ -169,8 +188,9 @@ pub enum MockLibrary {
 }
 
 /// An end-to-end test framework: Selenium, Cypress or Playwright. Recognized
-/// from imports in test files, `package.json` dependencies, and the config
-/// files `cypress.config.*`, `cypress.json` and `playwright.config.*`.
+/// from imports in test files (and `cy.` calls for Cypress), `package.json`
+/// dependencies, and the config files `cypress.config.*`, `cypress.json` and
+/// `playwright.config.*`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
@@ -293,7 +313,10 @@ pub struct Secrets {
     /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
     /// `google_api_key`, `connection_string_password`, `password_assignment`
     /// and `high_entropy_value`. A kind with no hit is absent. Values are
-    /// never recorded.
+    /// never recorded. When rules could claim the same text, a key block is
+    /// read from the whole file first, then per line the first of the token
+    /// kinds, then `connection_string_password`, then `password_assignment`,
+    /// then (config files only) `high_entropy_value`.
     pub kinds: BTreeMap<SecretKind, SecretCount>,
 }
 
@@ -313,9 +336,13 @@ impl SecretCount {
     }
 }
 
-/// A kind of likely secret, from a closed list of detection rules. A stretch of
-/// a line is a hit of the first rule that matches it, in the order listed.
-/// Only the kind is counted, never the value.
+/// A kind of likely secret, from a closed list of detection rules. A key block
+/// (`private_key_pem`) is read from the whole file first. Each line is then
+/// read by the other rules in a fixed order, and a stretch of a line is a hit
+/// of the first rule that matches it: the token formats (`aws_access_key`,
+/// `jwt`, `github_token`, `slack_token`, `stripe_key`, `google_api_key`), then
+/// `connection_string_password`, then `password_assignment`, then, in config
+/// files only, `high_entropy_value`. Only the kind is counted, never the value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SecretKind {

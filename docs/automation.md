@@ -2,8 +2,11 @@
 
 This page tells a script or an AI agent how to run `codecensus`, read what it
 prints, and find out what a Report field means. The collector is offline and
-read-only on the scan input. It never prints a file name or a root name on
-stdout or stderr.
+read-only on the scan input. It prints no name found inside the scan tree on
+stdout or stderr. It prints only the paths you pass: a scan path in an `error:`
+line, and the report paths under `--out`. With `--privacy plain --per-root` the
+directory of each report takes the root's own directory name, so that name
+appears in those paths. At the other levels it is `root-1`, `root-2` and so on.
 
 ## Run a scan
 
@@ -79,7 +82,7 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. Each is counted once. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not read, for any reason (binary, oversized, minified, symlink, special, excluded). |
+| `skipped` | Files recorded but not read, for any reason (binary, oversized, minified, symlink, special, excluded). Generated and vendored files are not here. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
 | `incomplete_first_party` | First-party files that failed or were over `--max-file-size`. |
@@ -102,8 +105,13 @@ Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
 
 A scan that exits 0 can still have skipped files: binary, minified, symlinked,
-excluded and generated or vendored files are not gaps. They are counted in
-`coverage.skipped`.
+special and excluded files are not gaps. They are counted in `coverage.skipped`.
+A file over `--max-file-size` is also counted there, and a first-party one
+that no `.gitignore` matches makes the exit code 3. Generated and vendored
+files are not skipped. They are read, so they count as `parsed` or
+`counted_only`. `inventory.origins` counts them by origin, and
+`inventory.generated` and `inventory.vendored` hold their line counts apart
+from the first-party totals.
 
 ## Find what a field means
 

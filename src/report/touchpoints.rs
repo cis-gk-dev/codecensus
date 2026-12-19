@@ -23,12 +23,16 @@ use super::ecosystems::Tally;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Touchpoints {
     /// Database kinds in use, keyed by vendor (`mysql`, `postgresql`,
-    /// `oracle`, `sql_server`, `mongodb`, `redis`, ...; `other_jdbc` is JDBC
-    /// with an unrecognized vendor, `other` an unrecognized kind). Evidence is
-    /// driver and client imports, manifest packages, types such as
-    /// `SqlConnection`, and connection strings (`jdbc:` URLs, URL schemes, PDO
-    /// DSNs, ADO.NET strings, driver class names). Each value is the files and
-    /// references showing that kind.
+    /// `oracle`, `sql_server`, `mongodb`, `redis`, ...). `other_jdbc` is JDBC
+    /// in use with the vendor not told: a `jdbc:` URL of a vendor that has no
+    /// key of its own, or vendor-neutral JDBC (`DriverManager`,
+    /// `JdbcTemplate`, `java.sql.Connection`, `javax.sql.DataSource`). The same
+    /// code can report `other_jdbc` and a vendor, so `other_jdbc` is not a
+    /// second database. `other` is a connection string or driver of a kind not
+    /// in the list. Evidence is driver and client imports, manifest packages,
+    /// types such as `SqlConnection`, and connection strings (`jdbc:` URLs, URL
+    /// schemes, PDO DSNs, ADO.NET strings, driver class names). Each value is
+    /// the files and references showing that kind.
     pub databases: BTreeMap<DatabaseKind, Tally>,
     /// Message queue and broker kinds in use, keyed by product (`jms`,
     /// `activemq`, `rabbitmq`, `kafka`, `ibm_mq`, `msmq`, `azure_service_bus`,
@@ -39,19 +43,26 @@ pub struct Touchpoints {
     pub queues: BTreeMap<QueueKind, Tally>,
     /// HTTP and REST client libraries in use, keyed by library (for example
     /// `spring_rest_template`, `okhttp`, `dotnet_http_client`, `axios`,
-    /// `fetch`, `guzzle`, `curl`; `other_js` is `got`, `superagent` or `ky`).
-    /// Evidence is imports, manifest packages, created types and calls. Each
-    /// value is the files and references showing that client.
+    /// `fetch`, `guzzle`, `curl`). `other_js` is one of these JS libraries
+    /// that has no key of its own: `got`, `superagent`, `ky`, `needle`,
+    /// `request` or `request-promise`. Evidence is imports, manifest packages,
+    /// created types and calls. Each value is the files and references showing
+    /// that client.
     pub http_clients: BTreeMap<HttpClientKind, Tally>,
-    /// SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack in
-    /// code), `wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file).
-    /// Each value is the files and references showing that kind; a `.wsdl` or
-    /// `.asmx` file counts one reference.
+    /// SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack),
+    /// `wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file). Evidence
+    /// for `soap_api` is an import or type of a SOAP or WCF stack in code, a
+    /// SOAP or WCF package a manifest declares, and a `<client><endpoint>`
+    /// element in .NET configuration. Each value is the files and references
+    /// showing that kind; a `.wsdl` or `.asmx` file counts one reference.
     pub web_services: BTreeMap<WebServiceKind, Tally>,
     /// Mail, file transfer and directory protocols in use, keyed by `smtp`,
     /// `ftp`, `sftp` or `ldap`. Evidence is client imports, manifest packages,
-    /// created types, PHP functions such as `mail`, and URL schemes. Each value
-    /// is the files and references showing that protocol.
+    /// created types, PHP functions such as `mail`, URL schemes, a
+    /// `<mailSettings><smtp>` element in .NET configuration, and a bare `smtp`
+    /// value under a driver key such as `MAIL_MAILER` or a PHP config
+    /// `'mailer'`. Each value is the files and references showing that
+    /// protocol.
     pub protocols: BTreeMap<ProtocolKind, Tally>,
     /// Files and references for reads and writes by file path: Java and .NET
     /// file types, JS `fs` modules and calls, PHP file functions such as
@@ -60,21 +71,29 @@ pub struct Touchpoints {
     /// Scheduled and batch job mechanisms in use, keyed by mechanism
     /// (`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,
     /// `js_scheduler`, `laravel_schedule`, `crontab`, `windows_task`,
-    /// `systemd_timer`). Evidence is scheduler imports and annotations, Laravel
-    /// `$schedule` calls, and file kinds such as a `crontab` file or a `.timer`
-    /// unit. Each value is the files and references showing that mechanism.
+    /// `systemd_timer`). Evidence is scheduler imports and annotations, the
+    /// Hangfire `RecurringJob` and `BackgroundJob` types, Laravel `$schedule`
+    /// calls, and file kinds such as a `crontab`, `*.cron` or `*.crontab` file
+    /// or a `.timer` unit. Each value is the files and references showing that
+    /// mechanism.
     pub schedules: BTreeMap<ScheduleKind, Tally>,
     /// Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence
-    /// is the package or namespace prefix of an import or of a package a
-    /// manifest declares. Each value is the files and references showing that
-    /// family.
+    /// is the package or namespace prefix of an import, of a package a
+    /// manifest declares, or of a `class` attribute in XML configuration (a
+    /// Spring bean, for example). Each value is the files and references
+    /// showing that family.
     pub cloud: BTreeMap<CloudKind, Tally>,
     /// Occurrences of allowlisted configuration keys, keyed by a fixed
     /// vocabulary (for example `database_url`, `database_password`,
     /// `server_port`, `broker_url`). Each value is the number of times that
-    /// key is set across all configuration files. Matching ignores case and
-    /// `.`, `-`, `_`. Values are not recorded, and a key outside the allowlist
-    /// is not counted.
+    /// key is set across first-party configuration files: `.properties`, YAML
+    /// and `.env` files, `appsettings*.json` and `local.settings.json`, and XML
+    /// (`.xml` other than `pom.xml`, and `.config`), where XML keys are
+    /// `appSettings` entries and `property` names. `connection_string` also
+    /// counts each entry of a `ConnectionStrings` JSON object or
+    /// `connectionStrings` XML element. Matching ignores case and `.`, `-`,
+    /// `_`, `:` and spaces. Values are not recorded, and a key outside the
+    /// allowlist is not counted.
     pub config_keys: BTreeMap<ConfigKey, u64>,
 }
 
@@ -103,7 +122,10 @@ pub enum DatabaseKind {
     Cassandra,
     Odbc,
     Oledb,
-    /// JDBC in use, vendor not told.
+    /// JDBC in use, vendor not told: a `jdbc:` URL of a vendor not in this
+    /// list, or vendor-neutral JDBC (`DriverManager`, `JdbcTemplate`,
+    /// `java.sql.Connection`, `javax.sql.DataSource`). It can appear beside a
+    /// vendor for the same code.
     OtherJdbc,
     /// A connection string or driver of a kind not in this list.
     Other,
@@ -152,7 +174,8 @@ pub enum HttpClientKind {
     Axios,
     Fetch,
     XmlHttpRequest,
-    /// Another JS HTTP library from a fixed list (`got`, `superagent`, `ky`).
+    /// Another JS HTTP library from a fixed list (`got`, `superagent`, `ky`,
+    /// `needle`, `request`, `request-promise`).
     OtherJs,
     Guzzle,
     /// `curl_*` functions in PHP.
@@ -160,7 +183,9 @@ pub enum HttpClientKind {
 }
 
 /// A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and
-/// types in code, and from the file extensions `.wsdl` and `.asmx`.
+/// types in code, SOAP and WCF packages a manifest declares, a
+/// `<client><endpoint>` element in .NET configuration, and the file extensions
+/// `.wsdl` and `.asmx`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WebServiceKind {
@@ -175,8 +200,10 @@ pub enum WebServiceKind {
 
 /// A mail, file transfer or directory protocol: SMTP mail, FTP, SFTP and
 /// LDAP. Recognized from client package imports and manifest packages, created
-/// types, PHP functions such as `mail` and `ldap_connect`, and URL schemes such
-/// as `ldap://` and `sftp://`.
+/// types, PHP functions such as `mail` and `ldap_connect`, URL schemes such
+/// as `ldap://` and `sftp://`, a `<mailSettings><smtp>` element in .NET
+/// configuration, and a bare `smtp` value under a driver key such as
+/// `MAIL_MAILER`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ProtocolKind {
@@ -187,8 +214,9 @@ pub enum ProtocolKind {
 }
 
 /// A scheduled or batch job mechanism. Recognized from scheduler package
-/// imports and annotations, Laravel `$schedule` calls, and file kinds: a
-/// `crontab` file, a Windows Task Scheduler XML export, a Quartz job XML, a
+/// imports and annotations, the Hangfire `RecurringJob` and `BackgroundJob`
+/// types, Laravel `$schedule` calls, and file kinds: a `crontab`, `*.cron` or
+/// `*.crontab` file, a Windows Task Scheduler XML export, a Quartz job XML, a
 /// Spring Batch XML namespace and a systemd `.timer` unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -209,8 +237,9 @@ pub enum ScheduleKind {
 }
 
 /// A cloud provider SDK family: `aws`, `azure` or `gcp`. Recognized from the
-/// package or namespace prefix of an import or of a package a manifest
-/// declares, such as `com.amazonaws`, `@azure` or `google.cloud`.
+/// package or namespace prefix of an import, of a package a manifest
+/// declares, or of a `class` attribute in XML configuration, such as
+/// `com.amazonaws`, `@azure` or `google.cloud`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CloudKind {
@@ -222,9 +251,9 @@ pub enum CloudKind {
 /// The closed list of configuration key names the report may count: database
 /// URL, driver, user name and password, connection string, broker and mail
 /// settings, server port, active profiles, cron expression, and similar. A key
-/// outside this list is not counted. Keys are matched with case, `.`, `-` and
-/// `_` ignored, so `spring.datasource.url` and `SPRING_DATASOURCE_URL` are one
-/// key. Values are never recorded.
+/// outside this list is not counted. Keys are matched with case, `.`, `-`, `_`,
+/// `:` and spaces ignored, so `spring.datasource.url` and
+/// `SPRING_DATASOURCE_URL` are one key. Values are never recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfigKey {
@@ -280,7 +309,9 @@ pub struct Infra {
     /// the same keys as `base_images`.
     pub compose_images: BTreeMap<BaseImageFamily, u64>,
     /// Count of YAML files with at least one Kubernetes resource, a document
-    /// with a top-level `apiVersion` and `kind`.
+    /// with a top-level `apiVersion` and `kind`. CI files, compose files and
+    /// Helm `Chart.yaml` files are not counted here, and a `kind` that has a
+    /// `{` (a template expression) is skipped.
     pub kubernetes_files: u64,
     /// Count of Kubernetes resources, one per YAML document, keyed by the
     /// resource `kind` (`deployment`, `service`, `config_map`, ...; `other` for
@@ -290,12 +321,17 @@ pub struct Infra {
     /// `name`.
     pub helm_charts: u64,
     /// Count of infrastructure-as-code files, keyed by `terraform` (a `.tf`
-    /// file) or `cloudformation` (a YAML, JSON, `.template` or `.cfn` file with
-    /// an `AWSTemplateFormatVersion` or `AWS::` resource types).
+    /// file) or `cloudformation` (a YAML, JSON, `.template` or `.cfn` file that
+    /// matches by text: `AWSTemplateFormatVersion`, or `Resources` with
+    /// `Type: AWS::` in YAML, or `"Resources"` with `"Type": "AWS::` in JSON,
+    /// written with exactly that spacing and quoting).
     pub iac: BTreeMap<IacKind, u64>,
     /// Count of CI configuration files, keyed by system (`github_actions`,
     /// `gitlab_ci`, `jenkins`, `azure_pipelines`, `circleci`, `bitbucket`) and
-    /// recognized from the file's name or path.
+    /// recognized from the file's name or path: a `.yml` or `.yaml` file under
+    /// `.github/workflows`; `.circleci/config.yml` or `.yaml`; `.gitlab-ci.yml`
+    /// or `.yaml`; `azure-pipelines.yml` or `.yaml`; `bitbucket-pipelines.yml`;
+    /// and `Jenkinsfile`, `Jenkinsfile.*` or `*.jenkinsfile`.
     pub ci: BTreeMap<CiSystem, u64>,
     /// Count of packaging and deployment descriptors, keyed by `war`, `ear`,
     /// `iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per
@@ -304,8 +340,10 @@ pub struct Infra {
     /// Count of application and web server configuration or descriptor files,
     /// keyed by server (`tomcat`, `jetty`, `wildfly`, `weblogic`, `websphere`,
     /// `glassfish`, `liberty`, `iis`, `nginx`, `apache_httpd`). A server is
-    /// recognized from the file's name, or from the root element of
-    /// `server.xml` and `context.xml`.
+    /// recognized from the file's name, or from `server.xml` and
+    /// `context.xml`: a `Server` root in `server.xml` or a `Context` root in
+    /// `context.xml` is `tomcat`, and a `server` root with a `featureManager`
+    /// element is `liberty`. Any other `server.xml` is not counted.
     pub application_platforms: BTreeMap<AppServer, u64>,
 }
 
@@ -388,8 +426,10 @@ pub enum KubernetesKind {
 }
 
 /// An infrastructure-as-code tool. `terraform` is a file with the `.tf`
-/// extension. `cloudformation` is a YAML, JSON, `.template` or `.cfn` file
-/// with an `AWSTemplateFormatVersion` or `AWS::` resource types.
+/// extension. `cloudformation` is a YAML, JSON, `.template` or `.cfn` file that
+/// matches by text: `AWSTemplateFormatVersion`, or `Resources` with
+/// `Type: AWS::` in YAML, or `"Resources"` with `"Type": "AWS::` in JSON,
+/// written with exactly that spacing and quoting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IacKind {
@@ -397,9 +437,10 @@ pub enum IacKind {
     Cloudformation,
 }
 
-/// A CI system, recognized from the configuration file's name or path:
-/// `.github/workflows/*.yml`, `.gitlab-ci.yml`, `Jenkinsfile`,
-/// `azure-pipelines.yml`, `.circleci/config.yml` and
+/// A CI system, recognized from the configuration file's name or path: a
+/// `.yml` or `.yaml` file under `.github/workflows`, `.gitlab-ci.yml` or
+/// `.yaml`, `Jenkinsfile`, `Jenkinsfile.*` or `*.jenkinsfile`,
+/// `azure-pipelines.yml` or `.yaml`, `.circleci/config.yml` or `.yaml`, and
 /// `bitbucket-pipelines.yml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -431,8 +472,9 @@ pub enum DeploymentKind {
 
 /// An application or web server, recognized from the name of a configuration
 /// or descriptor file (`weblogic.xml`, `jboss-web.xml`, `nginx.conf`,
-/// `httpd.conf`, `web.config`, and similar) or from the root element of
-/// `server.xml` and `context.xml`, which tells Tomcat from Liberty.
+/// `httpd.conf`, `web.config`, and similar) or from `server.xml` and
+/// `context.xml`: a `Server` or `Context` root is Tomcat, and a `server` root
+/// with a `featureManager` element is Liberty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AppServer {
