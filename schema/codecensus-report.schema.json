@@ -9031,7 +9031,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/SecretCount"
           },
-          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. Each occurrence counts under one kind: the first rule\nthat claims its text. `private_key_pem` claims its block from the\n`BEGIN` marker through the `END` marker; the other rules read each line\nin the order listed above, from `aws_access_key` to\n`high_entropy_value` (config files only). A token or connection URL under a `password` key\ncounts under the token's kind or `connection_string_password` only.\nDistinct secrets on one line count separately.",
+          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. Each occurrence counts under one kind: the first rule\nthat claims its text. `private_key_pem` claims its `BEGIN` marker and\nits body through the `END` marker, or, with no `END` marker, the base64\nlines that follow. The other rules read each line in the order listed\nabove, from `aws_access_key` to `high_entropy_value` (config files\nonly). A token or connection URL under a `password` key counts under the\ntoken's kind or `connection_string_password` only. Distinct secrets on\none line count separately.",
           "type": "object"
         },
         "total": {
@@ -11020,7 +11020,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.22.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.24.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

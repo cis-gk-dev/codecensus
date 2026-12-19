@@ -323,12 +323,13 @@ pub struct Secrets {
     /// `google_api_key`, `connection_string_password`, `password_assignment`
     /// and `high_entropy_value`. A kind with no hit is absent. Values are
     /// never recorded. Each occurrence counts under one kind: the first rule
-    /// that claims its text. `private_key_pem` claims its block from the
-    /// `BEGIN` marker through the `END` marker; the other rules read each line
-    /// in the order listed above, from `aws_access_key` to
-    /// `high_entropy_value` (config files only). A token or connection URL under a `password` key
-    /// counts under the token's kind or `connection_string_password` only.
-    /// Distinct secrets on one line count separately.
+    /// that claims its text. `private_key_pem` claims its `BEGIN` marker and
+    /// its body through the `END` marker, or, with no `END` marker, the base64
+    /// lines that follow. The other rules read each line in the order listed
+    /// above, from `aws_access_key` to `high_entropy_value` (config files
+    /// only). A token or connection URL under a `password` key counts under the
+    /// token's kind or `connection_string_password` only. Distinct secrets on
+    /// one line count separately.
     pub kinds: BTreeMap<SecretKind, SecretCount>,
 }
 
@@ -350,15 +351,16 @@ impl SecretCount {
 
 /// A kind of likely secret, from a closed list of detection rules. Each
 /// occurrence counts under one kind: the first rule that claims its text. A
-/// key block (`private_key_pem`) is found in the whole file first and claims
-/// its text from the `BEGIN` marker through the `END` marker, so nothing inside
-/// it counts again. Each line is then read by the other rules in order: the
-/// token formats (`aws_access_key`, `jwt`, `github_token`, `slack_token`,
-/// `stripe_key`, `google_api_key`), then `connection_string_password`, then
+/// key block (`private_key_pem`) is found in the whole file first. It claims
+/// its `BEGIN` marker and its body through the `END` marker, or, with no `END`
+/// marker, the base64 lines that follow. Nothing it claims counts again. Each
+/// line is then read by the other rules in order: the token formats
+/// (`aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
+/// `google_api_key`), then `connection_string_password`, then
 /// `password_assignment`, then, in config files, `high_entropy_value`. A later
-/// rule skips text an earlier one claimed: a token or a connection URL
-/// assigned to a `password` key counts under the token's kind or
-/// `connection_string_password` only, and a value that `password_assignment`
+/// rule skips text an earlier one claimed. A token or a connection URL assigned
+/// to a `password` key counts under the token's kind or
+/// `connection_string_password` only. A value that `password_assignment`
 /// counted is not counted again as `high_entropy_value`. Distinct secrets on
 /// one line count separately. See `src/extractors/secrets/detect.rs`. Only the
 /// kind is counted, never the value.
