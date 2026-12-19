@@ -56,7 +56,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyContents =>
-      'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値です。ソースコードの本文は入りません。';
+      'レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、公開されている一般的なライブラリの名前（例: jackson-databind）です。ライブラリの名前は、ハッシュ化されずにそのまま入ります。ソースコードの本文は入りません。';
 
   @override
   String get privacyHashedLead =>
@@ -86,6 +86,14 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get outputRemains =>
       'アプリを閉じたあとも、保存先のフォルダーとその中のレポートファイル2つ（codecensus-report.html と codecensus-report.json）が残ります。このアプリは、選んだフォルダーの場所を記録せず、保存先のフォルダーも自動では削除しません。不要になったら、フォルダーごと削除してください。';
+
+  @override
+  String get osMemoryMac =>
+      'ただし、macOSのフォルダー選択画面の「フォルダへ移動」（Command+Shift+G）に入力した場所は、macOS自身がFinderの設定に履歴として残します。この履歴はこのアプリの外にあり、このアプリは消しません。';
+
+  @override
+  String get osMemoryWindows =>
+      'ただし、Windowsのフォルダー選択画面は、最後に開いた場所をWindows自身がユーザーの設定（レジストリ）に残すことがあります。この記録はこのアプリの外にあり、このアプリは消しません。';
 
   @override
   String get problemInputMissing =>

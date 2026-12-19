@@ -137,6 +137,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    // Clear of the always-visible bar at the bottom.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
+    await tester.pump();
     await tester.tap(find.text('保存先を変更'));
     await tester.pump();
     expect(c.outputRoot.path, '/elsewhere/reports');

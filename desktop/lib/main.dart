@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n/app_localizations.dart';
+import 'panel_state.dart';
 import 'scan/scan_controller.dart';
 import 'scan/scanner_check.dart';
 import 'scan/scanner_process.dart';
@@ -27,7 +28,7 @@ Future<void> main() async {
         runScan: scanner.run,
         outputRoot: await defaultOutputRoot(),
       ),
-      pickFolder: getDirectoryPath,
+      pickFolder: forgettingPanel(getDirectoryPath),
     ),
   );
 }

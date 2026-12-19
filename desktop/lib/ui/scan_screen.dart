@@ -438,6 +438,12 @@ class _OutputStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The system folder panel keeps a record of its own, outside the app.
+    final osMemory = switch (Theme.of(context).platform) {
+      TargetPlatform.macOS => l10n.osMemoryMac,
+      TargetPlatform.windows => l10n.osMemoryWindows,
+      _ => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -451,6 +457,7 @@ class _OutputStep extends StatelessWidget {
         Text(l10n.outputNewFolder),
         const SizedBox(height: 8),
         Text(l10n.outputRemains),
+        if (osMemory != null) ...[const SizedBox(height: 8), Text(osMemory)],
       ],
     );
   }
