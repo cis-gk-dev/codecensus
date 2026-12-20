@@ -133,6 +133,11 @@ expression: report
       "react_majors": {},
       "source_files": 0
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {
         "dynamic_includes": 1,
@@ -162,6 +167,11 @@ expression: report
       }
     },
     "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
       "counts": {},
       "indicators": {},
       "source_files": 0
@@ -454,7 +464,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.27.0"
+    "schema_version": "0.30.0"
   },
   "metrics": {
     "functions": [

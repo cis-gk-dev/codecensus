@@ -185,6 +185,7 @@ fn dep(role: DependencyRole, scope: Scope, name: String, version: Option<String>
         group: None,
         name,
         version,
+        features: 0,
     }
 }
 

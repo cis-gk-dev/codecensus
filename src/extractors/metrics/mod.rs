@@ -7,10 +7,11 @@
 //! scores or labels.
 //!
 //! Languages: Java (`java.rs`), C# (`csharp.rs`), JavaScript, JSX, TypeScript
-//! TSX (`ecma.rs`), PHP (`php.rs`), Dart (`dart.rs`), Python (`python.rs`) and Swift (`swift.rs`). Each file documents its own
+//! TSX (`ecma.rs`), PHP (`php.rs`), Dart (`dart.rs`), Rust (`rust.rs`) and Python
+//! (`python.rs`) and Swift (`swift.rs`). Each file documents its own
 //! counting policy. The one policy that spans them: an anonymous callback (a
 //! Java or C# lambda, a JS/TS anonymous arrow or function expression, a PHP
-//! closure or `fn` inside a function, a Dart closure inside a function, a
+//! closure or `fn` inside a function, a Dart or Rust closure inside a function, a
 //! Python `lambda` or Swift closure inside a function)
 //! is not a function. Its body counts toward the function around it and adds
 //! one cognitive nesting level. A named function (a C# local function, a JS/TS
@@ -41,9 +42,11 @@ mod csharp;
 pub(in crate::extractors) mod dart;
 mod ecma;
 mod java;
+mod kotlin;
 mod measure;
 mod php;
 pub(in crate::extractors) mod python;
+mod rust;
 pub(in crate::extractors) mod swift;
 
 use crate::extractors::parse::syntax_tree;
@@ -65,6 +68,8 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::Tsx => Some(&TSX),
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
+        LanguageType::Kotlin => Some(&kotlin::Kotlin),
+        LanguageType::Rust => Some(&rust::Rust),
         LanguageType::Python => Some(&python::Python),
         LanguageType::Swift => Some(&swift::Swift),
         _ => None,
@@ -277,9 +282,13 @@ mod deep_tests;
 #[cfg(test)]
 mod ecma_tests;
 #[cfg(test)]
+mod kotlin_tests;
+#[cfg(test)]
 mod php_tests;
 #[cfg(test)]
 mod python_tests;
+#[cfg(test)]
+mod rust_tests;
 #[cfg(test)]
 mod swift_tests;
 #[cfg(test)]

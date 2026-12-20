@@ -315,6 +315,7 @@ fn dependencies(code: &str) -> (Vec<RawDep>, Vec<RawRepo>) {
             continue;
         };
         deps.push(RawDep {
+            features: 0,
             system: PackageSystem::SwiftPm,
             role: DependencyRole::Dependency,
             scope: Scope::Compile,

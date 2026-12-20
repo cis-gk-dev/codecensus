@@ -10,6 +10,7 @@ use crate::report::SourceLanguage;
 
 const JS_EXTENSIONS: &[&str] = &["js", "jsx", "mjs", "cjs"];
 const TS_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
+const KOTLIN_EXTENSIONS: &[&str] = &["kt", "kts"];
 const PYTHON_EXTENSIONS: &[&str] = &["py", "pyw", "pyi"];
 const PHP_EXTENSIONS: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
 
@@ -41,6 +42,13 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
     } else if file.has_extension("dart") {
         Some((SourceLanguage::Dart, tree_sitter_dart::LANGUAGE.into()))
+    } else if any(KOTLIN_EXTENSIONS) {
+        Some((
+            SourceLanguage::Kotlin,
+            tree_sitter_kotlin_ng::LANGUAGE.into(),
+        ))
+    } else if file.has_extension("rs") {
+        Some((SourceLanguage::Rust, tree_sitter_rust::LANGUAGE.into()))
     } else if any(PYTHON_EXTENSIONS) {
         Some((SourceLanguage::Python, tree_sitter_python::LANGUAGE.into()))
     } else if file.has_extension("swift") {
@@ -50,9 +58,8 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
     }
 }
 
-/// The number of lines that hold a token outside a comment: the lines with
-/// code.
-pub(super) fn code_lines(root: Node<'_>) -> u64 {
+/// The rows (0-based lines) that hold a token of `root` outside a comment.
+pub(super) fn code_rows(root: Node<'_>) -> std::collections::BTreeSet<usize> {
     let mut rows = std::collections::BTreeSet::new();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
@@ -68,7 +75,7 @@ pub(super) fn code_lines(root: Node<'_>) -> u64 {
         let mut cursor = node.walk();
         stack.extend(node.children(&mut cursor));
     }
-    rows.len() as u64
+    rows
 }
 
 /// Upper bound on parsing one file. Files are capped by `--max-file-size`;

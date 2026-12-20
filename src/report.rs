@@ -17,7 +17,9 @@ pub use ecosystems::{
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
 };
 pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
+pub use ecosystems_kotlin::{KotlinCount, KotlinFacts, KotlinIndicator};
 pub use ecosystems_python::{PythonCount, PythonFacts, PythonIndicator};
+pub use ecosystems_rust::{RustCount, RustFacts, RustIndicator};
 pub use ecosystems_swift::{SwiftCount, SwiftFacts, SwiftIndicator};
 pub use ecosystems_web::{
     JsCount, JsFacts, JsHook, JsIndicator, JsModule, PhpCount, PhpFacts, PhpIndicator,
@@ -45,7 +47,9 @@ pub use verification::{
 mod clones;
 mod ecosystems;
 mod ecosystems_dart;
+mod ecosystems_kotlin;
 mod ecosystems_python;
+mod ecosystems_rust;
 mod ecosystems_swift;
 mod ecosystems_web;
 mod git;
@@ -70,7 +74,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.27.0";
+pub const SCHEMA_VERSION: &str = "0.30.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -637,14 +641,15 @@ pub enum FunctionKind {
     /// function, or a C# local function.
     Function,
     /// A C# property, indexer or event accessor with a body, a JS/TS `get`
-    /// or `set` method, or a Dart getter or setter.
+    /// or `set` method, a Dart getter or setter, or a Kotlin property getter or setter with a body.
     Accessor,
 }
 
 /// What kind of type declaration a record describes. `annotation` is a Java
 /// annotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart
-/// mixin and `extension` a Dart extension (which adds members to another
-/// type and is not a type itself).
+/// mixin, `extension` a Dart extension (which adds members to another
+/// type and is not a type itself) and `object` a Kotlin `object` or
+/// `companion object`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeKind {
@@ -657,6 +662,7 @@ pub enum TypeKind {
     Trait,
     Mixin,
     Extension,
+    Object,
 }
 
 /// Halstead base counts for one function. Volume, difficulty and effort follow

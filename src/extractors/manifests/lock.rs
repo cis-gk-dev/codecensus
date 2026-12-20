@@ -21,6 +21,8 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
         Some(LockfileKind::Composer)
     } else if file.has_name("pubspec.lock") {
         Some(LockfileKind::Pub)
+    } else if file.has_name("Cargo.lock") && !file.in_dir("target") {
+        Some(LockfileKind::Cargo)
     } else if file.has_name("poetry.lock") {
         Some(LockfileKind::Poetry)
     } else if file.has_name("uv.lock") {
@@ -50,6 +52,10 @@ pub(super) fn read(kind: LockfileKind, text: Option<&str>) -> Lockfile {
         LockfileKind::Composer => Lockfile {
             kind,
             packages: composer(text),
+        },
+        LockfileKind::Cargo => Lockfile {
+            kind,
+            packages: cargo(text),
         },
         LockfileKind::Pnpm | LockfileKind::Pub => Lockfile {
             kind,
@@ -127,6 +133,24 @@ fn yarn(text: &str) -> u64 {
                 && !line.starts_with("__metadata:")
         })
         .count() as u64
+}
+
+/// `Cargo.lock`: the `[[package]]` tables that name a `source`. A crate of the
+/// workspace itself has none, and is not a package the build pins.
+fn cargo(text: &str) -> u64 {
+    let (mut count, mut in_package) = (0, false);
+    for line in text.lines() {
+        let line = line.trim_end();
+        if line == "[[package]]" {
+            in_package = true;
+        } else if line.starts_with('[') {
+            in_package = false;
+        } else if in_package && line.starts_with("source = ") {
+            count += 1;
+            in_package = false;
+        }
+    }
+    count
 }
 
 /// `poetry.lock` and `uv.lock`: one `[[package]]` table per pinned package.

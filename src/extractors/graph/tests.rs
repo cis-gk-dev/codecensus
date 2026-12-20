@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use super::{
-    csharp, dart, java, js, js_config, php, python, swift, FileGraph, Index, Language, Resolution,
-    Target,
+    csharp, dart, java, js, js_config, kotlin, php, python, rust, swift, FileGraph, Index,
+    Language, Resolution, Target,
 };
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
@@ -40,11 +40,15 @@ fn resolve_in(
     let mut files = Vec::new();
     let mut configs = HashMap::new();
     let mut pubspecs = HashMap::new();
+    let mut cargos = HashMap::new();
     for (path, source) in sources {
         let input = FileInput::for_test_in(&tree, path, source);
         if dart::is_pubspec(&input) {
             let pubspec = dart::Pubspec::read(&input, source);
             pubspecs.insert(pubspec.key(), pubspec);
+        } else if rust::is_cargo(&input) {
+            let cargo = rust::CargoToml::read(&input, source);
+            cargos.insert(cargo.key(), cargo);
         } else if js_config::is_config(&input) {
             let config = js_config::PathConfig::read(&input, source);
             configs.insert(config.key(), config);
@@ -52,7 +56,7 @@ fn resolve_in(
             files.push(graph_file(reader, &tree, path, source, 0));
         }
     }
-    let index = Index::new(&files, &configs, &pubspecs);
+    let index = Index::new(&files, &configs, &pubspecs, &cargos);
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -399,7 +403,8 @@ fn in_roots(
         .collect();
     let configs = HashMap::new();
     let pubspecs = HashMap::new();
-    let index = Index::new(&graph, &configs, &pubspecs);
+    let cargos = HashMap::new();
+    let index = Index::new(&graph, &configs, &pubspecs, &cargos);
     let mut out = Vec::new();
     for (f, file) in graph.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -782,6 +787,129 @@ fn csharp_deep_nesting_does_not_overflow_the_stack() {
     }
 }
 
+// ---------------------------------------------------------------- Kotlin
+
+/// The edges of a mixed Java and Kotlin scan, each file read and resolved by
+/// its own language against one index.
+fn jvm_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    let tree: Vec<&str> = sources.iter().map(|(path, _)| *path).collect();
+    let reader = |path: &str| -> &'static dyn Language {
+        if path.ends_with(".kt") {
+            &kotlin::Kotlin
+        } else {
+            &java::Java
+        }
+    };
+    let files: Vec<FileGraph> = sources
+        .iter()
+        .map(|(path, source)| graph_file(reader(path), &tree, path, source, 0))
+        .collect();
+    let (configs, pubspecs, cargos) = (HashMap::new(), HashMap::new(), HashMap::new());
+    let index = Index::new(&files, &configs, &pubspecs, &cargos);
+    let mut out = Vec::new();
+    for (f, file) in files.iter().enumerate() {
+        for usage in &file.facts.uses {
+            out.push((
+                f,
+                usage.kind,
+                reader(sources[f].0).resolve(&index, f, usage),
+            ));
+        }
+    }
+    out
+}
+
+fn kotlin_facts(source: &str) -> super::Facts {
+    kotlin::Kotlin
+        .facts(&FileInput::for_test("A.kt", source), source)
+        .expect("parses")
+}
+
+#[test]
+fn kotlin_reads_the_package_and_the_types_as_the_metrics_name_them() {
+    let facts = kotlin_facts(
+        "package a.b\n\nimport c.D\n\ninterface I\n\nclass Outer {\n    class Inner\n    companion object {\n        fun f() {}\n    }\n    object Single\n}\n\nenum class E {\n    X\n}\n\nobject O\n\nfun top() {\n    class Local\n}\n",
+    );
+    assert_eq!(facts.unit, "a.b");
+    assert_eq!(
+        facts.types,
+        [
+            "I",
+            "Outer",
+            "Outer.Inner",
+            "Outer.Companion",
+            "Outer.Single",
+            "E",
+            "O"
+        ]
+    );
+    assert!(!facts.syntax_errors);
+}
+
+#[test]
+fn kotlin_imports_supertypes_and_injection_resolve_in_one_jvm_index() {
+    let edges = jvm_files(&[
+        (
+            "src/a/Base.kt",
+            "package a\n\nopen class Base\ninterface Port\ninterface Service : Port\nfun helper() {}\nobject Util {\n    const val K = 1\n}\n",
+        ),
+        (
+            "src/b/Use.kt",
+            "package b\n\nimport a.Base\nimport a.Util.K\nimport a.helper\nimport a.Gone\nimport a.*\nimport a.Port as P\nimport kotlinx.coroutines.launch\nimport org.springframework.stereotype.Service\n\nclass Child : Base(), P\n\nclass Holder @Inject constructor(private val port: Port, val list: List<Base>) {\n    @Autowired lateinit var base: Base\n}\n",
+        ),
+        (
+            "src/c/Legacy.java",
+            "package c;\nimport a.Base;\nimport b.Child;\nclass Legacy extends Base {}\n",
+        ),
+        (
+            "src/a/Mixed.java",
+            "package a;\nclass Mixed implements Port {}\n",
+        ),
+    ]);
+    let kt: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 1).collect();
+    // Imports: Base, Util.K, helper, Gone, a.*, Port as P, launch, Service.
+    assert!(matches!(kt[0].2, Resolution::Internal(Target::Type(0, 0))));
+    assert!(matches!(kt[1].2, Resolution::Internal(Target::Type(0, 3))));
+    assert!(matches!(&kt[2].2, Resolution::Internal(Target::Unit(u)) if u == "a"));
+    assert_eq!(kt[3].2, Resolution::Unresolved);
+    assert!(matches!(&kt[4].2, Resolution::Internal(Target::Unit(u)) if u == "a"));
+    assert!(matches!(kt[5].2, Resolution::Internal(Target::Type(0, 1))));
+    assert_eq!(kt[6].2, Resolution::External("kotlinx.coroutines".into()));
+    assert_eq!(
+        kt[7].2,
+        Resolution::External("org.springframework.stereotype".into())
+    );
+    // `Child : Base(), P` extends Base and implements the aliased Port.
+    assert_eq!((kt[8].1, &kt[8].2), (Extends, &kt[0].2));
+    assert_eq!((kt[9].1, &kt[9].2), (Implements, &kt[5].2));
+    // The injected constructor parameters, with type arguments, and the
+    // injected property.
+    let injected: Vec<_> = kt.iter().filter(|(_, k, _)| *k == Injects).collect();
+    assert_eq!(injected.len(), 4);
+    assert!(injected
+        .iter()
+        .all(|(_, _, r)| matches!(r, Resolution::Internal(_) | Resolution::External(_))));
+    // Java reads Kotlin's types and Kotlin's reads Java's.
+    let java: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 2).collect();
+    assert!(matches!(
+        java[0].2,
+        Resolution::Internal(Target::Type(0, 0))
+    ));
+    assert!(matches!(
+        java[1].2,
+        Resolution::Internal(Target::Type(1, _))
+    ));
+    assert!(matches!(
+        java[2].2,
+        Resolution::Internal(Target::Type(0, 0))
+    ));
+    let mixed: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 3).collect();
+    assert!(matches!(
+        mixed[0].2,
+        Resolution::Internal(Target::Type(0, 1))
+    ));
+}
+
 // ---------------------------------------------------------------- Dart
 
 fn dart_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
@@ -972,6 +1100,173 @@ fn dart_part_files_share_the_library_scope() {
     assert_eq!(not_imports(&edges, 0), [(Extends, &ty(2, 0))]);
 }
 
+// ---------------------------------------------------------------- Rust
+
+fn rust_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&rust::Rust, sources)
+}
+
+fn rust_of(edges: &[(usize, EdgeKind, Resolution)], file: usize) -> Vec<Resolution> {
+    edges
+        .iter()
+        .filter(|e| e.0 == file)
+        .map(|e| e.2.clone())
+        .collect()
+}
+
+#[test]
+fn rust_mod_declarations_find_their_files_and_the_missing_are_unresolved() {
+    let edges = rust_files(&[
+        (
+            "src/lib.rs",
+            "mod a;\nmod gone;\n#[path = \"other/x.rs\"]\nmod b;\nmod inline { mod deep; }\n",
+        ),
+        ("src/a.rs", "mod child;\n"),
+        ("src/a/child.rs", ""),
+        ("src/other/x.rs", ""),
+        ("src/inline/deep.rs", ""),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 0),
+        [file(1), Resolution::Unresolved, file(3), file(4)]
+    );
+    assert_eq!(rust_of(&edges, 1), [file(2)]);
+}
+
+#[test]
+fn rust_paths_resolve_through_the_module_tree() {
+    let edges = rust_files(&[
+        ("src/lib.rs", "mod a;\nmod b;\npub struct Root;\n"),
+        (
+            "src/a.rs",
+            "use crate::b::Thing;\nuse crate::Root;\nuse super::b;\nuse self::inner::X;\nuse crate::b::missing::Y;\nuse crate::nowhere::Z;\nmod inner { pub struct X; }\n",
+        ),
+        ("src/b.rs", "pub struct Thing;\n"),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 1),
+        [
+            file(2),
+            file(0),
+            file(2),
+            file(1),
+            Resolution::Unresolved,
+            Resolution::Unresolved,
+        ]
+    );
+}
+
+#[test]
+fn rust_use_trees_give_one_edge_per_name_and_globs_name_the_module() {
+    let edges = rust_files(&[
+        ("src/lib.rs", "mod a;\nmod b;\n"),
+        (
+            "src/a.rs",
+            "use crate::b::{self, B, c::D as E};\nuse std::{fmt, io::Read};\nuse crate::b::*;\n",
+        ),
+        ("src/b.rs", "pub struct B;\nmod c;\n"),
+        ("src/b/c.rs", "pub struct D;\n"),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 1),
+        [
+            file(2),
+            file(2),
+            file(3),
+            external("std"),
+            external("std"),
+            file(2)
+        ]
+    );
+}
+
+#[test]
+fn rust_super_and_self_work_in_inline_modules_and_nested_files() {
+    let edges = rust_files(&[
+        (
+            "src/main.rs",
+            "mod util;\nfn run() {}\n#[cfg(test)]\nmod tests { use super::*; use super::util::helper; }\n",
+        ),
+        ("src/util.rs", "mod deep;\npub fn helper() {}\n"),
+        (
+            "src/util/deep.rs",
+            "use super::helper;\nuse super::super::run;\nuse super::super::super::nope;\n",
+        ),
+    ]);
+    assert_eq!(rust_of(&edges, 0), [file(1), file(0), file(1)]);
+    assert_eq!(
+        rust_of(&edges, 2),
+        [file(1), file(0), Resolution::Unresolved]
+    );
+}
+
+#[test]
+fn rust_crates_are_internal_in_a_workspace_and_external_otherwise() {
+    let edges = rust_files(&[
+        ("Cargo.toml", "[workspace]\nmembers = [\"core\", \"app\"]\n"),
+        ("core/Cargo.toml", "[package]\nname = \"my-core\"\n"),
+        ("core/src/lib.rs", "pub mod net;\n"),
+        ("core/src/net.rs", "pub struct Client;\n"),
+        ("app/Cargo.toml", "[package]\nname = \"app\"\n"),
+        (
+            "app/src/main.rs",
+            "use my_core::net::Client;\nuse my_core::Top;\nuse serde::Serialize;\nuse ::tokio::spawn;\nuse app::thing;\nextern crate rand;\nuse std::fmt;\nuse core::mem;\n",
+        ),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 2),
+        [
+            file(1),
+            Resolution::Unresolved,
+            external("serde"),
+            external("tokio"),
+            external("app"),
+            external("rand"),
+            external("std"),
+            external("core"),
+        ]
+    );
+}
+
+#[test]
+fn rust_names_bound_in_the_module_shadow_crates_and_follow_their_use() {
+    let edges = rust_files(&[
+        ("src/lib.rs", "mod shapes;\nmod prelude;\n"),
+        ("src/shapes.rs", "pub enum Kind { A }\n"),
+        (
+            "src/prelude.rs",
+            "pub use crate::shapes::*;\nuse crate::shapes::Kind;\nuse Kind::A;\nuse crate::prelude::Anything;\n",
+        ),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 2),
+        [file(1), file(1), file(1), file(2)],
+        "a glob re-export holds the names it cannot list"
+    );
+}
+
+#[test]
+fn rust_files_no_root_reaches_have_no_crate_paths_but_still_name_crates() {
+    let edges = rust_files(&[
+        ("loose.rs", "use crate::a::B;\nuse serde::X;\n"),
+        ("src/lib.rs", ""),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 0),
+        [Resolution::Unresolved, external("serde")]
+    );
+}
+
+#[test]
+fn rust_deep_nesting_does_not_overflow_the_stack() {
+    let depth = 4000;
+    let modules = format!("{}use a::b;{}", "mod m {".repeat(depth), "}".repeat(depth));
+    let lists = format!("use {}a{};", "a::{".repeat(depth), "}".repeat(depth));
+    let paths = format!("use {}x;", "a::".repeat(depth));
+    for source in [modules, lists, paths] {
+        let _ = rust::Rust.facts(&FileInput::for_test("a.rs", &source), &source);
+    }
+}
 fn python_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
     resolve_in(&python::Python, sources)
 }

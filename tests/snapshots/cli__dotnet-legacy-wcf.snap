@@ -241,6 +241,11 @@ expression: report
       "react_majors": {},
       "source_files": 0
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},
@@ -249,6 +254,11 @@ expression: report
       "superglobals": {}
     },
     "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
       "counts": {},
       "indicators": {},
       "source_files": 0
@@ -833,7 +843,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.27.0"
+    "schema_version": "0.30.0"
   },
   "metrics": {
     "functions": [

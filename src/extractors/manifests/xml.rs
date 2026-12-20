@@ -93,6 +93,7 @@ fn maven_dep(node: Node<'_, '_>, role: DependencyRole) -> Option<RawDep> {
     let scope = maven_scope(scope_text.as_deref());
     let imported = scope == Scope::Import && child_text(node, "type").as_deref() == Some("pom");
     Some(RawDep {
+        features: 0,
         system: PackageSystem::Maven,
         role: if imported && role == DependencyRole::Managed {
             DependencyRole::Bom
@@ -134,6 +135,7 @@ fn maven_plugins(root: Node<'_, '_>, project: &mut Project) {
                 }
             }
             project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role: DependencyRole::Plugin,
                 scope: Scope::Other,
@@ -176,6 +178,7 @@ pub(super) fn pom(file: &FileInput, text: &str) -> Option<Project> {
         project.parent = relative.and_then(|r| pom_at(file, &r));
         if let Some(name) = child_text(parent, "artifactId") {
             project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role: DependencyRole::Parent,
                 scope: Scope::Other,
@@ -265,6 +268,7 @@ pub(super) fn ivy(text: &str) -> Option<Project> {
                 .and_then(|c| c.split(['-', '>', ',', ';']).next())
                 .map(str::trim);
             project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role: DependencyRole::Dependency,
                 scope: match conf {

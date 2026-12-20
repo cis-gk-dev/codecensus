@@ -210,6 +210,38 @@ fn java_level(tokens: &[Tok]) -> Option<String> {
     })
 }
 
+/// The Kotlin and Android levels a statement sets: `jvmTarget = "17"`,
+/// `jvmTarget.set(JvmTarget.JVM_17)`, `jvmToolchain(17)`, `minSdk = 24` and
+/// `targetSdkVersion 34`.
+fn kotlin_android_level(head: &str, tokens: &[Tok]) -> Option<RawRuntime> {
+    let level = |tokens: &[Tok]| {
+        tokens.iter().skip(1).find_map(|t| match t {
+            Tok::Str(s) | Tok::Num(s) => Some(s.clone()),
+            Tok::Word(w) => w
+                .rsplit_once("JVM_")
+                .map(|(_, level)| level.replace('_', ".")),
+            _ => None,
+        })
+    };
+    let number = |tokens: &[Tok]| {
+        tokens.iter().skip(1).find_map(|t| match t {
+            Tok::Num(n) => Some(n.clone()),
+            _ => None,
+        })
+    };
+    let (kind, value) = match last_segment(head.strip_suffix(".set").unwrap_or(head)) {
+        "jvmTarget" => (RuntimeKind::KotlinJvmTarget, level(tokens)),
+        "jvmToolchain" => (RuntimeKind::Toolchain, number(tokens)),
+        "minSdk" | "minSdkVersion" => (RuntimeKind::AndroidMinSdk, number(tokens)),
+        "targetSdk" | "targetSdkVersion" => (RuntimeKind::AndroidTargetSdk, number(tokens)),
+        _ => return None,
+    };
+    Some(RawRuntime {
+        kind,
+        value: value?,
+    })
+}
+
 struct Reader {
     is_settings: bool,
     project: Project,
@@ -219,6 +251,8 @@ struct Reader {
     /// Plugin ids applied to this build: in `plugins { ... }` without
     /// `apply false`, or with `apply plugin:`.
     applied: BTreeSet<String>,
+    /// A Kotlin plugin version was already recorded as the Kotlin version.
+    kotlin_version_seen: bool,
 }
 
 impl Reader {
@@ -269,6 +303,7 @@ impl Reader {
         {
             if w == "kotlin" {
                 self.project.deps.push(RawDep {
+                    features: 0,
                     system: PackageSystem::Maven,
                     role,
                     scope,
@@ -284,6 +319,7 @@ impl Reader {
         }
         if let Some(name) = named(rest, "name") {
             self.project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role,
                 scope,
@@ -306,6 +342,7 @@ impl Reader {
                 .map(|v| v.split('@').next().unwrap_or(v).to_string())
                 .filter(|v| !v.is_empty());
             self.project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role,
                 scope,
@@ -329,6 +366,7 @@ impl Reader {
             other => Some(other.to_string()),
         };
         let Some(name) = name else { return };
+        let kotlin_plugin = name.starts_with("org.jetbrains.kotlin.");
         let not_applied = tokens
             .windows(2)
             .any(|w| matches!(w, [Tok::Word(a), Tok::Word(f)] if a == "apply" && f == "false"));
@@ -342,7 +380,17 @@ impl Reader {
                 Some(Tok::Str(v)) => v.clone(),
                 _ => "$unresolved".to_string(),
             });
+        if let (true, Some(literal)) = (kotlin_plugin, version.as_deref()) {
+            if !literal.starts_with('$') && !self.kotlin_version_seen {
+                self.kotlin_version_seen = true;
+                self.project.runtimes.push(RawRuntime {
+                    kind: RuntimeKind::KotlinVersion,
+                    value: literal.to_string(),
+                });
+            }
+        }
         self.project.deps.push(RawDep {
+            features: 0,
             system: PackageSystem::GradlePlugin,
             role: DependencyRole::Plugin,
             scope: Scope::Other,
@@ -407,6 +455,10 @@ impl Reader {
             });
             return;
         }
+        if let Some(runtime) = kotlin_android_level(head, tokens) {
+            self.project.runtimes.push(runtime);
+            return;
+        }
         let kind = match last_segment(head) {
             "sourceCompatibility" => RuntimeKind::Source,
             "targetCompatibility" => RuntimeKind::Target,
@@ -435,6 +487,7 @@ impl Reader {
             if let Some(name) = named(tokens, "plugin") {
                 self.applied.insert(name.to_string());
                 self.project.deps.push(RawDep {
+                    features: 0,
                     system: PackageSystem::GradlePlugin,
                     role: DependencyRole::Plugin,
                     scope: Scope::Other,
@@ -512,6 +565,7 @@ fn read(system: BuildSystem, is_settings: bool, text: &str) -> Reader {
         repo_open: false,
         included: Vec::new(),
         applied: BTreeSet::new(),
+        kotlin_version_seen: false,
     };
     walk(&tokenize(text), &mut reader);
     reader

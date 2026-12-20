@@ -1,5 +1,5 @@
-//! Touchpoints in source: Java, C#, JS/TS, PHP, Dart, Python and Swift, read with
-//! tree-sitter.
+//! Touchpoints in source: Java, C#, JS/TS, PHP, Dart, Rust, Python, Kotlin and Swift, read
+//! with tree-sitter.
 //!
 //! A walk collects raw signals (imports, type and annotation names, calls,
 //! string literals) and [`decide`] is the one place they become hits, through
@@ -13,6 +13,7 @@ use tree_sitter::Node;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
+use crate::extractors::rust_use;
 use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
 
 use super::names::{
@@ -25,6 +26,8 @@ const CSHARP: &[&str] = &["cs"];
 const JS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
 const PHP: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
 const DART: &[&str] = &["dart"];
+const KOTLIN: &[&str] = &["kt", "kts"];
+const RUST: &[&str] = &["rs"];
 const PYTHON: &[&str] = &["py", "pyw"];
 const SWIFT: &[&str] = &["swift"];
 
@@ -40,6 +43,10 @@ pub(super) fn lang(file: &FileInput) -> Option<Lang> {
         Some(Lang::Php)
     } else if any(DART) {
         Some(Lang::Dart)
+    } else if any(KOTLIN) {
+        Some(Lang::Kotlin)
+    } else if any(RUST) {
+        Some(Lang::Rust)
     } else if any(PYTHON) {
         Some(Lang::Python)
     } else if any(SWIFT) {
@@ -95,6 +102,8 @@ pub(super) fn read(
         Lang::Js => tree_sitter_javascript::LANGUAGE.into(),
         Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
         Lang::Dart => tree_sitter_dart::LANGUAGE.into(),
+        Lang::Kotlin => tree_sitter_kotlin_ng::LANGUAGE.into(),
+        Lang::Rust => tree_sitter_rust::LANGUAGE.into(),
         Lang::Python => tree_sitter_python::LANGUAGE.into(),
         Lang::Swift => tree_sitter_swift::LANGUAGE.into(),
     };
@@ -137,13 +146,15 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
             Lang::Js => js_node(node, source, sig),
             Lang::Php => php_node(node, source, sig),
             Lang::Dart => dart_node(node, source, sig),
+            Lang::Kotlin => kotlin_node(node, source, sig),
+            Lang::Rust => rust_node(node, source, sig),
             Lang::Python => python_node(node, source, sig),
             Lang::Swift => swift_node(node, source, sig),
         };
         if done {
             return;
         }
-        if lang != Lang::Php {
+        if !matches!(lang, Lang::Php | Lang::Rust) {
             if let Some(ty) = node.child_by_field_name("type") {
                 sig.types.push(simple_type(text(ty, source)));
             }
@@ -263,6 +274,146 @@ fn dart_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     let name = text(function, source);
                     sig.calls.push(name.to_string());
                     sig.types.push(name.to_string());
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+fn kotlin_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import" => {
+            let raw = text(node, source);
+            let name = raw
+                .trim_start_matches("import")
+                .trim()
+                .trim_end_matches(';')
+                .trim()
+                .trim_end_matches('*')
+                .trim_end_matches('.');
+            let name = name.split(" as ").next().unwrap_or(name);
+            sig.imports.push(name.replace(char::is_whitespace, ""));
+            true
+        }
+        "package_header" => true,
+        "string_literal" | "multiline_string_literal" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        "user_type" => {
+            sig.types.push(simple_type(text(node, source)));
+            false
+        }
+        "call_expression" => {
+            if let Some(callee) = node.named_child(0) {
+                match callee.kind() {
+                    "identifier" => {
+                        let name = text(callee, source);
+                        sig.calls.push(name.to_string());
+                        sig.types.push(name.to_string());
+                    }
+                    "navigation_expression" => {
+                        if let Some(object) = callee.named_child(0) {
+                            if object.kind() == "identifier" {
+                                sig.types.push(text(object, source).to_string());
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+/// The text of a Rust string literal without its `r#"`...`"#` or quotes.
+fn rust_unquote(raw: &str) -> String {
+    raw.trim_start_matches(['b', 'r', '#'])
+        .trim_matches(['#', '"'])
+        .to_string()
+}
+
+/// The leftmost segment of a path of `a::b::c`, when it is a plain name.
+fn rust_crate_of(node: Node<'_>, source: &[u8]) -> Option<String> {
+    let mut current = node;
+    while matches!(
+        current.kind(),
+        "scoped_identifier" | "scoped_type_identifier"
+    ) {
+        current = current.child_by_field_name("path")?;
+    }
+    (current.kind() == "identifier").then(|| text(current, source).to_string())
+}
+
+/// A call of a file system function by path: `fs::read(..)`,
+/// `std::fs::write(..)`, `File::open(..)`, `OpenOptions::new()`.
+fn rust_file_call(function: Node<'_>, source: &[u8]) -> bool {
+    let (Some(path), Some(name)) = (
+        function.child_by_field_name("path"),
+        function.child_by_field_name("name"),
+    ) else {
+        return false;
+    };
+    if path.end_byte() - path.start_byte() > 32 {
+        return false;
+    }
+    let path = text(path, source);
+    let name = text(name, source);
+    matches!(path, "fs" | "std::fs" | "tokio::fs" | "async_std::fs")
+        || (matches!(
+            path,
+            "File" | "fs::File" | "std::fs::File" | "tokio::fs::File" | "async_std::fs::File"
+        ) && matches!(name, "open" | "create" | "create_new" | "options"))
+        || (matches!(
+            path,
+            "OpenOptions" | "fs::OpenOptions" | "std::fs::OpenOptions" | "tokio::fs::OpenOptions"
+        ) && name == "new")
+}
+
+fn rust_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "use_declaration" => {
+            if let Some(argument) = node.child_by_field_name("argument") {
+                for leaf in rust_use::leaves(argument, source) {
+                    let mut segments = leaf.segments.iter();
+                    let (Some(first), second) = (segments.next(), segments.next()) else {
+                        continue;
+                    };
+                    if matches!(first.as_str(), "crate" | "self" | "super") {
+                        continue;
+                    }
+                    sig.imports.push(first.clone());
+                    if let Some(second) = second {
+                        sig.imports.push(format!("{first}::{second}"));
+                    }
+                }
+            }
+            true
+        }
+        "extern_crate_declaration" => {
+            if let Some(name) = node.child_by_field_name("name") {
+                sig.imports.push(text(name, source).to_string());
+            }
+            true
+        }
+        "scoped_identifier" | "scoped_type_identifier" => {
+            if let Some(name) = rust_crate_of(node, source) {
+                sig.imports.push(name);
+            }
+            true
+        }
+        "string_literal" | "raw_string_literal" => {
+            sig.strings.push(rust_unquote(text(node, source)));
+            true
+        }
+        "call_expression" => {
+            if let Some(function) = node.child_by_field_name("function") {
+                if function.kind() == "scoped_identifier" && rust_file_call(function, source) {
+                    sig.direct.push(Hit::FileIo);
                 }
             }
             false

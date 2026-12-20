@@ -153,9 +153,11 @@ mod tests {
         let path = match language {
             LanguageType::CSharp => "A.cs",
             LanguageType::Dart => "a.dart",
+            LanguageType::Kotlin => "a.kt",
             LanguageType::Java => "A.java",
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",
+            LanguageType::Rust => "a.rs",
             LanguageType::Python => "a.py",
             LanguageType::Swift => "a.swift",
             LanguageType::TypeScript => "a.ts",
@@ -225,6 +227,19 @@ mod tests {
     }
 
     #[test]
+    fn rust_identifiers_and_literals_normalize_and_strings_stay_whole() {
+        let a = classes(
+            LanguageType::Rust,
+            "fn f(x: &str) -> u8 { g(\"a\", 'c', 1, 2.5, true); x.len() as u8 }",
+        );
+        let b = classes(
+            LanguageType::Rust,
+            "fn h(y: &str) -> u8 { k(\"b\\n\", 'd', 7, 9.5, false); y.size() as u8 }",
+        );
+        assert_eq!(a, b);
+    }
+
+    #[test]
     fn python_literals_and_comments_are_normalized() {
         let a = classes(
             LanguageType::Python,
@@ -279,6 +294,11 @@ mod tests {
                 LanguageType::Dart,
                 "int f() { return g(1); }",
                 "/// Docs.\nint f() {\n  // why\n  return g( 1 ); /* x */\n}",
+            ),
+            (
+                LanguageType::Rust,
+                "fn f() -> u8 { g(1) }",
+                "/// Docs.\nfn f() -> u8 {\n  // why\n  g( 1 ) /* x */\n}",
             ),
         ] {
             assert_eq!(classes(language, bare), classes(language, noisy));

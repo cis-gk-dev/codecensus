@@ -378,6 +378,49 @@ fn flutter_test_dart_test_mockito_and_integration_test() {
 }
 
 #[test]
+fn kotlin_junit_kotlin_test_kotest_mockk_and_source_sets() {
+    let tests = run(&[
+        (
+            "src/test/kotlin/CalcTest.kt",
+            "import org.junit.jupiter.api.Test\nimport io.mockk.mockk\nimport org.mockito.kotlin.mock\n\
+             class CalcTest {\n  @Test fun adds() { assertEquals(2, 1 + 1); assertTrue(true) }\n  \
+             @org.junit.jupiter.params.ParameterizedTest fun more() { assertNull(x) }\n  fun helper() {}\n}\n",
+        ),
+        (
+            "src/test/kotlin/KtTest.kt",
+            "import kotlin.test.Test\nimport kotlin.test.assertEquals\n\
+             class KtTest { @Test fun a() { assertEquals(1, 1); assertFailsWith<E> { f() } } }\n",
+        ),
+        (
+            "src/test/kotlin/SpecTest.kt",
+            "import io.kotest.core.spec.style.FunSpec\nimport io.kotest.matchers.shouldBe\n\
+             class SpecTest : FunSpec({\n  test(\"adds\") { (1 + 1) shouldBe 2 }\n  \"plain\" { x.shouldBeTrue() }\n  test(name) {}\n})\n",
+        ),
+        (
+            "src/androidTest/java/AppTest.kt",
+            "import org.junit.Test\nclass AppTest { @Test fun launches() {} }\n",
+        ),
+        ("src/main/kotlin/Calc.kt", "class Calc { fun add() = 1 }\n"),
+        ("src/main/kotlin/test/Helper.kt", "class Helper\n"),
+    ]);
+    assert_eq!(tests.test_files, 4);
+    assert_eq!(count(&tests.functions, TestFramework::Junit5), 2);
+    assert_eq!(count(&tests.functions, TestFramework::Junit4), 1);
+    assert_eq!(count(&tests.functions, TestFramework::KotlinTest), 1);
+    assert_eq!(count(&tests.functions, TestFramework::Kotest), 2);
+    assert_eq!(tests.test_functions, 6);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 3);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 1);
+    assert_eq!(count(&tests.assertions, Assertion::True), 2);
+    assert_eq!(count(&tests.assertions, Assertion::Null), 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockk].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Kotest].files, 1);
+    let kotlin = tests.languages[&SourceLanguage::Kotlin];
+    assert_eq!((kotlin.test_files, kotlin.production_files), (4, 2));
+}
+
+#[test]
 fn a_pubspec_names_the_dart_test_packages() {
     let tests = one(
         "pubspec.yaml",
@@ -389,6 +432,29 @@ fn a_pubspec_names_the_dart_test_packages() {
     assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
     assert_eq!(tests.mocking[&MockLibrary::Mocktail].files, 1);
     assert_eq!(tests.test_files, 0);
+}
+
+#[test]
+fn rust_test_files_are_found_by_convention() {
+    for path in [
+        "tests/cli.rs",
+        "crates/a/tests/common/mod.rs",
+        "src/engine/tests.rs",
+        "src/metrics/rust_tests.rs",
+        "src/order_test.rs",
+    ] {
+        assert_eq!(one(path, "fn f() {}\n").test_files, 1, "{path}");
+    }
+    for path in [
+        "src/lib.rs",
+        "src/testing.rs",
+        "src/latest.rs",
+        "benches/b.rs",
+    ] {
+        let tests = one(path, "fn f() {}\n");
+        assert_eq!(tests.test_files, 0, "{path}");
+        assert_eq!(tests.languages[&SourceLanguage::Rust].production_files, 1);
+    }
 }
 
 #[test]
@@ -413,6 +479,84 @@ fn python_test_files_are_found_by_convention() {
         assert_eq!(tests.test_files, 0, "{path}");
         assert_eq!(tests.languages[&SourceLanguage::Python].production_files, 1);
     }
+}
+
+#[test]
+fn rust_test_functions_and_assertions_in_a_test_file() {
+    let tests = one(
+        "tests/api.rs",
+        "use mockall::automock;\nuse insta::assert_snapshot;\n\
+         #[test]\nfn a() { assert!(x); assert_eq!(1, 1); assert_ne!(1, 2); debug_assert!(y); }\n\
+         #[tokio::test(flavor = \"multi_thread\")]\nasync fn b() { assert_snapshot!(out); std::assert_eq!(1, 1); }\n\
+         #[rstest]\n#[case(1)]\nfn c(#[case] n: u8) { assert_matches!(n, 1); }\n\
+         #[test]\n#[should_panic]\nfn d() { panic!(); }\n\
+         #[sqlx::test]\nasync fn e() {}\n\
+         fn helper() { assert!(true); }\n",
+    );
+    assert_eq!(tests.test_files, 1);
+    assert_eq!(count(&tests.functions, TestFramework::RustTest), 3);
+    assert_eq!(count(&tests.functions, TestFramework::TokioTest), 1);
+    assert_eq!(count(&tests.functions, TestFramework::Rstest), 1);
+    assert_eq!(tests.test_functions, 5);
+    assert_eq!(count(&tests.assertions, Assertion::True), 3);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 2);
+    assert_eq!(count(&tests.assertions, Assertion::NotEqual), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Other), 2);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockall].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Insta].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::RustTest].files, 1);
+}
+
+#[test]
+fn an_inline_cfg_test_module_moves_its_lines_and_counts_to_tests() {
+    let tests = one(
+        "src/lib.rs",
+        "pub fn f() -> u8 {\n    assert!(true);\n    1\n}\n\
+         #[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn f_is_one() {\n        assert_eq!(f(), 1);\n    }\n}\n",
+    );
+    assert_eq!(tests.test_files, 0);
+    assert_eq!(tests.languages[&SourceLanguage::Rust].production_files, 1);
+    assert_eq!(tests.production_lines, 4);
+    assert_eq!(tests.test_lines, 8);
+    assert_eq!(tests.test_functions, 1);
+    assert_eq!(tests.assertions_total, 1);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 1);
+}
+
+#[test]
+fn cfg_not_test_is_production_code() {
+    let tests = one(
+        "src/lib.rs",
+        "#[cfg(not(test))]\nmod real {\n    pub fn f() { assert!(true); }\n}\n\
+         #[cfg(all(test, unix))]\nmod unix_tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n",
+    );
+    assert_eq!(tests.test_functions, 1);
+    assert_eq!(tests.assertions_total, 1);
+    assert_eq!(tests.production_lines, 4);
+}
+
+#[test]
+fn macros_inside_macro_arguments_are_found() {
+    let tests = one(
+        "tests/prop.rs",
+        "proptest! {\n    #[test]\n    fn p(x in 0..9) { assert_eq!(x, x); }\n}\n",
+    );
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 1);
+}
+
+#[test]
+fn a_cargo_toml_names_the_rust_test_crates() {
+    let tests = one(
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nserde = \"1\"\n[dev-dependencies]\nmockall = \"0.13\"\nmockito = { version = \"1\" }\ninsta = { version = \"1\", features = [\"json\"] }\nrstest = \"0.2\"\ntokio-test = \"0.4\"\n[target.'cfg(unix)'.dev-dependencies]\nrstest = \"0.2\"\n",
+    );
+    assert_eq!(tests.mocking[&MockLibrary::Mockall].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Insta].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Rstest].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::TokioTest].files, 1);
+    assert_eq!(tests.test_files, 0);
 }
 
 #[test]

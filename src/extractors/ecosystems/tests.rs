@@ -358,6 +358,132 @@ fn dart_pubspec_and_platform_files() {
 }
 
 #[test]
+fn kotlin_imports_modifiers_and_constructs() {
+    use super::kotlin;
+    use crate::report::{KotlinCount as KC, KotlinIndicator as KI};
+
+    let f = kotlin::read_for_test(
+        "app/src/main/kotlin/A.kt",
+        "package a\nimport android.os.Bundle\nimport androidx.compose.runtime.Composable\n\
+         import androidx.room.Dao\nimport io.ktor.server.application.*\nimport kotlinx.coroutines.launch\n\
+         import org.springframework.stereotype.Service\nimport com.acme.secret.Thing\n\
+         import androidx_fake.X\n// import dagger.hilt.Foo\n\
+         data class D(val a: Int)\nsealed interface S\n\
+         @Composable\nfun Screen() {}\n\
+         suspend fun load() {}\nfun String.shout() = this\n\
+         object O\nclass C {\n    lateinit var x: String\n    fun f(s: String?) = s!!\n}\n\
+         expect fun p()\nactual fun q() {}\n",
+    );
+    assert!(f.source);
+    for indicator in [
+        KI::Android,
+        KI::JetpackCompose,
+        KI::Room,
+        KI::Ktor,
+        KI::Coroutines,
+        KI::SpringBoot,
+    ] {
+        assert!(f.indicators.contains_key(&indicator), "{indicator:?}");
+    }
+    assert!(!f.indicators.contains_key(&KI::Hilt));
+    assert_eq!(f.counts[&KC::DataClasses], 1);
+    assert_eq!(f.counts[&KC::SealedTypes], 1);
+    assert_eq!(f.counts[&KC::Composables], 1);
+    assert_eq!(f.counts[&KC::SuspendFunctions], 1);
+    assert_eq!(f.counts[&KC::ExtensionFunctions], 1);
+    assert_eq!(f.counts[&KC::NotNullAssertions], 1);
+    assert_eq!(f.counts[&KC::Lateinit], 1);
+    assert_eq!(f.counts[&KC::ExpectDeclarations], 1);
+    assert_eq!(f.counts[&KC::ActualDeclarations], 1);
+    assert_eq!(f.counts[&KC::Types], 4);
+}
+
+#[test]
+fn kotlin_gradle_plugins_name_indicators_only_with_source() {
+    use super::kotlin;
+    use crate::report::{KotlinFacts, KotlinIndicator as KI};
+
+    let f = kotlin::read_for_test(
+        "build.gradle.kts",
+        "plugins {\n    id(\"com.android.application\")\n    kotlin(\"multiplatform\")\n    id(\"io.ktor.plugin\") version \"2.3.0\"\n}\n",
+    );
+    assert!(!f.source);
+    assert!(f.indicators.contains_key(&KI::Android));
+    assert!(f.indicators.contains_key(&KI::Multiplatform));
+    assert!(f.indicators.contains_key(&KI::Ktor));
+    let mut facts = KotlinFacts::default();
+    kotlin::fold(f, &mut facts);
+    kotlin::drop_without_kotlin(&mut facts);
+    assert!(facts.indicators.is_empty());
+}
+
+/// Spring Initializr's Java project has `settings.gradle.kts`: a build
+/// script, not Kotlin source, so it must not keep Kotlin indicators alive.
+#[test]
+fn gradle_settings_and_convention_scripts_are_not_kotlin_source() {
+    use super::kotlin;
+    for name in [
+        "settings.gradle.kts",
+        "buildSrc/src/main/kotlin/conventions.gradle.kts",
+        "deploy.main.kts",
+    ] {
+        let f = kotlin::read_for_test(name, "rootProject.name = \"demo\"\n");
+        assert!(!f.source, "{name}");
+    }
+}
+
+#[test]
+fn rust_crates_by_use_path_and_cargo_toml_and_counts() {
+    use super::rust;
+    use crate::report::{RustCount as RC, RustIndicator as RI};
+    let f = rust::read_for_test(
+        "src/main.rs",
+        "use tokio::sync::Mutex;\nuse serde::{Deserialize, Serialize};\nuse clap::Parser;\nuse acme_internal::secret;\n\
+         use bevy_ecs::prelude::*;\nuse wasm_bindgen::prelude::*;\n\
+         #[derive(Serialize)] struct A;\nenum B {}\ntrait C {}\nunion D { a: u8 }\n\
+         #[tokio::main]\nasync fn main() {\n    let x = Some(1).unwrap();\n    let y = r.expect(\"msg\");\n\
+         let z = unsafe { *p };\n    f().await;\n    axum::Router::new();\n    println!(\"{}\", q.unwrap());\n}\n\
+         unsafe fn raw() {}\nunsafe impl Send for A {}\nunsafe trait T {}\n// use rocket::get;\n",
+    );
+    assert!(f.source);
+    assert_eq!(f.indicators[&RI::Tokio], 2, "a use and an attribute path");
+    assert_eq!(f.indicators[&RI::Serde], 2);
+    assert_eq!(f.indicators[&RI::Clap], 1);
+    assert_eq!(f.indicators[&RI::Bevy], 1);
+    assert_eq!(f.indicators[&RI::WasmBindgen], 1);
+    assert_eq!(f.indicators[&RI::Axum], 1);
+    assert_eq!(
+        f.indicators.len(),
+        6,
+        "an unlisted crate and a comment name nothing"
+    );
+    assert_eq!(f.counts[&RC::UnsafeBlocks], 1);
+    assert_eq!(f.counts[&RC::UnsafeItems], 3);
+    assert_eq!(f.counts[&RC::Unwraps], 1, "not inside a macro invocation");
+    assert_eq!(f.counts[&RC::Expects], 1);
+    assert_eq!(f.counts[&RC::AsyncFunctions], 1);
+    assert_eq!(f.counts[&RC::Awaits], 1);
+    assert_eq!(f.counts[&RC::Types], 5);
+
+    let manifest = rust::read_for_test(
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nactix-web = \"4\"\ntauri = { version = \"1\", features = [\"x\"] }\nacme-private = \"1\"\n\
+         [dev-dependencies]\nrocket = \"0.5\"\n[workspace.dependencies]\nwarp = \"0.3\"\nweb-sys = \"0.3\"\n",
+    );
+    assert!(!manifest.source);
+    for indicator in [
+        RI::ActixWeb,
+        RI::Tauri,
+        RI::Rocket,
+        RI::Warp,
+        RI::WasmBindgen,
+    ] {
+        assert_eq!(manifest.indicators[&indicator], 1);
+    }
+    assert_eq!(manifest.indicators.len(), 5);
+}
+
+#[test]
 fn python_imports_pick_libraries_and_count_constructs() {
     use super::python;
     use crate::report::{PythonCount as PC, PythonIndicator as PI};

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use super::model::{Project, RawDep};
 use super::resolve::Projects;
-use super::{composer, dotnet, gradle, lock, npm, pubspec, python, split_jar_name, xml};
+use super::{cargo, composer, dotnet, gradle, lock, npm, pubspec, python, split_jar_name, xml};
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind, Spec};
 use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
 
@@ -231,6 +231,57 @@ fn gradle_reads_plugins_runtime_levels_and_group() {
 }
 
 #[test]
+fn gradle_kotlin_dsl_reads_the_kotlin_plugin_targets_and_android_levels() {
+    let project = gradle_build(
+        r#"
+        plugins {
+            id("com.android.application")
+            kotlin("android") version "1.9.22"
+        }
+        android {
+            defaultConfig {
+                minSdk = 24
+                targetSdk = 34
+            }
+            kotlinOptions { jvmTarget = "17" }
+        }
+        kotlin { jvmToolchain(21) }
+        tasks.withType<KotlinCompile> { compilerOptions.jvmTarget.set(JvmTarget.JVM_11) }
+        dependencies {
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+            testImplementation(kotlin("test"))
+        }
+        "#,
+    );
+    assert_eq!(
+        dep(&project, "org.jetbrains.kotlin.android")
+            .version
+            .as_deref(),
+        Some("1.9.22")
+    );
+    assert!(project
+        .deps
+        .iter()
+        .any(|d| d.name == "kotlinx-coroutines-core"));
+    let levels: Vec<_> = project
+        .runtimes
+        .iter()
+        .map(|r| (r.kind, r.value.as_str()))
+        .collect();
+    assert_eq!(
+        levels,
+        [
+            (RuntimeKind::KotlinVersion, "1.9.22"),
+            (RuntimeKind::AndroidMinSdk, "24"),
+            (RuntimeKind::AndroidTargetSdk, "34"),
+            (RuntimeKind::KotlinJvmTarget, "17"),
+            (RuntimeKind::Toolchain, "21"),
+            (RuntimeKind::KotlinJvmTarget, "11"),
+        ]
+    );
+}
+
+#[test]
 fn gradle_settings_lists_included_projects_that_have_a_build_file() {
     let tree = [
         "settings.gradle",
@@ -275,6 +326,7 @@ fn property_project(props: &[(&str, &str)], deps: Vec<RawDep>) -> Project {
 
 fn raw(name: &str, version: Option<&str>) -> RawDep {
     RawDep {
+        features: 0,
         system: PackageSystem::Maven,
         role: DependencyRole::Dependency,
         scope: Scope::Compile,
@@ -848,6 +900,7 @@ fn the_package_version_grammar_gives_numbers_or_a_status_never_text() {
     let project = |system, version: &str| {
         let mut p = Project::new(BuildSystem::Npm);
         p.deps.push(RawDep {
+            features: 0,
             system,
             role: DependencyRole::Dependency,
             scope: Scope::Compile,
@@ -939,6 +992,81 @@ fn the_package_version_grammar_gives_numbers_or_a_status_never_text() {
     }
 }
 
+const CARGO_APP: &str = r#"[package]
+name = "app"
+version = "0.3.1"
+edition = "2021"
+rust-version = "1.70"
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+tokio = "1.35"
+json = { package = "serde_json", version = "=1.0.100" }
+opt = { version = "0.1", optional = true }
+core = { path = "../core" }
+remote = { git = "https://github.com/acme/remote.git" }
+private = { version = "2", registry = "acme" }
+shared.workspace = true
+
+[dev-dependencies]
+insta = "1"
+
+[build-dependencies]
+cc = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[registries.acme]
+index = "https://crates.acme.internal/index"
+"#;
+
+#[test]
+fn cargo_reads_dependencies_scopes_sources_and_features() {
+    let tree = ["Cargo.toml", "Cargo.lock"];
+    let project = cargo::manifest(&file_in(&tree, "Cargo.toml", CARGO_APP), CARGO_APP).unwrap();
+    assert_eq!(project.system, BuildSystem::Cargo);
+    assert_eq!(
+        (project.artifact.as_deref(), project.version.as_deref()),
+        (Some("app"), Some("0.3.1"))
+    );
+    assert_eq!(project.editions, ["2021"]);
+    assert_eq!(project.engines.len(), 1);
+    assert_eq!(project.engines[0].value, ">=1.70");
+    assert_eq!(project.locks, [key_of(&tree, "Cargo.lock")]);
+    assert!(project
+        .deps
+        .iter()
+        .all(|d| d.system == PackageSystem::Cargo));
+
+    assert_eq!(dep(&project, "serde").features, 2);
+    assert_eq!(dep(&project, "tokio").features, 0);
+    assert_eq!(
+        dep(&project, "serde_json").version.as_deref(),
+        Some("=1.0.100")
+    );
+    assert_eq!(dep(&project, "opt").scope, Scope::Optional);
+    assert_eq!(dep(&project, "insta").scope, Scope::Dev);
+    assert_eq!(dep(&project, "cc").scope, Scope::Other);
+    assert_eq!(dep(&project, "libc").scope, Scope::Compile);
+    assert_eq!(dep(&project, "core").version.as_deref(), Some("file:"));
+    assert_eq!(
+        dep(&project, "remote").version.as_deref(),
+        Some("git+https:")
+    );
+    assert_eq!(
+        dep(&project, "private").version.as_deref(),
+        Some("git+https:"),
+        "a custom registry holds no public crate"
+    );
+    assert_eq!(dep(&project, "shared").version, None);
+    let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [RegistryKind::Local, RegistryKind::Custom, RegistryKind::Vcs]
+    );
+}
+
 fn python_project(tree: &[&str], path: &str, text: &str) -> Option<Project> {
     python::manifest(&file_in(tree, path, text), text)
 }
@@ -1015,6 +1143,65 @@ url = "https://pkgs.acme.internal/simple"
     assert_eq!(
         project.locks,
         [key_of(&tree, "poetry.lock"), key_of(&tree, "uv.lock")]
+    );
+}
+
+#[test]
+fn cargo_workspaces_list_members_and_manage_versions() {
+    let tree = [
+        "Cargo.toml",
+        "crates/a/Cargo.toml",
+        "crates/b/Cargo.toml",
+        "crates/skip/Cargo.toml",
+    ];
+    let root = r#"[workspace]
+members = ["crates/*"]
+exclude = ["crates/skip"]
+
+[workspace.package]
+edition = "2018"
+rust-version = "1.60"
+
+[workspace.dependencies]
+shared = "1.2"
+"#;
+    let member = "[package]\nname = \"a\"\nedition.workspace = true\n[dependencies]\nshared.workspace = true\n";
+    let root_file = file_in(&tree, "Cargo.toml", root);
+    let top = cargo::manifest(&root_file, root).unwrap();
+    assert_eq!(top.artifact, None, "a virtual workspace has no name");
+    assert_eq!(top.editions, ["2018"]);
+    assert_eq!(top.engines[0].value, ">=1.60");
+    let expected: Vec<_> = ["crates/a/Cargo.toml", "crates/b/Cargo.toml"]
+        .iter()
+        .map(|p| key_of(&tree, p))
+        .collect();
+    assert_eq!(top.children, expected);
+    assert_eq!(top.deps[0].role, DependencyRole::Managed);
+
+    let child = cargo::manifest(&file_in(&tree, "crates/a/Cargo.toml", member), member).unwrap();
+    assert!(
+        child.editions.is_empty(),
+        "an inherited edition is not its own"
+    );
+    let keys = vec![
+        key_of(&tree, "Cargo.toml"),
+        key_of(&tree, "crates/a/Cargo.toml"),
+    ];
+    let files = HashMap::new();
+    let graph = Projects::new(vec![&top, &child], keys, &[], &files);
+    let declared = graph.declared_version(1, &child.deps[0]);
+    assert_eq!(
+        declared.status,
+        VersionStatus::Range,
+        "a managed requirement is still a range"
+    );
+    assert_eq!(
+        declared.min.map(|v| v.as_str().to_string()),
+        Some("1.2".into())
+    );
+    assert_eq!(
+        declared.max.map(|v| v.as_str().to_string()),
+        Some("2".into())
     );
 }
 
@@ -1157,6 +1344,23 @@ fn setup_cfg_and_pipfile_are_read_as_data() {
             ("requests".into(), Scope::Compile, Some("*".into())),
             ("pytest".into(), Scope::Dev, Some("*".into())),
         ]
+    );
+}
+
+#[test]
+fn a_cargo_toml_without_package_or_workspace_is_not_a_project() {
+    let tree = ["Cargo.toml"];
+    let text = "[dependencies]\nx = \"1\"\n";
+    assert!(cargo::manifest(&file_in(&tree, "Cargo.toml", text), text).is_none());
+    assert!(cargo::manifest(&file_in(&tree, "Cargo.toml", "= broken"), "= broken").is_none());
+}
+
+#[test]
+fn cargo_lock_counts_the_pinned_packages_not_the_workspace_crates() {
+    let text = "version = 3\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\nchecksum = \"x\"\n\n[[package]]\nname = \"g\"\nsource = \"git+https://example.com/g\"\n";
+    assert_eq!(
+        lock::read(crate::report::LockfileKind::Cargo, Some(text)).packages,
+        2
     );
 }
 
