@@ -6,7 +6,7 @@
 //! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
 //! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
 //! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
-//! (`composer.json`), lockfiles (counted) and committed jars and DLLs. It
+//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), lockfiles (counted) and committed jars and DLLs. It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
 //! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
 //! `report::manifests` types document the output.
@@ -44,6 +44,7 @@ pub(in crate::extractors) mod gradle;
 mod lock;
 mod model;
 mod npm;
+mod pubspec;
 mod resolve;
 pub(in crate::extractors) mod xml;
 
@@ -88,6 +89,7 @@ const MANIFEST_NAMES: &[&str] = &[
     "ivysettings.xml",
     "package.json",
     "composer.json",
+    "pubspec.yaml",
     "packages.config",
     "Directory.Build.props",
     "Directory.Packages.props",
@@ -127,7 +129,10 @@ fn package_system(system: BuildSystem) -> Option<PackageSystem> {
         | BuildSystem::PackagesConfig => Some(PackageSystem::Nuget),
         BuildSystem::Npm => Some(PackageSystem::Npm),
         BuildSystem::Composer => Some(PackageSystem::Packagist),
-        BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
+        BuildSystem::DotnetSolution
+        | BuildSystem::NugetConfig
+        | BuildSystem::NpmConfig
+        | BuildSystem::Pub => None,
     }
 }
 
@@ -199,6 +204,8 @@ impl Extractor for ManifestsExtractor {
                 parsed(Some(
                     composer::manifest(file, text).ok_or_else(Failure::parse)?,
                 ))
+            } else if name_is("pubspec.yaml") {
+                parsed(pubspec::manifest(file, text))
             } else if npm::is_config(file) {
                 Body::Links(npm::config(file, text))
             } else if name_is("pnpm-workspace.yaml") {

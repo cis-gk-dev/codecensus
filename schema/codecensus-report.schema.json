@@ -182,6 +182,11 @@
           "const": "composer",
           "description": "A `composer.json`.",
           "type": "string"
+        },
+        {
+          "const": "pub",
+          "description": "A Dart or Flutter `pubspec.yaml`.",
+          "type": "string"
         }
       ]
     },
@@ -7181,6 +7186,11 @@
           "const": "composer",
           "description": "`composer.lock`.",
           "type": "string"
+        },
+        {
+          "const": "pub",
+          "description": "`pubspec.lock`.",
+          "type": "string"
         }
       ]
     },
@@ -8568,6 +8578,11 @@
         {
           "const": "php",
           "description": "PHP: `composer.json` requirements.",
+          "type": "string"
+        },
+        {
+          "const": "dart",
+          "description": "Dart: the `environment.sdk` constraint of a `pubspec.yaml`.",
           "type": "string"
         }
       ]

@@ -19,6 +19,8 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
         Some(LockfileKind::Pnpm)
     } else if file.has_name("composer.lock") {
         Some(LockfileKind::Composer)
+    } else if file.has_name("pubspec.lock") {
+        Some(LockfileKind::Pub)
     } else if file.has_name("yarn.lock") {
         // Told apart by the text, in `read`.
         Some(LockfileKind::YarnClassic)
@@ -41,7 +43,7 @@ pub(super) fn read(kind: LockfileKind, text: Option<&str>) -> Lockfile {
             kind,
             packages: composer(text),
         },
-        LockfileKind::Pnpm => Lockfile {
+        LockfileKind::Pnpm | LockfileKind::Pub => Lockfile {
             kind,
             packages: pnpm(text),
         },
@@ -107,7 +109,7 @@ fn yarn(text: &str) -> u64 {
         .count() as u64
 }
 
-/// `pnpm-lock.yaml`: each key two spaces in, under the top-level `packages:`.
+/// `pnpm-lock.yaml` and `pubspec.lock`: each key two spaces in, under the top-level `packages:`.
 fn pnpm(text: &str) -> u64 {
     let mut in_packages = false;
     let mut count = 0;
