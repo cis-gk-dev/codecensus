@@ -7,8 +7,10 @@ import 'package:path/path.dart' as p;
 import '../l10n/app_localizations.dart';
 import '../scan/report_summary.dart';
 import '../scan/scanner_process.dart';
+import '../scan/scan_request.dart';
 import 'app_theme.dart';
 import 'focus_ring.dart';
+import 'privacy_choice.dart';
 import 'result_notice.dart';
 import 'result_view.dart';
 import 'summary_view.dart';
@@ -112,6 +114,21 @@ class _DoneViewState extends State<DoneView> {
             style: TextStyle(color: colors.error),
           ),
         ],
+        const SizedBox(height: 8),
+        // The level the report really has (`meta.privacy`), so a plain
+        // report is never sent without a reminder.
+        Text(
+          '${l10n.namesLabel}: ${levelName(l10n, summary.privacy)}',
+          key: const ValueKey('done-privacy'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: summary.privacy == Privacy.plain
+                ? colors.error
+                : colors.onSurfaceVariant,
+            fontWeight: summary.privacy == Privacy.plain
+                ? FontWeight.w700
+                : null,
+          ),
+        ),
         const SizedBox(height: 28),
         Wrap(
           spacing: 48,
