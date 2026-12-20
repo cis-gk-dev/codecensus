@@ -118,6 +118,14 @@
   "columnComments": "コメント",
   "columnBlanks": "空白",
   "totalRow": "合計",
+  "linesOfCode": "コード行数: {count}行",
+  "@linesOfCode": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "linesOfCodeNote": "プログラミング言語のコードだけを数えています。JSON や YAML などのデータ、HTML や CSS などのマークアップ、Markdown などの文章は含みません。下の表の合計には含まれます。",
+  "linesOfCodeLegacyNote": "このレポートには種別ごとの内訳がないため、認識できたすべての言語の行数です（データや文章も含みます）。",
   "noLanguages": "言語を判別できたファイルはありません。",
 
   "omissionsSectionTitle": "読み取らなかったファイル",

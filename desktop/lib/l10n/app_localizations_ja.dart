@@ -329,6 +329,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get totalRow => '合計';
 
   @override
+  String linesOfCode(int count) {
+    return 'コード行数: $count行';
+  }
+
+  @override
+  String get linesOfCodeNote =>
+      'プログラミング言語のコードだけを数えています。JSON や YAML などのデータ、HTML や CSS などのマークアップ、Markdown などの文章は含みません。下の表の合計には含まれます。';
+
+  @override
+  String get linesOfCodeLegacyNote =>
+      'このレポートには種別ごとの内訳がないため、認識できたすべての言語の行数です（データや文章も含みます）。';
+
+  @override
   String get noLanguages => '言語を判別できたファイルはありません。';
 
   @override

@@ -23,6 +23,14 @@
    "files": 0
   },
   "gitignored_files": 0,
+  "kinds": {
+   "programming": {
+    "blanks": 15,
+    "code": 69,
+    "comments": 0,
+    "files": 3
+   }
+  },
   "languages": {
    "JSX": {
     "blanks": 6,
@@ -44,7 +52,7 @@
    "first_party": 3
   },
   "roots": [
-   "2287a7da128d3223"
+   "922234c965ebdcc6"
   ],
   "totals": {
    "blanks": 15,
@@ -68,6 +76,6 @@
    "root_count": 1
   },
   "privacy": "hashed",
-  "schema_version": "0.20.0"
+  "schema_version": "0.26.0"
  }
 }

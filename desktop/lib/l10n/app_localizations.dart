@@ -674,6 +674,24 @@ abstract class AppLocalizations {
   /// **'合計'**
   String get totalRow;
 
+  /// No description provided for @linesOfCode.
+  ///
+  /// In ja, this message translates to:
+  /// **'コード行数: {count}行'**
+  String linesOfCode(int count);
+
+  /// No description provided for @linesOfCodeNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'プログラミング言語のコードだけを数えています。JSON や YAML などのデータ、HTML や CSS などのマークアップ、Markdown などの文章は含みません。下の表の合計には含まれます。'**
+  String get linesOfCodeNote;
+
+  /// No description provided for @linesOfCodeLegacyNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'このレポートには種別ごとの内訳がないため、認識できたすべての言語の行数です（データや文章も含みます）。'**
+  String get linesOfCodeLegacyNote;
+
   /// No description provided for @noLanguages.
   ///
   /// In ja, this message translates to:

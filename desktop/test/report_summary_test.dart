@@ -63,6 +63,57 @@ void main() {
     });
   }
 
+  test('lines of code are the programming kind, not the totals', () {
+    final json = loadReport('mixed-small');
+    final inventory = section(json, 'inventory');
+    inventory['kinds'] = {
+      'programming': {'files': 2, 'code': 10, 'comments': 1, 'blanks': 0},
+      'data': {'files': 1, 'code': 90, 'comments': 0, 'blanks': 0},
+      'prose': {'files': 1, 'code': 0, 'comments': 40, 'blanks': 2},
+    };
+    final s = ReportSummary.fromJson(json);
+
+    expect(s.linesOfCode.code, 10);
+    expect(s.linesOfCodeIsProgrammingOnly, isTrue);
+    expect(s.kinds!.keys, ['programming', 'data', 'prose']);
+    expect(s.inventoryTotals.code, isNot(10), reason: 'totals are unchanged');
+  });
+
+  test(
+    'a report with kinds but no programming file has zero lines of code',
+    () {
+      final json = loadReport('mixed-small');
+      section(json, 'inventory')['kinds'] = {
+        'data': {'files': 1, 'code': 90, 'comments': 0, 'blanks': 0},
+      };
+      final s = ReportSummary.fromJson(json);
+
+      expect(s.linesOfCode, InventoryTotals.zero);
+    },
+  );
+
+  test('a report older than schema 0.26.0 falls back to the totals', () {
+    final json = loadReport('mixed-small');
+    section(json, 'inventory').remove('kinds');
+    final s = ReportSummary.fromJson(json);
+
+    expect(s.kinds, isNull);
+    expect(s.linesOfCode, s.inventoryTotals);
+    expect(s.linesOfCodeIsProgrammingOnly, isFalse);
+  });
+
+  test('the generated fixtures carry kinds that add up to the totals', () {
+    for (final name in reportNames) {
+      final s = loadSummary(name);
+      expect(s.kinds, isNotNull, reason: name);
+      expect(
+        s.kinds!.values.fold(0, (a, c) => a + c.code),
+        s.inventoryTotals.code,
+        reason: name,
+      );
+    }
+  });
+
   test('the omissions report has generated, vendored, skipped and failed', () {
     final s = loadSummary('omissions');
     expect(s.generated.files, greaterThan(0));

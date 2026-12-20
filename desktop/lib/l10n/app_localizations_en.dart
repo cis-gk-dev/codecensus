@@ -358,6 +358,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totalRow => 'Total';
 
   @override
+  String linesOfCode(int count) {
+    return 'Lines of code: $count';
+  }
+
+  @override
+  String get linesOfCodeNote =>
+      'Counts programming languages only. Data such as JSON and YAML, markup such as HTML and CSS, and prose such as Markdown are not included. They are included in the total of the table below.';
+
+  @override
+  String get linesOfCodeLegacyNote =>
+      'This report has no split by kind, so the figure covers every recognized language, data and prose included.';
+
+  @override
   String get noLanguages => 'No file had a language that could be identified.';
 
   @override
