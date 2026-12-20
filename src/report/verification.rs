@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript, PHP and Dart. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP, Dart and Kotlin. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -23,6 +23,7 @@ pub enum SourceLanguage {
     Typescript,
     Php,
     Dart,
+    Kotlin,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
@@ -60,17 +61,19 @@ pub struct Tests {
     /// per thousand. Null when `production_lines` is zero.
     pub test_to_production_permille: Option<u64>,
     /// Test and production file and line counts, keyed by language (`java`,
-    /// `csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source
+    /// `csharp`, `javascript`, `typescript`, `php`, `dart`, `kotlin`). A language with no source
     /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
     /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
     /// `test`, `testWidgets` and `blocTest` calls that have a string title and
-    /// a `package:test` or `package:flutter_test` import. `other`
+    /// a `package:test` or `package:flutter_test` import. Kotlin reads JUnit
+    /// annotations like Java, and `kotest` and `spek` spec calls (`test`, `it`,
+    /// `should` and a string-titled `"name" { }`) from the import. `other`
     /// is a Java or JS test function whose file shows no framework by those
     /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
@@ -87,7 +90,7 @@ pub struct Tests {
     pub frameworks: BTreeMap<TestFramework, Tally>,
     /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
     /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
-    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockk`). They are
     /// read from imports and calls in test files, and `sinon` also from the
     /// dependencies of first-party `package.json` files, so it can count in a
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
@@ -151,6 +154,14 @@ pub enum TestFramework {
     /// A Flutter or Dart import of `package:flutter_test`, a `testWidgets`
     /// call, or `flutter_test` in a `pubspec.yaml`.
     FlutterTest,
+    /// A Kotlin import of `kotlin.test`, with no JUnit import that names the
+    /// annotation's framework.
+    KotlinTest,
+    /// A Kotlin import of `io.kotest`: spec styles such as `FunSpec` and
+    /// `StringSpec`.
+    Kotest,
+    /// A Kotlin import of `org.spekframework`.
+    Spek,
     /// A Java or JS test function in a file that shows no listed framework.
     /// Only a key of `functions`.
     Other,
@@ -204,6 +215,8 @@ pub enum MockLibrary {
     /// import of `package:mockito`, or `mockito` in a `pubspec.yaml`, is
     /// `mockito`.
     Mocktail,
+    /// An import of `io.mockk`.
+    Mockk,
 }
 
 /// An end-to-end test framework: Selenium, Cypress, Playwright or Flutter's
