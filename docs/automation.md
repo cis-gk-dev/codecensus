@@ -114,7 +114,9 @@ A scan that exits 0 can still have skipped files: binary, minified, symlinked,
 special, excluded and installed-dependency files are not gaps. They are counted in `coverage.skipped`.
 A file over `--max-file-size` is also counted there, and a first-party one
 that no `.gitignore` matches makes the exit code 3. Generated and vendored
-files are not gaps either. Most are read and count as `parsed` or
+files are not gaps either. A vendored file that a `.gitignore` matches, such
+as an installed `node_modules` package, is not read and is skipped as
+`installed_dependency`. The others are read and count as `parsed` or
 `counted_only`, but a binary, minified or oversized one is skipped like any
 other file, and it does not make the exit code 3. `inventory.origins` counts
 them by origin, and

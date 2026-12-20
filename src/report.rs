@@ -340,7 +340,9 @@ pub struct Inventory {
     /// `totals`.
     pub generated: LineCounts,
     /// Vendored files with a recognized language that were read, as for
-    /// `totals`.
+    /// `totals`. A vendored file that a `.gitignore` matches, such as an
+    /// installed `node_modules` package, is not read (`installed_dependency`
+    /// in `coverage.skipped`) and is not counted here.
     pub vendored: LineCounts,
     /// All files, skipped ones included, by origin.
     pub origins: BTreeMap<Origin, u64>,
@@ -438,7 +440,9 @@ pub struct Tokens {
     pub languages: BTreeMap<LanguageKey, TokenCounts>,
     /// Generated readable text files.
     pub generated: TokenCounts,
-    /// Vendored readable text files.
+    /// Vendored readable text files. A vendored file that a `.gitignore`
+    /// matches, such as an installed `node_modules` package, is not read and
+    /// is not counted here.
     pub vendored: TokenCounts,
     /// One record per readable text file. Empty in `aggregate`.
     pub files: Vec<FileTokens>,
