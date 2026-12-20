@@ -35,7 +35,7 @@ pub(super) fn read(
     let grammar = tree_sitter_c_sharp::LANGUAGE.into();
     let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let mut state = State::default();
-    walk(tree.root_node(), text.as_bytes(), &mut state, out);
+    walk(tree.root_node(), None, text.as_bytes(), &mut state, out);
     if state.dapper_import {
         out.query_api(LANGUAGE, QueryApi::Dapper, state.dapper_calls);
     }
@@ -49,7 +49,14 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
 
-fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
+/// `parent` is passed down because `Node::parent` costs the node's depth.
+fn walk(
+    node: Node<'_>,
+    parent: Option<Node<'_>>,
+    source: &[u8],
+    state: &mut State,
+    out: &mut InvisibleLogic,
+) {
     match node.kind() {
         "string_literal" | "verbatim_string_literal" | "raw_string_literal" => {
             if looks_like_sql(text(node, source)) {
@@ -81,19 +88,19 @@ fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLog
                 }
             }
         }
-        "identifier" if text(node, source) == "dynamic" && is_type_position(node) => {
+        "identifier" if text(node, source) == "dynamic" && is_type_position(node, parent) => {
             out.dynamic(LANGUAGE, DynamicKind::DynamicTyping, 1);
         }
         _ => {}
     }
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        walk(child, source, state, out);
+        walk(child, Some(node), source, state, out);
     }
 }
 
-fn is_type_position(node: Node<'_>) -> bool {
-    let Some(parent) = node.parent() else {
+fn is_type_position(node: Node<'_>, parent: Option<Node<'_>>) -> bool {
+    let Some(parent) = parent else {
         return false;
     };
     ["type", "returns"].iter().any(|field| {

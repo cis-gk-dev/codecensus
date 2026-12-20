@@ -291,8 +291,9 @@ impl Reader<'_> {
 
     /// Every module reference in the file, in source order.
     fn imports(&mut self, root: Node<'_>) {
-        let mut stack = vec![root];
-        while let Some(node) = stack.pop() {
+        // Each node with its parent: `Node::parent` costs the node's depth.
+        let mut stack: Vec<(Node<'_>, Option<Node<'_>>)> = vec![(root, None)];
+        while let Some((node, parent)) = stack.pop() {
             match node.kind() {
                 "import_statement" | "export_statement" => {
                     let source = node.child_by_field_name("source").or_else(|| {
@@ -324,8 +325,7 @@ impl Reader<'_> {
                 "call_expression" => {
                     if let Some(reference) = self.call(node) {
                         self.import(reference.clone());
-                        let declarator = node
-                            .parent()
+                        let declarator = parent
                             .filter(|p| p.kind() == "variable_declarator")
                             .filter(|p| {
                                 p.child_by_field_name("value")
@@ -338,7 +338,7 @@ impl Reader<'_> {
                 }
                 _ => {}
             }
-            stack.extend(children(node).into_iter().rev());
+            stack.extend(children(node).into_iter().rev().map(|c| (c, Some(node))));
         }
     }
 
