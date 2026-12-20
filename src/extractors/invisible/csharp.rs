@@ -13,7 +13,7 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic, QueryApi, WiringKind};
 
 const LANGUAGE: CodeLanguage = CodeLanguage::Csharp;
@@ -27,9 +27,13 @@ struct State {
     invokes: u64,
 }
 
-pub(super) fn read(_: &FileInput, text: &str, out: &mut InvisibleLogic) -> Result<bool, Failure> {
+pub(super) fn read(
+    file: &FileInput,
+    text: &str,
+    out: &mut InvisibleLogic,
+) -> Result<bool, Failure> {
     let grammar = tree_sitter_c_sharp::LANGUAGE.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let mut state = State::default();
     walk(tree.root_node(), text.as_bytes(), &mut state, out);
     if state.dapper_import {

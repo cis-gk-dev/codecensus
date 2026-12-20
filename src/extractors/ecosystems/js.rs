@@ -12,7 +12,7 @@ use serde_json::Value;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{JsCount, JsFacts, JsHook, JsIndicator, JsModule};
 
 type Base = super::Found<JsIndicator, JsHook, JsModule, JsCount>;
@@ -257,7 +257,7 @@ fn read_source(file: &FileInput, text: &str, found: &mut Base) -> Result<(), Fai
     } else {
         tree_sitter_javascript::LANGUAGE.into()
     };
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
     found.syntax_errors = root.has_error();
     let source = text.as_bytes();

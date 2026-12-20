@@ -14,7 +14,7 @@ use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
 use crate::extractors::graph::php::{include_path, is_include};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{PhpCount, PhpFacts, PhpIndicator, PhpRemovedApi, PhpSuperglobal};
 
 pub(super) type Found = super::Found<PhpIndicator, PhpRemovedApi, PhpSuperglobal, PhpCount>;
@@ -57,14 +57,14 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
         if name == "wp-config.php" || name == "wp-config-sample.php" {
             found.present(PhpIndicator::Wordpress);
         }
-        read_source(text, &mut found)?;
+        read_source(file, text, &mut found)?;
     }
     Ok(found)
 }
 
-fn read_source(text: &str, found: &mut Found) -> Result<(), Failure> {
+fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Failure> {
     let grammar = tree_sitter_php::LANGUAGE_PHP.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
     found.syntax_errors = root.has_error();
     let source = text.as_bytes();

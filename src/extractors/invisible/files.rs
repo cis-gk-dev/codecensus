@@ -173,7 +173,7 @@ fn php_file(
     if file.has_extension("phtml") || file.in_dir("views") || file.in_dir("templates") {
         out.template(TemplateKind::PhpTemplateFiles, 1);
     }
-    php::read(text, out)
+    php::read(file, text, out)
 }
 
 fn other(file: &FileInput, text: &str, name: &str, out: &mut InvisibleLogic) {

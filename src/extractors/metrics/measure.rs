@@ -35,7 +35,7 @@ use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 #[cfg(test)]
-use crate::extractors::parse::parse;
+use crate::extractors::parse::parse_for_test as parse;
 use crate::report::{FunctionKind, Halstead, TypeKind};
 
 /// A named thing in the source that gets its own record.

@@ -75,9 +75,10 @@ pub(crate) fn syntax_tree(file: &FileInput, grammar: &tree_sitter::Language) -> 
     file.syntax_tree(grammar, parse)
 }
 
-/// Parses `source` with `grammar`. `None` when the parser gives up (budget
+/// Parses `source` with `grammar`. Extractors call [`syntax_tree`], which
+/// parses a file once; only tests reach this directly. `None` when the parser gives up (budget
 /// exhausted), which the caller records as a parse failure.
-pub(crate) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
+fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
     let mut parser = Parser::new();
     parser.set_language(grammar).ok()?;
     let bytes = source.as_bytes();
@@ -94,4 +95,10 @@ pub(crate) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tre
         None,
         Some(ParseOptions::new().progress_callback(&mut over_budget)),
     )
+}
+
+/// The uncached parse, for tests that measure a string.
+#[cfg(test)]
+pub(super) fn parse_for_test(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
+    parse(grammar, source)
 }

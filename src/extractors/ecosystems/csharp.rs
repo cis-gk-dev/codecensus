@@ -5,7 +5,7 @@ use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{CsharpAttribute, CsharpCount, CsharpIndicator, CsharpNamespace};
 
 pub(super) type Found =
@@ -34,7 +34,7 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
         if is_code_behind(file) {
             found.count(CsharpCount::CodeBehindFiles, 1);
         }
-        read_source(text, &mut found)?;
+        read_source(file, text, &mut found)?;
     } else if file.has_extension("config") {
         read_config(file, text, &mut found);
     } else if file.has_extension("asax") {
@@ -100,9 +100,9 @@ fn read_config(file: &FileInput, text: &str, found: &mut Found) {
     }
 }
 
-fn read_source(text: &str, found: &mut Found) -> Result<(), Failure> {
+fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Failure> {
     let grammar = tree_sitter_c_sharp::LANGUAGE.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     found.syntax_errors = tree.root_node().has_error();
     walk(tree.root_node(), text.as_bytes(), found);
     Ok(())
