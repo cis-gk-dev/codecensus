@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @chooseFolder.
   ///
   /// In ja, this message translates to:
-  /// **'分析するフォルダーを選択'**
+  /// **'フォルダーを選ぶ'**
   String get chooseFolder;
 
   /// No description provided for @startScan.
@@ -149,7 +149,7 @@ abstract class AppLocalizations {
   /// No description provided for @localOnlyNotice.
   ///
   /// In ja, this message translates to:
-  /// **'分析はこのパソコン内で行います。結果は自動送信されません。'**
+  /// **'このパソコンの中だけで分析します'**
   String get localOnlyNotice;
 
   /// No description provided for @folderHeading.
@@ -521,7 +521,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanCancelled.
   ///
   /// In ja, this message translates to:
-  /// **'分析を中止しました。もう一度分析を開始できます。'**
+  /// **'分析を中止しました'**
   String get scanCancelled;
 
   /// No description provided for @scanProgress.
@@ -1525,6 +1525,144 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。'**
   String get completeExclusionsNote;
+
+  /// No description provided for @dropTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダーをここにドロップ'**
+  String get dropTitle;
+
+  /// No description provided for @dropOr.
+  ///
+  /// In ja, this message translates to:
+  /// **'または'**
+  String get dropOr;
+
+  /// No description provided for @namesLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前'**
+  String get namesLabel;
+
+  /// No description provided for @levelHashed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ハッシュ化'**
+  String get levelHashed;
+
+  /// No description provided for @levelAggregate.
+  ///
+  /// In ja, this message translates to:
+  /// **'集計のみ'**
+  String get levelAggregate;
+
+  /// No description provided for @levelPlain.
+  ///
+  /// In ja, this message translates to:
+  /// **'そのまま'**
+  String get levelPlain;
+
+  /// No description provided for @levelHashedHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前を符号に置き換えます（おすすめ）'**
+  String get levelHashedHint;
+
+  /// No description provided for @levelAggregateHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前の一覧を入れません'**
+  String get levelAggregateHint;
+
+  /// No description provided for @levelPlainHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'実際の名前が入ります'**
+  String get levelPlainHint;
+
+  /// No description provided for @aboutNames.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前の扱いについて'**
+  String get aboutNames;
+
+  /// No description provided for @aboutOutput.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先について'**
+  String get aboutOutput;
+
+  /// No description provided for @changeShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'変更'**
+  String get changeShort;
+
+  /// No description provided for @closeDialog.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じる'**
+  String get closeDialog;
+
+  /// No description provided for @doneTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析が完了しました'**
+  String get doneTitle;
+
+  /// No description provided for @statFiles.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル'**
+  String get statFiles;
+
+  /// No description provided for @statLines.
+  ///
+  /// In ja, this message translates to:
+  /// **'行のコード'**
+  String get statLines;
+
+  /// No description provided for @statLanguages.
+  ///
+  /// In ja, this message translates to:
+  /// **'言語'**
+  String get statLanguages;
+
+  /// No description provided for @moreLanguages.
+  ///
+  /// In ja, this message translates to:
+  /// **'ほか{count}言語'**
+  String moreLanguages(int count);
+
+  /// No description provided for @linesShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}行'**
+  String linesShort(int count);
+
+  /// No description provided for @partialShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'一部のファイルを読み取れませんでした'**
+  String get partialShort;
+
+  /// No description provided for @showDetails.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細'**
+  String get showDetails;
+
+  /// No description provided for @newScan.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しい分析'**
+  String get newScan;
+
+  /// No description provided for @backToSetup.
+  ///
+  /// In ja, this message translates to:
+  /// **'戻る'**
+  String get backToSetup;
 }
 
 class _AppLocalizationsDelegate

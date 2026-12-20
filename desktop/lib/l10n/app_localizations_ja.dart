@@ -16,7 +16,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get languageSwitchLabel => '表示言語';
 
   @override
-  String get chooseFolder => '分析するフォルダーを選択';
+  String get chooseFolder => 'フォルダーを選ぶ';
 
   @override
   String get startScan => '分析を開始';
@@ -34,7 +34,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get selectedFolder => '選択したフォルダー';
 
   @override
-  String get localOnlyNotice => '分析はこのパソコン内で行います。結果は自動送信されません。';
+  String get localOnlyNotice => 'このパソコンの中だけで分析します';
 
   @override
   String get folderHeading => '分析するフォルダーを選ぶ';
@@ -236,7 +236,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cancelling => '中止しています';
 
   @override
-  String get scanCancelled => '分析を中止しました。もう一度分析を開始できます。';
+  String get scanCancelled => '分析を中止しました';
 
   @override
   String scanProgress(int done, int total) {
@@ -826,4 +826,81 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get completeExclusionsNote =>
       'バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。';
+
+  @override
+  String get dropTitle => 'フォルダーをここにドロップ';
+
+  @override
+  String get dropOr => 'または';
+
+  @override
+  String get namesLabel => '名前';
+
+  @override
+  String get levelHashed => 'ハッシュ化';
+
+  @override
+  String get levelAggregate => '集計のみ';
+
+  @override
+  String get levelPlain => 'そのまま';
+
+  @override
+  String get levelHashedHint => '名前を符号に置き換えます（おすすめ）';
+
+  @override
+  String get levelAggregateHint => '名前の一覧を入れません';
+
+  @override
+  String get levelPlainHint => '実際の名前が入ります';
+
+  @override
+  String get aboutNames => '名前の扱いについて';
+
+  @override
+  String get aboutOutput => '保存先について';
+
+  @override
+  String get changeShort => '変更';
+
+  @override
+  String get closeDialog => '閉じる';
+
+  @override
+  String get doneTitle => '分析が完了しました';
+
+  @override
+  String get statFiles => 'ファイル';
+
+  @override
+  String get statLines => '行のコード';
+
+  @override
+  String get statLanguages => '言語';
+
+  @override
+  String moreLanguages(int count) {
+    return 'ほか$count言語';
+  }
+
+  @override
+  String linesShort(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString行';
+  }
+
+  @override
+  String get partialShort => '一部のファイルを読み取れませんでした';
+
+  @override
+  String get showDetails => '詳細';
+
+  @override
+  String get newScan => '新しい分析';
+
+  @override
+  String get backToSetup => '戻る';
 }

@@ -16,7 +16,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSwitchLabel => 'Display language';
 
   @override
-  String get chooseFolder => 'Choose a folder to scan';
+  String get chooseFolder => 'Choose folder';
 
   @override
   String get startScan => 'Start scan';
@@ -34,8 +34,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectedFolder => 'Selected folder';
 
   @override
-  String get localOnlyNotice =>
-      'The scan runs on this computer. Results are never sent automatically.';
+  String get localOnlyNotice => 'Runs only on this computer';
 
   @override
   String get folderHeading => 'Choose the folder';
@@ -209,7 +208,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outputHeading => 'Check where it is saved, then start';
 
   @override
-  String get outputLocation => 'Save location';
+  String get outputLocation => 'Save to';
 
   @override
   String get changeOutput => 'Change save location';
@@ -257,7 +256,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancelling => 'Cancelling';
 
   @override
-  String get scanCancelled => 'The scan was cancelled. You can start it again.';
+  String get scanCancelled => 'Scan cancelled';
 
   @override
   String scanProgress(int done, int total) {
@@ -914,4 +913,93 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get completeExclusionsNote =>
       'For kinds of files that are not read, such as binaries and minified code, only the number is recorded. This is normal.';
+
+  @override
+  String get dropTitle => 'Drop a folder here';
+
+  @override
+  String get dropOr => 'or';
+
+  @override
+  String get namesLabel => 'Names';
+
+  @override
+  String get levelHashed => 'Hashed';
+
+  @override
+  String get levelAggregate => 'Totals only';
+
+  @override
+  String get levelPlain => 'As is';
+
+  @override
+  String get levelHashedHint => 'Names become codes (recommended)';
+
+  @override
+  String get levelAggregateHint => 'No list of names';
+
+  @override
+  String get levelPlainHint => 'Real names are included';
+
+  @override
+  String get aboutNames => 'About names';
+
+  @override
+  String get aboutOutput => 'About the save location';
+
+  @override
+  String get changeShort => 'Change';
+
+  @override
+  String get closeDialog => 'Close';
+
+  @override
+  String get doneTitle => 'Scan complete';
+
+  @override
+  String get statFiles => 'files';
+
+  @override
+  String get statLines => 'lines of code';
+
+  @override
+  String get statLanguages => 'languages';
+
+  @override
+  String moreLanguages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more languages',
+      one: '1 more language',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String linesShort(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString lines',
+      one: '1 line',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get partialShort => 'Some files could not be read';
+
+  @override
+  String get showDetails => 'Details';
+
+  @override
+  String get newScan => 'New scan';
+
+  @override
+  String get backToSetup => 'Back';
 }

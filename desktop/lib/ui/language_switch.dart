@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -6,28 +8,56 @@ import '../l10n/app_localizations.dart';
 import 'app_theme.dart';
 import 'focus_ring.dart';
 
-/// The chapter band at the top of every screen: the title on the page's
-/// measure, the language switch at its end.
-AppBar bandAppBar(String title, LanguageController language) => AppBar(
+/// The bar at the top of every screen: the app's name, the promise that the
+/// scan stays on this computer, and the language switch.
+/// The bar grows with the text, so the switch and its focus ring fit.
+AppBar topBar(
+  BuildContext context,
+  String title,
+  LanguageController language,
+) => AppBar(
   titleSpacing: 0,
-  title: Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: pageMeasure),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 32, right: 16),
+  toolbarHeight: math.max(
+    48.0 + 2 * 8,
+    MediaQuery.textScalerOf(context).scale(48) + 2 * 8,
+  ),
+  title: Builder(
+    builder: (context) {
+      final theme = Theme.of(context);
+      final muted = theme.colorScheme.onSurfaceVariant;
+      return Padding(
+        padding: const EdgeInsets.only(left: 24, right: 12),
         child: Row(
           children: [
-            Expanded(child: Text(title)),
-            LanguageSwitch(language: language),
+            Flexible(child: Text(title)),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(Icons.lock_outline, size: 16, color: muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      AppLocalizations.of(context).localOnlyNotice,
+                      key: const ValueKey('local-only'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-    ),
+      );
+    },
   ),
+  actions: [
+    LanguageSwitch(language: language),
+    const SizedBox(width: 16),
+  ],
 );
 
-/// 日本語 / English, always in the app bar. Each name is written in its own
+/// 日本語 / English, always in the top bar. Each name is written in its own
 /// language so it can be found from either one, and tells a screen reader
 /// which language to speak it in.
 class LanguageSwitch extends StatelessWidget {
@@ -37,65 +67,45 @@ class LanguageSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Printed in reverse on the blue band: white type and a white focus
-    // ring, which the band's own blue would hide.
-    final page = Theme.of(context).colorScheme;
-    final band = page.copyWith(
-      primary: page.onPrimary,
-      onPrimary: page.primary,
-      surface: page.primary,
-      onSurface: page.onPrimary,
-      outline: page.onPrimary,
-      // The active language: a deeper ink with a check, so the white focus
-      // ring never lands on white.
-      secondaryContainer: Color.lerp(page.primary, Colors.black, 0.45),
-      onSecondaryContainer: page.onPrimary,
-    );
-    return Theme(
-      data: themeFromScheme(band)
-          .copyWith(textTheme: Theme.of(context).textTheme),
-      child: _switch(context),
-    );
-  }
-
-  Widget _switch(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 16),
-      child: Semantics(
-        container: true,
-        label: AppLocalizations.of(context).languageSwitchLabel,
-        child: ValueListenableBuilder<AppLanguage>(
-          valueListenable: language,
-          builder: (context, current, _) => FocusRing(
-            child: SegmentedButton<AppLanguage>(
-              key: const ValueKey('language-switch'),
-              segments: [
-                for (final option in AppLanguage.values)
-                  ButtonSegment(
-                    value: option,
-                    label: Semantics(
-                      attributedLabel: AttributedString(
-                        option.nativeName,
-                        attributes: [
-                          LocaleStringAttribute(
-                            locale: option.locale,
-                            range: TextRange(
-                              start: 0,
-                              end: option.nativeName.length,
-                            ),
-                          ),
-                        ],
-                      ),
-                      excludeSemantics: true,
-                      child: Text(option.nativeName),
-                    ),
-                  ),
-              ],
-              selected: {current},
-              showSelectedIcon: true,
-              onSelectionChanged: (selection) =>
-                  language.select(selection.single),
+    return Semantics(
+      container: true,
+      label: AppLocalizations.of(context).languageSwitchLabel,
+      child: ValueListenableBuilder<AppLanguage>(
+        valueListenable: language,
+        builder: (context, current, _) => FocusRing(
+          child: SegmentedButton<AppLanguage>(
+            key: const ValueKey('language-switch'),
+            style: SegmentedButton.styleFrom(
+              textStyle: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+              shape: const RoundedRectangleBorder(borderRadius: pageCorner),
             ),
+            segments: [
+              for (final option in AppLanguage.values)
+                ButtonSegment(
+                  value: option,
+                  label: Semantics(
+                    attributedLabel: AttributedString(
+                      option.nativeName,
+                      attributes: [
+                        LocaleStringAttribute(
+                          locale: option.locale,
+                          range: TextRange(
+                            start: 0,
+                            end: option.nativeName.length,
+                          ),
+                        ),
+                      ],
+                    ),
+                    excludeSemantics: true,
+                    child: Text(option.nativeName),
+                  ),
+                ),
+            ],
+            selected: {current},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) =>
+                language.select(selection.single),
           ),
         ),
       ),
