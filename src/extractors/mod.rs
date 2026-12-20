@@ -17,6 +17,7 @@ pub mod invisible;
 pub mod manifests;
 pub mod metrics;
 mod parse;
+mod rust_use;
 pub mod secrets;
 pub mod testing;
 pub mod text;

@@ -192,6 +192,19 @@ fn dependencies(manifest: &Table) -> (Vec<RawDep>, Vec<RawRepo>) {
     (deps, repos)
 }
 
+/// The crate names a `Cargo.toml` depends on, in every section, for the
+/// touchpoints extractor. Names only: no version or source is read.
+pub(in crate::extractors) fn names(text: &str) -> Vec<String> {
+    let Ok(manifest) = text.parse::<Table>() else {
+        return Vec::new();
+    };
+    dependencies(&manifest)
+        .0
+        .into_iter()
+        .map(|dep| dep.name)
+        .collect()
+}
+
 fn patterns<'a>(workspace: &'a Table, key: &str) -> Vec<&'a str> {
     workspace
         .get(key)

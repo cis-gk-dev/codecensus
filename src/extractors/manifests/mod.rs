@@ -38,7 +38,7 @@ use crate::report::{
     Manifest, ModuleStats, Origin, Platform, Registry, RuntimeKind, RuntimeTarget, Sections,
 };
 
-mod cargo;
+pub(in crate::extractors) mod cargo;
 mod composer;
 mod dotnet;
 pub(in crate::extractors) mod gradle;

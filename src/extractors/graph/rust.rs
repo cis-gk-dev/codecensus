@@ -66,6 +66,7 @@ use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, T
 use crate::extract::PathOrder;
 use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
+use crate::extractors::rust_use;
 use crate::report::EdgeKind;
 
 pub(super) struct Rust;
@@ -433,7 +434,9 @@ impl Reader<'_> {
                     "token_tree" => {}
                     "use_declaration" => {
                         if let Some(argument) = child.child_by_field_name("argument") {
-                            self.leaves(argument, &mut Vec::new(), false);
+                            for leaf in rust_use::leaves(argument, self.source) {
+                                self.import(leaf);
+                            }
                         }
                     }
                     "extern_crate_declaration" => self.extern_crate(child),
@@ -465,7 +468,12 @@ impl Reader<'_> {
         let alias = node
             .child_by_field_name("alias")
             .map(|a| text(a, self.source).to_string());
-        self.leaf(&[], vec![name], true, alias, false);
+        self.import(rust_use::Leaf {
+            segments: vec![name],
+            absolute: true,
+            alias,
+            glob: false,
+        });
     }
 
     fn module(&mut self, node: Node<'_>) {
@@ -531,107 +539,18 @@ impl Reader<'_> {
         })
     }
 
-    /// The segments of a path and whether it starts with `::`.
-    fn segments(&self, node: Node<'_>) -> Option<(Vec<String>, bool)> {
-        let mut reversed = Vec::new();
-        let mut current = node;
-        let mut absolute = false;
-        loop {
-            match current.kind() {
-                "scoped_identifier" => {
-                    reversed.push(text(current.child_by_field_name("name")?, self.source));
-                    match current.child_by_field_name("path") {
-                        Some(path) => current = path,
-                        None => {
-                            absolute = true;
-                            break;
-                        }
-                    }
-                }
-                "identifier" | "crate" | "self" | "super" => {
-                    reversed.push(text(current, self.source));
-                    break;
-                }
-                _ => return None,
-            }
-        }
-        reversed.reverse();
-        Some((reversed.into_iter().map(str::to_string).collect(), absolute))
-    }
-
-    fn leaves(&mut self, node: Node<'_>, prefix: &mut Vec<String>, absolute: bool) {
-        deeper(|| match node.kind() {
-            "identifier" | "crate" | "self" | "super" | "scoped_identifier" => {
-                if let Some((tail, abs)) = self.segments(node) {
-                    self.leaf(prefix, tail, absolute || abs, None, false);
-                }
-            }
-            "use_as_clause" => {
-                let path = node
-                    .child_by_field_name("path")
-                    .and_then(|p| self.segments(p));
-                if let Some((tail, abs)) = path {
-                    let alias = node
-                        .child_by_field_name("alias")
-                        .map(|a| text(a, self.source).to_string());
-                    self.leaf(prefix, tail, absolute || abs, alias, false);
-                }
-            }
-            "use_wildcard" => {
-                let path = node.named_child(0).and_then(|p| self.segments(p));
-                if let Some((tail, abs)) = path {
-                    self.leaf(prefix, tail, absolute || abs, None, true);
-                }
-            }
-            "use_list" => {
-                let mut cursor = node.walk();
-                for item in node.named_children(&mut cursor) {
-                    self.leaves(item, prefix, absolute);
-                }
-            }
-            "scoped_use_list" => {
-                let head = node
-                    .child_by_field_name("path")
-                    .and_then(|p| self.segments(p));
-                let (tail, abs) = match head {
-                    Some(found) => found,
-                    None => (Vec::new(), true),
-                };
-                let before = prefix.len();
-                prefix.extend(tail);
-                if let Some(list) = node.child_by_field_name("list") {
-                    self.leaves(list, prefix, absolute || abs);
-                }
-                prefix.truncate(before);
-            }
-            _ => {}
-        })
-    }
-
-    fn leaf(
-        &mut self,
-        prefix: &[String],
-        tail: Vec<String>,
-        absolute: bool,
-        alias: Option<String>,
-        glob: bool,
-    ) {
-        let mut segments = prefix.to_vec();
-        segments.extend(tail);
-        if segments.len() > 1 && segments.last().is_some_and(|s| s == "self") {
-            segments.pop();
-        }
-        if glob {
+    fn import(&mut self, leaf: rust_use::Leaf) {
+        if leaf.glob {
             self.layout.globs.insert(scope_key(&self.scope));
-        } else if let Some(name) = alias.as_ref().or(segments.last()).cloned() {
+        } else if let Some(name) = leaf.alias.as_ref().or(leaf.segments.last()).cloned() {
             if name != "_" {
-                self.bind(&name, Some(segments.clone()));
+                self.bind(&name, Some(leaf.segments.clone()));
             }
         }
         let path = UsePath {
             scope: self.scope.clone(),
-            segments,
-            absolute,
+            segments: leaf.segments,
+            absolute: leaf.absolute,
         };
         self.push(EdgeKind::Import, Reference::Rust(Box::new(path)));
     }
