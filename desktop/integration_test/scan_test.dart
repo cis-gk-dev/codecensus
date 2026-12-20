@@ -70,7 +70,11 @@ void main() {
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),
     );
 
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
@@ -162,6 +166,8 @@ void main() {
       await tester.pumpWidget(
         CodecensusApp(controller: controller, pickFolder: () async => largeDir),
       );
+      await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+      await tester.pump();
       await tester.tap(find.text('分析するフォルダーを選択'));
       await tester.pump();
     }
@@ -190,6 +196,8 @@ void main() {
     tearDown(() => earlierDir.deleteSync(recursive: true));
 
     Future<void> startAndWaitForRisingCount(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pump();
       final counts = <int>{};
@@ -222,6 +230,8 @@ void main() {
       await startAndWaitForRisingCount(tester);
       expect(await tester.runAsync(scannerProcesses), 1);
 
+      await tester.ensureVisible(find.text('分析を中止'));
+      await tester.pump();
       await tester.tap(find.text('分析を中止'));
       await tester.pump();
       await until(tester, () => controller.state is Cancelled, 'cancelled');
@@ -229,6 +239,8 @@ void main() {
       expect(find.text('分析結果'), findsNothing);
       expectEarlierReportIntact();
 
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pump();
       await until(
@@ -311,7 +323,11 @@ void main() {
       await tester.pumpWidget(
         CodecensusApp(controller: controller, pickFolder: () async => folder),
       );
+      await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+      await tester.pump();
       await tester.tap(find.text('分析するフォルダーを選択'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('分析を開始'));
       await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pump();
@@ -366,6 +382,8 @@ void main() {
       );
       expect(find.text('もう一度分析する'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('詳細'));
+      await tester.pump();
       await tester.tap(find.text('詳細'));
       await tester.pumpAndSettle();
       expect(find.textContaining('--confirm-plain'), findsOneWidget);

@@ -136,6 +136,8 @@ void main() {
       await record(tester, '${language.name}-1-idle');
 
       await reveal(tester, find.text(l10n.chooseFolder));
+      await tester.ensureVisible(find.text(l10n.chooseFolder));
+      await tester.pump();
       await tester.tap(find.text(l10n.chooseFolder));
       await tester.pump();
       await scrollThroughChecked(tester, language);
@@ -143,6 +145,8 @@ void main() {
       await record(tester, '${language.name}-2-long-folder');
 
       await reveal(tester, find.text(l10n.startScan));
+      await tester.ensureVisible(find.text(l10n.startScan));
+      await tester.pump();
       await tester.ensureVisible(find.text(l10n.startScan));
       await tester.pump();
       await tester.tap(find.text(l10n.startScan));

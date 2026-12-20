@@ -220,6 +220,8 @@ void main() {
   }
 
   Future<void> scan(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
   }
@@ -235,6 +237,8 @@ void main() {
     addTearDown(() => debugPrint = oldDebugPrint);
 
     await pumpApp(tester);
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
     await step(tester, '01-folder-chosen');
@@ -393,6 +397,8 @@ void main() {
   testWidgets('cancelling the plain confirmation starts no scan and leaves no '
       'output folder', (tester) async {
     await pumpApp(tester);
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
     await choose(tester, Privacy.plain);
