@@ -67,7 +67,7 @@ fn literal(kind: &str) -> Option<Literal> {
     ) {
         return Some(Literal::Bool);
     }
-    if matches!(kind, "null" | "null_literal" | "nil") {
+    if matches!(kind, "null" | "null_literal" | "nil" | "none" | "none") {
         return Some(Literal::Null);
     }
     const STRINGS: &[&str] = &["string", "char", "text_block", "heredoc", "nowdoc", "regex"];
@@ -144,6 +144,8 @@ mod tests {
             LanguageType::Java => "A.java",
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",
+            LanguageType::Python => "a.py",
+            LanguageType::Python => "a.py",
             LanguageType::TypeScript => "a.ts",
             other => panic!("no test path for {other:?}"),
         };
@@ -208,6 +210,24 @@ mod tests {
         assert_eq!(template, classes(LanguageType::JavaScript, "f('a');"));
         let dart = classes(LanguageType::Dart, "void f() { g('a $b ${c + 1}'); }");
         assert_eq!(dart, classes(LanguageType::Dart, "void f() { g('a'); }"));
+    }
+
+    #[test]
+    fn python_literals_and_comments_are_normalized() {
+        let a = classes(
+            LanguageType::Python,
+            "def f():\n    return g('a', 1, None, True)  # one\n",
+        );
+        let b = classes(
+            LanguageType::Python,
+            "def f():\n    return g(\"b\", 2.5, None, False)\n",
+        );
+        assert_eq!(a, b);
+        let c = classes(
+            LanguageType::Python,
+            "def f():\n    return g('a', 1, 1, True)\n",
+        );
+        assert_ne!(a, c);
     }
 
     #[test]

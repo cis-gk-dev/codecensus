@@ -252,10 +252,9 @@ fn calls_itself(call: Node<'_>, name: &str, source: &[u8]) -> bool {
     match callee.kind() {
         "identifier" => common::text(callee, source) == name,
         "attribute" => {
-            callee
-                .child_by_field_name("object")
-                .is_some_and(|o| o.kind() == "identifier" && matches!(common::text(o, source), "self" | "cls"))
-                && common::text_of_field(callee, "attribute", source) == name
+            callee.child_by_field_name("object").is_some_and(|o| {
+                o.kind() == "identifier" && matches!(common::text(o, source), "self" | "cls")
+            }) && common::text_of_field(callee, "attribute", source) == name
         }
         _ => false,
     }

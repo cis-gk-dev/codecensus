@@ -59,12 +59,18 @@ fn a_condition_is_not_nested_inside_its_own_statement() {
     assert_eq!(cognitive("if (1 if a else 2):\n    n += 1"), 2);
     assert_eq!(cognitive("while (1 if a else 2):\n    n += 1"), 2);
     assert_eq!(cognitive("for x in (items if a else []):\n    n += 1"), 2);
-    assert_eq!(cognitive("match (1 if a else 2):\n    case 1:\n        n += 1"), 2);
+    assert_eq!(
+        cognitive("match (1 if a else 2):\n    case 1:\n        n += 1"),
+        2
+    );
 }
 
 #[test]
 fn an_elif_condition_is_scored_at_the_outer_level() {
-    assert_eq!(cognitive("if a:\n    n += 1\nelif (1 if b else 2):\n    n -= 1"), 3);
+    assert_eq!(
+        cognitive("if a:\n    n += 1\nelif (1 if b else 2):\n    n -= 1"),
+        3
+    );
     assert_eq!(
         cognitive(
             "if a:\n    if b:\n        n += 1\n    elif c:\n        n -= 1\n    elif (1 if a else 2):\n        n = 0"
@@ -144,7 +150,8 @@ fn recursion_adds_one_cognitive_point() {
     let measured = parse("class T:\n    def walk(self, n):\n        return self.walk(n)\n    def other(self, n):\n        return self.walk(n)\n");
     assert_eq!(function(&measured, "T.walk").cognitive, 1);
     assert_eq!(function(&measured, "T.other").cognitive, 0);
-    let measured = parse("class T:\n    @classmethod\n    def walk(cls, n):\n        return cls.walk(n)\n");
+    let measured =
+        parse("class T:\n    @classmethod\n    def walk(cls, n):\n        return cls.walk(n)\n");
     assert_eq!(function(&measured, "T.walk").cognitive, 1);
 }
 
@@ -173,7 +180,10 @@ fn nested_functions_are_functions_of_their_own() {
     );
     assert_eq!(function(&measured, "outer").cyclomatic, 2);
     assert_eq!(function(&measured, "outer.inner").cyclomatic, 2);
-    assert_eq!(function(&measured, "outer.inner").kind, FunctionKind::Function);
+    assert_eq!(
+        function(&measured, "outer.inner").kind,
+        FunctionKind::Function
+    );
 }
 
 #[test]
@@ -222,7 +232,10 @@ fn classes_count_methods_and_fields() {
     let inner = &measured.types[1];
     assert_eq!(inner.name, "Order.Inner");
     assert_eq!((inner.methods, inner.fields), (1, 0));
-    assert_eq!(function(&measured, "Order.Inner.m").kind, FunctionKind::Method);
+    assert_eq!(
+        function(&measured, "Order.Inner.m").kind,
+        FunctionKind::Method
+    );
 }
 
 #[test]
@@ -251,8 +264,11 @@ fn halstead_ignores_comments_and_takes_a_string_as_one_operand() {
 
 #[test]
 fn a_syntax_error_is_flagged_and_the_rest_still_measures() {
-    let measured = measure(&Python, "def ok():\n    if x:\n        pass\ndef broken(:\n    pass\n")
-        .expect("parses");
+    let measured = measure(
+        &Python,
+        "def ok():\n    if x:\n        pass\ndef broken(:\n    pass\n",
+    )
+    .expect("parses");
     assert!(measured.syntax_errors);
     assert_eq!(function(&measured, "ok").cyclomatic, 2);
 }

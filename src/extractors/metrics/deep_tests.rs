@@ -244,19 +244,13 @@ fn deeply_nested_python_ifs() {
 
 #[test]
 fn a_long_python_elif_chain() {
-    let source = format!(
-        "def f(a):\n if a:\n  pass\n{}",
-        lines(" elif a:\n  pass")
-    );
+    let source = format!("def f(a):\n if a:\n  pass\n{}", lines(" elif a:\n  pass"));
     assert_measured(&Python, &source, (N + 2, N + 1, 1));
 }
 
 #[test]
 fn a_long_python_except_chain() {
-    let source = format!(
-        "def f(a):\n try:\n  pass\n{}",
-        lines(" except E:\n  pass")
-    );
+    let source = format!("def f(a):\n try:\n  pass\n{}", lines(" except E:\n  pass"));
     assert_measured(&Python, &source, (N + 1, N, 1));
 }
 
