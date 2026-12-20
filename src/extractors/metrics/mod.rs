@@ -7,10 +7,10 @@
 //! scores or labels.
 //!
 //! Languages: Java (`java.rs`), C# (`csharp.rs`), JavaScript, JSX, TypeScript
-//! TSX (`ecma.rs`), PHP (`php.rs`) and Dart (`dart.rs`). Each file documents its own
+//! TSX (`ecma.rs`), PHP (`php.rs`), Dart (`dart.rs`) and Rust (`rust.rs`). Each file documents its own
 //! counting policy. The one policy that spans them: an anonymous callback (a
 //! Java or C# lambda, a JS/TS anonymous arrow or function expression, a PHP
-//! closure or `fn` inside a function, a Dart closure inside a function)
+//! closure or `fn` inside a function, a Dart or Rust closure inside a function)
 //! is not a function. Its body counts toward the function around it and adds
 //! one cognitive nesting level. A named function (a C# local function, a JS/TS
 //! declaration or a function bound to a name, which covers React function
@@ -42,6 +42,7 @@ mod ecma;
 mod java;
 mod measure;
 mod php;
+mod rust;
 
 use crate::extractors::parse::syntax_tree;
 use measure::{FunctionMeasure, Syntax, TypeMeasure};
@@ -62,6 +63,7 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::Tsx => Some(&TSX),
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
+        LanguageType::Rust => Some(&rust::Rust),
         _ => None,
     }
 }
@@ -273,5 +275,7 @@ mod deep_tests;
 mod ecma_tests;
 #[cfg(test)]
 mod php_tests;
+#[cfg(test)]
+mod rust_tests;
 #[cfg(test)]
 mod tests;

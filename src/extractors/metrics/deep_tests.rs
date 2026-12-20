@@ -13,6 +13,7 @@ use super::ecma::{Dialect, Ecma};
 use super::java::Java;
 use super::measure::{measure, Syntax};
 use super::php::Php;
+use super::rust::Rust;
 
 /// Terms, nesting levels or chain links in each input.
 const N: u64 = 30_000;
@@ -207,4 +208,83 @@ fn deeply_nested_dart_functions_keep_names_short() {
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), N as usize, "names stay unique");
+}
+
+#[test]
+fn a_long_rust_boolean_chain() {
+    let source = format!("fn f(a: bool) -> bool {{\na\n{}}}\n", lines("&& a"));
+    assert_measured(&Rust, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_rust_ifs() {
+    let source = format!("fn f(a: bool) {{\n{}{}}}\n", lines("if a {"), lines("}"));
+    assert_measured(&Rust, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn a_long_rust_else_if_chain() {
+    let source = format!(
+        "fn f(a: bool) {{\nif a {{\n}}{}}}\n",
+        lines(" else if a {\n}")
+    );
+    assert_measured(&Rust, &source, (N + 2, N + 1, 1));
+}
+
+#[test]
+fn deeply_nested_rust_blocks() {
+    let source = format!(
+        "fn f(a: bool) {{\n{}if a {{ 1 }} else {{ 0 }};\n{}}}\n",
+        lines("{"),
+        lines("}")
+    );
+    assert_measured(&Rust, &source, (2, 2, 1));
+}
+
+#[test]
+fn deeply_nested_rust_closures() {
+    // Each closure nests its body one cognitive level deeper.
+    let source = format!(
+        "fn f(a: bool) {{\nlet g =\n{}if a {{ 1 }} else {{ 0 }};\n}}\n",
+        lines("||")
+    );
+    assert_measured(&Rust, &source, (2, N + 2, 1));
+}
+
+#[test]
+fn deeply_nested_rust_matches() {
+    let source = format!(
+        "fn f(a: i32) {{\n{}{}}}\n",
+        lines("match a { 1 => {"),
+        lines("} _ => {} }")
+    );
+    assert_measured(&Rust, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn a_long_rust_method_chain() {
+    let source = format!("fn f() {{\nlet x = a\n{};\n}}\n", lines(".m()"));
+    assert_measured(&Rust, &source, (1, 0, 0));
+}
+
+#[test]
+fn a_long_rust_question_mark_chain() {
+    let source = format!("fn f() {{\nlet x = a\n{};\n}}\n", lines(".m()?"));
+    assert_measured(&Rust, &source, (N + 1, 0, 0));
+}
+
+#[test]
+fn deeply_nested_rust_functions_keep_names_short() {
+    let source = format!("{}{}", lines("fn g() {"), lines("}"));
+    let started = Instant::now();
+    let measured = measure(&Rust, &source).expect("parses");
+    assert!(started.elapsed() < BUDGET);
+    assert_eq!(measured.functions.len(), N as usize);
+    let longest = measured
+        .functions
+        .iter()
+        .map(|f| f.name.len())
+        .max()
+        .unwrap();
+    assert!(longest < 200, "longest name {longest} bytes");
 }
