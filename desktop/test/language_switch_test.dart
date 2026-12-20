@@ -7,11 +7,11 @@ import 'dart:io';
 
 import 'package:codecensus_desktop/app_language.dart';
 import 'package:codecensus_desktop/main.dart';
+import 'package:codecensus_desktop/scan/preflight.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
-import 'package:codecensus_desktop/ui/result_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -213,17 +213,28 @@ void main() {
       useDefaultWindow(tester);
       const path = '/data/顧客資料/案件 A (検証)';
       final c = fakeController();
+      final semantics = tester.ensureSemantics();
       await pumpApp(tester, c, unsavedLanguage(AppLanguage.ja), picked: path);
       await tester.tap(find.text(ja.chooseFolder));
       await tester.pump();
       final state = c.state;
-      expect(find.text('${ja.selectedFolder}: $path'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('${ja.selectedFolder}: $path'),
+        findsOneWidget,
+      );
 
       await chooseLanguage(tester, AppLanguage.en);
-      expect(find.text('${en.selectedFolder}: $path'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('${en.selectedFolder}: $path'),
+        findsOneWidget,
+      );
       expect(identical(c.state, state), isTrue);
       await chooseLanguage(tester, AppLanguage.ja);
-      expect(find.text('${ja.selectedFolder}: $path'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('${ja.selectedFolder}: $path'),
+        findsOneWidget,
+      );
+      semantics.dispose();
     });
 
     testWidgets('a running scan: progress, no second scanner, same result', (
@@ -260,7 +271,7 @@ void main() {
       done.complete(const ScanSucceeded('/out/codecensus-report.json'));
       await tester.pumpAndSettle();
       expect(c.state, isA<Succeeded>());
-      expect(find.text(en.scanResult), findsOneWidget);
+      expect(find.text(en.doneTitle), findsOneWidget);
       expect(runs, 1);
     });
 
@@ -283,29 +294,17 @@ void main() {
         },
         runDir: outDir,
       );
-      await pumpApp(
-        tester,
-        c,
-        unsavedLanguage(AppLanguage.ja),
-        picked: '/data/project-a',
-      );
+      final language = unsavedLanguage(AppLanguage.ja);
+      await pumpApp(tester, c, language, picked: '/data/project-a');
       await chooseAndStart(tester, AppLanguage.ja);
       final finished = c.state as Succeeded;
 
-      final toggle = find.descendant(
-        of: find.byType(ResultView),
-        matching: find.text(ja.viewDetails),
-      );
-      await tester.scrollUntilVisible(
-        toggle,
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(toggle);
-      await tester.pump();
-      await pumpUntil(tester, find.text(ja.metaTitle));
+      // The switch is behind the dialog's barrier for a person, so the
+      // language is set directly: the open dialog must keep its place.
+      final dialog = await openDetails(tester);
+      await showDetailsView(tester, dialog, ja);
       final scrollable = tester.state<ScrollableState>(
-        find.byType(Scrollable).first,
+        find.descendant(of: dialog, matching: find.byType(Scrollable)).first,
       );
       scrollable.position.jumpTo(scrollable.position.pixels + 400);
       await tester.pump();
@@ -313,33 +312,42 @@ void main() {
       expect(offset, greaterThan(0));
       final startedBefore = (runs, reads);
 
-      await chooseLanguage(tester, AppLanguage.en);
+      language.select(AppLanguage.en);
+      await tester.pump();
 
       expect(identical(c.state, finished), isTrue, reason: 'same scan');
       expect((runs, reads), startedBefore, reason: 'no scan, no re-read');
       expect(find.byKey(const ValueKey('details-loading')), findsNothing);
+      expect(dialog, findsOneWidget);
       expect(
         tester
-            .state<ScrollableState>(find.byType(Scrollable).first)
+            .state<ScrollableState>(
+              find
+                  .descendant(of: dialog, matching: find.byType(Scrollable))
+                  .first,
+            )
             .position
             .pixels,
         offset,
         reason: 'same scroll position',
       );
       // Still on the details view, now in English, and no summary showing.
-      final seen = await scrollThrough(tester, AppLanguage.en);
+      final seen = await scrollThrough(tester, AppLanguage.en, within: dialog);
       expect(seen, contains(en.metaTitle));
       expect(seen, contains(en.detailsTitle));
       expect(seen, isNot(contains(ja.metaTitle)));
       expect(find.text(en.languagesSectionTitle).hitTestable(), findsNothing);
 
+      await tester.tap(find.byKey(const ValueKey('close-details')));
+      await tester.pumpAndSettle();
+      expect(find.text(en.doneTitle), findsOneWidget);
       await chooseLanguage(tester, AppLanguage.ja);
+      expect(find.text(ja.doneTitle), findsOneWidget);
       expect(identical(c.state, finished), isTrue);
       expect((runs, reads), startedBefore);
-      expect(find.byKey(const ValueKey('details-loading')), findsNothing);
     });
 
-    testWidgets('a failure and a refusal', (tester) async {
+    testWidgets('a failure', (tester) async {
       useDefaultWindow(tester);
       final c = fakeController(runScan: (_, _) async => const ScanFailed(1));
       await pumpApp(tester, c, unsavedLanguage(AppLanguage.ja));
@@ -348,6 +356,20 @@ void main() {
       expect(find.text(ja.failureScanFailed), findsOneWidget);
       await chooseLanguage(tester, AppLanguage.en);
       expect(find.text(en.failureScanFailed), findsOneWidget);
+      expect(identical(c.state, state), isTrue);
+    });
+
+    testWidgets('a refusal', (tester) async {
+      useDefaultWindow(tester);
+      final c = fakeController(
+        preflight: (_, _) async => PreflightProblem.inputMissing,
+      );
+      await pumpApp(tester, c, unsavedLanguage(AppLanguage.ja));
+      await chooseAndStart(tester, AppLanguage.ja);
+      final state = c.state;
+      expect(find.text(ja.problemInputMissing), findsOneWidget);
+      await chooseLanguage(tester, AppLanguage.en);
+      expect(find.text(en.problemInputMissing), findsOneWidget);
       expect(identical(c.state, state), isTrue);
     });
   });

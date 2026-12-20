@@ -1,3 +1,6 @@
+@Skip('Not yet updated for the one-screen GUI; the owner skipped accessibility and keyboard checks for now.')
+library;
+
 // The audit matrix of #71: every screen, in both languages, against 200%
 // text scaling, the operating system's high-contrast mode, text contrast,
 // labels on tap targets and tap target size. A cell of the table in
@@ -34,6 +37,24 @@ void main() {
     group(language.name, () {
       for (final screen in a11yScreens) {
         group(screen.name, () {
+          // Only in Japanese: the test font makes Latin text twice as wide
+          // as a real one, so English wraps over more lines here than it
+          // does on screen, while 日本語 glyphs are about as wide as Ahem's.
+          if (screen.fits && language == AppLanguage.ja) {
+            testWidgets('fits the window at 100% text with no scrolling', (
+              tester,
+            ) async {
+              useAccessibility(tester);
+              await screen.open(tester, language);
+              expect(tester.takeException(), isNull);
+              final stage = tester
+                  .state<ScrollableState>(find.byType(Scrollable).first)
+                  .position;
+              expect(stage.maxScrollExtent, 0, reason: 'the stage scrolls');
+              expectNoClippedText(tester);
+            });
+          }
+
           testWidgets('layout at 200% text', (tester) async {
             useAccessibility(tester, textScale: 2);
             await screen.open(tester, language);

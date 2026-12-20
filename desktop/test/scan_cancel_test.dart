@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:codecensus_desktop/l10n/app_localizations_ja.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 final summary = loadSummary('mixed-small');
+final l10n = AppLocalizationsJa();
 
 ScanController controller(ScanRunner runScan) => ScanController(
   runScan: runScan,
@@ -34,11 +36,9 @@ Future<void> pumpAndStart(WidgetTester tester, ScanController c) async {
   await tester.pumpWidget(
     CodecensusApp(controller: c, pickFolder: () async => '/data/案件'),
   );
-  await tester.tap(find.text('分析するフォルダーを選択'));
+  await tester.tap(find.text(l10n.chooseFolder));
   await tester.pump();
-  await tester.ensureVisible(find.text('分析を開始'));
-  await tester.pump();
-  await tester.tap(find.text('分析を開始'));
+  await tester.tap(find.text(l10n.startScan));
   await tester.pump();
 }
 
@@ -52,8 +52,8 @@ void main() {
       return Completer<ScanOutcome>().future;
     });
     await pumpAndStart(tester, c);
-    expect(find.text('分析中'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(l10n.scanning), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.byKey(const ValueKey('scan-progress')), findsNothing);
 
     seen.reportProgress(const ProgressCounted(1916, 18780));
@@ -63,7 +63,7 @@ void main() {
     seen.reportProgress(const ProgressCounted(7828, 18780));
     await tester.pump();
     expect(find.text('7,828 / 18,780 ファイル'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(c.state, isA<Scanning>());
   });
 
@@ -80,15 +80,15 @@ void main() {
     });
     await pumpAndStart(tester, c);
 
-    await tester.tap(find.text('分析を中止'));
+    await tester.tap(find.text(l10n.cancelScan));
     await tester.pump();
     expect(c.state, isA<Cancelling>());
-    expect(find.text('中止しています'), findsOneWidget);
+    expect(find.text(l10n.cancelling), findsOneWidget);
     expect(
       tester
           .widget<OutlinedButton>(
             find.ancestor(
-              of: find.text('分析を中止'),
+              of: find.text(l10n.cancelScan),
               matching: find.byType(OutlinedButton),
             ),
           )
@@ -96,25 +96,21 @@ void main() {
       isNull,
     );
     expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '分析を開始'))
-          .onPressed,
-      isNull,
+      find.text(l10n.startScan),
+      findsNothing,
       reason: 'no new scan until the old scanner has exited',
     );
 
     exit.complete();
     await tester.pumpAndSettle();
     expect(c.state, isA<Cancelled>());
-    expect(find.text('分析を中止しました。もう一度分析を開始できます。'), findsOneWidget);
-    expect(find.text('分析結果'), findsNothing);
+    expect(find.text(l10n.scanCancelled), findsOneWidget);
+    expect(find.byKey(const ValueKey('done-view')), findsNothing);
 
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(l10n.startScan));
     await tester.pumpAndSettle();
     expect(c.state, isA<Succeeded>());
-    expect(find.text('分析結果'), findsOneWidget);
+    expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
   });
 
   testWidgets('a scan that finishes after cancel is still not a result', (
@@ -125,10 +121,10 @@ void main() {
       return const ScanSucceeded('/out/codecensus-report.json');
     });
     await pumpAndStart(tester, c);
-    await tester.tap(find.text('分析を中止'));
+    await tester.tap(find.text(l10n.cancelScan));
     await tester.pumpAndSettle();
     expect(c.state, isA<Cancelled>());
-    expect(find.text('分析結果'), findsNothing);
+    expect(find.byKey(const ValueKey('done-view')), findsNothing);
   });
 
   testWidgets('closing the window mid-scan cancels and awaits the scanner', (

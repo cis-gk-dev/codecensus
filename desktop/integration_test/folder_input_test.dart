@@ -1,5 +1,5 @@
-// Drives the real app (macOS window, bundled scanner) through steps 1 to 3 of
-// the workflow: choosing the folder, the checks before the scan, and where the
+// Drives the real app (macOS window, bundled scanner) through the setup
+// stage: choosing the folder, the checks before the scan, and where the
 // reports go. Run it like scan_test.dart:
 //
 //   flutter test integration_test/folder_input_test.dart -d macos \
@@ -11,6 +11,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/preflight.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
@@ -26,6 +27,8 @@ import 'package:path_provider/path_provider.dart';
 const fixtureDir = String.fromEnvironment('FIXTURE_DIR');
 const cliReport = String.fromEnvironment('CLI_REPORT');
 const pauseDir = String.fromEnvironment('PAUSE_DIR');
+
+final ja = lookupAppLocalizations(const Locale('ja'));
 
 const bundleId = 'jp.codecensus.codecensusDesktop';
 
@@ -79,6 +82,23 @@ Future<void> sendDrop(WidgetTester tester, List<String> paths) async {
   ]);
 }
 
+/// Taps the folder panel's button. It reads 選ぶ when no folder is chosen and
+/// 変更 after, and the output row has a 変更 of its own.
+Future<void> tapChooseFolder(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(const ValueKey('drop-zone')),
+      matching: find.byType(FilledButton),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> tapStart(WidgetTester tester) async {
+  await tester.tap(find.text(ja.startScan));
+  await tester.pump();
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -130,17 +150,15 @@ void main() {
     await pumpApp(tester);
     await step(tester, '01-idle');
 
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    expect(find.textContaining('案件 A (検証)'), findsOneWidget);
+    await tapChooseFolder(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('selected-folder'))).data,
+      input.path,
+    );
+    expect(find.text('案件 A (検証)'), findsOneWidget);
     await step(tester, '02-selected');
 
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     expect(controller.state, isA<Succeeded>());
     final first = controller.state as Succeeded;
@@ -152,14 +170,20 @@ void main() {
     expect(first.summary.inventoryTotals, cli.inventoryTotals);
     expect(p.dirname(first.outDir.path), outputRoot.path);
     expect(p.basename(first.outDir.path), isNot(contains('顧客')));
+    expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
     await step(tester, '03-first-result');
 
     final firstBytes = File(p.join(first.outDir.path, reportJsonFileName))
         .readAsBytesSync();
-    await tester.ensureVisible(find.text('分析を開始'));
+    // 新しい分析 goes back to the setup with the same folder.
+    await tester.tap(find.byKey(const ValueKey('new-scan')));
     await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    expect(controller.state, isA<FolderChosen>());
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('selected-folder'))).data,
+      input.path,
+    );
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     final second = controller.state as Succeeded;
     expect(second.outDir.path, isNot(first.outDir.path));
@@ -189,7 +213,10 @@ void main() {
     await pumpApp(tester);
     await sendDrop(tester, [input.path]);
     await until(tester, () => controller.state is FolderChosen);
-    expect(find.textContaining('案件 A (検証)'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('selected-folder'))).data,
+      input.path,
+    );
     await step(tester, '05-dropped');
 
     final file = File(p.join(base.path, 'メモ.txt'))..writeAsStringSync('x');
@@ -205,28 +232,12 @@ void main() {
   ) async {
     nextOutput = p.join(input.path, 'reports');
     await pumpApp(tester);
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.scrollUntilVisible(
-      find.text('保存先を変更'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    // Clear of the always-visible bar at the bottom.
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
-    await tester.pump();
-    await tester.ensureVisible(find.text('保存先を変更'));
-    await tester.pump();
-    await tester.tap(find.text('保存先を変更'));
+    await tapChooseFolder(tester);
+    await tester.tap(find.byKey(const ValueKey('change-output')));
     await tester.pump();
     expect(controller.outputRoot.path, nextOutput);
 
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     expect(
       (controller.state as Refused).problem,
@@ -236,14 +247,9 @@ void main() {
     await step(tester, '07-output-inside-refused');
 
     nextOutput = outputRoot.path;
-    await tester.ensureVisible(find.byKey(const ValueKey('problem-recovery')));
-    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('problem-recovery')));
     await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     expect(controller.state, isA<Succeeded>());
     await step(tester, '08-after-recovery');
@@ -255,14 +261,8 @@ void main() {
     outputRoot.createSync();
     Process.runSync('chmod', ['555', outputRoot.path]);
     await pumpApp(tester);
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    await tapChooseFolder(tester);
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     expect(
       (controller.state as Refused).problem,
@@ -272,15 +272,9 @@ void main() {
     await step(tester, '09-output-unwritable');
 
     nextInput = p.join(base.path, 'gone');
-    // With a folder chosen, the button reads 変更 (change).
-    await tester.ensureVisible(find.text('変更'));
-    await tester.pump();
-    await tester.tap(find.text('変更'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    // With a folder chosen, the panel's button reads 変更 (change).
+    await tapChooseFolder(tester);
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     expect(
       (controller.state as Refused).problem,
@@ -293,14 +287,8 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
-    await tester.pump();
+    await tapChooseFolder(tester);
+    await tapStart(tester);
     await until(tester, () => controller.state is! Scanning);
     expect(controller.state, isA<Succeeded>());
     final outDir = (controller.state as Succeeded).outDir;

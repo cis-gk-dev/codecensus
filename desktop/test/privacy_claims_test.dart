@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'details_support.dart';
 
-/// The privacy step tells the user what each level puts in the report. These
+/// The privacy setting tells the user what each level puts in the report. These
 /// tests hold those sentences against real scanner reports of
 /// `fixtures/maven-springboot` at each level (`tool/gen_details_reports.sh`),
 /// under the rules of #9: `hashed` and `aggregate` leak no path segment or

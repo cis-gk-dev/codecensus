@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:codecensus_desktop/l10n/app_localizations.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -27,6 +28,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
+
+final ja = lookupAppLocalizations(const Locale('ja'));
 
 const fixtureDir = String.fromEnvironment('FIXTURE_DIR');
 const cliReport = String.fromEnvironment('CLI_REPORT');
@@ -70,13 +73,9 @@ void main() {
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),
     );
 
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(ja.chooseFolder));
     await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(ja.startScan));
     await tester.pump();
 
     final deadline = DateTime.now().add(const Duration(minutes: 2));
@@ -106,6 +105,17 @@ void main() {
     expect(shown.collectorVersion, cli.collectorVersion);
     expect(shown.schemaVersion, cli.schemaVersion);
 
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
+    // The full summary is in the details dialog.
+    await tester.tap(find.byKey(const ValueKey('show-details')));
+    await tester.pumpAndSettle();
+    final dialogScroll = find
+        .descendant(
+          of: find.byKey(const ValueKey('details-dialog')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     for (final text in [
       'スキャナーのバージョン: ${cli.collectorVersion}',
       'レポート形式のバージョン: ${cli.schemaVersion}',
@@ -117,7 +127,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(text),
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: dialogScroll,
       );
       expect(find.text(text), findsOneWidget);
     }
@@ -166,9 +176,7 @@ void main() {
       await tester.pumpWidget(
         CodecensusApp(controller: controller, pickFolder: () async => largeDir),
       );
-      await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-      await tester.pump();
-      await tester.tap(find.text('分析するフォルダーを選択'));
+      await tester.tap(find.text(ja.chooseFolder));
       await tester.pump();
     }
 
@@ -196,9 +204,7 @@ void main() {
     tearDown(() => earlierDir.deleteSync(recursive: true));
 
     Future<void> startAndWaitForRisingCount(WidgetTester tester) async {
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
+      await tester.tap(find.text(ja.startScan));
       await tester.pump();
       final counts = <int>{};
       await until(tester, () {
@@ -230,18 +236,15 @@ void main() {
       await startAndWaitForRisingCount(tester);
       expect(await tester.runAsync(scannerProcesses), 1);
 
-      await tester.ensureVisible(find.text('分析を中止'));
-      await tester.pump();
-      await tester.tap(find.text('分析を中止'));
+      await tester.tap(find.text(ja.cancelScan));
       await tester.pump();
       await until(tester, () => controller.state is Cancelled, 'cancelled');
       expect(await tester.runAsync(scannerProcesses), 0);
-      expect(find.text('分析結果'), findsNothing);
+      expect(find.byKey(const ValueKey('done-view')), findsNothing);
+      expect(find.text(ja.scanCancelled), findsOneWidget);
       expectEarlierReportIntact();
 
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
+      await tester.tap(find.text(ja.startScan));
       await tester.pump();
       await until(
         tester,
@@ -249,7 +252,8 @@ void main() {
         'retry finished',
       );
       expect(controller.state, isA<Succeeded>());
-      expect(find.text('分析結果'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
       expect(await tester.runAsync(scannerProcesses), 0);
       expectEarlierReportIntact();
     });
@@ -323,13 +327,9 @@ void main() {
       await tester.pumpWidget(
         CodecensusApp(controller: controller, pickFolder: () async => folder),
       );
-      await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+      await tester.tap(find.text(ja.chooseFolder));
       await tester.pump();
-      await tester.tap(find.text('分析するフォルダーを選択'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
+      await tester.tap(find.text(ja.startScan));
       await tester.pump();
       final deadline = DateTime.now().add(const Duration(minutes: 2));
       while (controller.state is Scanning) {
@@ -365,7 +365,8 @@ void main() {
       expect(failure.kind, kind);
       expect(failure.exitCode, exitCode);
       expect(find.text(message), findsOneWidget);
-      expect(find.text('分析結果'), findsNothing);
+      expect(find.byKey(const ValueKey('done-view')), findsNothing);
+      expect(find.byKey(const ValueKey('failure-view')), findsOneWidget);
       // Raw stderr stays collapsed until asked for.
       expect(find.textContaining('error:'), findsNothing);
     }
@@ -382,9 +383,12 @@ void main() {
       );
       expect(find.text('もう一度分析する'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('詳細'));
-      await tester.pump();
-      await tester.tap(find.text('詳細'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('failure-details')),
+          matching: find.text(ja.failureDetails),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.textContaining('--confirm-plain'), findsOneWidget);
       await hold(tester);
@@ -449,8 +453,8 @@ void main() {
       final state = c.state as Succeeded;
       expect(state.partial, isTrue);
       expect(state.summary.unreadableDirectories, 1);
-      expect(find.text('一部のファイルを分析できませんでした'), findsOneWidget);
-      expect(find.text('分析結果'), findsOneWidget);
+      expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
+      expect(find.text(ja.partialShort), findsOneWidget);
       expect(
         File(p.join(state.outDir.path, reportHtmlFileName)).existsSync(),
         isTrue,
