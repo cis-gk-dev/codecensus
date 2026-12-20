@@ -32,6 +32,10 @@ pub enum Dialect {
     Npm,
     Composer,
     Nuget,
+    /// Dart's pub: npm's grammar, except that `^` keeps the first nonzero of
+    /// major and minor (`^0.0.3` is below `0.1`, not `0.0.4`), as pub_semver
+    /// does.
+    Pub,
 }
 
 /// The lowest and highest versions a constraint names. `max` is exclusive
@@ -171,7 +175,14 @@ fn next_of(nums: &[u64]) -> Option<Nums> {
     Some(next)
 }
 
-fn caret(nums: &[u64]) -> Option<Nums> {
+fn caret(dialect: Dialect, nums: &[u64]) -> Option<Nums> {
+    if dialect == Dialect::Pub {
+        return match nums {
+            [0, minor, ..] => Some(vec![0, minor.checked_add(1)?]),
+            [major, ..] => Some(vec![major.checked_add(1)?]),
+            [] => None,
+        };
+    }
     let at = nums
         .iter()
         .position(|n| *n != 0)
@@ -197,7 +208,7 @@ fn apply(dialect: Dialect, interval: &mut Interval, op: &str, partial: &Partial)
                 return Some(());
             }
             interval.raise_min(nums.clone());
-            interval.lower_max(caret(nums)?, false);
+            interval.lower_max(caret(dialect, nums)?, false);
         }
         "~" | "~>" => {
             if nums.is_empty() {
@@ -408,7 +419,7 @@ impl Spec {
         if dialect == Dialect::Nuget {
             return nuget(raw);
         }
-        if dialect == Dialect::Npm {
+        if matches!(dialect, Dialect::Npm | Dialect::Pub) {
             if is_local_npm(raw) {
                 return Self::Local;
             }
@@ -553,6 +564,9 @@ mod tests {
         assert_eq!(range(Npm, "^1.2.3"), some("1.2.3", "2"));
         assert_eq!(range(Npm, "^0.2.3"), some("0.2.3", "0.3"));
         assert_eq!(range(Npm, "^0.0.3"), some("0.0.3", "0.0.4"));
+        assert_eq!(range(Dialect::Pub, "^1.2.3"), some("1.2.3", "2"));
+        assert_eq!(range(Dialect::Pub, "^0.2.3"), some("0.2.3", "0.3"));
+        assert_eq!(range(Dialect::Pub, "^0.0.3"), some("0.0.3", "0.1"));
         assert_eq!(range(Npm, "~1.2.3"), some("1.2.3", "1.3"));
         assert_eq!(range(Npm, "~1.2"), some("1.2", "1.3"));
         assert_eq!(range(Npm, "~1"), some("1", "2"));

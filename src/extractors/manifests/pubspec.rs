@@ -8,8 +8,9 @@
 //!   and `Dev` scopes. `dependency_overrides` pin a version for the whole
 //!   resolution, so they are `Managed` entries, as a Maven
 //!   `dependencyManagement` is, and do not add to the scope counts. Pub
-//!   constraints (`^1.2.0`, `">=1.0.0 <2.0.0"`, `any`) are read with the npm
-//!   dialect, in `finish`.
+//!   constraints (`^1.2.0`, `">=1.0.0 <2.0.0"`, `any`) are read with the pub
+//!   dialect (npm's grammar with pub's caret: `^0.0.3` is below `0.1`), in
+//!   `finish`.
 //! - The source of a dependency decides what the Report says of it:
 //!   - hosted, as a plain constraint or `hosted:` with no URL or a pub.dev one:
 //!     the public package. A `hosted:` URL is a registry, reduced to a
@@ -178,7 +179,7 @@ pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
             ("environment.sdk", 1) if !entry.value.is_empty() => {
                 project.engines.push(RawEngine {
                     platform: Platform::Dart,
-                    dialect: Dialect::Npm,
+                    dialect: Dialect::Pub,
                     value: entry.value.clone(),
                 });
             }
