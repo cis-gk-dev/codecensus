@@ -53,6 +53,7 @@ mod js_config;
 pub(in crate::extractors) mod php;
 mod python;
 mod stats;
+mod swift;
 
 #[cfg(test)]
 mod tests;
@@ -170,6 +171,7 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
         LanguageType::Python => Some(&python::Python),
+        LanguageType::Swift => Some(&swift::Swift),
         _ => None,
     }
 }
