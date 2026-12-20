@@ -134,12 +134,6 @@ abstract class AppLocalizations {
   /// **'分析結果'**
   String get scanResult;
 
-  /// No description provided for @noFolderSelected.
-  ///
-  /// In ja, this message translates to:
-  /// **'フォルダーが選択されていません。'**
-  String get noFolderSelected;
-
   /// No description provided for @selectedFolder.
   ///
   /// In ja, this message translates to:
@@ -158,23 +152,11 @@ abstract class AppLocalizations {
   /// **'分析するフォルダーを選ぶ'**
   String get folderHeading;
 
-  /// No description provided for @dropHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。'**
-  String get dropHint;
-
   /// No description provided for @dropActive.
   ///
   /// In ja, this message translates to:
   /// **'ドロップして選択'**
   String get dropActive;
-
-  /// No description provided for @changeFolderHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。'**
-  String get changeFolderHint;
 
   /// No description provided for @dropRefusedNotAFolder.
   ///
@@ -187,12 +169,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。'**
   String get dropRefusedSeveral;
-
-  /// No description provided for @privacyHeading.
-  ///
-  /// In ja, this message translates to:
-  /// **'レポートに入る内容を確かめる'**
-  String get privacyHeading;
 
   /// No description provided for @privacyContents.
   ///
@@ -242,18 +218,6 @@ abstract class AppLocalizations {
   /// **'作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。'**
   String get privacyPlainAuthors;
 
-  /// No description provided for @privacyExampleAggregate.
-  ///
-  /// In ja, this message translates to:
-  /// **'ファイルの一覧は入りません（ファイル数などの合計だけが入ります）'**
-  String get privacyExampleAggregate;
-
-  /// No description provided for @privacyCurrent.
-  ///
-  /// In ja, this message translates to:
-  /// **'次の分析の設定: {level}'**
-  String privacyCurrent(String level);
-
   /// No description provided for @privacyNameAggregate.
   ///
   /// In ja, this message translates to:
@@ -271,36 +235,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'平文（plain）'**
   String get privacyNamePlain;
-
-  /// No description provided for @advancedSettingsTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'名前の扱いを変える（集計のみ／平文）'**
-  String get advancedSettingsTitle;
-
-  /// No description provided for @advancedSettingsSubtitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。'**
-  String get advancedSettingsSubtitle;
-
-  /// No description provided for @privacyOptionAggregate.
-  ///
-  /// In ja, this message translates to:
-  /// **'名前の一覧を入れず、集計値だけを入れます。'**
-  String get privacyOptionAggregate;
-
-  /// No description provided for @privacyOptionHashed.
-  ///
-  /// In ja, this message translates to:
-  /// **'名前を符号に置き換えます。標準の設定です。'**
-  String get privacyOptionHashed;
-
-  /// No description provided for @privacyOptionPlain.
-  ///
-  /// In ja, this message translates to:
-  /// **'実際の名前をそのまま入れます。分析のたびに確認します。'**
-  String get privacyOptionPlain;
 
   /// No description provided for @privacyNotSaved.
   ///
@@ -344,77 +278,11 @@ abstract class AppLocalizations {
   /// **'例（架空のファイルです）'**
   String get privacyExampleTitle;
 
-  /// No description provided for @privacyExampleOriginal.
-  ///
-  /// In ja, this message translates to:
-  /// **'元のパス'**
-  String get privacyExampleOriginal;
-
-  /// No description provided for @privacyExampleReport.
-  ///
-  /// In ja, this message translates to:
-  /// **'レポートでの表記'**
-  String get privacyExampleReport;
-
   /// No description provided for @privacyExamplePath.
   ///
   /// In ja, this message translates to:
   /// **'顧客資料/案件A/請求書発行.java'**
   String get privacyExamplePath;
-
-  /// No description provided for @figureHashed.
-  ///
-  /// In ja, this message translates to:
-  /// **'図1　名前はハッシュに置き換わります（架空のファイルの例）'**
-  String get figureHashed;
-
-  /// No description provided for @figureAggregate.
-  ///
-  /// In ja, this message translates to:
-  /// **'図1　名前の一覧は入りません（架空のファイルの例）'**
-  String get figureAggregate;
-
-  /// No description provided for @figurePlain.
-  ///
-  /// In ja, this message translates to:
-  /// **'図1　名前はそのまま入ります（架空のファイルの例）'**
-  String get figurePlain;
-
-  /// No description provided for @legendReplaced.
-  ///
-  /// In ja, this message translates to:
-  /// **'置き換え'**
-  String get legendReplaced;
-
-  /// No description provided for @legendKept.
-  ///
-  /// In ja, this message translates to:
-  /// **'そのまま'**
-  String get legendKept;
-
-  /// No description provided for @legendOmitted.
-  ///
-  /// In ja, this message translates to:
-  /// **'入らない'**
-  String get legendOmitted;
-
-  /// No description provided for @legendNames.
-  ///
-  /// In ja, this message translates to:
-  /// **'ファイル・フォルダー・クラス・関数・社内ライブラリの名前'**
-  String get legendNames;
-
-  /// No description provided for @legendPublic.
-  ///
-  /// In ja, this message translates to:
-  /// **'公開ライブラリの名前とバージョン番号'**
-  String get legendPublic;
-
-  /// No description provided for @legendAuthors.
-  ///
-  /// In ja, this message translates to:
-  /// **'作成者の名前とメールアドレス'**
-  String get legendAuthors;
 
   /// No description provided for @changeFolder.
   ///
@@ -427,12 +295,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'分析するフォルダーを変更'**
   String get changeFolderLabel;
-
-  /// No description provided for @outputAboutFiles.
-  ///
-  /// In ja, this message translates to:
-  /// **'保存したファイルについて'**
-  String get outputAboutFiles;
 
   /// No description provided for @outputHeading.
   ///

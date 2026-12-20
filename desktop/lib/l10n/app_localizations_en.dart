@@ -28,9 +28,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanResult => 'Scan result';
 
   @override
-  String get noFolderSelected => 'No folder is selected.';
-
-  @override
   String get selectedFolder => 'Selected folder';
 
   @override
@@ -40,15 +37,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get folderHeading => 'Choose the folder';
 
   @override
-  String get dropHint =>
-      'Drop a folder here, or choose one below. You can scan one folder at a time.';
-
-  @override
   String get dropActive => 'Drop to select';
-
-  @override
-  String get changeFolderHint =>
-      'To change it, drop another folder or choose again.';
 
   @override
   String get dropRefusedNotAFolder =>
@@ -57,9 +46,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dropRefusedSeveral =>
       'Several items cannot be scanned at once. You can scan one folder at a time.';
-
-  @override
-  String get privacyHeading => 'Check what the report contains';
 
   @override
   String get privacyContents =>
@@ -94,15 +80,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The names and email addresses of authors are still left out.';
 
   @override
-  String get privacyExampleAggregate =>
-      'No file list (only totals such as the file count)';
-
-  @override
-  String privacyCurrent(String level) {
-    return 'Next scan: $level';
-  }
-
-  @override
   String get privacyNameAggregate => 'Aggregate only';
 
   @override
@@ -110,26 +87,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyNamePlain => 'Plain text';
-
-  @override
-  String get advancedSettingsTitle =>
-      'Change how names appear (aggregate / plain)';
-
-  @override
-  String get advancedSettingsSubtitle =>
-      'Choose how names appear in the report. You normally do not need to change this.';
-
-  @override
-  String get privacyOptionAggregate =>
-      'No list of names is included, only totals.';
-
-  @override
-  String get privacyOptionHashed =>
-      'Names are replaced by hashes. This is the default.';
-
-  @override
-  String get privacyOptionPlain =>
-      'Real names are included as they are. You confirm before every scan.';
 
   @override
   String get privacyNotSaved =>
@@ -156,53 +113,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyExampleTitle => 'Example (a made-up file)';
 
   @override
-  String get privacyExampleOriginal => 'Original path';
-
-  @override
-  String get privacyExampleReport => 'Shown in the report';
-
-  @override
   String get privacyExamplePath => 'customer-data/project-a/issue-invoice.java';
-
-  @override
-  String get figureHashed =>
-      'Figure 1. Names are replaced by hashes (a made-up file)';
-
-  @override
-  String get figureAggregate =>
-      'Figure 1. No list of names is included (a made-up file)';
-
-  @override
-  String get figurePlain =>
-      'Figure 1. Names are included as they are (a made-up file)';
-
-  @override
-  String get legendReplaced => 'Replaced';
-
-  @override
-  String get legendKept => 'As is';
-
-  @override
-  String get legendOmitted => 'Left out';
-
-  @override
-  String get legendNames =>
-      'File, folder, class, function and in-house library names';
-
-  @override
-  String get legendPublic => 'Public library names and version numbers';
-
-  @override
-  String get legendAuthors => 'Author names and email addresses';
 
   @override
   String get changeFolder => 'Change';
 
   @override
   String get changeFolderLabel => 'Change the folder to scan';
-
-  @override
-  String get outputAboutFiles => 'About the saved files';
 
   @override
   String get outputHeading => 'Check where it is saved, then start';

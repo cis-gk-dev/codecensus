@@ -28,9 +28,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scanResult => '分析結果';
 
   @override
-  String get noFolderSelected => 'フォルダーが選択されていません。';
-
-  @override
   String get selectedFolder => '選択したフォルダー';
 
   @override
@@ -40,22 +37,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get folderHeading => '分析するフォルダーを選ぶ';
 
   @override
-  String get dropHint => 'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。';
-
-  @override
   String get dropActive => 'ドロップして選択';
-
-  @override
-  String get changeFolderHint => '別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。';
 
   @override
   String get dropRefusedNotAFolder => 'ファイルは分析できません。フォルダーを1つドロップしてください。';
 
   @override
   String get dropRefusedSeveral => '複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。';
-
-  @override
-  String get privacyHeading => 'レポートに入る内容を確かめる';
 
   @override
   String get privacyContents =>
@@ -89,14 +77,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyPlainAuthors => '作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。';
 
   @override
-  String get privacyExampleAggregate => 'ファイルの一覧は入りません（ファイル数などの合計だけが入ります）';
-
-  @override
-  String privacyCurrent(String level) {
-    return '次の分析の設定: $level';
-  }
-
-  @override
   String get privacyNameAggregate => '集計のみ（aggregate）';
 
   @override
@@ -104,21 +84,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyNamePlain => '平文（plain）';
-
-  @override
-  String get advancedSettingsTitle => '名前の扱いを変える（集計のみ／平文）';
-
-  @override
-  String get advancedSettingsSubtitle => '通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。';
-
-  @override
-  String get privacyOptionAggregate => '名前の一覧を入れず、集計値だけを入れます。';
-
-  @override
-  String get privacyOptionHashed => '名前を符号に置き換えます。標準の設定です。';
-
-  @override
-  String get privacyOptionPlain => '実際の名前をそのまま入れます。分析のたびに確認します。';
 
   @override
   String get privacyNotSaved => 'この設定は保存されません。分析を始めるたびに、ハッシュ化に戻ります。';
@@ -143,49 +108,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyExampleTitle => '例（架空のファイルです）';
 
   @override
-  String get privacyExampleOriginal => '元のパス';
-
-  @override
-  String get privacyExampleReport => 'レポートでの表記';
-
-  @override
   String get privacyExamplePath => '顧客資料/案件A/請求書発行.java';
-
-  @override
-  String get figureHashed => '図1　名前はハッシュに置き換わります（架空のファイルの例）';
-
-  @override
-  String get figureAggregate => '図1　名前の一覧は入りません（架空のファイルの例）';
-
-  @override
-  String get figurePlain => '図1　名前はそのまま入ります（架空のファイルの例）';
-
-  @override
-  String get legendReplaced => '置き換え';
-
-  @override
-  String get legendKept => 'そのまま';
-
-  @override
-  String get legendOmitted => '入らない';
-
-  @override
-  String get legendNames => 'ファイル・フォルダー・クラス・関数・社内ライブラリの名前';
-
-  @override
-  String get legendPublic => '公開ライブラリの名前とバージョン番号';
-
-  @override
-  String get legendAuthors => '作成者の名前とメールアドレス';
 
   @override
   String get changeFolder => '変更';
 
   @override
   String get changeFolderLabel => '分析するフォルダーを変更';
-
-  @override
-  String get outputAboutFiles => '保存したファイルについて';
 
   @override
   String get outputHeading => '保存先を確かめて開始する';

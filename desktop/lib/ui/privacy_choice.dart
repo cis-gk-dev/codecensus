@@ -105,6 +105,7 @@ class PrivacyChoice extends StatelessWidget {
                 TextSpan(text: hint),
                 if (shown != null) ...[
                   const TextSpan(text: '\n'),
+                  TextSpan(text: '${l10n.privacyExampleTitle}: '),
                   TextSpan(text: l10n.privacyExamplePath, style: monoStyle),
                   const TextSpan(text: '  →  '),
                   TextSpan(
