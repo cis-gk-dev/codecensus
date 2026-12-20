@@ -371,6 +371,11 @@ expression: report
       "counts": {},
       "indicators": {},
       "source_files": 0
+    },
+    "swift": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {

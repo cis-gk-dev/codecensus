@@ -207,6 +207,11 @@
           "const": "pipenv",
           "description": "A Pipenv `Pipfile`.",
           "type": "string"
+        },
+        {
+          "const": "swift_pm",
+          "description": "A SwiftPM `Package.swift`, read as text and never run.",
+          "type": "string"
         }
       ]
     },
@@ -2693,6 +2698,10 @@
         "python": {
           "$ref": "#/$defs/PythonFacts",
           "description": "Frameworks, libraries and legacy constructs found in Python files and\nmanifests. See `src/extractors/ecosystems/python.rs`."
+        },
+        "swift": {
+          "$ref": "#/$defs/SwiftFacts",
+          "description": "Frameworks, libraries and unsafe constructs found in Swift files and\n`Package.swift` manifests. See `src/extractors/ecosystems/swift.rs`."
         }
       },
       "required": [
@@ -2701,7 +2710,8 @@
         "js",
         "php",
         "dart",
-        "python"
+        "python",
+        "swift"
       ],
       "type": "object"
     },
@@ -7289,6 +7299,11 @@
           "const": "pipenv",
           "description": "`Pipfile.lock`.",
           "type": "string"
+        },
+        {
+          "const": "swift_pm",
+          "description": "SwiftPM's `Package.resolved`.",
+          "type": "string"
         }
       ]
     },
@@ -8609,6 +8624,11 @@
           "const": "pypi",
           "description": "A PyPI project (`django-cors-headers`), compared in the normal form of\nPEP 503: lower case, every run of `-`, `_` and `.` one `-`. No\nnamespace.",
           "type": "string"
+        },
+        {
+          "const": "swift_pm",
+          "description": "A Swift package, keyed by its repository: `owner/repo` in lower case for\na GitHub repository, and the bare lower case repository name for a\npackage from any other host or a local path. The URL and the host are\nnever kept. No namespace.",
+          "type": "string"
         }
       ]
     },
@@ -8696,6 +8716,36 @@
         {
           "const": "python",
           "description": "Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the\nPoetry `python` dependency and a Pipfile `[requires]` section.",
+          "type": "string"
+        },
+        {
+          "const": "swift",
+          "description": "Swift: the `swift-tools-version` of a `Package.swift`.",
+          "type": "string"
+        },
+        {
+          "const": "ios",
+          "description": "The minimum iOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "macos",
+          "description": "The minimum macOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "tvos",
+          "description": "The minimum tvOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "watchos",
+          "description": "The minimum watchOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "visionos",
+          "description": "The minimum visionOS version of a `Package.swift` `platforms` list.",
           "type": "string"
         }
       ]
@@ -9382,6 +9432,39 @@
       ],
       "type": "object"
     },
+    "SwiftFacts": {
+      "description": "Swift facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and unsafe constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.swift` files read. `Package.swift` manifests add\nindicators but are not counted.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "Tally": {
       "description": "How often a framework or product shows up.",
       "properties": {
@@ -9423,22 +9506,10 @@
           "type": "integer"
         },
         "e2e": {
-          "additionalProperties": false,
-          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
-          "properties": {
-            "cypress": {
-              "$ref": "#/$defs/Tally"
-            },
-            "flutter_integration_test": {
-              "$ref": "#/$defs/Tally"
-            },
-            "playwright": {
-              "$ref": "#/$defs/Tally"
-            },
-            "selenium": {
-              "$ref": "#/$defs/Tally"
-            }
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
           },
+          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
           "type": "object"
         },
         "frameworks": {
@@ -9454,7 +9525,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `pytest`, `unittest`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `pytest`, `unittest`, `xctest`, `swift_testing`, `quick`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
@@ -9477,6 +9548,9 @@
               "$ref": "#/$defs/LanguageTests"
             },
             "python": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "swift": {
               "$ref": "#/$defs/LanguageTests"
             },
             "typescript": {
@@ -9564,6 +9638,9 @@
               "$ref": "#/$defs/TextCounts"
             },
             "python": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "swift": {
               "$ref": "#/$defs/TextCounts"
             },
             "typescript": {

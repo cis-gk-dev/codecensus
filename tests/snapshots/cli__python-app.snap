@@ -511,6 +511,11 @@ expression: report
         }
       },
       "source_files": 6
+    },
+    "swift": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
