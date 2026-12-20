@@ -88,7 +88,7 @@ which can be tens of megabytes.
 | `code` | Lines holding code. |
 | `comments` | Lines holding only comment text. |
 | `blanks` | Empty lines and lines of whitespace only. |
-| `kinds` | First-party line counts by language kind (`inventory.kinds`), summed over `reports`. The keys are `programming`, `markup`, `data` and `prose`, after GitHub Linguist's language types. A kind with no files has no entry. Added in schema 0.26.0. |
+| `kinds` | First-party line counts by language kind (`inventory.kinds`), summed over `reports`. The keys are `programming`, `markup`, `data` and `prose`, after GitHub Linguist's language types, except that SQL, Razor and Blade count as `programming`. A kind with no files has no entry. Added in schema 0.26.0. |
 | `coverage` | File counts from each report's `coverage`, summed over `reports`. |
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |

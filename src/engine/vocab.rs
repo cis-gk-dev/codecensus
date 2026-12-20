@@ -164,9 +164,9 @@ impl LanguageKey {
 }
 
 /// What a language is for, by GitHub Linguist's language types. `programming`
-/// is code that runs; `markup` is HTML, CSS, SVG, templating and typesetting;
-/// `data` is JSON, YAML, TOML, XML, INI, SQL and other files that hold records
-/// or settings; `prose` is Markdown, plain text and other text written for
+/// is code that runs, SQL and Razor or Blade views included; `markup` is HTML,
+/// CSS, SVG, templating and typesetting; `data` is JSON, YAML, TOML, XML, INI
+/// and other files that hold records or settings; `prose` is Markdown, plain text and other text written for
 /// people. Tokei counts the text of `prose` files as comment lines and every
 /// line of a `data` file as code, so only `programming` is a measure of code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
