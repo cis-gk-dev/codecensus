@@ -1,0 +1,1650 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "2be7a4f2e815bf50",
+        "tokens": 54
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "ea7df3f2246a81f3",
+        "tokens": 149
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "ce34c14800564a24",
+        "tokens": 91
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "c2c7203a63b5c9a8",
+        "tokens": 339
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "8a746c6d48b6c884",
+        "tokens": 16
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "98166c2378dc2b9a",
+        "tokens": 82
+      }
+    ],
+    "languages": {
+      "Rust": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 6,
+        "tokens": 731
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 6,
+      "tokens": 731
+    }
+  },
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "9b00aab595b7e120",
+        "status": "parsed"
+      },
+      {
+        "id": "35525e3e38fd5883",
+        "status": "parsed"
+      },
+      {
+        "id": "1e14034dfda9a4d5",
+        "status": "parsed"
+      },
+      {
+        "id": "2be7a4f2e815bf50",
+        "status": "parsed"
+      },
+      {
+        "id": "ea7df3f2246a81f3",
+        "status": "parsed"
+      },
+      {
+        "id": "ce34c14800564a24",
+        "status": "parsed"
+      },
+      {
+        "id": "e7e7dd062de128ca",
+        "status": "parsed"
+      },
+      {
+        "id": "c2c7203a63b5c9a8",
+        "status": "parsed"
+      },
+      {
+        "id": "8a746c6d48b6c884",
+        "status": "parsed"
+      },
+      {
+        "id": "98166c2378dc2b9a",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 10,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 10,
+    "skipped": {},
+    "unknown_extensions": {
+      "lock": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "serde",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "features": 1,
+        "manifest": "35525e3e38fd5883",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "max": "2",
+          "min": "1.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "tokio",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "features": 1,
+        "manifest": "35525e3e38fd5883",
+        "role": "managed",
+        "scope": "other",
+        "version": {
+          "max": "2",
+          "min": "1.35",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "clap",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "features": 1,
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "5",
+          "min": "4.5",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "id": "4386232e8aca1149",
+          "system": "cargo",
+          "visibility": "not_public"
+        },
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "external",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "reqwest",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "0.13",
+          "min": "0.12",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "id": "46af907c4d1ed186",
+          "system": "cargo",
+          "visibility": "declared_in_scan"
+        },
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "local",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "sqlx",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "optional",
+        "version": {
+          "max": "0.8",
+          "min": "0.7",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "tokio",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1.35",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "cc",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "1e14034dfda9a4d5",
+        "role": "dependency",
+        "scope": "other",
+        "version": {
+          "max": "2",
+          "min": "1.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "serde",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "e7e7dd062de128ca",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "insta",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "e7e7dd062de128ca",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "2",
+          "min": "1.38",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "mockall",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "e7e7dd062de128ca",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "0.13",
+          "min": "0.12",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "cargo",
+        "children": 2,
+        "depth": 0,
+        "id": "35525e3e38fd5883",
+        "lockfiles": [
+          {
+            "kind": "cargo",
+            "packages": 4
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "cargo",
+        "children": 0,
+        "depth": 1,
+        "id": "1e14034dfda9a4d5",
+        "parent": "35525e3e38fd5883"
+      },
+      {
+        "build_system": "cargo",
+        "children": 0,
+        "depth": 1,
+        "id": "e7e7dd062de128ca",
+        "parent": "35525e3e38fd5883"
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "cargo",
+        "kind": "vcs",
+        "manifest": "1e14034dfda9a4d5",
+        "source": "project"
+      },
+      {
+        "build_system": "cargo",
+        "kind": "local",
+        "manifest": "1e14034dfda9a4d5",
+        "source": "project"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 10,
+        "managed": 2
+      },
+      "by_scope": {
+        "compile": 6,
+        "dev": 2,
+        "optional": 1,
+        "other": 1
+      },
+      "by_version_status": {
+        "external": 1,
+        "local": 1,
+        "range": 10
+      },
+      "by_visibility": {
+        "declared_in_scan": 1,
+        "not_public": 1,
+        "public": 10
+      },
+      "lockfiles": {
+        "cargo": 1
+      },
+      "manifests": {
+        "cargo": 3
+      },
+      "modules": {
+        "cargo": {
+          "children": {
+            "count": 3,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "depth": {
+            "count": 3,
+            "max": 1,
+            "min": 0,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          },
+          "max_depth": 1,
+          "projects": 3,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 2
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 1,
+        "declared_in_scan_dependencies": 1,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 1,
+        "not_public_namespaces": 1
+      },
+      "registries": {
+        "local": 1,
+        "vcs": 1
+      }
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "rust": {
+      "counts": {
+        "async_functions": 2,
+        "awaits": 1,
+        "types": 3,
+        "unsafe_blocks": 1,
+        "unwraps": 2
+      },
+      "indicators": {
+        "clap": {
+          "evidence": 2,
+          "files": 2
+        },
+        "serde": {
+          "evidence": 4,
+          "files": 3
+        },
+        "tokio": {
+          "evidence": 4,
+          "files": 4
+        }
+      },
+      "source_files": 6
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "2be7a4f2e815bf50",
+        "kind": "import",
+        "status": "internal",
+        "to": "ea7df3f2246a81f3"
+      },
+      {
+        "from": "2be7a4f2e815bf50",
+        "kind": "import",
+        "status": "internal",
+        "to": "c2c7203a63b5c9a8"
+      },
+      {
+        "from": "2be7a4f2e815bf50",
+        "kind": "import",
+        "status": "external",
+        "to": "cf5cb32b81bbf61f"
+      },
+      {
+        "from": "2be7a4f2e815bf50",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "ea7df3f2246a81f3",
+        "kind": "import",
+        "status": "internal",
+        "to": "2be7a4f2e815bf50"
+      },
+      {
+        "from": "ea7df3f2246a81f3",
+        "kind": "import",
+        "status": "external",
+        "to": "5c45ecdac37966a2"
+      },
+      {
+        "from": "ea7df3f2246a81f3",
+        "kind": "import",
+        "status": "internal",
+        "to": "c2c7203a63b5c9a8"
+      },
+      {
+        "from": "ea7df3f2246a81f3",
+        "kind": "import",
+        "status": "internal",
+        "to": "8a746c6d48b6c884"
+      },
+      {
+        "from": "ce34c14800564a24",
+        "kind": "import",
+        "status": "internal",
+        "to": "c2c7203a63b5c9a8"
+      },
+      {
+        "from": "ce34c14800564a24",
+        "kind": "import",
+        "status": "internal",
+        "to": "8a746c6d48b6c884"
+      },
+      {
+        "from": "c2c7203a63b5c9a8",
+        "kind": "import",
+        "status": "internal",
+        "to": "8a746c6d48b6c884"
+      },
+      {
+        "from": "c2c7203a63b5c9a8",
+        "kind": "import",
+        "status": "internal",
+        "to": "98166c2378dc2b9a"
+      },
+      {
+        "from": "c2c7203a63b5c9a8",
+        "kind": "import",
+        "status": "internal",
+        "to": "c2c7203a63b5c9a8"
+      },
+      {
+        "from": "8a746c6d48b6c884",
+        "kind": "import",
+        "status": "internal",
+        "to": "c2c7203a63b5c9a8"
+      },
+      {
+        "from": "8a746c6d48b6c884",
+        "kind": "import",
+        "status": "internal",
+        "to": "98166c2378dc2b9a"
+      },
+      {
+        "from": "8a746c6d48b6c884",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "8a746c6d48b6c884",
+        "kind": "import",
+        "status": "internal",
+        "to": "98166c2378dc2b9a"
+      },
+      {
+        "from": "98166c2378dc2b9a",
+        "kind": "import",
+        "status": "external",
+        "to": "bf3485ae7bb9e786"
+      },
+      {
+        "from": "98166c2378dc2b9a",
+        "kind": "import",
+        "status": "external",
+        "to": "bf3485ae7bb9e786"
+      }
+    ],
+    "languages": {
+      "Rust": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 4,
+              "internal": 13,
+              "unresolved": 2
+            }
+          },
+          "by_status": {
+            "external": 4,
+            "internal": 13,
+            "unresolved": 2
+          },
+          "total": 19
+        },
+        "file_level": {
+          "cycles": {
+            "components": 4,
+            "cyclic_components": 2,
+            "cyclic_sizes": {
+              "count": 2,
+              "max": 2,
+              "min": 2,
+              "p50": 2,
+              "p90": 2,
+              "p99": 2,
+              "sum": 4
+            },
+            "nodes_in_cycles": 4
+          },
+          "edges": 11,
+          "in_degree": {
+            "count": 6,
+            "max": 4,
+            "min": 0,
+            "p50": 1,
+            "p90": 4,
+            "p99": 4,
+            "sum": 11
+          },
+          "nodes": 6,
+          "out_degree": {
+            "count": 6,
+            "max": 3,
+            "min": 0,
+            "p50": 2,
+            "p90": 3,
+            "p99": 3,
+            "sum": 11
+          }
+        },
+        "files": 6,
+        "nodes": {
+          "external": 3,
+          "file": 6
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "2be7a4f2e815bf50",
+        "kind": "file",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "ea7df3f2246a81f3",
+        "kind": "file",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "ce34c14800564a24",
+        "kind": "file",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "c2c7203a63b5c9a8",
+        "kind": "file",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "8a746c6d48b6c884",
+        "kind": "file",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "98166c2378dc2b9a",
+        "kind": "file",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "5c45ecdac37966a2",
+        "kind": "external",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "bf3485ae7bb9e786",
+        "kind": "external",
+        "language": "Rust",
+        "parent": null
+      },
+      {
+        "id": "cf5cb32b81bbf61f",
+        "kind": "external",
+        "language": "Rust",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 10
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "9b00aab595b7e120",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 1056
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "35525e3e38fd5883",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 237
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1e14034dfda9a4d5",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 13,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 377
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "2be7a4f2e815bf50",
+        "language": "Rust",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 8,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 217
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ea7df3f2246a81f3",
+        "language": "Rust",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 20,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 466
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ce34c14800564a24",
+        "language": "Rust",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 12,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 309
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e7e7dd062de128ca",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 10,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 193
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c2c7203a63b5c9a8",
+        "language": "Rust",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 8,
+          "code": 47,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 1230
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8a746c6d48b6c884",
+        "language": "Rust",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 85
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "98166c2378dc2b9a",
+        "language": "Rust",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 13,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 325
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 6,
+        "code": 32,
+        "comments": 0,
+        "files": 3
+      },
+      "programming": {
+        "blanks": 19,
+        "code": 104,
+        "comments": 0,
+        "files": 6
+      }
+    },
+    "languages": {
+      "Rust": {
+        "blanks": 19,
+        "code": 104,
+        "comments": 0,
+        "files": 6
+      },
+      "TOML": {
+        "blanks": 6,
+        "code": 32,
+        "comments": 0,
+        "files": 3
+      }
+    },
+    "line_endings": {
+      "lf": 10
+    },
+    "origins": {
+      "first_party": 9,
+      "generated": 1
+    },
+    "roots": [
+      "4211db0c502d6fb8"
+    ],
+    "totals": {
+      "blanks": 25,
+      "code": 136,
+      "comments": 0,
+      "files": 9
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.26.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "2be7a4f2e815bf50",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 10,
+          "total_operands": 10,
+          "total_operators": 13
+        },
+        "id": "dcc88cbbc866c1d2",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 2,
+        "cyclomatic": 3,
+        "file": "ea7df3f2246a81f3",
+        "halstead": {
+          "distinct_operands": 27,
+          "distinct_operators": 16,
+          "total_operands": 33,
+          "total_operators": 47
+        },
+        "id": "26f483fea3867ff5",
+        "kind": "function",
+        "length_lines": 10,
+        "max_nesting": 1,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "ce34c14800564a24",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 9,
+          "total_operands": 16,
+          "total_operators": 17
+        },
+        "id": "cbdea32d6cdcb472",
+        "kind": "function",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "ce34c14800564a24",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 6,
+          "total_operands": 7,
+          "total_operators": 10
+        },
+        "id": "e733acc05a5018ee",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "c2c7203a63b5c9a8",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 7,
+          "total_operands": 6,
+          "total_operators": 9
+        },
+        "id": "8d5ec2220ce0b649",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "c2c7203a63b5c9a8",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 12,
+          "total_operands": 16,
+          "total_operators": 22
+        },
+        "id": "69a4ac913a2fe6c9",
+        "kind": "method",
+        "length_lines": 7,
+        "max_nesting": 1,
+        "parameters": 2
+      },
+      {
+        "cognitive": 4,
+        "cyclomatic": 4,
+        "file": "c2c7203a63b5c9a8",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 17,
+          "total_operands": 22,
+          "total_operators": 28
+        },
+        "id": "33cb184b5f9e6544",
+        "kind": "method",
+        "length_lines": 9,
+        "max_nesting": 2,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "c2c7203a63b5c9a8",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 7,
+          "total_operands": 8,
+          "total_operators": 13
+        },
+        "id": "949b4da59759f0ff",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "c2c7203a63b5c9a8",
+        "halstead": {
+          "distinct_operands": 13,
+          "distinct_operators": 8,
+          "total_operands": 18,
+          "total_operators": 20
+        },
+        "id": "f1021d5bb2c687a7",
+        "kind": "function",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "c2c7203a63b5c9a8",
+        "halstead": {
+          "distinct_operands": 18,
+          "distinct_operators": 8,
+          "total_operands": 28,
+          "total_operators": 28
+        },
+        "id": "872c939dc6abe2f6",
+        "kind": "function",
+        "length_lines": 7,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "98166c2378dc2b9a",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 6,
+          "total_operands": 6,
+          "total_operators": 7
+        },
+        "id": "764c395c947ac5c6",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "98166c2378dc2b9a",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 9,
+          "total_operands": 11,
+          "total_operators": 11
+        },
+        "id": "ba8373518b8b2862",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "Rust": {
+        "files": 6,
+        "functions": {
+          "cognitive": {
+            "count": 12,
+            "max": 4,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 4,
+            "sum": 7
+          },
+          "count": 12,
+          "cyclomatic": {
+            "count": 12,
+            "max": 4,
+            "min": 1,
+            "p50": 1,
+            "p90": 3,
+            "p99": 4,
+            "sum": 18
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 12,
+              "max": 27,
+              "min": 5,
+              "p50": 9,
+              "p90": 18,
+              "p99": 27,
+              "sum": 132
+            },
+            "distinct_operators": {
+              "count": 12,
+              "max": 17,
+              "min": 6,
+              "p50": 8,
+              "p90": 16,
+              "p99": 17,
+              "sum": 115
+            },
+            "total_operands": {
+              "count": 12,
+              "max": 33,
+              "min": 6,
+              "p50": 11,
+              "p90": 28,
+              "p99": 33,
+              "sum": 181
+            },
+            "total_operators": {
+              "count": 12,
+              "max": 47,
+              "min": 7,
+              "p50": 13,
+              "p90": 28,
+              "p99": 47,
+              "sum": 225
+            }
+          },
+          "length_lines": {
+            "count": 12,
+            "max": 10,
+            "min": 3,
+            "p50": 4,
+            "p90": 9,
+            "p99": 10,
+            "sum": 62
+          },
+          "max_nesting": {
+            "count": 12,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 2,
+            "sum": 4
+          },
+          "parameters": {
+            "count": 12,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 2,
+            "sum": 5
+          }
+        },
+        "types": {
+          "count": 3,
+          "fields": {
+            "count": 3,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 3
+          },
+          "length_lines": {
+            "count": 3,
+            "max": 4,
+            "min": 3,
+            "p50": 3,
+            "p90": 4,
+            "p99": 4,
+            "sum": 10
+          },
+          "methods": {
+            "count": 3,
+            "max": 4,
+            "min": 0,
+            "p50": 2,
+            "p90": 4,
+            "p99": 4,
+            "sum": 6
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 1,
+        "file": "ea7df3f2246a81f3",
+        "id": "170a211b71d79cb9",
+        "kind": "struct",
+        "length_lines": 4,
+        "methods": 0
+      },
+      {
+        "fields": 1,
+        "file": "c2c7203a63b5c9a8",
+        "id": "32b3bc2ee3b0b90b",
+        "kind": "struct",
+        "length_lines": 3,
+        "methods": 4
+      },
+      {
+        "fields": 1,
+        "file": "98166c2378dc2b9a",
+        "id": "76727de9b1b9c354",
+        "kind": "struct",
+        "length_lines": 3,
+        "methods": 2
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "rust": {
+        "constraint_min": {
+          "1.74": 1
+        },
+        "source": {
+          "2021": 2
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "source",
+        "manifest": "35525e3e38fd5883",
+        "platform": "rust",
+        "version": "2021"
+      },
+      {
+        "kind": "constraint_min",
+        "manifest": "35525e3e38fd5883",
+        "platform": "rust",
+        "version": "1.74"
+      },
+      {
+        "kind": "source",
+        "manifest": "1e14034dfda9a4d5",
+        "platform": "rust",
+        "version": "2021"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 9,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {
+      "equal": 4,
+      "other": 1,
+      "true": 1
+    },
+    "assertions_total": 6,
+    "e2e": {},
+    "frameworks": {
+      "insta": {
+        "evidence": 3,
+        "files": 2
+      },
+      "rust_test": {
+        "evidence": 2,
+        "files": 2
+      },
+      "tokio_test": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "functions": {
+      "rust_test": 3,
+      "tokio_test": 1
+    },
+    "languages": {
+      "rust": {
+        "production_files": 5,
+        "production_lines": 74,
+        "test_files": 1,
+        "test_lines": 30
+      }
+    },
+    "mocking": {
+      "mockall": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "production_lines": 74,
+    "test_files": 1,
+    "test_functions": 4,
+    "test_lines": 30,
+    "test_to_production_permille": 405
+  },
+  "text": {
+    "languages": {
+      "rust": {
+        "comment_chars": 23,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 1,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 6,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 208,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 0,
+      "comment_chars_non_ascii_permille": 0,
+      "comments_japanese_permille": 0,
+      "comments_non_ascii_permille": 0,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 23,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 1,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 6,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 208,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 1056,
+        "chars": 1056,
+        "id": "9b00aab595b7e120",
+        "tokens": 330
+      },
+      {
+        "bytes": 237,
+        "chars": 237,
+        "id": "35525e3e38fd5883",
+        "tokens": 70
+      },
+      {
+        "bytes": 377,
+        "chars": 377,
+        "id": "1e14034dfda9a4d5",
+        "tokens": 121
+      },
+      {
+        "bytes": 217,
+        "chars": 217,
+        "id": "2be7a4f2e815bf50",
+        "tokens": 61
+      },
+      {
+        "bytes": 466,
+        "chars": 466,
+        "id": "ea7df3f2246a81f3",
+        "tokens": 136
+      },
+      {
+        "bytes": 309,
+        "chars": 309,
+        "id": "ce34c14800564a24",
+        "tokens": 95
+      },
+      {
+        "bytes": 193,
+        "chars": 193,
+        "id": "e7e7dd062de128ca",
+        "tokens": 58
+      },
+      {
+        "bytes": 1230,
+        "chars": 1230,
+        "id": "c2c7203a63b5c9a8",
+        "tokens": 322
+      },
+      {
+        "bytes": 85,
+        "chars": 85,
+        "id": "8a746c6d48b6c884",
+        "tokens": 21
+      },
+      {
+        "bytes": 325,
+        "chars": 325,
+        "id": "98166c2378dc2b9a",
+        "tokens": 85
+      }
+    ],
+    "generated": {
+      "bytes": 1056,
+      "chars": 1056,
+      "files": 1,
+      "tokens": 330
+    },
+    "languages": {
+      "Rust": {
+        "bytes": 2632,
+        "chars": 2632,
+        "files": 6,
+        "tokens": 720
+      },
+      "TOML": {
+        "bytes": 807,
+        "chars": 807,
+        "files": 3,
+        "tokens": 249
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 3439,
+      "chars": 3439,
+      "files": 9,
+      "tokens": 969
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {
+      "other": {
+        "evidence": 2,
+        "files": 2
+      },
+      "postgresql": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {
+      "rust_http": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}
