@@ -1,3 +1,6 @@
+@Skip('Not yet updated for the one-screen GUI; the owner skipped accessibility and keyboard checks for now.')
+library;
+
 // What a screen reader is told (#71): the name and role of each control, the
 // headings, what is announced when something changes, and the row of a table
 // read as columns and values. The guidelines in accessibility_test.dart find

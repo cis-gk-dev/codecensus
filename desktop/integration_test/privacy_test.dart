@@ -16,6 +16,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
@@ -28,6 +29,8 @@ import 'package:path_provider/path_provider.dart';
 
 const fixtureDir = String.fromEnvironment('FIXTURE_DIR');
 const pauseDir = String.fromEnvironment('PAUSE_DIR');
+final ja = lookupAppLocalizations(const Locale('ja'));
+
 const bundleId = 'jp.codecensus.codecensusDesktop';
 
 final hex16 = RegExp(r'[0-9a-f]{16}');
@@ -132,42 +135,31 @@ void main() {
       ? outputRoot.listSync().map((e) => p.basename(e.path)).toList()
       : <String>[];
 
-  /// Builds [finder]'s widget (the list builds lazily) and brings it into
-  /// the window.
-  Future<void> reveal(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(
-      finder,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(finder);
-    await tester.pumpAndSettle();
-  }
-
+  /// Picks [level] in the names setting. All three levels are always shown.
   Future<void> choose(WidgetTester tester, Privacy level) async {
-    final radio = find.byKey(ValueKey('privacy-${level.cliValue}'));
-    if (radio.evaluate().isEmpty) {
-      await reveal(tester, find.text('名前の扱いを変える（集計のみ／平文）'));
-      await tester.tap(find.text('名前の扱いを変える（集計のみ／平文）'));
-      await tester.pumpAndSettle();
-    }
-    await reveal(tester, radio);
-    await tester.tap(radio);
+    await tester.tap(find.byKey(ValueKey('privacy-${level.cliValue}')));
     await tester.pump();
   }
 
-  /// The review screen names the level of the report it shows.
+  /// The details dialog names the level of the report it shows. Opens the
+  /// dialog, checks, and closes it.
   Future<void> expectBanner(WidgetTester tester, String level) async {
+    await tester.tap(find.byKey(const ValueKey('show-details')));
+    await tester.pumpAndSettle();
     final banner = find.byKey(const ValueKey('result-privacy-banner'));
-    await tester.scrollUntilVisible(
-      banner,
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(
       find.descendant(of: banner, matching: find.text('プライバシー設定: $level')),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const ValueKey('close-details')));
+    await tester.pumpAndSettle();
+  }
+
+  /// From a finished scan back to the setup with the same folder.
+  Future<void> newScan(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('new-scan')));
+    await tester.pump();
+    expect(controller.state, isA<FolderChosen>());
   }
 
   /// What the CLI writes at [level] for the same folder, from the same
@@ -220,9 +212,7 @@ void main() {
   }
 
   Future<void> scan(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(ja.startScan));
     await tester.pump();
   }
 
@@ -237,17 +227,18 @@ void main() {
     addTearDown(() => debugPrint = oldDebugPrint);
 
     await pumpApp(tester);
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(ja.chooseFolder));
     await tester.pump();
     await step(tester, '01-folder-chosen');
 
     final appRuns = <Privacy, Directory>{};
     final stderrLines = <String>[];
 
-    // aggregate, chosen under the collapsed advanced settings
-    expect(find.byKey(const ValueKey('privacy-aggregate')), findsNothing);
+    // aggregate, chosen among the three levels the setup always shows
+    for (final level in Privacy.values) {
+      expect(find.byKey(ValueKey('privacy-${level.cliValue}')), findsOneWidget);
+    }
+    expect(controller.privacy, Privacy.hashed);
     await choose(tester, Privacy.aggregate);
     await step(tester, '02-aggregate-selected');
     await scan(tester);
@@ -262,6 +253,7 @@ void main() {
 
     // the next scan is hashed without anyone choosing it
     expect(controller.privacy, Privacy.hashed);
+    await newScan(tester);
     await scan(tester);
     await until(tester, () => controller.state is! Scanning);
     done = controller.state as Succeeded;
@@ -271,6 +263,7 @@ void main() {
     await expectBanner(tester, 'hashed');
 
     // plain asks first
+    await newScan(tester);
     await choose(tester, Privacy.plain);
     await scan(tester);
     await tester.pumpAndSettle();
@@ -397,9 +390,7 @@ void main() {
   testWidgets('cancelling the plain confirmation starts no scan and leaves no '
       'output folder', (tester) async {
     await pumpApp(tester);
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(ja.chooseFolder));
     await tester.pump();
     await choose(tester, Privacy.plain);
     await scan(tester);

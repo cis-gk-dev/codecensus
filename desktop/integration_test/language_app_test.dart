@@ -123,18 +123,12 @@ void main() {
     expect(await menuTitles(tester), contains('設定…'));
     await step(tester, 'ja-idle');
 
-    await tester.ensureVisible(find.text(ja.chooseFolder));
-    await tester.pump();
     await tester.tap(find.text(ja.chooseFolder));
-    await tester.pump();
-    await tester.ensureVisible(find.text(ja.startScan));
-    await tester.pump();
-    await tester.ensureVisible(find.text(ja.startScan));
     await tester.pump();
     await tester.tap(find.text(ja.startScan));
     await until(tester, () => controller.state is Succeeded);
     await tester.pumpAndSettle();
-    expect(find.text(ja.scanResult), findsOneWidget);
+    expect(find.text(ja.doneTitle), findsOneWidget);
     expect(runs, 1);
     await step(tester, 'ja-result');
     final finished = controller.state;
@@ -146,8 +140,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(en.scanResult), findsOneWidget);
-    expect(find.text(ja.scanResult), findsNothing);
+    expect(find.text(en.doneTitle), findsOneWidget);
+    expect(find.text(ja.doneTitle), findsNothing);
     expect(identical(controller.state, finished), isTrue);
     expect(runs, 1, reason: 'switching must not start the scanner');
     final menu = await menuTitles(tester);
@@ -158,13 +152,17 @@ void main() {
     expect(saved.readAsStringSync(), '{"language":"en"}');
     await step(tester, 'en-result');
 
-    final toggle = find.text(en.viewDetails);
-    await tester.scrollUntilVisible(
-      toggle,
-      300,
-      scrollable: find.byType(Scrollable).first,
+    await tester.tap(find.byKey(const ValueKey('show-details')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.descendant(
+          of: find.byKey(const ValueKey('details-dialog')),
+          matching: find.byWidgetPredicate((w) => w is SegmentedButton),
+        ),
+        matching: find.text(en.viewDetails),
+      ),
     );
-    await tester.tap(toggle);
     await pumpUntilText(tester, en.metaTitle);
     await step(tester, 'en-details');
   }, skip: phase != 'switch');

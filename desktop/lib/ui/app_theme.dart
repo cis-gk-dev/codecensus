@@ -23,11 +23,11 @@ const monoStyle = TextStyle(
   fontFeatures: [FontFeature.tabularFigures()],
 );
 
-/// The width of the page's column, the band's text included.
-const pageMeasure = 760.0;
+/// The width of the screen's one column.
+const pageMeasure = 680.0;
 
-/// Every corner on the page: square-cut, like a printed rule.
-const pageCorner = BorderRadius.all(Radius.circular(4));
+/// Every corner on the screen.
+const pageCorner = BorderRadius.all(Radius.circular(8));
 
 /// The app's colors. [highContrast] is for a system that asks for it
 /// (macOS "Increase contrast", the Windows high-contrast themes): the
@@ -133,15 +133,21 @@ ThemeData themeFromScheme(ColorScheme scheme) {
         shape: corner,
       ),
     ),
-    // The chapter band: the spot blue, edge to edge. Room for the language
-    // switch and its focus ring.
+    // The top bar: the page's own white, a hairline under it. Room for the
+    // language switch and its focus ring.
     appBarTheme: AppBarTheme(
       toolbarHeight: 48 + 2 * 8,
-      backgroundColor: scheme.primary,
-      foregroundColor: scheme.onPrimary,
+      backgroundColor: scheme.surface,
+      foregroundColor: scheme.onSurface,
       surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      elevation: 0,
       centerTitle: false,
-      titleTextStyle: text.titleLarge?.copyWith(color: scheme.onPrimary),
+      shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      titleTextStyle: text.titleMedium?.copyWith(
+        color: scheme.onSurface,
+        fontSize: 17,
+      ),
     ),
     // The stock focused border is 2 px, and its outer pixel only turns from
     // the outline color to primary, which is hard to see. One more than the

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations_ja.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -10,9 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 const outPath = '/tmp/codecensus-out';
+final l10n = AppLocalizationsJa();
 
-/// Runs the app to a finished scan whose report is [summary], with an opener
-/// that records what the buttons ask the OS to open.
+/// The details dialog, where the full summary lives.
+final inDialog = find.byKey(const ValueKey('details-dialog'));
+
+/// Runs the app to a finished scan whose report is [summary] and opens the
+/// details dialog, with an opener that records what the buttons ask the OS to open.
 Future<List<Uri>> pumpSummary(
   WidgetTester tester,
   ReportSummary summary, {
@@ -41,19 +46,28 @@ Future<List<Uri>> pumpSummary(
       },
     ),
   );
-  await tester.tap(find.text('分析するフォルダーを選択'));
+  await tester.tap(find.text(l10n.chooseFolder));
   await tester.pump();
-  await tester.ensureVisible(find.text('分析を開始'));
-  await tester.pump();
-  await tester.tap(find.text('分析を開始'));
+  await tester.tap(find.text(l10n.startScan));
   await tester.pumpAndSettle();
   expect(controller.state, isA<Succeeded>());
+  await tester.tap(find.byKey(const ValueKey('show-details')));
+  await tester.pumpAndSettle();
+  expect(inDialog, findsOneWidget);
   return opened;
 }
 
+Finder inText(String t) =>
+    find.descendant(of: inDialog, matching: find.text(t));
+Finder inTextContaining(String t) =>
+    find.descendant(of: inDialog, matching: find.textContaining(t));
+
 /// Every string the screen draws, including DataTable cells.
 List<String> allText(WidgetTester tester) => [
-  for (final w in tester.widgetList<Text>(find.byType(Text))) ?w.data,
+  for (final w in tester.widgetList<Text>(
+    find.descendant(of: inDialog, matching: find.byType(Text)),
+  ))
+    ?w.data,
 ];
 
 void main() {
@@ -63,21 +77,21 @@ void main() {
     final s = loadSummary('omissions');
     await pumpSummary(tester, s);
 
-    expect(find.text('分析結果'), findsOneWidget);
-    expect(find.text('ファイル総数: ${s.filesTotal}件'), findsOneWidget);
-    expect(find.text('詳細に分析したファイル: ${s.parsed}件'), findsOneWidget);
-    expect(find.text('行数などの集計のみのファイル: ${s.countedOnly}件'), findsOneWidget);
+    expect(inText('分析結果'), findsOneWidget);
+    expect(inText('ファイル総数: ${s.filesTotal}件'), findsOneWidget);
+    expect(inText('詳細に分析したファイル: ${s.parsed}件'), findsOneWidget);
+    expect(inText('行数などの集計のみのファイル: ${s.countedOnly}件'), findsOneWidget);
 
     // First-party languages and their total, in the table.
     for (final language in s.languages) {
-      expect(find.text(language.language), findsOneWidget);
+      expect(inText(language.language), findsOneWidget);
     }
-    expect(find.text('合計'), findsOneWidget);
-    expect(find.text('${s.inventoryTotals.files}'), findsWidgets);
+    expect(inText('合計'), findsOneWidget);
+    expect(inText('${s.inventoryTotals.files}'), findsWidgets);
 
     // Generated and vendored files are their own groups, never in the table.
-    expect(find.text('自動生成されたファイル'), findsOneWidget);
-    expect(find.text('外部ライブラリ（サードパーティ）'), findsOneWidget);
+    expect(inText('自動生成されたファイル'), findsOneWidget);
+    expect(inText('外部ライブラリ（サードパーティ）'), findsOneWidget);
     String line(InventoryTotals c) =>
         'ファイル数: ${c.files} / コード: ${c.code}'
         ' / コメント: ${c.comments} / 空白: ${c.blanks}';
@@ -132,8 +146,8 @@ void main() {
     (json['coverage'] as Map<String, Object?>)['unreadable_directories'] = 3;
     await pumpSummary(tester, ReportSummary.fromJson(json));
 
-    expect(find.text('読み取れなかったフォルダー: 3個'), findsOneWidget);
-    expect(find.textContaining('アクセス権限などの理由で開けなかった'), findsOneWidget);
+    expect(inText('読み取れなかったフォルダー: 3個'), findsOneWidget);
+    expect(inTextContaining('アクセス権限などの理由で開けなかった'), findsOneWidget);
   });
 
   testWidgets('groups skips and failures by reason with Japanese text', (
@@ -142,18 +156,15 @@ void main() {
     final s = loadSummary('omissions');
     await pumpSummary(tester, s);
 
-    expect(find.text('読み取らなかったファイル'), findsOneWidget);
-    expect(find.text('内容を読み取らなかったファイル'), findsOneWidget);
-    expect(find.text('読み取りや分析に失敗したファイル'), findsOneWidget);
-    expect(find.text('バイナリファイル: ${s.skipped['binary']}件'), findsOneWidget);
-    expect(
-      find.text('サイズが大きいファイル: ${s.skipped['oversized']}件'),
-      findsOneWidget,
-    );
-    expect(find.text('シンボリックリンク: ${s.skipped['symlink']}件'), findsOneWidget);
-    expect(find.text('読み取りに失敗: ${s.failed['io']}件'), findsOneWidget);
-    expect(find.text('ファイルまたはフォルダーを読み取れませんでした。'), findsOneWidget);
-    expect(find.text('すべてのファイルを読み取りました。'), findsNothing);
+    expect(inText('読み取らなかったファイル'), findsOneWidget);
+    expect(inText('内容を読み取らなかったファイル'), findsOneWidget);
+    expect(inText('読み取りや分析に失敗したファイル'), findsOneWidget);
+    expect(inText('バイナリファイル: ${s.skipped['binary']}件'), findsOneWidget);
+    expect(inText('サイズが大きいファイル: ${s.skipped['oversized']}件'), findsOneWidget);
+    expect(inText('シンボリックリンク: ${s.skipped['symlink']}件'), findsOneWidget);
+    expect(inText('読み取りに失敗: ${s.failed['io']}件'), findsOneWidget);
+    expect(inText('ファイルまたはフォルダーを読み取れませんでした。'), findsOneWidget);
+    expect(inText('すべてのファイルを読み取りました。'), findsNothing);
   });
 
   testWidgets('an unknown reason shows its key and a generic explanation', (
@@ -164,10 +175,10 @@ void main() {
     (report['coverage']! as Map<String, Object?>)['failed'] = {'gremlin': 1};
     await pumpSummary(tester, ReportSummary.fromJson(report));
 
-    expect(find.text('quantum: 2件'), findsOneWidget);
-    expect(find.text('gremlin: 1件'), findsOneWidget);
+    expect(inText('quantum: 2件'), findsOneWidget);
+    expect(inText('gremlin: 1件'), findsOneWidget);
     expect(
-      find.text('この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。'),
+      inText('この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。'),
       findsNWidgets(2),
     );
     expect(tester.takeException(), isNull);
@@ -175,10 +186,10 @@ void main() {
 
   testWidgets('a full scan says nothing was left out', (tester) async {
     await pumpSummary(tester, loadSummary('mixed-small'));
-    expect(find.text('すべてのファイルを読み取りました。'), findsOneWidget);
-    expect(find.text('Java'), findsOneWidget);
-    expect(find.text('JavaScript'), findsOneWidget);
-    expect(find.text('PHP'), findsOneWidget);
+    expect(inText('すべてのファイルを読み取りました。'), findsOneWidget);
+    expect(inText('Java'), findsOneWidget);
+    expect(inText('JavaScript'), findsOneWidget);
+    expect(inText('PHP'), findsOneWidget);
   });
 
   for (final name in reportNames) {
@@ -192,36 +203,53 @@ void main() {
     });
   }
 
-  testWidgets('opens the HTML report and the output folder', (tester) async {
+  testWidgets('the dialog opens the HTML report and the output folder', (
+    tester,
+  ) async {
     final opened = await pumpSummary(tester, loadSummary('mixed-small'));
-    expect(find.text('HTMLレポートを開く'), findsOneWidget);
-    expect(find.text('出力フォルダーを開く'), findsOneWidget);
-    expect(find.textContaining(outPath), findsOneWidget);
+    final report = find.descendant(
+      of: inDialog,
+      matching: find.text(l10n.openReport),
+    );
+    final folder = find.descendant(
+      of: inDialog,
+      matching: find.text(l10n.openFolder),
+    );
+    expect(report, findsOneWidget);
+    expect(folder, findsOneWidget);
+    expect(
+      find.descendant(of: inDialog, matching: find.textContaining(outPath)),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('HTMLレポートを開く'));
+    await tester.tap(report);
     await tester.pump();
-    await tester.tap(find.text('出力フォルダーを開く'));
+    await tester.tap(folder);
     await tester.pump();
 
     expect(opened, [
       Uri.file('$outPath/codecensus-report.html'),
       Uri.file(outPath),
     ]);
-    expect(find.text('開けませんでした。出力フォルダーを手動で開いてください。'), findsNothing);
+    expect(inText(l10n.openFailed), findsNothing);
   });
 
-  testWidgets('says so when the OS could not open it', (tester) async {
+  testWidgets('the dialog says so when the OS could not open it', (
+    tester,
+  ) async {
     await pumpSummary(tester, loadSummary('mixed-small'), openSucceeds: false);
-    await tester.tap(find.text('出力フォルダーを開く'));
+    await tester.tap(
+      find.descendant(of: inDialog, matching: find.text(l10n.openFolder)),
+    );
     await tester.pump();
-    expect(find.text('開けませんでした。出力フォルダーを手動で開いてください。'), findsOneWidget);
+    expect(inText(l10n.openFailed), findsOneWidget);
   });
 
   testWidgets('states that nothing is sent and sharing is manual', (
     tester,
   ) async {
     await pumpSummary(tester, loadSummary('mixed-small'));
-    expect(find.textContaining('どこにも送信しません'), findsOneWidget);
-    expect(find.textContaining('ご自身の手で送って'), findsOneWidget);
+    expect(inTextContaining('どこにも送信しません'), findsOneWidget);
+    expect(inTextContaining('ご自身の手で送って'), findsOneWidget);
   });
 }

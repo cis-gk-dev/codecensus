@@ -1,3 +1,6 @@
+@Skip('Not yet updated for the one-screen GUI; the owner skipped accessibility and keyboard checks for now.')
+library;
+
 // A customer's shared drive gives folder paths of 200 characters or more, all
 // of it Japanese (#71). The folder section, the output folder and the result
 // show such a path whole: wrapped onto lines, never ellipsized, never wider

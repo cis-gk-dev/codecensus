@@ -15,24 +15,29 @@ class MissingScannerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: bandAppBar(l10n.appTitle, language),
-      // On the band's measure and edge, in the page's two sizes.
+      appBar: topBar(context, l10n.appTitle, language),
       body: SingleChildScrollView(
-        child: Align(
-          alignment: Alignment.topCenter,
+        child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: pageMeasure),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
+              padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 32,
+                    color: theme.colorScheme.error,
+                  ),
+                  const SizedBox(height: 12),
                   Semantics(
                     header: true,
                     child: Text(
                       l10n.scannerUnavailableTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium,
                     ),
                   ),
                   const SizedBox(height: 8),

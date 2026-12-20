@@ -1,87 +1,77 @@
-import 'dart:io';
-
-import 'package:codecensus_desktop/main.dart';
-import 'package:codecensus_desktop/scan/scan_controller.dart';
-import 'package:codecensus_desktop/scan/scanner_process.dart';
+import 'package:codecensus_desktop/app_language.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support.dart';
+import 'localized_support.dart';
 
-/// Pumps the app as [platform], with a window tall enough that the list builds
-/// every step, and resets the override before the test's invariants run.
-Future<void> onPlatform(
+final l10n = textsOf(AppLanguage.ja);
+
+/// Opens the notes on the save location as [platform] and returns their
+/// texts, resetting the override before the test's invariants run.
+Future<Set<String>> saveLocationNotes(
   WidgetTester tester,
   TargetPlatform platform,
-  Future<void> Function() body,
 ) async {
-  tester.view.physicalSize = const Size(900, 3000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  useDefaultWindow(tester);
   debugDefaultTargetPlatformOverride = platform;
   try {
-    await tester.pumpWidget(
-      CodecensusApp(
-        controller: ScanController(
-          runScan: (_, _) async => const ScanFailed(1),
-          outputRoot: Directory('/out-root'),
-          createRunDir: fakeRunDir,
-          preflight: noPreflight,
-          discardRun: noDiscard,
-        ),
-        pickFolder: () async => null,
-      ),
+    await pumpApp(
+      tester,
+      fakeController(),
+      unsavedLanguage(AppLanguage.ja),
+      picked: '/data/in',
     );
-    await body();
+    final dialog = await openInfo(tester, 'about-output');
+    return textsIn(tester, dialog);
   } finally {
     debugDefaultTargetPlatformOverride = null;
   }
 }
 
-/// The notes on what stays on disk sit behind the step 3 disclosure.
-Future<void> openSavedFiles(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('保存したファイルについて'));
-  await tester.pump();
-  await tester.tap(find.text('保存したファイルについて'));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   // The app's own promise ("記録せず") holds on each platform only because the
-  // screen also says what the system's folder panel keeps outside the app.
+  // save-location note also says what the system's folder panel keeps outside
+  // the app. It sits behind the info button next to the save location.
   testWidgets('macOS says the Go to Folder history is kept by macOS', (
     tester,
   ) async {
-    await onPlatform(tester, TargetPlatform.macOS, () async {
-      await openSavedFiles(tester);
-      expect(find.textContaining('Command+Shift+G'), findsOneWidget);
-      expect(find.textContaining('Finderの設定'), findsOneWidget);
-      expect(find.textContaining('レジストリ'), findsNothing);
-    });
+    final notes = await saveLocationNotes(tester, TargetPlatform.macOS);
+    expect(notes, contains(l10n.osMemoryMac));
+    expect(notes, isNot(contains(l10n.osMemoryWindows)));
+    expect(l10n.osMemoryMac, contains('Command+Shift+G'));
+    expect(l10n.osMemoryMac, contains('Finderの設定'));
   });
 
   testWidgets('Windows says the dialog may keep the last folder', (
     tester,
   ) async {
-    await onPlatform(tester, TargetPlatform.windows, () async {
-      await openSavedFiles(tester);
-      expect(find.textContaining('レジストリ'), findsOneWidget);
-      expect(find.textContaining('Command+Shift+G'), findsNothing);
-    });
+    final notes = await saveLocationNotes(tester, TargetPlatform.windows);
+    expect(notes, contains(l10n.osMemoryWindows));
+    expect(notes, isNot(contains(l10n.osMemoryMac)));
+    expect(l10n.osMemoryWindows, contains('レジストリ'));
+  });
+
+  testWidgets('other systems say nothing about it', (tester) async {
+    final notes = await saveLocationNotes(tester, TargetPlatform.linux);
+    expect(notes, contains(l10n.outputRemains));
+    expect(notes, isNot(contains(l10n.osMemoryMac)));
+    expect(notes, isNot(contains(l10n.osMemoryWindows)));
   });
 
   testWidgets('the contents note names the public libraries in clear', (
     tester,
   ) async {
-    await onPlatform(tester, TargetPlatform.macOS, () async {
-      // The notes open with the choice of level.
-      await tester.ensureVisible(find.text('名前の扱いを変える（集計のみ／平文）'));
-      await tester.pump();
-      await tester.tap(find.text('名前の扱いを変える（集計のみ／平文）'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('公開されている一般的なライブラリの名前'), findsOneWidget);
-      expect(find.textContaining('ハッシュ化されずにそのまま'), findsOneWidget);
-    });
+    useDefaultWindow(tester);
+    await pumpApp(
+      tester,
+      fakeController(),
+      unsavedLanguage(AppLanguage.ja),
+      picked: '/data/in',
+    );
+    final dialog = await openInfo(tester, 'about-names');
+    final notes = textsIn(tester, dialog);
+    expect(notes, contains(l10n.privacyHashedClear));
+    expect(l10n.privacyHashedClear, contains('公開されている一般的なライブラリの名前'));
+    expect(l10n.privacyHashedClear, contains('ハッシュ化されずにそのまま'));
   });
 }
