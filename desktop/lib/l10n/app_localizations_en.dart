@@ -437,11 +437,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The content was not read because the file was excluded by the specified conditions.';
 
   @override
-  String get skipInstalledDependencyLabel => 'Installed dependency';
+  String get skipGitignoredLabel => 'Excluded by .gitignore';
 
   @override
-  String get skipInstalledDependencyExplanation =>
-      'The content was not read because the file is a third-party package that .gitignore excludes, such as node_modules.';
+  String get skipGitignoredExplanation =>
+      'The content was not read because .gitignore excludes the file, such as build output or node_modules.';
 
   @override
   String get failIoLabel => 'Failed to read';

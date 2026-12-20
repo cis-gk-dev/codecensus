@@ -65,11 +65,10 @@ fn minified_vendored_and_generated_files_are_skipped() {
     );
 }
 
-/// `SkipReason::InstalledDependency`: a vendored file that a `.gitignore`
-/// matches is listed but not read. A committed vendored file and a
-/// gitignored first-party file are still read.
+/// `SkipReason::Gitignored`: a file that a `.gitignore` matches is listed but
+/// not read, whatever its origin. A committed vendored file is still read.
 #[test]
-fn gitignored_vendored_files_are_listed_but_not_read() {
+fn gitignored_files_are_listed_but_not_read() {
     let report = scan_tree(&[
         (".gitignore", "node_modules/\nlocal.py\n"),
         ("main.py", "print(1)\n"),
@@ -77,13 +76,25 @@ fn gitignored_vendored_files_are_listed_but_not_read() {
         ("node_modules/lib/index.js", "module.exports = 1;\n"),
         ("vendor/lib.js", "var a = 1;\n"),
     ]);
-    assert_eq!(
-        report["coverage"]["skipped"],
-        json!({"installed_dependency": 1})
-    );
+    assert_eq!(report["coverage"]["skipped"], json!({"gitignored": 2}));
     assert_eq!(report["inventory"]["origins"]["vendored"], 2);
+    assert_eq!(report["inventory"]["gitignored_files"], 2);
     assert_eq!(report["tokens"]["vendored"]["files"], 1);
-    assert_eq!(report["inventory"]["totals"]["files"], 2);
+    assert_eq!(report["inventory"]["totals"]["files"], 1);
+    assert_eq!(report["tokens"]["totals"]["files"], 2);
+}
+
+/// `SkipReason::Gitignored` also covers the root repository's
+/// `.git/info/exclude`, where Claude Code lists its worktree copies.
+#[test]
+fn files_excluded_in_git_info_exclude_are_not_read() {
+    let report = scan_tree(&[
+        (".git/info/exclude", ".claude/worktrees/\n"),
+        ("main.py", "print(1)\n"),
+        (".claude/worktrees/copy/main.py", "print(1)\n"),
+    ]);
+    assert_eq!(report["coverage"]["skipped"], json!({"gitignored": 1}));
+    assert_eq!(report["inventory"]["totals"]["files"], 1);
 }
 
 /// `Inventory.totals`: a minified first-party file is skipped and not in the

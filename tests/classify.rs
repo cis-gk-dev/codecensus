@@ -276,8 +276,9 @@ fn generated_and_vendored_files_are_flagged_and_kept_out_of_totals() {
     // left-pad and helper.php; the minified bundle was skipped, not counted.
     assert_eq!(inventory["vendored"]["files"], 2);
     assert_eq!(inventory["origins"]["vendored"], 3);
-    // Main, Billing, Report, Program, Legacy, Wide, mixed, old, build/out.js.
-    assert_eq!(inventory["totals"]["files"], 9);
+    // Main, Billing, Report, Program, Legacy, Wide, mixed, old. The
+    // gitignored build/out.js is not read.
+    assert_eq!(inventory["totals"]["files"], 8);
     let languages: Vec<&str> = inventory["languages"]
         .as_object()
         .unwrap()
@@ -288,17 +289,18 @@ fn generated_and_vendored_files_are_flagged_and_kept_out_of_totals() {
 }
 
 #[test]
-fn gitignored_files_are_marked_not_skipped() {
+fn gitignored_files_are_listed_but_not_read() {
     let tmp = tempfile::tempdir().unwrap();
     let report = plain(&build_tree(tmp.path())).report;
     for id in ["build/out.js", "debug.log"] {
         assert_eq!(file(&report, id)["gitignored"], true, "{id}");
-        assert_ne!(status(&report, id)["status"], "skipped", "{id}");
+        assert_eq!(status(&report, id)["status"], "skipped", "{id}");
+        assert_eq!(status(&report, id)["reason"], "gitignored", "{id}");
     }
     assert_eq!(file(&report, "src/Main.java")["gitignored"], false);
     assert_eq!(report["inventory"]["gitignored_files"], 2);
-    // It still counts in the totals.
-    assert_eq!(file(&report, "build/out.js")["lines"]["code"], 1);
+    // Not read, so it has no lines and is not in the totals.
+    assert!(file(&report, "build/out.js")["lines"].is_null());
 }
 
 #[test]
@@ -559,7 +561,8 @@ fn oversized_vendored_generated_and_ignored_files_do_not_make_a_scan_partial() {
     );
     assert_eq!(scanned.code, Some(0));
     let coverage = &scanned.report["coverage"];
-    assert_eq!(coverage["skipped"]["oversized"], 3, "still recorded");
+    assert_eq!(coverage["skipped"]["oversized"], 2, "still recorded");
+    assert_eq!(coverage["skipped"]["gitignored"], 1, "not read at all");
     assert_eq!(coverage["incomplete_first_party"], 0);
 }
 

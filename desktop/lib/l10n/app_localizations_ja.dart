@@ -396,11 +396,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get skipExcludedExplanation => '指定された条件で対象から外されたため、内容を読み取りませんでした。';
 
   @override
-  String get skipInstalledDependencyLabel => 'インストール済みの依存パッケージ';
+  String get skipGitignoredLabel => '.gitignore で除外';
 
   @override
-  String get skipInstalledDependencyExplanation =>
-      '.gitignore で除外された外部パッケージ(node_modules など)のため、内容を読み取りませんでした。';
+  String get skipGitignoredExplanation =>
+      '.gitignore で除外されたファイル(ビルド成果物や node_modules など)のため、内容を読み取りませんでした。';
 
   @override
   String get failIoLabel => '読み取りに失敗';

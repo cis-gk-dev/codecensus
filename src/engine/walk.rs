@@ -135,9 +135,11 @@ fn builder(root: &Path, exclude: Option<&Path>, threads: Option<usize>) -> WalkB
 }
 
 /// Paths a `.gitignore`-honoring walk would have listed. The difference
-/// against the full listing is the set of ignored files. Only `.gitignore`
-/// files inside the root count: global and parent ignore files live outside
-/// the scan root and are never read.
+/// against the full listing is the set of ignored files. The `.gitignore`
+/// files inside the root count, and so does the root repository's
+/// `.git/info/exclude`, where tools such as Claude Code exclude their local
+/// worktree copies. Global and parent ignore files live outside the scan root
+/// and are never read.
 fn non_ignored_files(
     root: &Path,
     exclude: Option<&Path>,
@@ -146,6 +148,7 @@ fn non_ignored_files(
     let (tx, rx) = mpsc::channel();
     builder(root, exclude, threads)
         .git_ignore(true)
+        .git_exclude(true)
         .require_git(false)
         .parents(false)
         .build_parallel()

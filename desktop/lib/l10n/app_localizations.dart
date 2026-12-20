@@ -800,17 +800,17 @@ abstract class AppLocalizations {
   /// **'指定された条件で対象から外されたため、内容を読み取りませんでした。'**
   String get skipExcludedExplanation;
 
-  /// No description provided for @skipInstalledDependencyLabel.
+  /// No description provided for @skipGitignoredLabel.
   ///
   /// In ja, this message translates to:
-  /// **'インストール済みの依存パッケージ'**
-  String get skipInstalledDependencyLabel;
+  /// **'.gitignore で除外'**
+  String get skipGitignoredLabel;
 
-  /// No description provided for @skipInstalledDependencyExplanation.
+  /// No description provided for @skipGitignoredExplanation.
   ///
   /// In ja, this message translates to:
-  /// **'.gitignore で除外された外部パッケージ(node_modules など)のため、内容を読み取りませんでした。'**
-  String get skipInstalledDependencyExplanation;
+  /// **'.gitignore で除外されたファイル(ビルド成果物や node_modules など)のため、内容を読み取りませんでした。'**
+  String get skipGitignoredExplanation;
 
   /// No description provided for @failIoLabel.
   ///
