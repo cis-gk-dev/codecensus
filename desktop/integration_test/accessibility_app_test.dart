@@ -26,6 +26,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../test/a11y_support.dart';
+import '../test/localized_support.dart' show screenText;
 
 const fixtureDir = String.fromEnvironment('FIXTURE_DIR');
 const shotDir = String.fromEnvironment('SHOT_DIR');
@@ -68,6 +69,71 @@ Future<void> until(WidgetTester tester, bool Function() done) async {
     );
     await tester.pump();
   }
+}
+
+/// The folder panel shows the folder's name on its own line above the path, and
+/// a folder name may be in any language, so it is as exempt as the path is.
+void expectNoJapaneseOutsideFolder(WidgetTester tester, AppLanguage language) {
+  if (language != AppLanguage.en) return;
+  final japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
+  for (final text in screenText(tester)) {
+    if (text == AppLanguage.ja.nativeName) continue;
+    expect(
+      japanese.hasMatch(
+        text
+            .replaceAll(longJapanesePath, '')
+            .replaceAll(p.basename(longJapanesePath), ''),
+      ),
+      isFalse,
+      reason: 'Japanese left: $text',
+    );
+  }
+}
+
+/// [scrollThroughChecked] for the page, with [expectNoJapaneseOutsideFolder].
+Future<void> scrollPageChecked(
+  WidgetTester tester,
+  AppLanguage language,
+) async {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  position.jumpTo(0);
+  await tester.pump();
+  for (var i = 0; i < 300; i++) {
+    expect(tester.takeException(), isNull, reason: 'page step $i');
+    expectNoClippedText(tester, at: 'step $i');
+    expectNoJapaneseOutsideFolder(tester, language);
+    if (position.pixels >= position.maxScrollExtent) break;
+    position.jumpTo(position.pixels + 300);
+    await tester.pump();
+  }
+}
+
+final details = find.byKey(const ValueKey('details-dialog'));
+
+/// Scrolls the details dialog's own scroll view top to bottom, failing on cut
+/// off text at every step. The page behind it has its own scroll view.
+Future<void> scrollDialogChecked(
+  WidgetTester tester,
+  AppLanguage language,
+) async {
+  final scrollable = find
+      .descendant(of: details, matching: find.byType(Scrollable))
+      .first;
+  final position = tester.state<ScrollableState>(scrollable).position;
+  position.jumpTo(0);
+  await tester.pump();
+  for (var i = 0; i < 300; i++) {
+    expect(tester.takeException(), isNull, reason: 'dialog step $i');
+    expectNoClippedText(tester, at: 'in the details dialog, step $i');
+    expectNoJapaneseOutsideFolder(tester, language);
+    if (position.pixels >= position.maxScrollExtent) break;
+    position.jumpTo(position.pixels + 300);
+    await tester.pump();
+  }
+  position.jumpTo(0);
+  await tester.pump();
 }
 
 void main() {
@@ -131,37 +197,58 @@ void main() {
             .highContrast,
         isTrue,
       );
-      await scrollThroughChecked(tester, language);
+      // At 200% the stage is taller than the window and scrolls; reveal and
+      // scrollThroughChecked reach everything and fail on cut-off text.
+      await scrollPageChecked(tester, language);
       await scrollToTop(tester);
       await record(tester, '${language.name}-1-idle');
 
       await reveal(tester, find.text(l10n.chooseFolder));
-      await tester.ensureVisible(find.text(l10n.chooseFolder));
-      await tester.pump();
       await tester.tap(find.text(l10n.chooseFolder));
       await tester.pump();
-      await scrollThroughChecked(tester, language);
-      await reveal(tester, find.text(l10n.folderHeading));
+      expect(find.byKey(const ValueKey('selected-folder')), findsOneWidget);
+      await scrollPageChecked(tester, language);
+      await reveal(tester, find.byKey(const ValueKey('selected-folder')));
       await record(tester, '${language.name}-2-long-folder');
 
       await reveal(tester, find.text(l10n.startScan));
-      await tester.ensureVisible(find.text(l10n.startScan));
-      await tester.pump();
-      await tester.ensureVisible(find.text(l10n.startScan));
-      await tester.pump();
       await tester.tap(find.text(l10n.startScan));
       await until(tester, () => controller.state is Succeeded);
       await tester.pumpAndSettle();
       await scrollToTop(tester);
-      expect(find.text(l10n.scanResult), findsOneWidget);
+      expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
+      expect(find.text(l10n.doneTitle), findsOneWidget);
       await record(tester, '${language.name}-3-result');
-      await scrollThroughChecked(tester, language);
+      await scrollPageChecked(tester, language);
 
+      // The full summary and the details open in a dialog.
       await scrollToTop(tester);
-      await openDetails(tester, language);
-      await reveal(tester, find.text(l10n.metaTitle));
+      await reveal(tester, find.byKey(const ValueKey('show-details')));
+      await tester.tap(find.byKey(const ValueKey('show-details')));
+      await tester.pumpAndSettle();
+      await scrollDialogChecked(tester, language);
+      final toggle = find.descendant(
+        of: find.descendant(
+          of: details,
+          matching: find.byWidgetPredicate((w) => w is SegmentedButton),
+        ),
+        matching: find.text(l10n.viewDetails),
+      );
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      await until(
+        tester,
+        () => find.text(l10n.metaTitle).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(l10n.metaTitle));
+      await tester.pump();
       await record(tester, '${language.name}-4-details');
-      await scrollThroughChecked(tester, language);
+      await scrollDialogChecked(tester, language);
+      await tester.tap(find.byKey(const ValueKey('close-details')));
+      await tester.pumpAndSettle();
+      expect(details, findsNothing);
       handle.dispose();
     }, timeout: const Timeout(Duration(minutes: 5)));
   }

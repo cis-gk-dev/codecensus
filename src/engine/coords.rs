@@ -58,6 +58,10 @@ pub enum PackageSystem {
     /// A crates.io crate (`serde_json`): lower case `[a-z0-9_-]`, no namespace.
     /// `-` and `_` spell the same crate.
     Cargo,
+    /// A PyPI project (`django-cors-headers`), compared in the normal form of
+    /// PEP 503: lower case, every run of `-`, `_` and `.` one `-`. No
+    /// namespace.
+    Pypi,
 }
 
 impl PackageSystem {
@@ -70,6 +74,7 @@ impl PackageSystem {
             Self::Packagist => "packagist",
             Self::Pub => "pub",
             Self::Cargo => "cargo",
+            Self::Pypi => "pypi",
         }
     }
 }
@@ -287,6 +292,13 @@ fn catalog_entry(
             Some((None, catalog_pkg::CARGO[at]))
         }
         (PackageSystem::Cargo, Some(_)) => None,
+        (PackageSystem::Pypi, None) => {
+            let at = catalog_pkg::PYPI
+                .binary_search_by(|row| (*row).cmp(name))
+                .ok()?;
+            Some((None, catalog_pkg::PYPI[at]))
+        }
+        (PackageSystem::Pypi, Some(_)) => None,
     }
 }
 
@@ -452,6 +464,8 @@ pub enum RegistryKind {
     PubDev,
     /// crates.io and its index.
     CratesIo,
+    /// pypi.org and files.pythonhosted.org.
+    Pypi,
     /// A composer repository of type `vcs`, `git`, `github`, `svn` and the
     /// like: a dependency fetched from a source repository, not a registry.
     Vcs,
@@ -494,6 +508,9 @@ const PUBLIC_REGISTRY_HOSTS: &[(&str, RegistryKind)] = &[
     ("pub.dartlang.org", RegistryKind::PubDev),
     ("pub.flutter-io.cn", RegistryKind::PubDev),
     ("crates.io", RegistryKind::CratesIo),
+    ("pypi.org", RegistryKind::Pypi),
+    ("pypi.python.org", RegistryKind::Pypi),
+    ("files.pythonhosted.org", RegistryKind::Pypi),
 ];
 
 impl RegistryKind {
@@ -747,6 +764,20 @@ mod tests {
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')),
             "pub names are lower case [a-z0-9_]"
         );
+        assert!(
+            strictly_sorted_by(catalog_pkg::PYPI, |a: &str, b: &str| a.cmp(b)),
+            "PYPI"
+        );
+        assert!(catalog_pkg::PYPI.len() >= 400);
+        assert!(
+            catalog_pkg::PYPI.iter().all(|n| !n.is_empty()
+                && !n.starts_with('-')
+                && !n.ends_with('-')
+                && !n.contains("--")
+                && n.bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')),
+            "PyPI names are in PEP 503 normal form"
+        );
         assert!(catalog_pkg::NUGET.len() >= 1500);
         assert!(catalog_pkg::NPM.len() >= 2500);
         assert!(catalog_pkg::PACKAGIST.len() >= 1000);
@@ -815,6 +846,12 @@ mod tests {
         assert!(cargo(None, "serde_zebra").is_none());
         assert!(cargo(None, "core").is_none());
         assert!(cargo(Some("acme"), "serde").is_none());
+        let pypi = |ns: Option<&str>, name: &str| catalog_entry(PackageSystem::Pypi, ns, name);
+        assert!(pypi(None, "django").is_some());
+        assert!(pypi(None, "django-cors-headers").is_some());
+        assert!(pypi(None, "django-zebra-internal").is_none());
+        assert!(pypi(None, "Django").is_none(), "names are normalized first");
+        assert!(pypi(Some("acme"), "django").is_none());
     }
 
     #[test]
@@ -839,6 +876,10 @@ mod tests {
             ("https://github.com/rust-lang/crates.io-index", Custom),
             ("https://crates.io.evil.example/", Custom),
             ("https://crates.acme.internal/index", Custom),
+            ("https://pypi.org/simple", Pypi),
+            ("https://files.pythonhosted.org/packages/x", Pypi),
+            ("https://pypi.org.evil.example/simple", Custom),
+            ("https://pypi.acme.internal/simple", Custom),
             ("https://pkgs.acme.internal/nuget/v3/index.json", Custom),
         ];
         for (url, kind) in cases {
@@ -851,6 +892,7 @@ mod tests {
                 && !Packagist.is_custom()
                 && !PubDev.is_custom()
                 && !CratesIo.is_custom()
+                && !Pypi.is_custom()
         );
     }
 }

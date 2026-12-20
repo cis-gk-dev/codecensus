@@ -3,7 +3,7 @@
 //!
 //! The syntax tree tells a comment from a string and an identifier from a
 //! keyword, so a `//` inside a string is not a comment and a Japanese string
-//! literal is neither. Java, C#, JavaScript, TypeScript, PHP, Dart and Rust are read. The
+//! literal is neither. Java, C#, JavaScript, TypeScript, PHP, Dart, Rust and Python are read. The
 //! engine has already decoded Shift-JIS and EUC-JP files to UTF-8, so the text
 //! seen here does not depend on the file's encoding.
 //!
@@ -72,6 +72,7 @@ fn is_identifier(language: SourceLanguage, kind: &str) -> bool {
             kind,
             "identifier" | "type_identifier" | "field_identifier" | "shorthand_field_identifier"
         ),
+        SourceLanguage::Python => kind == "identifier",
     }
 }
 

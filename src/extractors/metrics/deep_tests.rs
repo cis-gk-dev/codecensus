@@ -13,6 +13,7 @@ use super::ecma::{Dialect, Ecma};
 use super::java::Java;
 use super::measure::{measure, Syntax};
 use super::php::Php;
+use super::python::Python;
 use super::rust::Rust;
 
 /// Terms, nesting levels or chain links in each input.
@@ -280,6 +281,90 @@ fn deeply_nested_rust_functions_keep_names_short() {
     let measured = measure(&Rust, &source).expect("parses");
     assert!(started.elapsed() < BUDGET);
     assert_eq!(measured.functions.len(), N as usize);
+}
+
+/// Levels of nesting that Python writes with indentation. tree-sitter-python
+/// keeps indentation in a 1 KiB scanner state, so it stops parsing at about 510
+/// levels; deeper input is a syntax error, not a stack problem.
+const INDENTED: u64 = 500;
+
+/// `INDENTED` lines, the `i`th indented `base + i` spaces, each `line`.
+fn indented(base: usize, line: &str) -> String {
+    (0..INDENTED as usize)
+        .map(|i| format!("{}{line}\n", " ".repeat(base + i)))
+        .collect()
+}
+
+#[test]
+fn a_long_python_boolean_chain() {
+    let source = format!("def f(a):\n return (a\n{})\n", lines("and a"));
+    assert_measured(&Python, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_python_ifs() {
+    let source = format!(
+        "def f(a):\n{}{}pass\n",
+        indented(1, "if a:"),
+        " ".repeat(INDENTED as usize + 1)
+    );
+    assert_measured(
+        &Python,
+        &source,
+        (INDENTED + 1, INDENTED * (INDENTED + 1) / 2, INDENTED),
+    );
+}
+
+#[test]
+fn a_long_python_elif_chain() {
+    let source = format!("def f(a):\n if a:\n  pass\n{}", lines(" elif a:\n  pass"));
+    assert_measured(&Python, &source, (N + 2, N + 1, 1));
+}
+
+#[test]
+fn a_long_python_except_chain() {
+    let source = format!("def f(a):\n try:\n  pass\n{}", lines(" except E:\n  pass"));
+    assert_measured(&Python, &source, (N + 1, N, 1));
+}
+
+#[test]
+fn deeply_nested_python_lambdas() {
+    // Each lambda nests its body one cognitive level deeper.
+    let source = format!(
+        "def f(a):\n return {}(1 if a else 2)\n",
+        "lambda: ".repeat(N as usize)
+    );
+    assert_measured(&Python, &source, (2, N + 1, 0));
+}
+
+#[test]
+fn deeply_nested_python_conditional_expressions() {
+    let source = format!(
+        "def f(a):\n return {}a{}\n",
+        "a if a else (".repeat(N as usize),
+        ")".repeat(N as usize)
+    );
+    assert_measured(&Python, &source, (N + 1, NESTED_IFS, 0));
+}
+
+#[test]
+fn a_long_python_method_chain() {
+    // Each call's receiver is the whole chain before it.
+    let source = format!("def f(a):\n return (a\n{})\n", lines(".m()"));
+    assert_measured(&Python, &source, (1, 0, 0));
+}
+
+#[test]
+fn deeply_nested_python_functions_keep_names_short() {
+    let source = format!(
+        "{}{}pass\n",
+        indented(0, "def g():"),
+        " ".repeat(INDENTED as usize)
+    );
+    let started = Instant::now();
+    let measured = measure(&Python, &source).expect("parses");
+    assert!(started.elapsed() < BUDGET);
+    assert_eq!(measured.functions.len(), INDENTED as usize);
     let longest = measured
         .functions
         .iter()

@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use super::{
-    csharp, dart, java, js, js_config, php, rust, FileGraph, Index, Language, Resolution, Target,
+    csharp, dart, java, js, js_config, php, python, rust, FileGraph, Index, Language, Resolution,
+    Target,
 };
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
@@ -1142,4 +1143,106 @@ fn rust_deep_nesting_does_not_overflow_the_stack() {
     for source in [modules, lists, paths] {
         let _ = rust::Rust.facts(&FileInput::for_test("a.rs", &source), &source);
     }
+}
+fn python_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&python::Python, sources)
+}
+
+#[test]
+fn python_reads_the_package_and_the_classes_a_file_declares() {
+    let source = "class A(Base, metaclass=M):\n    class Inner:\n        pass\n\ndef f():\n    class Local:\n        pass\n\nif True:\n    class A:\n        pass\nclass B(Generic[T], mod.Base):\n    pass\n";
+    let input = FileInput::for_test_in(
+        &[
+            "src/app/__init__.py",
+            "src/app/db/__init__.py",
+            "src/app/db/models.py",
+        ],
+        "src/app/db/models.py",
+        source,
+    );
+    let facts = python::Python.facts(&input, source).unwrap();
+    assert_eq!(facts.unit, "app.db");
+    assert_eq!(facts.types, ["A", "A.Inner", "A#2", "B"]);
+    assert!(!facts.syntax_errors);
+    let outside = FileInput::for_test_in(&["scripts/run.py"], "scripts/run.py", "x = 1\n");
+    assert_eq!(
+        python::Python.facts(&outside, "x = 1\n").unwrap().unit,
+        "scripts"
+    );
+}
+
+#[test]
+fn python_imports_resolve_absolute_relative_and_src_layout() {
+    let edges = python_files(&[
+        (
+            "src/app/main.py",
+            "import os\nimport requests.auth\nimport app.util\nimport app.gone\nfrom app import util, other\nfrom . import util as u\nfrom .util import helper\nfrom ..outside import x\nfrom __future__ import annotations\nfrom app.util import *\nimport app.sub.deep as d\n",
+        ),
+        ("src/app/__init__.py", ""),
+        ("src/app/util.py", "def helper(): pass\n"),
+        ("src/app/sub/__init__.py", ""),
+        ("src/app/sub/deep.py", ""),
+        ("tests/test_main.py", "import app.util\nfrom app.sub import deep\nimport util\n"),
+    ]);
+    let of = |f: usize| -> Vec<Resolution> {
+        edges
+            .iter()
+            .filter(|(file, ..)| *file == f)
+            .map(|(.., r)| r.clone())
+            .collect()
+    };
+    assert_eq!(
+        of(0),
+        [
+            external("os"),
+            external("requests"),
+            file(2),
+            Resolution::Unresolved,
+            file(2),
+            file(1),
+            file(2),
+            file(1),
+            file(2),
+            Resolution::Unresolved,
+            file(2),
+            file(4),
+        ]
+    );
+    assert_eq!(of(5), [file(2), file(4), file(3), external("util")]);
+}
+
+#[test]
+fn python_bases_resolve_through_the_names_imports_bind() {
+    let edges = python_files(&[
+        (
+            "app/__init__.py",
+            "",
+        ),
+        (
+            "app/base.py",
+            "class Base: pass\nclass Mixin: pass\n",
+        ),
+        (
+            "app/models.py",
+            "import app.base as b\nfrom app.base import Base, Mixin as M\nfrom django.db import models\nfrom app import base\n\nclass A(Base, M): pass\nclass B(b.Base, base.Mixin): pass\nclass C(models.Model, A, object): pass\nclass D(Missing): pass\n",
+        ),
+    ]);
+    let extends: Vec<Resolution> = edges
+        .iter()
+        .filter(|(_, kind, _)| *kind == Extends)
+        .map(|(.., r)| r.clone())
+        .collect();
+    assert_eq!(
+        extends,
+        [
+            ty(1, 0),
+            ty(1, 1),
+            ty(1, 0),
+            ty(1, 1),
+            external("django"),
+            ty(2, 0),
+            external("builtins"),
+            Resolution::Unresolved,
+        ]
+    );
 }

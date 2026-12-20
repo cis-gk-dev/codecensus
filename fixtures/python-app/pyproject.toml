@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shop"
+version = "0.3.0"
+requires-python = ">=3.10"
+dependencies = [
+    "Django>=4.2",
+    "celery>=5.3",
+    "pandas>=2.0",
+    "requests>=2.31",
+    "SQLAlchemy>=2.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=7", "ruff"]

@@ -275,3 +275,28 @@ fn rust_use_paths_calls_strings_and_cargo_toml() {
     assert!(found.contains_key(&Hit::Db(D::Other)));
     assert_eq!(found.len(), 5, "serde names nothing");
 }
+
+#[test]
+fn python_imports_calls_and_strings() {
+    let src = "import requests\nimport psycopg2.extras\nfrom urllib import request\nfrom google.cloud import storage\n\
+               import boto3 as b\nfrom . import requests_local\nimport os\n\n\
+               def main():\n    with open('a.txt') as f:\n        pass\n    url = 'mongodb://db.internal/app'\n    \"\"\"redis://{}\"\"\"\n".replace("{}", &"x".repeat(2000));
+    let found = evidence("app/main.py", &src);
+    for expected in [
+        Hit::Http(H::PythonHttp),
+        Hit::Db(D::Postgresql),
+        Hit::Cloud(CloudKind::Gcp),
+        Hit::Cloud(CloudKind::Aws),
+        Hit::FileIo,
+        Hit::Db(D::Mongodb),
+    ] {
+        assert!(found.contains_key(&expected), "{expected:?}: {found:?}");
+    }
+    assert_eq!(found.len(), 6, "{found:?}");
+}
+
+#[test]
+fn a_python_function_named_open_is_not_file_io() {
+    let src = "def open(path):\n    pass\n\nopen('x')\n";
+    assert!(!evidence("a.py", src).contains_key(&Hit::FileIo));
+}

@@ -128,6 +128,7 @@ class _CodecensusAppState extends State<CodecensusApp> {
     return ListenableBuilder(
       listenable: _language,
       builder: (context, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         locale: _language.value.locale,
         localizationsDelegates: const [

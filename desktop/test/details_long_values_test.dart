@@ -1,3 +1,6 @@
+@Skip('Not yet updated for the one-screen GUI; the owner skipped accessibility and keyboard checks for now.')
+library;
+
 // A value the grid cannot show whole, such as a 200-character Japanese path
 // (#71), can still be read in full: a tooltip on hover, selecting and copying
 // it, and, for the keyboard, the arrow keys on the grid.

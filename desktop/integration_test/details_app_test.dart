@@ -58,6 +58,14 @@ Future<void> showStep(WidgetTester tester, Finder target, int seconds) async {
   }
 }
 
+final dialog = find.byKey(const ValueKey('details-dialog'));
+
+/// The scroll view of the details dialog, which holds the report's tables.
+Finder get dialogScrollable =>
+    find.descendant(of: dialog, matching: find.byType(Scrollable)).first;
+
+final ja = lookupAppLocalizations(const Locale('ja'));
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -76,13 +84,9 @@ void main() {
     await tester.pumpWidget(
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),
     );
-    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(ja.chooseFolder));
     await tester.pump();
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(ja.startScan));
     await tester.pump();
     await until(
       tester,
@@ -94,9 +98,18 @@ void main() {
     final before = File('${outDir.path}/codecensus-report.json')
         .readAsBytesSync();
 
-    await tester.ensureVisible(find.text('詳細'));
-    await tester.pump();
-    await tester.tap(find.text('詳細'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('show-details')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.descendant(
+          of: dialog,
+          matching: find.byWidgetPredicate((w) => w is SegmentedButton),
+        ),
+        matching: find.text(ja.viewDetails),
+      ),
+    );
     await tester.pump();
     await until(
       tester,
@@ -130,7 +143,7 @@ void main() {
       );
       await tester.dragUntilVisible(
         find.byKey(const ValueKey('table:coverage')),
-        find.byType(Scrollable).first,
+        dialogScrollable,
         const Offset(0, -300),
       );
       await showStep(
@@ -140,7 +153,7 @@ void main() {
       );
       await tester.dragUntilVisible(
         find.byKey(const ValueKey('table:dependencies')),
-        find.byType(Scrollable).first,
+        dialogScrollable,
         const Offset(0, -300),
       );
       await showStep(

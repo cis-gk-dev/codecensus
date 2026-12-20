@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::extract::FileInput;
-use crate::extractors::manifests::{cargo, xml};
+use crate::extractors::manifests::{self, cargo, xml};
 use crate::extractors::yaml;
 
 use super::names::{name_hits, Lang};
@@ -21,9 +21,33 @@ pub(super) fn wants(file: &FileInput) -> bool {
         || file.has_name("packages.config")
         || file.has_extension("csproj")
         || file.has_extension("props")
+        || manifests::python::is_manifest(file)
+}
+
+/// The module names a Python distribution may be imported as: the name, with
+/// `-` as `_` and as `.` (`confluent-kafka` is `confluent_kafka`,
+/// `google-cloud-storage` is `google.cloud.storage`), and without a
+/// `-binary` suffix (`psycopg2-binary` is `psycopg2`).
+fn python_modules(name: &str) -> Vec<String> {
+    let base = name.strip_suffix("-binary").unwrap_or(name);
+    vec![
+        base.to_string(),
+        base.replace('-', "_"),
+        base.replace('-', "."),
+    ]
 }
 
 pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
+    if manifests::python::is_manifest(file) {
+        for name in manifests::python::dependency_names(file, text) {
+            for module in python_modules(&name) {
+                for hit in name_hits(Lang::Python, &module) {
+                    seen.import_of(hit);
+                }
+            }
+        }
+        return;
+    }
     let (lang, names) = if file.has_name("package.json") {
         (
             Lang::Js,

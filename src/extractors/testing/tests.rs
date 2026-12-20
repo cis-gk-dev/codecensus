@@ -415,6 +415,30 @@ fn rust_test_files_are_found_by_convention() {
 }
 
 #[test]
+fn python_test_files_are_found_by_convention() {
+    for path in [
+        "tests/helper.py",
+        "test/helper.py",
+        "pkg/test_orders.py",
+        "pkg/orders_test.py",
+        "conftest.py",
+        "src/app/conftest.py",
+    ] {
+        assert_eq!(one(path, "x = 1\n").test_files, 1, "{path}");
+    }
+    for path in [
+        "pkg/orders.py",
+        "pkg/latest.py",
+        "pkg/testing.py",
+        "src/contest.py",
+    ] {
+        let tests = one(path, "x = 1\n");
+        assert_eq!(tests.test_files, 0, "{path}");
+        assert_eq!(tests.languages[&SourceLanguage::Python].production_files, 1);
+    }
+}
+
+#[test]
 fn rust_test_functions_and_assertions_in_a_test_file() {
     let tests = one(
         "tests/api.rs",
@@ -490,4 +514,59 @@ fn a_cargo_toml_names_the_rust_test_crates() {
     assert_eq!(tests.frameworks[&TestFramework::Rstest].files, 1);
     assert_eq!(tests.frameworks[&TestFramework::TokioTest].files, 1);
     assert_eq!(tests.test_files, 0);
+}
+
+#[test]
+fn pytest_functions_and_unittest_methods_are_told_apart() {
+    let tests = run(&[
+        (
+            "tests/test_orders.py",
+            "import pytest\nfrom unittest import mock\n\n\
+             def test_total(mocker):\n    assert total() == 3\n    assert x is None\n    assert not y\n    assert a in b\n    assert ok\n\n\
+             def test_raises():\n    def test_helper():\n        pass\n    with pytest.raises(ValueError):\n        f()\n    pytest.fail('x')\n\n\
+             class TestOrder:\n    def test_a(self):\n        assert 1 != 2\n\n\
+             def helper():\n    assert True\n",
+        ),
+        (
+            "tests/test_models.py",
+            "import unittest\nfrom unittest.mock import patch\n\n\
+             class OrderTests(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)\n        self.assertTrue(x)\n        self.assertIsNone(y)\n        with self.assertRaises(E):\n            f()\n        self.fail('no')\n    def helper(self):\n        pass\n",
+        ),
+    ]);
+    assert_eq!(tests.test_files, 2);
+    assert_eq!(count(&tests.functions, TestFramework::Pytest), 3);
+    assert_eq!(count(&tests.functions, TestFramework::Unittest), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 2);
+    assert_eq!(count(&tests.assertions, Assertion::NotEqual), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Null), 2);
+    assert_eq!(count(&tests.assertions, Assertion::False), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Contains), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 2);
+    assert_eq!(count(&tests.assertions, Assertion::Fail), 2);
+    assert_eq!(tests.frameworks[&TestFramework::Pytest].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Unittest].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::UnittestMock].files, 2);
+    assert_eq!(tests.mocking[&MockLibrary::PytestMock].files, 1);
+}
+
+#[test]
+fn python_manifests_name_the_test_packages() {
+    let requirements = one(
+        "requirements-dev.txt",
+        "-r base.txt\n# mock\npytest>=7\npytest-mock==3.1\nselenium\nflask\n",
+    );
+    assert_eq!(requirements.frameworks[&TestFramework::Pytest].files, 1);
+    assert_eq!(requirements.mocking[&MockLibrary::PytestMock].files, 1);
+    assert_eq!(requirements.e2e[&E2eFramework::Selenium].files, 1);
+    assert!(!requirements
+        .mocking
+        .contains_key(&MockLibrary::UnittestMock));
+    let pyproject = one(
+        "pyproject.toml",
+        "[project]\nname = \"a\"\ndependencies = [\"flask\"]\n[project.optional-dependencies]\ntest = [\"pytest[extra]>=7\", \"mock\"]\n[tool.poetry.group.dev.dependencies]\nplaywright = \"^1\"\n",
+    );
+    assert_eq!(pyproject.frameworks[&TestFramework::Pytest].files, 1);
+    assert_eq!(pyproject.mocking[&MockLibrary::UnittestMock].files, 1);
+    assert_eq!(pyproject.e2e[&E2eFramework::Playwright].files, 1);
+    assert_eq!(pyproject.test_files, 0);
 }

@@ -16,7 +16,6 @@ import 'package:codecensus_desktop/scan/preflight.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
-import 'package:codecensus_desktop/ui/result_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -99,47 +98,53 @@ Future<void> pumpA11yApp(
 
 /// One screen the app can show, and how to reach it.
 class A11yScreen {
-  const A11yScreen(this.name, this.open);
+  const A11yScreen(this.name, this.open, {this.fits = true});
 
   final String name;
   final Future<void> Function(WidgetTester tester, AppLanguage language) open;
+
+  /// Whether the stage fits the 800 x 600 window at 100% text with no
+  /// scrolling. The long-path screens wrap two paths over many lines and
+  /// may scroll; so does the dialog's own list.
+  final bool fits;
 }
 
-/// Scrolls the screen's page until [finder] is in the middle of the view.
+/// Scrolls whatever scroll views hold [finder] until it is in the middle of
+/// the view. The stage scrolls only at large text, and a dialog has its own.
 Future<void> reveal(WidgetTester tester, Finder finder) async {
-  final position = tester
-      .state<ScrollableState>(find.byType(Scrollable).first)
-      .position;
-  if (finder.evaluate().isEmpty) {
-    position.jumpTo(0);
-    await tester.pump();
-  }
-  for (var i = 0; i < 200 && finder.evaluate().isEmpty; i++) {
-    position.jumpTo(position.pixels + 200);
-    await tester.pump();
-  }
   // In the middle of the view, so the control round a label is whole too.
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
 }
 
-/// Back to the top of the screen's list, where the guidelines read the
-/// semantics rectangles of the first screenful correctly.
+/// The scroll view of what is in front: the open dialog's, else the page's.
+Finder frontScrollable() {
+  final dialog = find.byType(Dialog);
+  if (dialog.evaluate().isEmpty) return find.byType(Scrollable).first;
+  return find
+      .descendant(of: dialog.last, matching: find.byType(Scrollable))
+      .first;
+}
+
+/// Back to the top of the screen, where the guidelines read the semantics
+/// rectangles of the first screenful correctly.
 Future<void> scrollToTop(WidgetTester tester) async {
   final scrollables = find.byType(Scrollable);
-  if (scrollables.evaluate().isEmpty) return;
-  tester.state<ScrollableState>(scrollables.first).position.jumpTo(0);
+  for (final state in tester.stateList<ScrollableState>(scrollables)) {
+    if (state.position.axis == Axis.vertical) state.position.jumpTo(0);
+  }
   await tester.pump();
 }
 
 Future<void> _chooseFolder(WidgetTester tester, AppLanguage language) async {
-  await reveal(tester, find.text(textsOf(language).chooseFolder));
+  await tester.ensureVisible(find.text(textsOf(language).chooseFolder));
+  await tester.pump();
   await tester.tap(find.text(textsOf(language).chooseFolder));
   await tester.pump();
 }
 
-/// [chooseAndStart], scrolling to the button first: at 200% the folder
-/// section is below the first screenful.
+/// [chooseAndStart], scrolling to the button first: at 200% the start
+/// button can be below the first screenful.
 Future<void> chooseAndStartScrolled(
   WidgetTester tester,
   AppLanguage language, {
@@ -156,6 +161,15 @@ Future<void> chooseAndStartScrolled(
   }
 }
 
+/// Taps the button with [key], scrolled into view first.
+Future<void> tapKey(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey(key));
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 /// A details report whose first coverage id and first dependency manifest are
 /// [longJapanesePath], at the `plain` level, so the reviewer's tables hold a
 /// value the grid cannot show whole.
@@ -168,12 +182,22 @@ List<int> longPathDetailsReport() {
   return utf8.encode(jsonEncode(raw));
 }
 
+/// Opens the details dialog from the result.
+Future<void> openDetailsDialog(WidgetTester tester) =>
+    tapKey(tester, 'show-details');
+
+/// Opens the details dialog and switches it to the details view.
 Future<void> openDetails(WidgetTester tester, AppLanguage language) async {
   final l10n = textsOf(language);
-  final toggle = find.descendant(
-    of: find.byType(ResultView),
-    matching: find.text(l10n.viewDetails),
-  );
+  await openDetailsDialog(tester);
+  // The dialog's own title may read the same as the toggle's segment, which
+  // comes after it.
+  final toggle = find
+      .descendant(
+        of: find.byKey(const ValueKey('details-dialog')),
+        matching: find.text(l10n.viewDetails),
+      )
+      .last;
   await reveal(tester, toggle);
   await tester.tap(toggle);
   await tester.pump();
@@ -193,7 +217,6 @@ Future<void> openResult(
   io.Directory? runDir,
   List<int>? detailsReport,
   String picked = '/data/project-a',
-  String? changeOutputTo,
 }) async {
   final out = detailsReport == null ? runDir : outDirWith(detailsReport);
   await pumpA11yApp(
@@ -210,20 +233,8 @@ Future<void> openResult(
     ),
     language,
     picked: picked,
-    pickedOutput: changeOutputTo ?? '/out-root',
   );
-  if (changeOutputTo != null) {
-    await _chooseFolder(tester, language);
-    await reveal(tester, find.text(textsOf(language).changeOutput));
-    await tester.tap(find.text(textsOf(language).changeOutput));
-    await tester.pump();
-    await tester.ensureVisible(find.text(textsOf(language).startScan));
-    await tester.pump();
-    await tester.tap(find.text(textsOf(language).startScan));
-    await tester.pumpAndSettle();
-  } else {
-    await chooseAndStartScrolled(tester, language);
-  }
+  await chooseAndStartScrolled(tester, language);
 }
 
 /// Every screen, in the order the audit lists them.
@@ -243,33 +254,30 @@ final a11yScreens = <A11yScreen>[
       pickedOutput: longJapanesePath,
     );
     await _chooseFolder(tester, language);
-    await reveal(tester, find.text(textsOf(language).changeOutput));
-    await tester.tap(find.text(textsOf(language).changeOutput));
-    await tester.pump();
-  }),
-  A11yScreen('privacy choice open', (tester, language) async {
+    await tapKey(tester, 'change-output');
+  }, fits: false),
+  A11yScreen('names: plain', (tester, language) async {
     await pumpA11yApp(tester, fakeController(), language);
-    await reveal(tester, find.byKey(const ValueKey('advanced-settings')));
-    await tester.tap(find.byKey(const ValueKey('advanced-settings')));
-    await tester.pumpAndSettle();
-    await reveal(tester, find.byKey(const ValueKey('privacy-plain')));
-    await tester.tap(find.byKey(const ValueKey('privacy-plain')));
-    await tester.pump();
+    await _chooseFolder(tester, language);
+    await tapKey(tester, 'privacy-plain');
   }),
+  A11yScreen('names info dialog', (tester, language) async {
+    await pumpA11yApp(tester, fakeController(), language);
+    await tapKey(tester, 'about-names');
+  }, fits: false),
+  A11yScreen('output info dialog', (tester, language) async {
+    await pumpA11yApp(tester, fakeController(), language);
+    await tapKey(tester, 'about-output');
+  }, fits: false),
   A11yScreen('plain confirmation dialog', (tester, language) async {
     await pumpA11yApp(tester, fakeController(), language);
     await _chooseFolder(tester, language);
-    await reveal(tester, find.byKey(const ValueKey('advanced-settings')));
-    await tester.tap(find.byKey(const ValueKey('advanced-settings')));
-    await tester.pumpAndSettle();
-    await reveal(tester, find.byKey(const ValueKey('privacy-plain')));
-    await tester.tap(find.byKey(const ValueKey('privacy-plain')));
-    await tester.pump();
+    await tapKey(tester, 'privacy-plain');
     await tester.ensureVisible(find.text(textsOf(language).startScan));
     await tester.pump();
     await tester.tap(find.text(textsOf(language).startScan));
     await tester.pumpAndSettle();
-  }),
+  }, fits: false),
   A11yScreen('scanning', (tester, language) async {
     final done = Completer<ScanOutcome>();
     addTearDown(() {
@@ -313,23 +321,24 @@ final a11yScreens = <A11yScreen>[
       language,
     );
     await chooseAndStartScrolled(tester, language);
-    await reveal(tester, find.text(textsOf(language).failureDetails));
-    await tester.tap(find.text(textsOf(language).failureDetails));
-    await tester.pump();
+    await tapKey(tester, 'failure-details');
   }),
-  A11yScreen('result, partial, 200-character folders', (
-    tester,
-    language,
-  ) async {
+  A11yScreen('done, partial, 200-character folders', (tester, language) async {
     await openResult(
       tester,
       language,
       runDir: io.Directory(longJapanesePath),
       picked: longJapanesePath,
-      changeOutputTo: longJapanesePath,
     );
+  }, fits: false),
+  A11yScreen('done, complete', (tester, language) async {
+    await openResult(tester, language, summary: 'mixed-small', partial: false);
   }),
-  A11yScreen('details, plain, long values', (tester, language) async {
+  A11yScreen('details dialog, partial', (tester, language) async {
+    await openResult(tester, language);
+    await openDetailsDialog(tester);
+  }, fits: false),
+  A11yScreen('details dialog, plain, long values', (tester, language) async {
     await openResult(
       tester,
       language,
@@ -338,7 +347,7 @@ final a11yScreens = <A11yScreen>[
       detailsReport: longPathDetailsReport(),
     );
     await openDetails(tester, language);
-  }),
+  }, fits: false),
   A11yScreen('missing scanner', (tester, language) async {
     await pumpA11yApp(tester, fakeController(), language, scannerUsable: false);
   }),
@@ -384,7 +393,11 @@ void expectNoJapaneseOutsidePaths(WidgetTester tester, AppLanguage language) {
   for (final text in screenText(tester)) {
     if (text == AppLanguage.ja.nativeName) continue;
     expect(
-      japanese.hasMatch(text.replaceAll(longJapanesePath, '')),
+      japanese.hasMatch(
+        text
+            .replaceAll(longJapanesePath, '')
+            .replaceAll(p.basename(longJapanesePath), ''),
+      ),
       isFalse,
       reason: 'Japanese left: $text',
     );
@@ -402,7 +415,7 @@ Future<Set<String>> scrollThroughChecked(
     expectNoClippedText(tester);
     return screenText(tester).toSet();
   }
-  final scrollable = find.byType(Scrollable).first;
+  final scrollable = frontScrollable();
   for (var i = 0; i < 300; i++) {
     expect(tester.takeException(), isNull, reason: 'at step $i');
     expectNoClippedText(tester, at: 'at step $i');
@@ -447,27 +460,31 @@ String? focusLabel() {
 /// Presses Tab until the focus label is [label]; fails after [limit] presses
 /// or when the focus comes back to where it started.
 Future<void> tabTo(WidgetTester tester, String label, {int limit = 60}) async {
-  final first = focusLabel();
+  final first = FocusManager.instance.primaryFocus;
   for (var i = 0; i < limit; i++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     if (focusLabel() == label) return;
-    if (i > 0 && focusLabel() == first) break;
+    if (FocusManager.instance.primaryFocus == first) break;
   }
   fail('Tab never reached "$label"');
 }
 
 /// Every label Tab reaches before the focus comes back to its first stop.
+/// Two stops may read the same, so the first stop is told by its focus node.
 Future<List<String>> tabStops(WidgetTester tester, {int limit = 80}) async {
   FocusManager.instance.primaryFocus?.unfocus();
-  await tester.pump();
+  // Reading order goes by where the controls are now.
+  await scrollToTop(tester);
   final stops = <String>[];
+  FocusNode? first;
   for (var i = 0; i < limit; i++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    final label = focusLabel() ?? '<none>';
-    if (stops.isNotEmpty && label == stops.first) return stops;
-    stops.add(label);
+    final node = FocusManager.instance.primaryFocus;
+    if (first != null && node == first) return stops;
+    first ??= node;
+    stops.add(focusLabel() ?? '<none>');
   }
   return stops;
 }

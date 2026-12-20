@@ -27,6 +27,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems_dart::DartFacts;
+use super::ecosystems_python::PythonFacts;
 use super::ecosystems_rust::RustFacts;
 use super::ecosystems_web::{JsFacts, PhpFacts};
 
@@ -68,6 +69,9 @@ pub struct Ecosystems {
     /// Frameworks, libraries and `unsafe`, `unwrap` and `expect` counts found
     /// in Rust files and `Cargo.toml`. See `src/extractors/ecosystems/rust.rs`.
     pub rust: RustFacts,
+    /// Frameworks, libraries and legacy constructs found in Python files and
+    /// manifests. See `src/extractors/ecosystems/python.rs`.
+    pub python: PythonFacts,
 }
 
 /// Java facts. Every map key comes from a fixed vocabulary.

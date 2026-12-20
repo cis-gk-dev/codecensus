@@ -14,11 +14,15 @@ class FailureView extends StatelessWidget {
     required this.failure,
     required this.onRetry,
     required this.onResetToDefaults,
+    this.onBack,
   });
 
   final ScanFailure failure;
   final VoidCallback onRetry;
   final VoidCallback onResetToDefaults;
+
+  /// Back to the setup, with the same folder.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +30,12 @@ class FailureView extends StatelessWidget {
     final theme = Theme.of(context);
     final response = failureResponse(failure.kind);
     return Column(
+      key: const ValueKey('failure-view'),
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Icon(Icons.error_outline, size: 32, color: theme.colorScheme.error),
+        const SizedBox(height: 12),
         Semantics(
           header: true,
           liveRegion: true,
@@ -39,9 +47,9 @@ class FailureView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text('${l10n.failureNextStepLabel}: ${response.nextStep(l10n)}'),
-        if (response.actions.isNotEmpty) ...[
-          const SizedBox(height: 12),
+        Text(response.nextStep(l10n)),
+        if (response.actions.isNotEmpty || onBack != null) ...[
+          const SizedBox(height: 20),
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -57,6 +65,12 @@ class FailureView extends StatelessWidget {
                     child: Text(l10n.resetSettings),
                   ),
                 },
+              if (onBack case final onBack?)
+                OutlinedButton(
+                  key: const ValueKey('failure-back'),
+                  onPressed: onBack,
+                  child: Text(l10n.backToSetup),
+                ),
             ],
           ),
         ],

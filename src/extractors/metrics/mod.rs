@@ -7,10 +7,12 @@
 //! scores or labels.
 //!
 //! Languages: Java (`java.rs`), C# (`csharp.rs`), JavaScript, JSX, TypeScript
-//! TSX (`ecma.rs`), PHP (`php.rs`), Dart (`dart.rs`) and Rust (`rust.rs`). Each file documents its own
+//! TSX (`ecma.rs`), PHP (`php.rs`), Dart (`dart.rs`), Rust (`rust.rs`) and Python
+//! (`python.rs`). Each file documents its own
 //! counting policy. The one policy that spans them: an anonymous callback (a
 //! Java or C# lambda, a JS/TS anonymous arrow or function expression, a PHP
-//! closure or `fn` inside a function, a Dart or Rust closure inside a function)
+//! closure or `fn` inside a function, a Dart or Rust closure inside a function, a
+//! Python `lambda` inside a function)
 //! is not a function. Its body counts toward the function around it and adds
 //! one cognitive nesting level. A named function (a C# local function, a JS/TS
 //! declaration or a function bound to a name, which covers React function
@@ -18,7 +20,7 @@
 //!
 //! Why it is our own code and not the `rust-code-analysis` crate: that crate
 //! pins `tree-sitter` 0.20 and its own old copies of the Java and
-//! TypeScript grammars, has no C#, PHP or Dart grammar, and pulls in `walkdir`,
+//! TypeScript grammars, has no C#, PHP, Dart or Python grammar, and pulls in `walkdir`,
 //! `globset` and `crossbeam`. We need current grammars for C#, TypeScript,
 //! PHP and Dart in one tree-sitter version, so we reuse its published definitions
 //! (Halstead operators and operands, McCabe cyclomatic) and write the walk
@@ -42,6 +44,7 @@ mod ecma;
 mod java;
 mod measure;
 mod php;
+pub(in crate::extractors) mod python;
 mod rust;
 
 use crate::extractors::parse::syntax_tree;
@@ -64,6 +67,7 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
         LanguageType::Rust => Some(&rust::Rust),
+        LanguageType::Python => Some(&python::Python),
         _ => None,
     }
 }
@@ -275,6 +279,8 @@ mod deep_tests;
 mod ecma_tests;
 #[cfg(test)]
 mod php_tests;
+#[cfg(test)]
+mod python_tests;
 #[cfg(test)]
 mod rust_tests;
 #[cfg(test)]

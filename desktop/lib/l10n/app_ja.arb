@@ -2,22 +2,16 @@
   "@@locale": "ja",
   "appTitle": "コードセンサス",
   "languageSwitchLabel": "表示言語",
-  "chooseFolder": "分析するフォルダーを選択",
+  "chooseFolder": "フォルダーを選ぶ",
   "startScan": "分析を開始",
   "scanning": "分析中",
   "scanResult": "分析結果",
-  "noFolderSelected": "フォルダーが選択されていません。",
   "selectedFolder": "選択したフォルダー",
-  "localOnlyNotice": "分析はこのパソコン内で行います。結果は自動送信されません。",
-
+  "localOnlyNotice": "このパソコンの中だけで分析します",
   "folderHeading": "分析するフォルダーを選ぶ",
-  "dropHint": "ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。",
   "dropActive": "ドロップして選択",
-  "changeFolderHint": "別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。",
   "dropRefusedNotAFolder": "ファイルは分析できません。フォルダーを1つドロップしてください。",
   "dropRefusedSeveral": "複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。",
-
-  "privacyHeading": "レポートに入る内容を確かめる",
   "privacyContents": "レポートに入るのは、ファイル数、言語ごとの行数、関数の長さや複雑さなどの数値と、使用しているライブラリの情報です。ソースコードの本文は入りません。コミットメッセージと、作成者の名前とメールアドレスも、どの設定でも入りません。",
   "privacyHashedLead": "ファイル名、フォルダー名、クラス名、関数名、社内ライブラリの名前、分析したフォルダーの名前は「ハッシュ化」されます。元の名前に戻せない16桁の英数字の符号に置き換えるため、レポートを見ても元の名前は分かりません。符号は分析のたびに変わります。",
   "privacyHashedLinkable": "ただし、同じレポートの中では、同じ名前に同じ符号が付きます。繰り返し出てくる符号は同じファイルや同じライブラリだと分かるため、互いに結び付けて読めます。",
@@ -26,21 +20,9 @@
   "privacyAggregateClear": "例外として、公開されている一般的なライブラリの名前（例: jackson-databind）と、そのバージョン番号は、そのまま入ります。社内ライブラリは、件数だけが入ります。",
   "privacyPlainLead": "分析したフォルダーからの相対パス、分析したフォルダー自身の名前、ファイル名、フォルダー名、クラス名、関数名、パッケージ名、社内ライブラリの名前とバージョン番号が、そのまま入ります。レポートを受け取った人は、これらを読めます。",
   "privacyPlainAuthors": "作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。",
-  "privacyExampleAggregate": "ファイルの一覧は入りません（ファイル数などの合計だけが入ります）",
-  "privacyCurrent": "次の分析の設定: {level}",
-  "@privacyCurrent": {
-    "placeholders": {
-      "level": {"type": "String"}
-    }
-  },
   "privacyNameAggregate": "集計のみ（aggregate）",
   "privacyNameHashed": "ハッシュ化（hashed）",
   "privacyNamePlain": "平文（plain）",
-  "advancedSettingsTitle": "名前の扱いを変える（集計のみ／平文）",
-  "advancedSettingsSubtitle": "通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。",
-  "privacyOptionAggregate": "名前の一覧を入れず、集計値だけを入れます。",
-  "privacyOptionHashed": "名前を符号に置き換えます。標準の設定です。",
-  "privacyOptionPlain": "実際の名前をそのまま入れます。分析のたびに確認します。",
   "privacyNotSaved": "この設定は保存されません。分析を始めるたびに、ハッシュ化に戻ります。",
   "plainConfirmTitle": "平文で分析しますか？",
   "plainConfirmBody": "レポートに、実際のファイルパス、フォルダー名、ファイル名、クラス名、関数名、社内ライブラリの名前などがそのまま入ります。レポートを受け取った人は、これらを読めます。作成者の名前とメールアドレス、ソースコードの本文は入りません。",
@@ -48,22 +30,9 @@
   "plainConfirmCancel": "キャンセル",
   "plainConfirmOk": "平文で分析する",
   "privacyExampleTitle": "例（架空のファイルです）",
-  "privacyExampleOriginal": "元のパス",
-  "privacyExampleReport": "レポートでの表記",
   "privacyExamplePath": "顧客資料/案件A/請求書発行.java",
-  "figureHashed": "図1　名前はハッシュに置き換わります（架空のファイルの例）",
-  "figureAggregate": "図1　名前の一覧は入りません（架空のファイルの例）",
-  "figurePlain": "図1　名前はそのまま入ります（架空のファイルの例）",
-  "legendReplaced": "置き換え",
-  "legendKept": "そのまま",
-  "legendOmitted": "入らない",
-  "legendNames": "ファイル・フォルダー・クラス・関数・社内ライブラリの名前",
-  "legendPublic": "公開ライブラリの名前とバージョン番号",
-  "legendAuthors": "作成者の名前とメールアドレス",
   "changeFolder": "変更",
   "changeFolderLabel": "分析するフォルダーを変更",
-  "outputAboutFiles": "保存したファイルについて",
-
   "outputHeading": "保存先を確かめて開始する",
   "outputLocation": "保存先",
   "changeOutput": "保存先を変更",
@@ -71,7 +40,6 @@
   "outputRemains": "アプリを閉じたあとも、保存先のフォルダーとその中のレポートファイル2つ（codecensus-report.html と codecensus-report.json）が残ります。このアプリは、選んだフォルダーの場所を記録せず、保存先のフォルダーも自動では削除しません。不要になったら、フォルダーごと削除してください。",
   "osMemoryMac": "ただし、macOSのフォルダー選択画面の「フォルダへ移動」（Command+Shift+G）に入力した場所は、macOS自身がFinderの設定に履歴として残します。この履歴はこのアプリの外にあり、このアプリは消しません。",
   "osMemoryWindows": "ただし、Windowsのフォルダー選択画面は、最後に開いた場所をWindows自身がユーザーの設定（レジストリ）に残すことがあります。この記録はこのアプリの外にあり、このアプリは消しません。",
-
   "problemInputMissing": "選んだフォルダーが見つかりません。移動または削除された可能性があります。別のフォルダーを選択してください。",
   "problemInputNotFolder": "選んだ項目はフォルダーではありません。フォルダーを選択してください。",
   "problemInputUnreadable": "選んだフォルダーを読み取れません。アクセス権限を確認するか、別のフォルダーを選択してください。",
@@ -79,12 +47,18 @@
   "problemOutputNotWritable": "保存先に書き込めません。書き込める保存先を選択してください。",
   "cancelScan": "分析を中止",
   "cancelling": "中止しています",
-  "scanCancelled": "分析を中止しました。もう一度分析を開始できます。",
+  "scanCancelled": "分析を中止しました",
   "scanProgress": "{done} / {total} ファイル",
   "@scanProgress": {
     "placeholders": {
-      "done": {"type": "int", "format": "decimalPattern"},
-      "total": {"type": "int", "format": "decimalPattern"}
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "scannerUnavailableTitle": "分析用のスキャナーを起動できません",
@@ -96,15 +70,15 @@
   "fileCount": "{count}件",
   "@fileCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "analysisSectionTitle": "分析したファイル",
   "analysisParsed": "詳細に分析したファイル",
   "analysisCountedOnly": "行数などの集計のみのファイル",
   "analysisCountedOnlyNote": "集計のみのファイルは、ファイル数と行数は数えましたが、内容の詳細な分析は行っていません。",
-
   "languagesSectionTitle": "言語別のファイル数",
   "firstPartyTitle": "アプリケーションのコード",
   "firstPartyNote": "このフォルダーのために書かれたコードです。自動生成ファイルと外部ライブラリは含みません。",
@@ -127,7 +101,6 @@
   "linesOfCodeNote": "プログラミング言語のコードだけを数えています。JSON や YAML などのデータ、HTML や CSS などのマークアップ、Markdown などの文章は含みません。下の表の合計には含まれます。",
   "linesOfCodeLegacyNote": "このレポートには種別ごとの内訳がないため、認識できたすべての言語の行数です（データや文章も含みます）。",
   "noLanguages": "言語を判別できたファイルはありません。",
-
   "omissionsSectionTitle": "読み取らなかったファイル",
   "skippedGroupTitle": "内容を読み取らなかったファイル",
   "failedGroupTitle": "読み取りや分析に失敗したファイル",
@@ -137,10 +110,11 @@
   "folderCount": "{count}個",
   "@folderCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-
   "reasonUnknownExplanation": "この理由の説明は、このアプリには登録されていません。レポートの値をそのまま表示しています。",
   "skipBinaryLabel": "バイナリファイル",
   "skipBinaryExplanation": "画像や実行ファイルなど、文字として読めないファイルです。数だけを記録しました。",
@@ -162,14 +136,12 @@
   "failParseExplanation": "内容を解析できませんでした。",
   "failInternalLabel": "内部エラー",
   "failInternalExplanation": "分析中に内部エラーが発生しました。",
-
   "viewSummary": "サマリー",
   "viewDetails": "詳細",
   "detailsTitle": "詳細（情報システム・情報セキュリティ担当者向け）",
   "detailsIntro": "このスキャンが収集した内容と、レポートに含まれる識別子を確認できます。値はレポートの記載のままです。このアプリは、件数から得点や判定を作りません。",
   "detailsLoading": "レポートを読み込んでいます",
   "detailsLoadFailed": "レポートを読み込めませんでした。出力フォルダーの codecensus-report.json を確認してください。",
-
   "metaTitle": "スキャンの情報",
   "metaScanTime": "スキャン日時（UTC）",
   "metaHost": "スキャンを実行したOS",
@@ -177,7 +149,10 @@
   "durationMs": "{ms}ミリ秒",
   "@durationMs": {
     "placeholders": {
-      "ms": {"type": "int", "format": "decimalPattern"}
+      "ms": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "metaSettings": "スキャンの設定",
@@ -186,32 +161,45 @@
   "byteCount": "{count}バイト",
   "@byteCount": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "privacyAggregateDescription": "集計のみ（aggregate）: ファイル、フォルダー、クラス、関数、社内ライブラリの名前は、レポートに含まれません。公開されている一般的なライブラリの名前と、バージョン番号は、そのまま記録されます。",
   "privacyHashedDescription": "ハッシュ化（hashed）: ファイルのパスや名前などは、ハッシュ値で記録されます。公開されている一般的なライブラリの名前と、バージョン番号は、そのまま記録されます。",
   "privacyPlainDescription": "平文（plain）: スキャン対象のフォルダーからの相対パスと、実際の名前が、そのまま記録されます。作成者の名前とメールアドレスは記録されません。",
-
   "tableSearchHint": "表示中の項目から検索",
   "tableRowCount": "{count}件",
   "@tableRowCount": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "tableRowsShown": "{shown} / {total}件",
   "@tableRowsShown": {
     "placeholders": {
-      "shown": {"type": "int", "format": "decimalPattern"},
-      "total": {"type": "int", "format": "decimalPattern"}
+      "shown": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "tableNoMatch": "検索に一致する行はありません。",
   "tableGridLabel": "{title}（上下左右の矢印キーでスクロール）",
   "@tableGridLabel": {
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "tableEmptyCell": "—",
@@ -238,30 +226,40 @@
   "versionRange": "{min} ～ {max}",
   "@versionRange": {
     "placeholders": {
-      "min": {"type": "String"},
-      "max": {"type": "String"}
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
     }
   },
   "versionRangeOpen": "{min} 以上",
   "@versionRangeOpen": {
     "placeholders": {
-      "min": {"type": "String"}
+      "min": {
+        "type": "String"
+      }
     }
   },
   "versionRangeMaxOnly": "{max} まで",
   "@versionRangeMaxOnly": {
     "placeholders": {
-      "max": {"type": "String"}
+      "max": {
+        "type": "String"
+      }
     }
   },
   "versionMaxInclusive": "（上限を含む）",
-
   "coverageTableTitle": "ファイルごとの記録",
   "coverageTableNote": "表の値は、レポートに記載された状態と理由の名前のままです。理由の意味は、サマリーの「読み取らなかったファイル」で説明しています。",
   "coverageAggregateExplanation": "プライバシー設定が aggregate のため、ファイルごとの記録はレポートに含まれません。ファイル総数は {total}件です。内訳の件数は、サマリーで確認できます。",
   "@coverageAggregateExplanation": {
     "placeholders": {
-      "total": {"type": "int", "format": "decimalPattern"}
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "coverageEmpty": "ファイルの記録はありません。",
@@ -281,26 +279,22 @@
   "touchpointsTableTitle": "外部との接続",
   "touchpointsTableNote": "データベース、メッセージキュー、HTTPクライアント、クラウドSDK、設定キーなどへの参照を、ソースコードと設定ファイルから数えた結果です。検出のない項目は表示しません。接続先のアドレスや実際の通信は、レポートに含まれません。",
   "touchpointsEmpty": "外部との接続は検出されませんでした。",
-
   "secretsTitle": "シークレット（機密情報）の検出件数",
   "secretsNote": "検出した値、その一部、場所は、レポートにもこの画面にも含まれません。件数のみを表示します。",
   "secretsFilesScanned": "調べたファイル",
   "secretsFilesWith": "シークレットとみられる文字列を含むファイル",
   "secretsTotal": "検出の合計",
   "secretsNone": "検出件数は0件です。",
-
   "limitsTitle": "静的解析の限界",
   "limitsBody": "このレポートは、ソースコードとビルド設定を、実行せずに読み取った結果です。件数は、見つかった記述の数です。脆弱性、コンプライアンス、安全性、コスト、リスクを評価したものではありません。動的に組み立てられる値、実行時の設定、ビルド後に決まる依存関係は反映されません。件数が0でも、存在しないことの証明にはなりません。",
   "otherSectionsTitle": "このほかの項目",
   "otherSectionsBody": "コードの構造やメトリクスなど、ここに表示していない項目は、HTMLレポートで確認できます。JSONとHTMLは同じ出力フォルダーに保存され、このアプリが書き換えることはありません。",
-
   "nextStepsTitle": "レポートを確認",
   "openReport": "HTMLレポートを開く",
   "openFolder": "出力フォルダーを開く",
   "outputFolder": "出力フォルダー",
   "openFailed": "開けませんでした。出力フォルダーを手動で開いてください。",
   "sharingNotice": "このアプリは、レポートをどこにも送信しません。レポートを共有する場合は、出力フォルダーのファイルを、ご自身の手で送ってください。",
-
   "failureNextStepLabel": "次の操作",
   "retryScan": "もう一度分析する",
   "resetSettings": "設定を初期状態に戻す",
@@ -309,7 +303,9 @@
   "failureExitCode": "終了コード: {code}",
   "@failureExitCode": {
     "placeholders": {
-      "code": {"type": "int"}
+      "code": {
+        "type": "int"
+      }
     }
   },
   "failureScannerMissing": "分析用のスキャナーを起動できませんでした。",
@@ -328,22 +324,63 @@
   "failureReportIncompatibleNext": "アプリとスキャナーのバージョンが一致していない可能性があります。アプリを再インストールしてください。",
   "failurePrivacyMismatch": "レポートのプライバシー設定が、指定した設定と一致しません。安全のため、結果は表示しません。",
   "failurePrivacyMismatchNext": "もう一度分析してください。解決しない場合は、アプリを再インストールしてください。",
-
   "partialTitle": "一部のファイルを分析できませんでした",
   "partialIntro": "レポートは作成されました。分析できた範囲の結果を、以下で確認できます。",
   "partialUnreadableDirectories": "アクセス権限などの理由で開けなかったフォルダーが{count}個あります。中のファイルは数えていません。",
   "@partialUnreadableDirectories": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "partialIncompleteFiles": "読み取りに失敗した、またはサイズの上限を超えたファイルが{count}件あります。",
   "@partialIncompleteFiles": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "partialUnknownReason": "理由は、下の「読み取らなかったファイル」で確認できます。",
   "partialRecovery": "フォルダーやファイルのアクセス権限を確認してから、もう一度分析すると、結果が増えることがあります。",
-  "completeExclusionsNote": "バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。"
+  "completeExclusionsNote": "バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。",
+  "dropTitle": "フォルダーをここにドロップ",
+  "dropOr": "または",
+  "namesLabel": "名前",
+  "levelHashed": "ハッシュ化",
+  "levelAggregate": "集計のみ",
+  "levelPlain": "そのまま",
+  "levelHashedHint": "名前を符号に置き換えます（おすすめ）",
+  "levelAggregateHint": "名前の一覧を入れません",
+  "levelPlainHint": "実際の名前が入ります",
+  "aboutNames": "名前の扱いについて",
+  "aboutOutput": "保存先について",
+  "changeShort": "変更",
+  "closeDialog": "閉じる",
+  "doneTitle": "分析が完了しました",
+  "statFiles": "ファイル",
+  "statLines": "行のコード",
+  "statLanguages": "言語",
+  "moreLanguages": "ほか{count}言語",
+  "@moreLanguages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linesShort": "{count}行",
+  "@linesShort": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "partialShort": "一部のファイルを読み取れませんでした",
+  "showDetails": "詳細",
+  "newScan": "新しい分析",
+  "backToSetup": "戻る"
 }

@@ -186,6 +186,11 @@ expression: report
       "source_files": 1,
       "superglobals": {}
     },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "rust": {
       "counts": {},
       "indicators": {},
@@ -792,7 +797,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.26.0"
+    "schema_version": "0.28.0"
   },
   "metrics": {
     "functions": [

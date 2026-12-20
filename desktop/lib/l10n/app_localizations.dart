@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @chooseFolder.
   ///
   /// In ja, this message translates to:
-  /// **'分析するフォルダーを選択'**
+  /// **'フォルダーを選ぶ'**
   String get chooseFolder;
 
   /// No description provided for @startScan.
@@ -134,12 +134,6 @@ abstract class AppLocalizations {
   /// **'分析結果'**
   String get scanResult;
 
-  /// No description provided for @noFolderSelected.
-  ///
-  /// In ja, this message translates to:
-  /// **'フォルダーが選択されていません。'**
-  String get noFolderSelected;
-
   /// No description provided for @selectedFolder.
   ///
   /// In ja, this message translates to:
@@ -149,7 +143,7 @@ abstract class AppLocalizations {
   /// No description provided for @localOnlyNotice.
   ///
   /// In ja, this message translates to:
-  /// **'分析はこのパソコン内で行います。結果は自動送信されません。'**
+  /// **'このパソコンの中だけで分析します'**
   String get localOnlyNotice;
 
   /// No description provided for @folderHeading.
@@ -158,23 +152,11 @@ abstract class AppLocalizations {
   /// **'分析するフォルダーを選ぶ'**
   String get folderHeading;
 
-  /// No description provided for @dropHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。'**
-  String get dropHint;
-
   /// No description provided for @dropActive.
   ///
   /// In ja, this message translates to:
   /// **'ドロップして選択'**
   String get dropActive;
-
-  /// No description provided for @changeFolderHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。'**
-  String get changeFolderHint;
 
   /// No description provided for @dropRefusedNotAFolder.
   ///
@@ -187,12 +169,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。'**
   String get dropRefusedSeveral;
-
-  /// No description provided for @privacyHeading.
-  ///
-  /// In ja, this message translates to:
-  /// **'レポートに入る内容を確かめる'**
-  String get privacyHeading;
 
   /// No description provided for @privacyContents.
   ///
@@ -242,18 +218,6 @@ abstract class AppLocalizations {
   /// **'作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。'**
   String get privacyPlainAuthors;
 
-  /// No description provided for @privacyExampleAggregate.
-  ///
-  /// In ja, this message translates to:
-  /// **'ファイルの一覧は入りません（ファイル数などの合計だけが入ります）'**
-  String get privacyExampleAggregate;
-
-  /// No description provided for @privacyCurrent.
-  ///
-  /// In ja, this message translates to:
-  /// **'次の分析の設定: {level}'**
-  String privacyCurrent(String level);
-
   /// No description provided for @privacyNameAggregate.
   ///
   /// In ja, this message translates to:
@@ -271,36 +235,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'平文（plain）'**
   String get privacyNamePlain;
-
-  /// No description provided for @advancedSettingsTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'名前の扱いを変える（集計のみ／平文）'**
-  String get advancedSettingsTitle;
-
-  /// No description provided for @advancedSettingsSubtitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。'**
-  String get advancedSettingsSubtitle;
-
-  /// No description provided for @privacyOptionAggregate.
-  ///
-  /// In ja, this message translates to:
-  /// **'名前の一覧を入れず、集計値だけを入れます。'**
-  String get privacyOptionAggregate;
-
-  /// No description provided for @privacyOptionHashed.
-  ///
-  /// In ja, this message translates to:
-  /// **'名前を符号に置き換えます。標準の設定です。'**
-  String get privacyOptionHashed;
-
-  /// No description provided for @privacyOptionPlain.
-  ///
-  /// In ja, this message translates to:
-  /// **'実際の名前をそのまま入れます。分析のたびに確認します。'**
-  String get privacyOptionPlain;
 
   /// No description provided for @privacyNotSaved.
   ///
@@ -344,77 +278,11 @@ abstract class AppLocalizations {
   /// **'例（架空のファイルです）'**
   String get privacyExampleTitle;
 
-  /// No description provided for @privacyExampleOriginal.
-  ///
-  /// In ja, this message translates to:
-  /// **'元のパス'**
-  String get privacyExampleOriginal;
-
-  /// No description provided for @privacyExampleReport.
-  ///
-  /// In ja, this message translates to:
-  /// **'レポートでの表記'**
-  String get privacyExampleReport;
-
   /// No description provided for @privacyExamplePath.
   ///
   /// In ja, this message translates to:
   /// **'顧客資料/案件A/請求書発行.java'**
   String get privacyExamplePath;
-
-  /// No description provided for @figureHashed.
-  ///
-  /// In ja, this message translates to:
-  /// **'図1　名前はハッシュに置き換わります（架空のファイルの例）'**
-  String get figureHashed;
-
-  /// No description provided for @figureAggregate.
-  ///
-  /// In ja, this message translates to:
-  /// **'図1　名前の一覧は入りません（架空のファイルの例）'**
-  String get figureAggregate;
-
-  /// No description provided for @figurePlain.
-  ///
-  /// In ja, this message translates to:
-  /// **'図1　名前はそのまま入ります（架空のファイルの例）'**
-  String get figurePlain;
-
-  /// No description provided for @legendReplaced.
-  ///
-  /// In ja, this message translates to:
-  /// **'置き換え'**
-  String get legendReplaced;
-
-  /// No description provided for @legendKept.
-  ///
-  /// In ja, this message translates to:
-  /// **'そのまま'**
-  String get legendKept;
-
-  /// No description provided for @legendOmitted.
-  ///
-  /// In ja, this message translates to:
-  /// **'入らない'**
-  String get legendOmitted;
-
-  /// No description provided for @legendNames.
-  ///
-  /// In ja, this message translates to:
-  /// **'ファイル・フォルダー・クラス・関数・社内ライブラリの名前'**
-  String get legendNames;
-
-  /// No description provided for @legendPublic.
-  ///
-  /// In ja, this message translates to:
-  /// **'公開ライブラリの名前とバージョン番号'**
-  String get legendPublic;
-
-  /// No description provided for @legendAuthors.
-  ///
-  /// In ja, this message translates to:
-  /// **'作成者の名前とメールアドレス'**
-  String get legendAuthors;
 
   /// No description provided for @changeFolder.
   ///
@@ -427,12 +295,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'分析するフォルダーを変更'**
   String get changeFolderLabel;
-
-  /// No description provided for @outputAboutFiles.
-  ///
-  /// In ja, this message translates to:
-  /// **'保存したファイルについて'**
-  String get outputAboutFiles;
 
   /// No description provided for @outputHeading.
   ///
@@ -521,7 +383,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanCancelled.
   ///
   /// In ja, this message translates to:
-  /// **'分析を中止しました。もう一度分析を開始できます。'**
+  /// **'分析を中止しました'**
   String get scanCancelled;
 
   /// No description provided for @scanProgress.
@@ -1543,6 +1405,144 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。'**
   String get completeExclusionsNote;
+
+  /// No description provided for @dropTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダーをここにドロップ'**
+  String get dropTitle;
+
+  /// No description provided for @dropOr.
+  ///
+  /// In ja, this message translates to:
+  /// **'または'**
+  String get dropOr;
+
+  /// No description provided for @namesLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前'**
+  String get namesLabel;
+
+  /// No description provided for @levelHashed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ハッシュ化'**
+  String get levelHashed;
+
+  /// No description provided for @levelAggregate.
+  ///
+  /// In ja, this message translates to:
+  /// **'集計のみ'**
+  String get levelAggregate;
+
+  /// No description provided for @levelPlain.
+  ///
+  /// In ja, this message translates to:
+  /// **'そのまま'**
+  String get levelPlain;
+
+  /// No description provided for @levelHashedHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前を符号に置き換えます（おすすめ）'**
+  String get levelHashedHint;
+
+  /// No description provided for @levelAggregateHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前の一覧を入れません'**
+  String get levelAggregateHint;
+
+  /// No description provided for @levelPlainHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'実際の名前が入ります'**
+  String get levelPlainHint;
+
+  /// No description provided for @aboutNames.
+  ///
+  /// In ja, this message translates to:
+  /// **'名前の扱いについて'**
+  String get aboutNames;
+
+  /// No description provided for @aboutOutput.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先について'**
+  String get aboutOutput;
+
+  /// No description provided for @changeShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'変更'**
+  String get changeShort;
+
+  /// No description provided for @closeDialog.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じる'**
+  String get closeDialog;
+
+  /// No description provided for @doneTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析が完了しました'**
+  String get doneTitle;
+
+  /// No description provided for @statFiles.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル'**
+  String get statFiles;
+
+  /// No description provided for @statLines.
+  ///
+  /// In ja, this message translates to:
+  /// **'行のコード'**
+  String get statLines;
+
+  /// No description provided for @statLanguages.
+  ///
+  /// In ja, this message translates to:
+  /// **'言語'**
+  String get statLanguages;
+
+  /// No description provided for @moreLanguages.
+  ///
+  /// In ja, this message translates to:
+  /// **'ほか{count}言語'**
+  String moreLanguages(int count);
+
+  /// No description provided for @linesShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}行'**
+  String linesShort(int count);
+
+  /// No description provided for @partialShort.
+  ///
+  /// In ja, this message translates to:
+  /// **'一部のファイルを読み取れませんでした'**
+  String get partialShort;
+
+  /// No description provided for @showDetails.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細'**
+  String get showDetails;
+
+  /// No description provided for @newScan.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しい分析'**
+  String get newScan;
+
+  /// No description provided for @backToSetup.
+  ///
+  /// In ja, this message translates to:
+  /// **'戻る'**
+  String get backToSetup;
 }
 
 class _AppLocalizationsDelegate

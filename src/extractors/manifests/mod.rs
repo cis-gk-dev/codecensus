@@ -6,7 +6,9 @@
 //! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
 //! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
 //! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
-//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), Rust (`Cargo.toml`), lockfiles (counted) and committed jars and DLLs. It
+//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), Rust (`Cargo.toml`),
+//! Python (`pyproject.toml`, `requirements*.txt`, `setup.cfg`, `Pipfile`),
+//! lockfiles (counted) and committed jars and DLLs. It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
 //! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
 //! `report::manifests` types document the output.
@@ -46,6 +48,7 @@ mod lock;
 mod model;
 mod npm;
 mod pubspec;
+pub(in crate::extractors) mod python;
 mod resolve;
 pub(in crate::extractors) mod xml;
 
@@ -120,6 +123,7 @@ fn is_manifest(file: &FileInput) -> bool {
         || dotnet::is_project_file(file)
         || dotnet::is_solution_file(file)
         || dotnet::is_nuget_config(file)
+        || python::is_manifest(file)
 }
 
 /// The package system a build system declares its dependencies in.
@@ -138,6 +142,10 @@ fn package_system(system: BuildSystem) -> Option<PackageSystem> {
         BuildSystem::Composer => Some(PackageSystem::Packagist),
         BuildSystem::Pub => Some(PackageSystem::Pub),
         BuildSystem::Cargo => Some(PackageSystem::Cargo),
+        BuildSystem::Pyproject
+        | BuildSystem::Requirements
+        | BuildSystem::SetupCfg
+        | BuildSystem::Pipenv => Some(PackageSystem::Pypi),
         BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
     }
 }
@@ -214,6 +222,8 @@ impl Extractor for ManifestsExtractor {
                 parsed(pubspec::manifest(file, text))
             } else if name_is("Cargo.toml") {
                 parsed(cargo::manifest(file, text))
+            } else if python::is_manifest(file) {
+                parsed(python::manifest(file, text))
             } else if npm::is_config(file) {
                 Body::Links(npm::config(file, text))
             } else if name_is("pnpm-workspace.yaml") {
@@ -312,7 +322,10 @@ impl<'a> Builder<'a> {
                     );
                 }
                 Some(
-                    system @ (PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub),
+                    system @ (PackageSystem::Npm
+                    | PackageSystem::Packagist
+                    | PackageSystem::Pub
+                    | PackageSystem::Pypi),
                 ) => {
                     // The full name: `@scope/name`, `vendor/name` or a pub name.
                     let full = match (&project.group, &project.artifact) {
@@ -374,7 +387,10 @@ impl<'a> Builder<'a> {
                                 .is_some_and(|rest| rest.starts_with('.')))
                 })
             }
-            PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub => match group {
+            PackageSystem::Npm
+            | PackageSystem::Packagist
+            | PackageSystem::Pub
+            | PackageSystem::Pypi => match group {
                 Some(group) => has(&format!("{group}/{name}")),
                 None => has(name),
             },
@@ -402,7 +418,10 @@ impl<'a> Builder<'a> {
         if !declared
             && matches!(
                 dep.system,
-                PackageSystem::Npm | PackageSystem::Pub | PackageSystem::Cargo
+                PackageSystem::Npm
+                    | PackageSystem::Pub
+                    | PackageSystem::Cargo
+                    | PackageSystem::Pypi
             )
             && matches!(
                 dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),
