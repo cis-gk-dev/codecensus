@@ -67,14 +67,26 @@ fn literal(kind: &str) -> Option<Literal> {
     ) {
         return Some(Literal::Bool);
     }
-    if matches!(kind, "null" | "null_literal" | "nil" | "none") {
+    if matches!(
+        kind,
+        "null" | "null_literal" | "nil" | "nil_literal" | "none"
+    ) {
         return Some(Literal::Null);
     }
     const STRINGS: &[&str] = &["string", "char", "text_block", "heredoc", "nowdoc", "regex"];
     if STRINGS.iter().any(|s| kind.contains(s)) {
         return Some(Literal::Str);
     }
-    const NUMBERS: &[&str] = &["integer", "float", "number", "real_literal", "decimal"];
+    const NUMBERS: &[&str] = &[
+        "integer",
+        "float",
+        "number",
+        "real_literal",
+        "decimal",
+        "hex_literal",
+        "oct_literal",
+        "bin_literal",
+    ];
     if NUMBERS.iter().any(|s| kind.contains(s)) {
         return Some(Literal::Num);
     }
@@ -145,6 +157,7 @@ mod tests {
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",
             LanguageType::Python => "a.py",
+            LanguageType::Swift => "a.swift",
             LanguageType::TypeScript => "a.ts",
             other => panic!("no test path for {other:?}"),
         };
@@ -226,6 +239,21 @@ mod tests {
             LanguageType::Python,
             "def f():\n    return g('a', 1, 1, True)\n",
         );
+        assert_ne!(a, c);
+    }
+
+    #[test]
+    fn swift_literals_and_comments_are_normalized() {
+        let a = classes(
+            LanguageType::Swift,
+            "func f() { g(\"a\", 1, nil, true) } // one\n",
+        );
+        let b = classes(
+            LanguageType::Swift,
+            "func f() { g(\"b\\(x)\", 0xFF, nil, false) }\n",
+        );
+        assert_eq!(a, b);
+        let c = classes(LanguageType::Swift, "func f() { g(\"a\", 1, 1, true) }\n");
         assert_ne!(a, c);
     }
 

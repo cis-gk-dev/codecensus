@@ -103,6 +103,7 @@ fn pool(language: LanguageType) -> u8 {
         LanguageType::Php => 5,
         LanguageType::Dart => 6,
         LanguageType::Python => 7,
+        LanguageType::Swift => 8,
         _ => 0,
     }
 }

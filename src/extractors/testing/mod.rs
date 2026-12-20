@@ -12,6 +12,8 @@
 //! - PHP: a `tests` or `Tests` directory, or a class named `*Test`.
 //! - Dart and Flutter: a file named `*_test.dart`, or one under a `test`
 //!   (outside `lib`), `integration_test` or `test_driver` directory.
+//! - Swift: a file under a directory named `Tests` or ending in `Tests` or
+//!   `Spec`, or named `*Tests`, `*Test` or `*Spec`.
 //! - Python: `test_*.py`, `*_test.py`, `conftest.py`, or a file under a `tests`
 //!   or `test` directory.
 //!
@@ -41,6 +43,7 @@ mod java;
 mod js;
 mod php;
 mod python;
+mod swift;
 
 pub struct TestingExtractor;
 
@@ -137,6 +140,13 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
                 || file.in_dir("tests")
                 || file.in_dir("test")
         }
+        SourceLanguage::Swift => {
+            ["Tests", "Test", "Spec"].iter().any(|s| stem.ends_with(s))
+                || file
+                    .dir_names()
+                    .iter()
+                    .any(|d| ["Tests", "Spec"].iter().any(|s| d.ends_with(s)))
+        }
     }
 }
 
@@ -229,6 +239,7 @@ impl Extractor for TestingExtractor {
                 SourceLanguage::Php => php::read(root, text, &mut found),
                 SourceLanguage::Dart => dart::read(root, text, &mut found),
                 SourceLanguage::Python => python::read(root, text, &mut found),
+                SourceLanguage::Swift => swift::read(root, text, &mut found),
             }
             found.close();
         }

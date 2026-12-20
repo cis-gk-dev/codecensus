@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript, PHP, Dart and Python. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP, Dart, Python and Swift. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -24,6 +24,7 @@ pub enum SourceLanguage {
     Php,
     Dart,
     Python,
+    Swift,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
@@ -66,7 +67,7 @@ pub struct Tests {
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`, `dart_test`, `flutter_test`, `pytest`, `unittest`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`, `pytest`, `unittest`, `xctest`, `swift_testing`, `quick`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
     /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
@@ -159,6 +160,13 @@ pub enum TestFramework {
     /// An import of `unittest`, or a `test*` method of a class whose base is
     /// named `*TestCase`.
     Unittest,
+    /// An import of `XCTest`, or a `test*` method with no parameters in a class
+    /// of a Swift test file.
+    Xctest,
+    /// An import of `Testing`, or a function with the `@Test` attribute.
+    SwiftTesting,
+    /// An import of `Quick` or `Nimble`, or an `it` call with a string title.
+    Quick,
     /// A Java or JS test function in a file that shows no listed framework.
     /// Only a key of `functions`.
     Other,
@@ -233,6 +241,8 @@ pub enum E2eFramework {
     Cypress,
     Playwright,
     FlutterIntegrationTest,
+    /// A Swift `XCUIApplication` UI test.
+    Xcuitest,
 }
 
 /// The `text` section: how much of the comment and identifier text of

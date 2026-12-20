@@ -469,3 +469,66 @@ fn python_manifests_name_the_test_packages() {
     assert_eq!(pyproject.e2e[&E2eFramework::Playwright].files, 1);
     assert_eq!(pyproject.test_files, 0);
 }
+
+#[test]
+fn swift_test_files_are_found_by_convention() {
+    for path in [
+        "Tests/AppTests/Helper.swift",
+        "AppTests/Helper.swift",
+        "AppUITests/Login.swift",
+        "Sources/CartTests.swift",
+        "Sources/CartSpec.swift",
+    ] {
+        assert_eq!(one(path, "let x = 1\n").test_files, 1, "{path}");
+    }
+    for path in ["Sources/App/Cart.swift", "Sources/Latest.swift"] {
+        let tests = one(path, "let x = 1\n");
+        assert_eq!(tests.test_files, 0, "{path}");
+        assert_eq!(tests.languages[&SourceLanguage::Swift].production_files, 1);
+    }
+}
+
+#[test]
+fn xctest_swift_testing_and_quick_are_told_apart() {
+    let tests = run(&[
+        (
+            "Tests/AppTests/CartTests.swift",
+            "import XCTest\n@testable import App\n\n\
+             final class CartTests: XCTestCase {\n\
+             func testTotal() {\n XCTAssertEqual(1, 1)\n XCTAssertNil(x)\n XCTAssertNotNil(y)\n XCTAssertTrue(z)\n XCTAssertGreaterThan(1, 0)\n XCTAssertThrowsError(try f())\n XCTFail(\"no\")\n func testLocal() {}\n}\n\
+             func testWithArgument(a: Int) {}\n\
+             func helper() {}\n}\n\
+             func testOutsideAType() {}\n",
+        ),
+        (
+            "Tests/AppTests/Modern.swift",
+            "import Testing\n\n@Test func adds() { #expect(1 == 1)\n #require(x) }\n\
+             @Suite struct S { @Test(\"named\") func b() {} func helper() {} }\n",
+        ),
+        (
+            "Tests/AppTests/CartSpec.swift",
+            "import Quick\nimport Nimble\nclass CartSpec: QuickSpec { override func spec() {\n\
+             describe(\"cart\") { it(\"adds\") { expect(1).to(equal(1)) } }\n} }\n",
+        ),
+        (
+            "AppUITests/Login.swift",
+            "import XCTest\nfinal class L: XCTestCase { func testLogin() { let app = XCUIApplication()\n app.launch() } }\n",
+        ),
+    ]);
+    assert_eq!(tests.test_files, 4);
+    assert_eq!(count(&tests.functions, TestFramework::Xctest), 2);
+    assert_eq!(count(&tests.functions, TestFramework::SwiftTesting), 2);
+    assert_eq!(count(&tests.functions, TestFramework::Quick), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Null), 1);
+    assert_eq!(count(&tests.assertions, Assertion::NotNull), 1);
+    assert_eq!(count(&tests.assertions, Assertion::True), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Other), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Fail), 1);
+    assert_eq!(count(&tests.assertions, Assertion::Fluent), 3);
+    assert_eq!(tests.frameworks[&TestFramework::Xctest].files, 2);
+    assert_eq!(tests.frameworks[&TestFramework::SwiftTesting].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Quick].files, 1);
+    assert_eq!(tests.e2e[&E2eFramework::Xcuitest].files, 1);
+}
