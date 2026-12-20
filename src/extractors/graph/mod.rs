@@ -50,6 +50,7 @@ mod dart;
 mod java;
 mod js;
 mod js_config;
+mod kotlin;
 pub(in crate::extractors) mod php;
 mod stats;
 
@@ -168,6 +169,7 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
         | LanguageType::Tsx => Some(&js::Js),
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
+        LanguageType::Kotlin => Some(&kotlin::Kotlin),
         _ => None,
     }
 }
@@ -443,17 +445,42 @@ impl Extractor for GraphExtractor {
                 }
             }
         }
-        for (key, files) in by_language {
-            let reader = language_for(files[0].language).expect("partials are of read languages");
-            let built = Built::new(reader, key, &files, (&configs, &pubspecs), scan);
-            report.graph.languages.insert(key, built.summary);
-            report.graph.nodes.extend(built.nodes);
-            report.graph.edges.extend(built.edges);
+        // Java and Kotlin share their packages, so one index holds both and
+        // each still gets its own graph.
+        let jvm_keys = [LanguageType::Java, LanguageType::Kotlin].map(LanguageKey::from);
+        let mut jvm = Vec::new();
+        for key in jvm_keys {
+            jvm.extend(by_language.remove(&key).unwrap_or_default());
+        }
+        let mut scopes: Vec<Vec<FileGraph>> = by_language.into_values().collect();
+        if !jvm.is_empty() {
+            scopes.push(jvm);
+        }
+        scopes.sort_by_key(|files| files.iter().map(|f| LanguageKey::from(f.language)).min());
+        for files in scopes {
+            let mut languages: Vec<LanguageType> = files.iter().map(|f| f.language).collect();
+            languages.sort_by_key(|l| LanguageKey::from(*l));
+            languages.dedup();
+            for language in languages {
+                let own: Vec<usize> = (0..files.len())
+                    .filter(|&f| files[f].language == language)
+                    .collect();
+                let reader = language_for(language).expect("partials are of read languages");
+                let key = LanguageKey::from(language);
+                let built = Built::new(reader, key, &files, &own, (&configs, &pubspecs), scan);
+                report.graph.languages.insert(key, built.summary);
+                report.graph.nodes.extend(built.nodes);
+                report.graph.edges.extend(built.edges);
+            }
         }
     }
 }
 
 /// One language's nodes, edges and summary.
+///
+/// `files` is what the index holds and `own` the positions in it of the files
+/// this language's graph is made of. They differ for Java and Kotlin, which
+/// resolve names against each other's files.
 struct Built {
     nodes: Vec<GraphNode>,
     edges: Vec<GraphEdge>,
@@ -465,6 +492,7 @@ impl Built {
         reader: &dyn Language,
         language: LanguageKey,
         files: &[FileGraph],
+        own: &[usize],
         (configs, pubspecs): (
             &HashMap<FileKey, js_config::PathConfig>,
             &HashMap<FileKey, dart::Pubspec>,
@@ -475,12 +503,30 @@ impl Built {
         let has_units = reader.declares_units();
         let unit_id =
             |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));
+        // A unit only the other language declares is that language's node.
+        let target_unit_id = |unit: &str| {
+            let owner = if own.iter().any(|&f| files[f].facts.unit == unit) {
+                language
+            } else {
+                files
+                    .iter()
+                    .find(|f| f.facts.unit == unit)
+                    .map_or(language, |f| LanguageKey::from(f.language))
+            };
+            scan.entity_id(
+                ScanEntityKind::Package,
+                &format!("{}:{unit}", owner.name()),
+            )
+        };
 
-        let units: BTreeSet<&str> = files
+        let units: BTreeSet<&str> = own
             .iter()
+            .map(|&f| &files[f])
             .filter(|_| has_units)
             .map(|f| f.facts.unit.as_str())
             .collect();
+        let own_number: HashMap<usize, usize> =
+            own.iter().enumerate().map(|(n, &f)| (f, n)).collect();
         let unit_number: HashMap<&str, usize> =
             units.iter().enumerate().map(|(i, u)| (*u, i)).collect();
         let mut externals: BTreeSet<&str> = BTreeSet::new();
@@ -490,11 +536,11 @@ impl Built {
         let mut file_edges: BTreeSet<(usize, usize)> = BTreeSet::new();
         let mut unit_edges: BTreeSet<(usize, usize)> = BTreeSet::new();
 
-        let resolutions: Vec<Vec<Resolution>> = files
+        let resolutions: Vec<Vec<Resolution>> = own
             .iter()
-            .enumerate()
-            .map(|(f, file)| {
-                file.facts
+            .map(|&f| {
+                files[f]
+                    .facts
                     .uses
                     .iter()
                     .map(|usage| reader.resolve(&index, f, usage))
@@ -502,8 +548,9 @@ impl Built {
             })
             .collect();
 
-        for (f, file) in files.iter().enumerate() {
-            for (usage, resolution) in file.facts.uses.iter().zip(&resolutions[f]) {
+        for (n, &f) in own.iter().enumerate() {
+            let file = &files[f];
+            for (usage, resolution) in file.facts.uses.iter().zip(&resolutions[n]) {
                 let status = match resolution {
                     Resolution::Internal(_) => ResolutionStatus::Internal,
                     Resolution::External(_) => ResolutionStatus::External,
@@ -521,8 +568,8 @@ impl Built {
                 let source_unit = unit_number.get(file.facts.unit.as_str()).copied();
                 let target_unit = match resolution {
                     Resolution::Internal(Target::Type(tf, _) | Target::File(tf)) => {
-                        if *tf != f {
-                            file_edges.insert((f, *tf));
+                        if let Some(&target) = own_number.get(tf).filter(|&&t| t != n) {
+                            file_edges.insert((n, target));
                         }
                         unit_number.get(files[*tf].facts.unit.as_str())
                     }
@@ -551,9 +598,7 @@ impl Built {
                         files[*tf].type_ids[*tt].clone().map(Some)
                     }
                     Resolution::Internal(Target::File(tf)) => files[*tf].file.clone().map(Some),
-                    Resolution::Internal(Target::Unit(unit)) => {
-                        unit_id(ScanEntityKind::Package, unit).map(Some)
-                    }
+                    Resolution::Internal(Target::Unit(unit)) => target_unit_id(unit).map(Some),
                     Resolution::External(unit) => unit_id(ScanEntityKind::External, unit).map(Some),
                 };
                 if let (Some(from), Some(to)) = (from, to) {
@@ -567,8 +612,9 @@ impl Built {
             }
         }
 
+        let own_files: Vec<&FileGraph> = own.iter().map(|&f| &files[f]).collect();
         let mut nodes = Vec::new();
-        for file in files {
+        for file in &own_files {
             if let Some(id) = file.file.clone() {
                 nodes.push(GraphNode {
                     id,
@@ -580,7 +626,7 @@ impl Built {
                 });
             }
         }
-        for file in files {
+        for file in &own_files {
             for id in file.type_ids.iter().flatten() {
                 nodes.push(GraphNode {
                     id: id.clone(),
@@ -612,23 +658,23 @@ impl Built {
         }
 
         let counts = [
-            (NodeKind::File, files.len()),
+            (NodeKind::File, own_files.len()),
             (
                 NodeKind::Type,
-                files.iter().map(|f| f.facts.types.len()).sum(),
+                own_files.iter().map(|f| f.facts.types.len()).sum(),
             ),
             (NodeKind::Package, units.len()),
             (NodeKind::External, externals.len()),
         ];
         let summary = LanguageGraph {
-            files: files.len() as u64,
+            files: own_files.len() as u64,
             nodes: counts
                 .into_iter()
                 .filter(|(_, n)| *n > 0)
                 .map(|(kind, n)| (kind, n as u64))
                 .collect(),
             edges: edge_summary,
-            file_level: stats::level(files.len(), &file_edges),
+            file_level: stats::level(own_files.len(), &file_edges),
             package_level: stats::level(units.len(), &unit_edges),
         };
         Self {
