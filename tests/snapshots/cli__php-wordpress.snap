@@ -149,6 +149,11 @@ expression: report
       "superglobals": {
         "post": 1
       }
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {

@@ -263,6 +263,11 @@ expression: report
       "removed_apis": {},
       "source_files": 0,
       "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {

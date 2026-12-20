@@ -1,0 +1,1599 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "e42e2ae708726684",
+        "tokens": 1
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "80665c0d7db4a870",
+        "tokens": 121
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f82fabb7bd4f89fc",
+        "tokens": 71
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "dc879a61c6b13e35",
+        "tokens": 80
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "39fc072a636192ea",
+        "tokens": 52
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "4a2106e115c7f7ab",
+        "tokens": 96
+      }
+    ],
+    "languages": {
+      "Python": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 6,
+        "tokens": 421
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 6,
+      "tokens": 421
+    }
+  },
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "c26bc838d10ef356",
+        "status": "parsed"
+      },
+      {
+        "id": "5987e345a9ec6f3d",
+        "status": "parsed"
+      },
+      {
+        "id": "e42e2ae708726684",
+        "status": "parsed"
+      },
+      {
+        "id": "80665c0d7db4a870",
+        "status": "parsed"
+      },
+      {
+        "id": "f82fabb7bd4f89fc",
+        "status": "parsed"
+      },
+      {
+        "id": "dc879a61c6b13e35",
+        "status": "parsed"
+      },
+      {
+        "id": "39fc072a636192ea",
+        "status": "parsed"
+      },
+      {
+        "id": "4a2106e115c7f7ab",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 8,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 8,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "django",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "4.2",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "celery",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "5.3",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "pandas",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "requests",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "2.31",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "sqlalchemy",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "pytest",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "min": "7",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "ruff",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "setuptools",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c26bc838d10ef356",
+        "role": "build_script",
+        "scope": "other",
+        "version": {
+          "min": "61",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "requirements",
+        "coordinate": {
+          "name": "django",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "5987e345a9ec6f3d",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "4.2",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "requirements",
+        "coordinate": {
+          "name": "celery",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "5987e345a9ec6f3d",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "5.3",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "requirements",
+        "coordinate": {
+          "name": "pandas",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "5987e345a9ec6f3d",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "2.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "requirements",
+        "coordinate": {
+          "name": "requests",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "5987e345a9ec6f3d",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "2.31",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "requirements",
+        "coordinate": {
+          "name": "sqlalchemy",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "5987e345a9ec6f3d",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "2.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "pyproject",
+        "children": 0,
+        "depth": 0,
+        "id": "c26bc838d10ef356",
+        "parent": null
+      },
+      {
+        "build_system": "requirements",
+        "children": 0,
+        "depth": 0,
+        "id": "5987e345a9ec6f3d",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "build_script": 1,
+        "dependency": 12
+      },
+      "by_scope": {
+        "compile": 10,
+        "dev": 2
+      },
+      "by_version_status": {
+        "absent": 1,
+        "range": 12
+      },
+      "by_visibility": {
+        "public": 13
+      },
+      "lockfiles": {},
+      "manifests": {
+        "pyproject": 1,
+        "requirements": 1
+      },
+      "modules": {
+        "pyproject": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "requirements": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "python": {
+      "counts": {
+        "async_functions": 1,
+        "awaits": 1,
+        "decorators": 3,
+        "future_imports": 1,
+        "types": 2
+      },
+      "indicators": {
+        "celery": {
+          "evidence": 3,
+          "files": 3
+        },
+        "django": {
+          "evidence": 3,
+          "files": 3
+        },
+        "pandas": {
+          "evidence": 3,
+          "files": 3
+        },
+        "requests": {
+          "evidence": 3,
+          "files": 3
+        },
+        "sqlalchemy": {
+          "evidence": 3,
+          "files": 3
+        }
+      },
+      "source_files": 6
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "f82fabb7bd4f89fc",
+        "kind": "import",
+        "status": "external",
+        "to": "842d5a78b830651b"
+      },
+      {
+        "from": "f82fabb7bd4f89fc",
+        "kind": "import",
+        "status": "external",
+        "to": "69036011e9e28ab1"
+      },
+      {
+        "from": "f82fabb7bd4f89fc",
+        "kind": "import",
+        "status": "external",
+        "to": "9ea9a25d77ae0416"
+      },
+      {
+        "from": "f82fabb7bd4f89fc",
+        "kind": "import",
+        "status": "internal",
+        "to": "80665c0d7db4a870"
+      },
+      {
+        "from": "dc879a61c6b13e35",
+        "kind": "import",
+        "status": "external",
+        "to": "21193a3004db4f8e"
+      },
+      {
+        "from": "dc879a61c6b13e35",
+        "kind": "import",
+        "status": "external",
+        "to": "d3e0cc3e019de65b"
+      },
+      {
+        "from": "dc879a61c6b13e35",
+        "kind": "import",
+        "status": "external",
+        "to": "902f2c7bbd2f22d4"
+      },
+      {
+        "from": "dc879a61c6b13e35",
+        "kind": "import",
+        "status": "internal",
+        "to": "80665c0d7db4a870"
+      },
+      {
+        "from": "dc879a61c6b13e35",
+        "kind": "import",
+        "status": "internal",
+        "to": "f82fabb7bd4f89fc"
+      },
+      {
+        "from": "dc879a61c6b13e35",
+        "kind": "import",
+        "status": "internal",
+        "to": "e42e2ae708726684"
+      },
+      {
+        "from": "39fc072a636192ea",
+        "kind": "import",
+        "status": "external",
+        "to": "936be2b905bb0bf2"
+      },
+      {
+        "from": "39fc072a636192ea",
+        "kind": "import",
+        "status": "internal",
+        "to": "80665c0d7db4a870"
+      },
+      {
+        "from": "4a2106e115c7f7ab",
+        "kind": "import",
+        "status": "external",
+        "to": "f09a88c5b816b2c7"
+      },
+      {
+        "from": "4a2106e115c7f7ab",
+        "kind": "import",
+        "status": "external",
+        "to": "f09a88c5b816b2c7"
+      },
+      {
+        "from": "4a2106e115c7f7ab",
+        "kind": "import",
+        "status": "internal",
+        "to": "80665c0d7db4a870"
+      },
+      {
+        "from": "027b3c3eb04fb2b5",
+        "kind": "extends",
+        "status": "external",
+        "to": "f09a88c5b816b2c7"
+      }
+    ],
+    "languages": {
+      "Python": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 9,
+              "internal": 6,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 10,
+            "internal": 6,
+            "unresolved": 0
+          },
+          "total": 16
+        },
+        "file_level": {
+          "cycles": {
+            "components": 6,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 6,
+          "in_degree": {
+            "count": 6,
+            "max": 4,
+            "min": 0,
+            "p50": 0,
+            "p90": 4,
+            "p99": 4,
+            "sum": 6
+          },
+          "nodes": 6,
+          "out_degree": {
+            "count": 6,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 6
+          }
+        },
+        "files": 6,
+        "nodes": {
+          "external": 8,
+          "file": 6,
+          "package": 2,
+          "type": 2
+        },
+        "package_level": {
+          "cycles": {
+            "components": 2,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 1,
+          "in_degree": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          },
+          "nodes": 2,
+          "out_degree": {
+            "count": 2,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 1
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "e42e2ae708726684",
+        "kind": "file",
+        "language": "Python",
+        "parent": "0fc6aa6078272acf"
+      },
+      {
+        "id": "80665c0d7db4a870",
+        "kind": "file",
+        "language": "Python",
+        "parent": "0fc6aa6078272acf"
+      },
+      {
+        "id": "f82fabb7bd4f89fc",
+        "kind": "file",
+        "language": "Python",
+        "parent": "0fc6aa6078272acf"
+      },
+      {
+        "id": "dc879a61c6b13e35",
+        "kind": "file",
+        "language": "Python",
+        "parent": "0fc6aa6078272acf"
+      },
+      {
+        "id": "39fc072a636192ea",
+        "kind": "file",
+        "language": "Python",
+        "parent": "2d77d06ecabfc54b"
+      },
+      {
+        "id": "4a2106e115c7f7ab",
+        "kind": "file",
+        "language": "Python",
+        "parent": "2d77d06ecabfc54b"
+      },
+      {
+        "id": "c16026ed6e43bea3",
+        "kind": "type",
+        "language": "Python",
+        "parent": "80665c0d7db4a870"
+      },
+      {
+        "id": "027b3c3eb04fb2b5",
+        "kind": "type",
+        "language": "Python",
+        "parent": "4a2106e115c7f7ab"
+      },
+      {
+        "id": "0fc6aa6078272acf",
+        "kind": "package",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "2d77d06ecabfc54b",
+        "kind": "package",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "21193a3004db4f8e",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "69036011e9e28ab1",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "842d5a78b830651b",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "902f2c7bbd2f22d4",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "936be2b905bb0bf2",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "9ea9a25d77ae0416",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "d3e0cc3e019de65b",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      },
+      {
+        "id": "f09a88c5b816b2c7",
+        "kind": "external",
+        "language": "Python",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 8
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c26bc838d10ef356",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 16,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 325
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5987e345a9ec6f3d",
+        "language": "Plain Text",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 5
+        },
+        "origin": "first_party",
+        "size_bytes": 67
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e42e2ae708726684",
+        "language": "Python",
+        "line_endings": "no_break",
+        "lines": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 0
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "80665c0d7db4a870",
+        "language": "Python",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 5,
+          "code": 19,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 575
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f82fabb7bd4f89fc",
+        "language": "Python",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 11,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 343
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "dc879a61c6b13e35",
+        "language": "Python",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 6,
+          "code": 13,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 379
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "39fc072a636192ea",
+        "language": "Python",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 5,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 232
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "4a2106e115c7f7ab",
+        "language": "Python",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 12,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 403
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "Plain Text": {
+        "blanks": 0,
+        "code": 0,
+        "comments": 5,
+        "files": 1
+      },
+      "Python": {
+        "blanks": 24,
+        "code": 64,
+        "comments": 0,
+        "files": 6
+      },
+      "TOML": {
+        "blanks": 2,
+        "code": 16,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 7,
+      "no_break": 1
+    },
+    "origins": {
+      "first_party": 8
+    },
+    "roots": [
+      "5f8a97939c858215"
+    ],
+    "totals": {
+      "blanks": 26,
+      "code": 80,
+      "comments": 5,
+      "files": 8
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.25.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "80665c0d7db4a870",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 5,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "3a2e641935e5cc4b",
+        "kind": "constructor",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "80665c0d7db4a870",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 6,
+          "total_operands": 11,
+          "total_operators": 9
+        },
+        "id": "6ecc7bf57d93ee97",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 1,
+        "parameters": 2
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 3,
+        "file": "80665c0d7db4a870",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 8,
+          "total_operands": 9,
+          "total_operators": 9
+        },
+        "id": "ee66880d18ccef8a",
+        "kind": "accessor",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 12,
+        "cyclomatic": 7,
+        "file": "80665c0d7db4a870",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 10,
+          "total_operands": 21,
+          "total_operators": 19
+        },
+        "id": "ec5de9c99123a328",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 4,
+        "parameters": 2
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "f82fabb7bd4f89fc",
+        "halstead": {
+          "distinct_operands": 11,
+          "distinct_operators": 10,
+          "total_operands": 15,
+          "total_operators": 15
+        },
+        "id": "f732db12482f0533",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "dc879a61c6b13e35",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 8,
+          "total_operands": 16,
+          "total_operators": 14
+        },
+        "id": "c9628317689fb6c2",
+        "kind": "function",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "dc879a61c6b13e35",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 4,
+          "total_operands": 6,
+          "total_operators": 6
+        },
+        "id": "1ac1c7a9fd8e186a",
+        "kind": "function",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "39fc072a636192ea",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 6,
+          "total_operands": 9,
+          "total_operators": 9
+        },
+        "id": "1f674bac3870fc72",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "39fc072a636192ea",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 5,
+          "total_operands": 7,
+          "total_operators": 9
+        },
+        "id": "41437500487c6c1f",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "4a2106e115c7f7ab",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 5,
+          "total_operands": 13,
+          "total_operators": 12
+        },
+        "id": "916656625b40d799",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "4a2106e115c7f7ab",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 6,
+          "total_operands": 15,
+          "total_operators": 14
+        },
+        "id": "9654dc26a9fe3043",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      }
+    ],
+    "languages": {
+      "Python": {
+        "files": 6,
+        "functions": {
+          "cognitive": {
+            "count": 11,
+            "max": 12,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 12,
+            "sum": 14
+          },
+          "count": 11,
+          "cyclomatic": {
+            "count": 11,
+            "max": 7,
+            "min": 1,
+            "p50": 1,
+            "p90": 3,
+            "p99": 7,
+            "sum": 21
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 11,
+              "max": 12,
+              "min": 3,
+              "p50": 8,
+              "p90": 12,
+              "p99": 12,
+              "sum": 88
+            },
+            "distinct_operators": {
+              "count": 11,
+              "max": 10,
+              "min": 4,
+              "p50": 6,
+              "p90": 10,
+              "p99": 10,
+              "sum": 73
+            },
+            "total_operands": {
+              "count": 11,
+              "max": 21,
+              "min": 4,
+              "p50": 11,
+              "p90": 16,
+              "p99": 21,
+              "sum": 126
+            },
+            "total_operators": {
+              "count": 11,
+              "max": 19,
+              "min": 5,
+              "p50": 9,
+              "p90": 15,
+              "p99": 19,
+              "sum": 121
+            }
+          },
+          "length_lines": {
+            "count": 11,
+            "max": 8,
+            "min": 2,
+            "p50": 4,
+            "p90": 5,
+            "p99": 8,
+            "sum": 42
+          },
+          "max_nesting": {
+            "count": 11,
+            "max": 4,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 4,
+            "sum": 5
+          },
+          "parameters": {
+            "count": 11,
+            "max": 2,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 11
+          }
+        },
+        "types": {
+          "count": 2,
+          "fields": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 2,
+            "max": 21,
+            "min": 10,
+            "p50": 10,
+            "p90": 21,
+            "p99": 21,
+            "sum": 31
+          },
+          "methods": {
+            "count": 2,
+            "max": 4,
+            "min": 2,
+            "p50": 2,
+            "p90": 4,
+            "p99": 4,
+            "sum": 6
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "80665c0d7db4a870",
+        "id": "c16026ed6e43bea3",
+        "kind": "class",
+        "length_lines": 21,
+        "methods": 4
+      },
+      {
+        "fields": 0,
+        "file": "4a2106e115c7f7ab",
+        "id": "027b3c3eb04fb2b5",
+        "kind": "class",
+        "length_lines": 10,
+        "methods": 2
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "python": {
+        "constraint_min": {
+          "3.10": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "c26bc838d10ef356",
+        "platform": "python",
+        "version": "3.10"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 8,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {
+      "equal": 2,
+      "throws": 1
+    },
+    "assertions_total": 3,
+    "e2e": {},
+    "frameworks": {
+      "pytest": {
+        "evidence": 2,
+        "files": 2
+      },
+      "unittest": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "functions": {
+      "pytest": 2,
+      "unittest": 2
+    },
+    "languages": {
+      "python": {
+        "production_files": 4,
+        "production_lines": 43,
+        "test_files": 2,
+        "test_lines": 21
+      }
+    },
+    "mocking": {
+      "unittest_mock": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "production_lines": 43,
+    "test_files": 2,
+    "test_functions": 4,
+    "test_lines": 21,
+    "test_to_production_permille": 488
+  },
+  "text": {
+    "languages": {
+      "python": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 6,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 145,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 6,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 145,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 325,
+        "chars": 325,
+        "id": "c26bc838d10ef356",
+        "tokens": 111
+      },
+      {
+        "bytes": 67,
+        "chars": 67,
+        "id": "5987e345a9ec6f3d",
+        "tokens": 34
+      },
+      {
+        "bytes": 0,
+        "chars": 0,
+        "id": "e42e2ae708726684",
+        "tokens": 0
+      },
+      {
+        "bytes": 575,
+        "chars": 575,
+        "id": "80665c0d7db4a870",
+        "tokens": 132
+      },
+      {
+        "bytes": 343,
+        "chars": 343,
+        "id": "f82fabb7bd4f89fc",
+        "tokens": 84
+      },
+      {
+        "bytes": 379,
+        "chars": 379,
+        "id": "dc879a61c6b13e35",
+        "tokens": 86
+      },
+      {
+        "bytes": 232,
+        "chars": 232,
+        "id": "39fc072a636192ea",
+        "tokens": 58
+      },
+      {
+        "bytes": 403,
+        "chars": 403,
+        "id": "4a2106e115c7f7ab",
+        "tokens": 98
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Plain Text": {
+        "bytes": 67,
+        "chars": 67,
+        "files": 1,
+        "tokens": 34
+      },
+      "Python": {
+        "bytes": 1932,
+        "chars": 1932,
+        "files": 6,
+        "tokens": 458
+      },
+      "TOML": {
+        "bytes": 325,
+        "chars": 325,
+        "files": 1,
+        "tokens": 111
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 2324,
+      "chars": 2324,
+      "files": 8,
+      "tokens": 603
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {
+      "postgresql": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "file_io": {
+      "evidence": 1,
+      "files": 1
+    },
+    "http_clients": {
+      "python_http": {
+        "evidence": 3,
+        "files": 3
+      }
+    },
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}

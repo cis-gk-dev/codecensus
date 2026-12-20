@@ -294,6 +294,11 @@ expression: report
       "superglobals": {
         "get": 1
       }
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {

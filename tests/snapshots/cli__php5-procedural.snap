@@ -160,6 +160,11 @@ expression: report
         "server": 1,
         "session": 1
       }
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
