@@ -77,15 +77,6 @@ pub fn check_output_dir(out: &std::path::Path, roots: &[PathBuf]) -> Result<(), 
     engine::check_output_dir(out, roots)
 }
 
-/// Stack bytes per byte of the largest file read. Extractors walk syntax
-/// trees recursively, and a file can nest one level per few bytes (a long
-/// `a + b + ...` chain), so the default 2 MiB thread stack overflows and
-/// aborts the whole scan. A 2 MiB chain at the deepest nesting passes with
-/// 256 bytes per byte in every parsed language; this is twice that. The stack
-/// is reserved, not committed: pages a shallow file never touches cost
-/// nothing.
-const STACK_BYTES_PER_FILE_BYTE: u64 = 512;
-
 pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>> {
     let started = Instant::now();
     let (generated_at, now) = match &options.fixed_clock {
@@ -124,16 +115,13 @@ pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>
         threads: options.threads,
         progress: options.progress,
     };
-    // `num_threads(0)` is one thread per core.
-    let stack = settings
-        .max_file_size
-        .saturating_mul(STACK_BYTES_PER_FILE_BYTE)
-        .clamp(8 << 20, 4 << 30);
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(settings.threads.unwrap_or(0))
-        .stack_size(usize::try_from(stack).unwrap_or(usize::MAX))
-        .build()?
-        .install(|| engine::run(&settings, options.privacy, &registry(), &mut report))?;
+    match settings.threads {
+        None => engine::run(&settings, options.privacy, &registry(), &mut report)?,
+        Some(threads) => rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()?
+            .install(|| engine::run(&settings, options.privacy, &registry(), &mut report))?,
+    }
 
     if options.fixed_clock.is_none() {
         report.meta.duration_ms = started.elapsed().as_millis() as u64;

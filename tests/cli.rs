@@ -1269,3 +1269,27 @@ fn deeply_nested_files_scan_in_linear_time() {
     );
     assert!(took < std::time::Duration::from_secs(20), "took {took:?}");
 }
+
+/// Each `!` nests the syntax tree one level, so 200k of them are far deeper
+/// than a default 2 MiB scan thread can walk by recursion. Without the
+/// extractors' stack growth this aborted the whole scan with a stack
+/// overflow. Lines are 80 columns so the minified check keeps both files.
+#[test]
+fn a_deep_not_chain_scans_with_default_stacks() {
+    let nots = format!("{}\n", "!".repeat(79)).repeat(200_000 / 79);
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("A.java"),
+        format!("class A {{\nboolean f(boolean a) {{\nreturn\n{nots}a;\n}}\n}}\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("a.js"),
+        format!("function f(a) {{\nreturn (\n{nots}a);\n}}\n"),
+    )
+    .unwrap();
+
+    let report = json(&scan_with(dir.path(), &["--no-git"]));
+
+    assert_eq!(report["coverage"]["parsed"], 2);
+}
