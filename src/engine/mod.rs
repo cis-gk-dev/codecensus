@@ -115,22 +115,6 @@ pub(crate) fn run(
     }
     let table = Arc::new(table);
 
-    let mut processed: Vec<Processed> = walked
-        .entries
-        .par_iter()
-        .enumerate()
-        .map(|(index, entry)| {
-            let key = FileKey::new(index);
-            let done = process(entry, key, settings, &ids, registry, &rels, &table);
-            if let Some(progress) = &settings.progress {
-                progress.file_done();
-            }
-            done
-        })
-        .collect();
-
-    account(report, &processed, walked.unreadable);
-
     // A file left out by `--include` / `--exclude` gets no history: its
     // changes count as changes to unscanned paths.
     let scanned: Vec<git::ScannedFile> = walked
@@ -142,8 +126,28 @@ pub(crate) fn run(
             rel: e.rel(),
         })
         .collect();
-    let (history, coverage) =
-        git::collect(&roots, &scanned, &ids, &settings.git, settings.now_unix);
+    let extract = || -> Vec<Processed> {
+        walked
+            .entries
+            .par_iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let key = FileKey::new(index);
+                let done = process(entry, key, settings, &ids, registry, &rels, &table);
+                if let Some(progress) = &settings.progress {
+                    progress.file_done();
+                }
+                done
+            })
+            .collect()
+    };
+    // History reading is one thread of mostly I/O, so it runs beside the
+    // extractors instead of after them.
+    let (mut processed, (history, coverage)) = rayon::join(extract, || {
+        git::collect(&roots, &scanned, &ids, &settings.git, settings.now_unix)
+    });
+
+    account(report, &processed, walked.unreadable);
     report.git = history;
     report.coverage.git = coverage;
 
