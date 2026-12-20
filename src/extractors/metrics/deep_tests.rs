@@ -171,3 +171,40 @@ fn deeply_nested_php_arrow_functions() {
     );
     assert_measured(&Php, &source, (2, N + 1, 0));
 }
+
+#[test]
+fn a_long_dart_method_chain() {
+    // Each call's receiver is the whole chain before it: reading its text
+    // to look for `this` was quadratic.
+    let source = format!("void f() {{\nvar x = a\n{};\n}}\n", lines(".m()"));
+    assert_measured(&Dart, &source, (1, 0, 0));
+}
+
+#[test]
+fn a_long_dart_cascade() {
+    // A cascade is one node with `N` children in a flat list.
+    let source = format!("void f() {{\na\n{};\n}}\n", lines("..m()"));
+    assert_measured(&Dart, &source, (1, 0, 0));
+}
+
+#[test]
+fn deeply_nested_dart_functions_keep_names_short() {
+    // Each scope's name held every enclosing name, so memory grew with the
+    // square of the depth.
+    let source = format!("{}{}", lines("void g() {"), lines("}"));
+    let started = Instant::now();
+    let measured = measure(&Dart, &source).expect("parses");
+    assert!(started.elapsed() < BUDGET);
+    assert_eq!(measured.functions.len(), N as usize);
+    let longest = measured
+        .functions
+        .iter()
+        .map(|f| f.name.len())
+        .max()
+        .unwrap();
+    assert!(longest < 200, "longest name {longest} bytes");
+    let mut names: Vec<&str> = measured.functions.iter().map(|f| f.name.as_str()).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), N as usize, "names stay unique");
+}

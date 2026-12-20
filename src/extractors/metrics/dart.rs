@@ -320,7 +320,7 @@ fn calls_itself(call: Node<'_>, name: &str, source: &[u8]) -> bool {
         "member_expression" => {
             callee
                 .child_by_field_name("object")
-                .is_none_or(|object| text(object, source) == "this")
+                .is_none_or(|object| object.kind() == "this")
                 && text_of_field(callee, "property", source) == name
         }
         _ => false,

@@ -183,7 +183,19 @@ struct Open<'s> {
 
 struct Scope {
     qualified: String,
+    /// Scopes above this one, the file's root scope being 0.
+    depth: usize,
+    /// The scope this one's name extends when it nests: itself, or below
+    /// [`MAX_NAMED_DEPTH`] the anchor of its parent.
+    anchor: usize,
 }
+
+/// Nesting beyond which a scope's name stops growing. A qualified name holds
+/// every enclosing name, so names of nested scopes cost memory quadratic in
+/// the depth: a file of a few hundred KB of nested functions needed GBs.
+/// Deeper scopes extend the name of their ancestor at this depth instead and
+/// stay unique through the `#n` suffix. Real code never nests this deep.
+const MAX_NAMED_DEPTH: usize = 32;
 
 struct Frame<'t> {
     node: Node<'t>,
@@ -229,6 +241,8 @@ pub(super) fn measure_tree(
         bytes,
         scopes: vec![Scope {
             qualified: String::new(),
+            depth: 0,
+            anchor: 0,
         }],
         names: HashMap::new(),
         anonymous: HashMap::new(),
@@ -292,17 +306,33 @@ impl<'s> Walk<'s> {
 
     /// A scope under `parent` named `name`, made unique within the file.
     fn enter(&mut self, parent: usize, name: &str) -> usize {
-        let mut qualified = if parent == 0 {
+        let depth = self.scopes[parent].depth + 1;
+        let base = if depth > MAX_NAMED_DEPTH {
+            self.scopes[parent].anchor
+        } else {
+            parent
+        };
+        let mut qualified = if base == 0 {
             name.to_string()
         } else {
-            format!("{}.{}", self.scopes[parent].qualified, name)
+            format!("{}.{}", self.scopes[base].qualified, name)
         };
         let used = self.names.entry(qualified.clone()).or_insert(0);
         *used += 1;
         if *used > 1 {
             qualified = format!("{qualified}#{used}");
         }
-        self.scopes.push(Scope { qualified });
+        let index = self.scopes.len();
+        let anchor = if depth > MAX_NAMED_DEPTH {
+            self.scopes[parent].anchor
+        } else {
+            index
+        };
+        self.scopes.push(Scope {
+            qualified,
+            depth,
+            anchor,
+        });
         self.scopes.len() - 1
     }
 
@@ -456,9 +486,13 @@ fn push_children<'t>(
         let child = cursor.node();
         let is_subject = awaiting_subject && child.is_named() && !child.is_extra();
         awaiting_subject &= !is_subject;
-        let (nest, depth) = match (outer, cursor.field_name()) {
-            (Some((outer, _)), _) if is_subject => outer,
-            (Some((outer, headers)), Some(field)) if headers.contains(&field) => outer,
+        // `field_name` costs more on a long flat child list (a Dart
+        // cascade), so it is asked only when a header could match.
+        let (nest, depth) = match outer {
+            Some((outer, _)) if is_subject => outer,
+            Some((outer, headers)) if cursor.field_name().is_some_and(|f| headers.contains(&f)) => {
+                outer
+            }
             _ => inner,
         };
         stack.push(Frame {
