@@ -9315,10 +9315,22 @@
           "type": "integer"
         },
         "e2e": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Tally"
-          },
+          "additionalProperties": false,
           "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
+          "properties": {
+            "cypress": {
+              "$ref": "#/$defs/Tally"
+            },
+            "flutter_integration_test": {
+              "$ref": "#/$defs/Tally"
+            },
+            "playwright": {
+              "$ref": "#/$defs/Tally"
+            },
+            "selenium": {
+              "$ref": "#/$defs/Tally"
+            }
+          },
           "type": "object"
         },
         "frameworks": {

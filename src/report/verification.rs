@@ -210,15 +210,14 @@ pub enum MockLibrary {
 /// `integration_test`. Recognized from imports in test files (and `cy.` calls
 /// for Cypress), first-party `package.json` and `pubspec.yaml` dependencies,
 /// and the first-party config files `cypress.config.*`, `cypress.json` and
-/// `playwright.config.*`.
+/// `playwright.config.*`. `flutter_integration_test` is a Flutter import of
+/// `package:integration_test`, or `integration_test` in a `pubspec.yaml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
     Selenium,
     Cypress,
     Playwright,
-    /// A Flutter import of `package:integration_test`, or `integration_test`
-    /// in a `pubspec.yaml`.
     FlutterIntegrationTest,
 }
 
