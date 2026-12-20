@@ -936,7 +936,15 @@ fn dart_a_name_two_packages_could_hold_is_unresolved_and_an_sdk_name_is_attribut
         ("b.dart", "import 'dart:io';\nclass B extends HttpOverrides {}"),
         ("c.dart", "import 'dart:io';\nimport 'dart:async';\nclass C extends Either {}"),
         ("d.dart", "import 'dart:io';\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter/material.dart';\nclass D extends Widget {}"),
+        ("e.dart", "import 'package:flutter/material.dart';\nimport 'package:path/path.dart';\nclass E extends StatefulWidget {}\nclass F extends Anything {}"),
     ]);
+    assert_eq!(
+        not_imports(&edges, 4),
+        [
+            (Extends, &external("flutter")),
+            (Extends, &Resolution::Unresolved)
+        ]
+    );
     assert_eq!(not_imports(&edges, 0), [(Extends, &Resolution::Unresolved)]);
     assert_eq!(not_imports(&edges, 1), [(Extends, &external("dart:io"))]);
     assert_eq!(not_imports(&edges, 2), [(Extends, &Resolution::Unresolved)]);

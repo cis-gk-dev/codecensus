@@ -67,7 +67,9 @@
 //!    because those declare few types that code extends. If no package is a
 //!    candidate and exactly one SDK library is, it is `external` in that
 //!    library. With several candidate packages, or none, the edge is
-//!    `unresolved`.
+//!    `unresolved`, except for the base classes of Flutter (`StatelessWidget`,
+//!    `StatefulWidget`, `State`, `ChangeNotifier`, ...), which are `external`
+//!    in `flutter` when that package is one of the candidates.
 //!
 //! The same type can be declared in several files. Of several declarations
 //! that satisfy a lookup, the first import in source order wins.
@@ -129,6 +131,32 @@ const CORE: &[&str] = &[
     "int",
     "double",
     "bool",
+];
+
+/// The base classes of `package:flutter` that source extends. When `flutter`
+/// is one of several candidate packages for one of these, it is the package.
+const FLUTTER: &[&str] = &[
+    "StatelessWidget",
+    "StatefulWidget",
+    "State",
+    "InheritedWidget",
+    "InheritedNotifier",
+    "InheritedModel",
+    "ChangeNotifier",
+    "ValueNotifier",
+    "LocalizationsDelegate",
+    "CustomPainter",
+    "WidgetsBindingObserver",
+    "ThemeExtension",
+    "Listenable",
+    "Intent",
+    "Action",
+    "RenderBox",
+    "SingleChildRenderObjectWidget",
+    "LeafRenderObjectWidget",
+    "ScrollController",
+    "TextEditingController",
+    "AnimationController",
 ];
 
 /// Which directive a URI came from.
@@ -605,6 +633,9 @@ fn resolve_name(index: &Index<'_>, from: usize, written: &str) -> Resolution {
     }
     if prefix.is_none() && CORE.contains(&name) {
         return Resolution::External("dart:core".to_string());
+    }
+    if prefix.is_none() && FLUTTER.contains(&name) && packages.iter().any(|p| p == "flutter") {
+        return Resolution::External("flutter".to_string());
     }
     match (packages.as_slice(), sdk.as_slice()) {
         ([package], _) => Resolution::External(package.clone()),

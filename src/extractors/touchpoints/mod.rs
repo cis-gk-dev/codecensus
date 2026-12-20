@@ -24,7 +24,7 @@
 //!   (`web.config`, `app.config`, Spring, `persistence.xml`), and PHP config
 //!   arrays;
 //! - the public coordinates a manifest declares (`package.json`,
-//!   `composer.json`, `pom.xml`, `.csproj`), sorted by the same tables;
+//!   `composer.json`, `pubspec.yaml`, `pom.xml`, `.csproj`), sorted by the same tables;
 //! - file names and kinds (`.wsdl`, `crontab`, `Dockerfile`, CI paths).
 //!
 //! Counting rule: for one file and one kind, the evidence is the number of
