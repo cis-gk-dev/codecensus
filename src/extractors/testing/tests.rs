@@ -310,3 +310,83 @@ fn a_file_with_a_syntax_error_still_counts() {
     let read = TestingExtractor.extract(&file).unwrap();
     assert!(TestingExtractor.has_syntax_errors(&read));
 }
+
+#[test]
+fn dart_test_files_are_found_by_convention() {
+    for path in [
+        "test/widget_test.dart",
+        "integration_test/app_test.dart",
+        "test_driver/integration_test.dart",
+        "lib/src/order_test.dart",
+        "packages/a/test/deep/helper.dart",
+    ] {
+        assert_eq!(one(path, "void main() {}\n").test_files, 1, "{path}");
+    }
+    for path in [
+        "lib/main.dart",
+        "lib/test/helper.dart",
+        "lib/src/latest.dart",
+        "lib/testing.dart",
+    ] {
+        let tests = one(path, "void main() {}\n");
+        assert_eq!(tests.test_files, 0, "{path}");
+        assert_eq!(tests.languages[&SourceLanguage::Dart].production_files, 1);
+    }
+}
+
+#[test]
+fn flutter_test_dart_test_mockito_and_integration_test() {
+    let tests = run(&[
+        (
+            "test/widget_test.dart",
+            "import 'package:flutter_test/flutter_test.dart';\nimport 'package:mockito/mockito.dart';\nimport 'package:mocktail/mocktail.dart' show Mock;\n\
+             void main() {\n  group('g', () {\n    test('adds', () { expect(1 + 1, equals(2)); expectLater(f(), completes); });\n    \
+             testWidgets('renders', (tester) async { expect(find.text('a'), findsOneWidget); });\n    \
+             test('todo');\n    test(name, () {});\n    fail('nope');\n  });\n}\n",
+        ),
+        (
+            "test/logic_test.dart",
+            "import 'package:test/test.dart';\nvoid main() { test('a', () { expect(1, 1); }); setUp(() {}); }\n",
+        ),
+        (
+            "test/bare_test.dart",
+            "void main() { test('a', () { expect(1, 1); }); }\n",
+        ),
+        (
+            "integration_test/app_test.dart",
+            "import 'package:integration_test/integration_test.dart';\nimport 'package:flutter_test/flutter_test.dart';\nvoid main() { IntegrationTestWidgetsFlutterBinding.ensureInitialized(); testWidgets('flow', (t) async {}); }\n",
+        ),
+        (
+            "lib/main.dart",
+            "import 'package:flutter_test/flutter_test.dart';\nvoid main() { test('x', () { expect(1, 1); }); }\n",
+        ),
+    ]);
+    assert_eq!(tests.test_files, 4);
+    assert_eq!(count(&tests.functions, TestFramework::FlutterTest), 3);
+    assert_eq!(count(&tests.functions, TestFramework::DartTest), 1);
+    assert_eq!(count(&tests.functions, TestFramework::Other), 1);
+    assert_eq!(tests.test_functions, 5);
+    assert_eq!(count(&tests.assertions, Assertion::Fluent), 5);
+    assert_eq!(count(&tests.assertions, Assertion::Fail), 1);
+    assert_eq!(tests.frameworks[&TestFramework::FlutterTest].files, 2);
+    assert_eq!(tests.frameworks[&TestFramework::DartTest].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mocktail].files, 1);
+    assert_eq!(tests.e2e[&E2eFramework::FlutterIntegrationTest].files, 1);
+    let dart = tests.languages[&SourceLanguage::Dart];
+    assert_eq!((dart.test_files, dart.production_files), (4, 1));
+}
+
+#[test]
+fn a_pubspec_names_the_dart_test_packages() {
+    let tests = one(
+        "pubspec.yaml",
+        "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  mockito: ^5.0.0\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n  test: ^1.0.0\n  integration_test:\n    sdk: flutter\n  mocktail: any\n  flutter_lints: ^3.0.0\nflutter:\n  test: nope\n",
+    );
+    assert_eq!(tests.frameworks[&TestFramework::FlutterTest].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::DartTest].files, 1);
+    assert_eq!(tests.e2e[&E2eFramework::FlutterIntegrationTest].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mocktail].files, 1);
+    assert_eq!(tests.test_files, 0);
+}

@@ -10,13 +10,15 @@
 //! - JavaScript and TypeScript: `*.test.*`, `*.spec.*`, `*.cy.*`, or a
 //!   `__tests__` directory.
 //! - PHP: a `tests` or `Tests` directory, or a class named `*Test`.
+//! - Dart and Flutter: a file named `*_test.dart`, or one under a `test`
+//!   (outside `lib`), `integration_test` or `test_driver` directory.
 //!
 //! Test functions, assertions, frameworks, mocks and end-to-end tools are read
 //! in test files only, from the syntax tree, so a name in a comment or a
 //! string is not a hit. Every other first-party source file is production
 //! code and contributes lines to the ratio. Frameworks and end-to-end tools
-//! are also read from `package.json` and from the config files of Cypress and
-//! Playwright.
+//! are also read from `package.json`, from `pubspec.yaml` and from the config
+//! files of Cypress and Playwright.
 //!
 //! Facts only: closed enums and counts. A test name is never read into the
 //! Report.
@@ -32,6 +34,7 @@ use crate::report::{
 };
 
 mod csharp;
+mod dart;
 mod java;
 mod js;
 mod php;
@@ -118,7 +121,12 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
         SourceLanguage::Php => {
             file.in_dir("tests") || file.in_dir("Tests") || stem.ends_with("Test")
         }
-        SourceLanguage::Dart => false,
+        SourceLanguage::Dart => {
+            stem.ends_with("_test")
+                || (file.in_dir("test") && !file.in_dir("lib"))
+                || file.in_dir("integration_test")
+                || file.in_dir("test_driver")
+        }
     }
 }
 
@@ -155,6 +163,8 @@ fn read_declared(file: &FileInput, text: &str, found: &mut Found) {
         found.e2e(E2eFramework::Playwright, 1);
     } else if name == "package.json" {
         js::read_package(text, found);
+    } else if name == "pubspec.yaml" {
+        dart::read_pubspec(text, found);
     }
 }
 
@@ -195,7 +205,7 @@ impl Extractor for TestingExtractor {
                     js::read(root, text, &mut found);
                 }
                 SourceLanguage::Php => php::read(root, text, &mut found),
-                SourceLanguage::Dart => {}
+                SourceLanguage::Dart => dart::read(root, text, &mut found),
             }
             found.close();
         }
@@ -253,6 +263,7 @@ fn fold(partials: Vec<Read>, tests: &mut crate::report::Tests) {
 fn is_declaring_file(file: &FileInput) -> bool {
     let name = file.name_lowercase();
     name == "package.json"
+        || name == "pubspec.yaml"
         || name == "cypress.json"
         || name.starts_with("cypress.config.")
         || name.starts_with("playwright.config.")

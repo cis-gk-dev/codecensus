@@ -9247,19 +9247,10 @@
           "type": "integer"
         },
         "e2e": {
-          "additionalProperties": false,
-          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress` or\n`playwright`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
-          "properties": {
-            "cypress": {
-              "$ref": "#/$defs/Tally"
-            },
-            "playwright": {
-              "$ref": "#/$defs/Tally"
-            },
-            "selenium": {
-              "$ref": "#/$defs/Tally"
-            }
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
           },
+          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
           "type": "object"
         },
         "frameworks": {
@@ -9275,12 +9266,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
-          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`). A language with no source\nfiles is absent.",
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
@@ -9307,7 +9298,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
