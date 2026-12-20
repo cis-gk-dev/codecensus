@@ -41,6 +41,10 @@ Future<void> startScan(WidgetTester tester, ScanController c) async {
   );
   await tester.tap(find.text('分析するフォルダーを選択'));
   await tester.pump();
+  await tester.ensureVisible(find.text('分析を開始'));
+  await tester.pump();
+  await tester.ensureVisible(find.text('分析を開始'));
+  await tester.pump();
   await tester.tap(find.text('分析を開始'));
   await tester.pumpAndSettle();
 }
@@ -330,6 +334,10 @@ void main() {
     await startScan(tester, c);
     expect(find.text('ファイル総数: 3件'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pumpAndSettle();
     expect(c.state, isA<Failed>());

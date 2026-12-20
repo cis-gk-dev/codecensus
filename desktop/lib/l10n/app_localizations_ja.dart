@@ -37,7 +37,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localOnlyNotice => '分析はこのパソコン内で行います。結果は自動送信されません。';
 
   @override
-  String get folderHeading => '分析するフォルダー';
+  String get folderHeading => '分析するフォルダーを選ぶ';
 
   @override
   String get dropHint => 'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。';
@@ -55,7 +55,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dropRefusedSeveral => '複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。';
 
   @override
-  String get privacyHeading => 'レポートに含める情報';
+  String get privacyHeading => 'レポートに入る内容を確かめる';
 
   @override
   String get privacyContents =>
@@ -106,7 +106,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyNamePlain => '平文（plain）';
 
   @override
-  String get advancedSettingsTitle => '詳細設定';
+  String get advancedSettingsTitle => '名前の扱いを変える（集計のみ／平文）';
 
   @override
   String get advancedSettingsSubtitle => '通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。';
@@ -152,7 +152,43 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyExamplePath => '顧客資料/案件A/請求書発行.java';
 
   @override
-  String get outputHeading => 'レポートの保存先';
+  String get figureHashed => '図1　名前はハッシュに置き換わります（架空のファイルの例）';
+
+  @override
+  String get figureAggregate => '図1　名前の一覧は入りません（架空のファイルの例）';
+
+  @override
+  String get figurePlain => '図1　名前はそのまま入ります（架空のファイルの例）';
+
+  @override
+  String get legendReplaced => '置き換え';
+
+  @override
+  String get legendKept => 'そのまま';
+
+  @override
+  String get legendOmitted => '入らない';
+
+  @override
+  String get legendNames => 'ファイル・フォルダー・クラス・関数・社内ライブラリの名前';
+
+  @override
+  String get legendPublic => '公開ライブラリの名前とバージョン番号';
+
+  @override
+  String get legendAuthors => '作成者の名前とメールアドレス';
+
+  @override
+  String get changeFolder => '変更';
+
+  @override
+  String get changeFolderLabel => '分析するフォルダーを変更';
+
+  @override
+  String get outputAboutFiles => '保存したファイルについて';
+
+  @override
+  String get outputHeading => '保存先を確かめて開始する';
 
   @override
   String get outputLocation => '保存先';

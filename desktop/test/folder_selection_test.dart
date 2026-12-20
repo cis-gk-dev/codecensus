@@ -91,10 +91,15 @@ void main() {
     'explains the hashed level with a fictional example, in Japanese',
     (tester) async {
       await pumpApp(tester, controller());
-      expect(find.text('レポートに含める情報'), findsOneWidget);
-      expect(find.textContaining('「ハッシュ化」されます'), findsOneWidget);
+      expect(find.text('レポートに入る内容を確かめる'), findsOneWidget);
+      // The legend says what is replaced and what is kept.
+      expect(
+        find.textContaining('置き換え　ファイル・フォルダー・クラス・関数・社内ライブラリの名前'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('そのまま　公開ライブラリの名前とバージョン番号'), findsOneWidget);
       expect(find.textContaining('ソースコードの本文は入りません'), findsOneWidget);
-      expect(find.text('例（架空のファイルです）'), findsOneWidget);
+      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
       expect(find.textContaining('顧客資料/案件A/請求書発行.java'), findsOneWidget);
       expect(find.textContaining(privacyExampleHashed), findsOneWidget);
     },
@@ -115,6 +120,10 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, controller(root: Directory('/home/user/codecensus')));
+    await tester.ensureVisible(find.text('保存したファイルについて'));
+    await tester.pump();
+    await tester.tap(find.text('保存したファイルについて'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.textContaining('レポートファイル2つ'),
       200,
@@ -159,7 +168,7 @@ void main() {
     expect(find.textContaining('一つ目'), findsOneWidget);
 
     next = '/data/二つ目';
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text('変更'));
     await tester.pump();
     expect(find.textContaining('二つ目'), findsOneWidget);
     expect(find.textContaining('一つ目'), findsNothing);
@@ -185,7 +194,7 @@ void main() {
       expect(c.state, isA<FolderChosen>());
       expect(find.textContaining('案件 A (検証)'), findsOneWidget);
 
-      await tester.tap(find.text('分析するフォルダーを選択'));
+      await tester.tap(find.text('変更'));
       await tester.pump();
       expect(find.textContaining('選び直し'), findsOneWidget);
       expect(find.textContaining('案件 A (検証)'), findsNothing);
@@ -250,17 +259,24 @@ void main() {
       await pumpApp(tester, c);
       await tester.tap(find.text('分析するフォルダーを選択'));
       await tester.pump();
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pumpAndSettle();
 
       expect(c.state, isA<Refused>());
       expect(find.textContaining('保存先が、分析するフォルダーの中にあります'), findsOneWidget);
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('problem-recovery')),
+      );
       await tester.tap(find.byKey(const ValueKey('problem-recovery')));
       await tester.pumpAndSettle();
       expect(c.state, isA<FolderChosen>());
       expect(find.byKey(const ValueKey('preflight-problem')), findsNothing);
 
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pumpAndSettle();
       expect(c.state, isA<Succeeded>());
@@ -283,6 +299,8 @@ void main() {
       await pumpApp(tester, c);
       await tester.tap(find.text('分析するフォルダーを選択'));
       await tester.pump();
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pumpAndSettle();
 
@@ -299,6 +317,8 @@ void main() {
       );
       await pumpApp(tester, c);
       await tester.tap(find.text('分析するフォルダーを選択'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('分析を開始'));
       await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pumpAndSettle();

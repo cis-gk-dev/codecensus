@@ -39,6 +39,14 @@ Future<void> onPlatform(
   }
 }
 
+/// The notes on what stays on disk sit behind the step 3 disclosure.
+Future<void> openSavedFiles(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('保存したファイルについて'));
+  await tester.pump();
+  await tester.tap(find.text('保存したファイルについて'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   // The app's own promise ("記録せず") holds on each platform only because the
   // screen also says what the system's folder panel keeps outside the app.
@@ -46,6 +54,7 @@ void main() {
     tester,
   ) async {
     await onPlatform(tester, TargetPlatform.macOS, () async {
+      await openSavedFiles(tester);
       expect(find.textContaining('Command+Shift+G'), findsOneWidget);
       expect(find.textContaining('Finderの設定'), findsOneWidget);
       expect(find.textContaining('レジストリ'), findsNothing);
@@ -56,6 +65,7 @@ void main() {
     tester,
   ) async {
     await onPlatform(tester, TargetPlatform.windows, () async {
+      await openSavedFiles(tester);
       expect(find.textContaining('レジストリ'), findsOneWidget);
       expect(find.textContaining('Command+Shift+G'), findsNothing);
     });
@@ -65,6 +75,11 @@ void main() {
     tester,
   ) async {
     await onPlatform(tester, TargetPlatform.macOS, () async {
+      // The notes open with the choice of level.
+      await tester.ensureVisible(find.text('名前の扱いを変える（集計のみ／平文）'));
+      await tester.pump();
+      await tester.tap(find.text('名前の扱いを変える（集計のみ／平文）'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('公開されている一般的なライブラリの名前'), findsOneWidget);
       expect(find.textContaining('ハッシュ化されずにそのまま'), findsOneWidget);
     });

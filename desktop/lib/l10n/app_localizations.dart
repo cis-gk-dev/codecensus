@@ -155,7 +155,7 @@ abstract class AppLocalizations {
   /// No description provided for @folderHeading.
   ///
   /// In ja, this message translates to:
-  /// **'分析するフォルダー'**
+  /// **'分析するフォルダーを選ぶ'**
   String get folderHeading;
 
   /// No description provided for @dropHint.
@@ -191,7 +191,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyHeading.
   ///
   /// In ja, this message translates to:
-  /// **'レポートに含める情報'**
+  /// **'レポートに入る内容を確かめる'**
   String get privacyHeading;
 
   /// No description provided for @privacyContents.
@@ -275,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @advancedSettingsTitle.
   ///
   /// In ja, this message translates to:
-  /// **'詳細設定'**
+  /// **'名前の扱いを変える（集計のみ／平文）'**
   String get advancedSettingsTitle;
 
   /// No description provided for @advancedSettingsSubtitle.
@@ -362,10 +362,82 @@ abstract class AppLocalizations {
   /// **'顧客資料/案件A/請求書発行.java'**
   String get privacyExamplePath;
 
+  /// No description provided for @figureHashed.
+  ///
+  /// In ja, this message translates to:
+  /// **'図1　名前はハッシュに置き換わります（架空のファイルの例）'**
+  String get figureHashed;
+
+  /// No description provided for @figureAggregate.
+  ///
+  /// In ja, this message translates to:
+  /// **'図1　名前の一覧は入りません（架空のファイルの例）'**
+  String get figureAggregate;
+
+  /// No description provided for @figurePlain.
+  ///
+  /// In ja, this message translates to:
+  /// **'図1　名前はそのまま入ります（架空のファイルの例）'**
+  String get figurePlain;
+
+  /// No description provided for @legendReplaced.
+  ///
+  /// In ja, this message translates to:
+  /// **'置き換え'**
+  String get legendReplaced;
+
+  /// No description provided for @legendKept.
+  ///
+  /// In ja, this message translates to:
+  /// **'そのまま'**
+  String get legendKept;
+
+  /// No description provided for @legendOmitted.
+  ///
+  /// In ja, this message translates to:
+  /// **'入らない'**
+  String get legendOmitted;
+
+  /// No description provided for @legendNames.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル・フォルダー・クラス・関数・社内ライブラリの名前'**
+  String get legendNames;
+
+  /// No description provided for @legendPublic.
+  ///
+  /// In ja, this message translates to:
+  /// **'公開ライブラリの名前とバージョン番号'**
+  String get legendPublic;
+
+  /// No description provided for @legendAuthors.
+  ///
+  /// In ja, this message translates to:
+  /// **'作成者の名前とメールアドレス'**
+  String get legendAuthors;
+
+  /// No description provided for @changeFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'変更'**
+  String get changeFolder;
+
+  /// No description provided for @changeFolderLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'分析するフォルダーを変更'**
+  String get changeFolderLabel;
+
+  /// No description provided for @outputAboutFiles.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存したファイルについて'**
+  String get outputAboutFiles;
+
   /// No description provided for @outputHeading.
   ///
   /// In ja, this message translates to:
-  /// **'レポートの保存先'**
+  /// **'保存先を確かめて開始する'**
   String get outputHeading;
 
   /// No description provided for @outputLocation.

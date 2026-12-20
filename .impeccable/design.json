@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T02:27:58.191406+00:00",
+  "title": "Design System: Codecensus Desktop",
+  "extensions": {
+    "colorMeta": {
+      "spot-blue": {
+        "role": "primary",
+        "displayName": "Spot Blue",
+        "canonical": "#0058A3",
+        "tonalRamp": [
+          "#10283C",
+          "#134672",
+          "#0F65AE",
+          "#0384F2",
+          "#3FA0F3",
+          "#83BCEC",
+          "#BED8EE",
+          "#ECF3F8"
+        ]
+      },
+      "spot-blue-deep": {
+        "role": "primary",
+        "displayName": "Deep Spot Blue",
+        "canonical": "#00325E",
+        "tonalRamp": [
+          "#10283C",
+          "#134572",
+          "#0F63AE",
+          "#0382F2",
+          "#3F9FF3",
+          "#83BBEC",
+          "#BED8EE",
+          "#ECF3F8"
+        ]
+      },
+      "answer-tint": {
+        "role": "primary",
+        "displayName": "Answer Tint",
+        "canonical": "#E8F0F8",
+        "tonalRamp": [
+          "#1A2632",
+          "#29425B",
+          "#345E89",
+          "#3B7ABA",
+          "#6999C9",
+          "#9CB8D4",
+          "#C9D6E3",
+          "#EFF2F5"
+        ]
+      },
+      "marker-amber": {
+        "role": "tertiary",
+        "displayName": "Marker Amber",
+        "canonical": "#F2A900",
+        "tonalRamp": [
+          "#3C2F10",
+          "#725513",
+          "#AE7E0F",
+          "#F2AA03",
+          "#F3BD3F",
+          "#ECCC83",
+          "#EEE0BE",
+          "#F8F5EC"
+        ]
+      },
+      "sumi": {
+        "role": "neutral",
+        "displayName": "Sumi",
+        "canonical": "#1A1A1A",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "sumi-soft": {
+        "role": "neutral",
+        "displayName": "Soft Sumi",
+        "canonical": "#4A4A4A",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "paper-grey": {
+        "role": "neutral",
+        "displayName": "Paper Grey",
+        "canonical": "#F1F3F5",
+        "tonalRamp": [
+          "#23262A",
+          "#3A424A",
+          "#515E6C",
+          "#667A8E",
+          "#8A99A8",
+          "#AFB8C0",
+          "#D2D6DA",
+          "#F1F2F3"
+        ]
+      },
+      "rule-grey": {
+        "role": "neutral",
+        "displayName": "Rule Grey",
+        "canonical": "#6B6B6B",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#C9CDD2",
+        "tonalRamp": [
+          "#242628",
+          "#3E4247",
+          "#575E66",
+          "#707985",
+          "#9198A1",
+          "#B3B7BC",
+          "#D4D6D8",
+          "#F2F2F3"
+        ]
+      },
+      "band-selected": {
+        "role": "primary",
+        "displayName": "Band Ink",
+        "canonical": "#00305A",
+        "tonalRamp": [
+          "#10283C",
+          "#134572",
+          "#0F64AE",
+          "#0382F2",
+          "#3F9FF3",
+          "#83BBEC",
+          "#BED8EE",
+          "#ECF3F8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "App name in the chapter band only."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Step headings and figure setting line; body size, bold."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text and answer fields."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Secondary lines, figure notes and value labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Figure caption bars; buttons use it at 15px."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Paths, hashes and counts, tabular figures."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "drop-zone-change",
+        "value": "120ms",
+        "purpose": "Drop zone frame and tint change while a folder is dragged over it."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "page-measure",
+        "value": "760px",
+        "purpose": "pageMeasure: the column and the band's content, shared by every screen."
+      },
+      {
+        "name": "figure-stack",
+        "value": "440px × text scale",
+        "purpose": "Figure diagram stacks vertically below this width."
+      }
+    ],
+    "focusRing": {
+      "width": "3px",
+      "gap": "2px",
+      "color": "primary of the enclosing region's scheme",
+      "purpose": "Drawn round every focused control; inset on list tiles."
+    },
+    "highContrast": {
+      "contrastLevel": 1.0,
+      "outlineVariant": "onSurface",
+      "marker": "onSurface replaces marker-amber",
+      "darkTheme": "only as highContrastDarkTheme"
+    }
+  },
+  "components": [
+    {
+      "name": "Page Disclosure",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "A line of the page that opens: spot-blue bold title and chevron, no tile chrome, inset focus ring; holds notes and the level choice.",
+      "html": "<details class=\"ds-disc-line\"><summary>詳細設定</summary><p class=\"ds-note\">名前は16桁の符号に置き換えられます。</p></details>",
+      "css": ".ds-disc-line{color:#1A1A1A}.ds-disc-line summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 12px;color:#0058A3;font-size:15px;font-weight:700;cursor:pointer;border-radius:12px}.ds-disc-line summary::after{content:'';width:8px;height:8px;border-right:2px solid #0058A3;border-bottom:2px solid #0058A3;transform:rotate(45deg)}.ds-disc-line[open] summary::after{transform:rotate(-135deg)}.ds-disc-line summary:focus-visible{outline:3px solid #0058A3;outline-offset:-5px}.ds-note{position:relative;margin:0 12px 8px;padding-left:16px;font-size:13px;line-height:1.6}.ds-note::before{content:'';position:absolute;left:0;top:.55em;width:6px;height:6px;background:#0058A3}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled spot-blue action; the only action of a step.",
+      "html": "<button class=\"ds-btn-primary\">分析するフォルダーを選択</button>",
+      "css": ".ds-btn-primary{background:#0058A3;color:#fff;border:none;border-radius:4px;min-height:48px;min-width:64px;padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer}.ds-btn-primary:hover{background:#004C8C}.ds-btn-primary:focus-visible{outline:3px solid #0058A3;outline-offset:2px}.ds-btn-primary:disabled{background:rgba(26,26,26,.12);color:rgba(26,26,26,.38)}"
+    },
+    {
+      "name": "Start Button",
+      "kind": "button",
+      "refersTo": "button-start",
+      "description": "The primary start action that closes step 3.",
+      "html": "<button class=\"ds-btn-start\">分析を開始</button>",
+      "css": ".ds-btn-start{background:#0058A3;color:#fff;border:none;border-radius:4px;min-height:56px;min-width:200px;padding:0 32px;font-size:15px;font-weight:700;cursor:pointer}.ds-btn-start:hover{background:#004C8C}.ds-btn-start:focus-visible{outline:3px solid #0058A3;outline-offset:2px}"
+    },
+    {
+      "name": "Tonal Button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Change action beside an answer; preflight recovery.",
+      "html": "<button class=\"ds-btn-tonal\">保存先を変更</button>",
+      "css": ".ds-btn-tonal{background:#E8F0F8;color:#00325E;border:none;border-radius:4px;min-height:48px;padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer}.ds-btn-tonal:hover{background:#D6E3F1}.ds-btn-tonal:focus-visible{outline:3px solid #0058A3;outline-offset:2px}"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Cancel, set 40px apart from start.",
+      "html": "<button class=\"ds-btn-outlined\">キャンセル</button>",
+      "css": ".ds-btn-outlined{background:#fff;color:#0058A3;border:1px solid #0058A3;border-radius:4px;min-height:48px;padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer}.ds-btn-outlined:hover{background:#E8F0F8}.ds-btn-outlined:focus-visible{outline:3px solid #0058A3;outline-offset:2px}"
+    },
+    {
+      "name": "Chapter Band",
+      "kind": "nav",
+      "refersTo": "chapter-band",
+      "description": "bandAppBar: full-width spot-blue band on the 760px measure; reversed language switch with band-ink selection and check; local-only line on the scan screen.",
+      "html": "<header class=\"ds-band\"><div class=\"ds-band-row\"><span class=\"ds-band-title\">コードセンサス</span><span class=\"ds-seg\"><button class=\"ds-seg-on\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\"><path d=\"M5 12l5 5L20 7\"/></svg> 日本語</button><button>English</button></span></div><div class=\"ds-band-note\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/></svg>分析はこのパソコン内で行います。</div></header>",
+      "css": ".ds-band{background:#0058A3;color:#fff;padding:8px 32px 14px}.ds-band-row{display:flex;align-items:center;justify-content:space-between;min-height:48px}.ds-band-title{font-size:24px;font-weight:700;letter-spacing:.5px}.ds-band-note{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.7}.ds-seg{display:inline-flex;border:1px solid #fff;border-radius:4px;overflow:hidden}.ds-seg button{background:transparent;color:#fff;border:none;height:48px;padding:0 14px;font-size:15px;font-weight:700;cursor:pointer}.ds-seg button+button{border-left:1px solid #fff}.ds-seg .ds-seg-on{background:#00305A}.ds-seg button:focus-visible{outline:3px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Answer Field",
+      "kind": "input",
+      "refersTo": "answer-field",
+      "description": "A chosen path printed on the answer tint, with its change button; its own sheet.",
+      "html": "<div class=\"ds-answer\"><span>保存先: <code>/Users/me/Downloads</code></span><button>保存先を変更</button></div>",
+      "css": ".ds-answer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;background:#E8F0F8;color:#00325E;border-radius:4px;padding:6px 6px 6px 14px;font-size:15px;line-height:1.7}.ds-answer code{font-family:Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}.ds-answer button{background:#D6E3F1;color:#00325E;border:none;border-radius:4px;min-height:48px;padding:10px 20px;font-size:15px;font-weight:700}.ds-answer button:focus-visible{outline:3px solid #00325E;outline-offset:2px}"
+    },
+    {
+      "name": "Numbered Step",
+      "kind": "custom",
+      "refersTo": "step-disc",
+      "description": "Black disc, imperative bold heading at body size, sumi rule above every step but the first.",
+      "html": "<section class=\"ds-step\"><span class=\"ds-disc\">2</span><div><h3>レポートに入る内容を確かめる</h3><p>レポートに入るのは、ファイル数と行数です。</p></div></section>",
+      "css": ".ds-step{display:flex;gap:16px;padding:18px 0;border-top:1px solid #1A1A1A;color:#1A1A1A}.ds-disc{flex:none;width:34px;height:34px;border-radius:50%;background:#1A1A1A;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}.ds-step h3{margin:0 0 8px;min-height:34px;display:flex;align-items:center;font-size:15px;font-weight:700}.ds-step p{margin:0;font-size:15px;line-height:1.7}"
+    },
+    {
+      "name": "Captioned Figure",
+      "kind": "custom",
+      "refersTo": "figure-caption",
+      "description": "Sumi frame, reversed caption bar stating the level's claim, original-to-report diagram with amber marker, two-row legend.",
+      "html": "<figure class=\"ds-fig\"><figcaption>図1　名前はハッシュに置き換わります（架空のファイルの例）</figcaption><div class=\"ds-fig-body\"><div class=\"ds-fig-diag\"><div><small>元のパス</small><code class=\"ds-mark\">src/Billing.java</code></div><svg width=\"48\" height=\"16\"><line x1=\"0\" y1=\"8\" x2=\"40\" y2=\"8\" stroke=\"#0058A3\" stroke-width=\"2\"/><path d=\"M39 2L39 14L48 8Z\" fill=\"#0058A3\"/></svg><div><small>レポートでの表記</small><code class=\"ds-rep\">a3f19c7e02b58d64</code></div></div><hr><p class=\"ds-leg\"><b>置き換え</b>　ファイル名・フォルダー名・クラス名</p><p class=\"ds-leg\"><b>そのまま</b>　公開ライブラリの名前とバージョン</p></div></figure>",
+      "css": ".ds-fig{margin:0;border:1px solid #1A1A1A;color:#1A1A1A}.ds-fig figcaption{background:#1A1A1A;color:#fff;font-size:13px;font-weight:700;padding:4px 14px}.ds-fig-body{padding:12px 16px}.ds-fig-diag{display:flex;align-items:flex-end;gap:12px}.ds-fig-diag small{display:block;font-size:13px;color:#4A4A4A}.ds-fig-diag code{font-family:Menlo,Consolas,monospace;font-size:15px;font-variant-numeric:tabular-nums}.ds-mark{border-bottom:4px solid #F2A900;padding-bottom:2px}.ds-rep{color:#0058A3;font-weight:700}.ds-fig hr{border:none;border-top:1px solid #C9CDD2;margin:12px 0 0}.ds-leg{margin:6px 0 0;font-size:13px;line-height:1.6}.ds-leg b{color:#0058A3}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Two-Colour Manual",
+    "overview": "The desktop app prints its setup page like the setup page of a Japanese appliance manual (取扱説明書). White paper, sumi ink for text and rules, one spot blue for the shell and every action. The page is a short run of numbered steps, each headed by what to do, divided by full-measure sumi rules. Explanation takes the form of a captioned figure that shows what the report prints, not a paragraph about it. Rank comes from weight, reversal and rules, not from a ladder of type sizes.\n\nDensity is calm and readable: one 760px column, 15px reading text at a generous 1.7 line height, and a 13px note size for secondary lines. Nothing floats. There are no cards, shadows or button bars. The primary action closes the last step where the reader finishes.\n\nThe system is built to survive the accessibility floor in PRODUCT.md: 200% text, the system's high-contrast themes, keyboard focus rings on every control, and very long Japanese paths. Measurements that matter, such as the step disc and the figure's wide/narrow switch, scale with the text scaler. Under high contrast the seed scheme's highest contrast level is used and every border takes the text colour.",
+    "keyCharacteristics": [
+      "Two inks on white: sumi and one spot blue. Amber appears only as a marker.",
+      "Numbered steps with black discs and imperative headings, separated by 1px sumi rules.",
+      "A full-width blue chapter band holds the title, language switch and local-only line.",
+      "Captioned figures framed in a thin sumi line under a reversed (sumi) caption bar that states the figure's claim.",
+      "Secondary detail sits behind page-line disclosures, not on the page.",
+      "Tabular monospace for paths, hashes and counts.",
+      "Square-cut 4px corners everywhere; flat, no shadows."
+    ],
+    "rules": [
+      {
+        "name": "The Two Inks Rule",
+        "body": "Text, rules and frames are sumi. Shell and action are spot blue. A third hue appears only as the amber marker, and only under a replaced value.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seeded Scheme Rule",
+        "body": "Every colour comes from `ColorScheme.fromSeed(seedColor: spot-blue)`. The light theme overrides the scheme roles with the values above. The high-contrast themes (light and dark) keep the seed's output at `contrastLevel: 1.0` and set `outlineVariant` to `onSurface`, so every border is as dark as the text. The app has no ordinary dark theme. A dark system without increased contrast keeps the light theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Own Sheet Rule",
+        "body": "A coloured region (the blue band, the answer tint) is its own sheet of paper. It builds its theme with `themeFromScheme(regionScheme)`, where `primary` is the colour that contrasts with the region. Buttons and focus rings inside it then print in that colour and stay visible, including under high contrast. The band reverses primary and onPrimary, and its selected segment is the deeper band ink, never white: a white focus ring beside a white segment would be invisible. The answer field maps primary to `onPrimaryContainer` and surface to `primaryContainer`. Never place a control on a coloured region under the page theme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Sizes Rule",
+        "body": "The page reads at 15px and notes at 13px. The 24px title is the only other size. Rank comes from weight, reversal or a rule, never from a new size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Machine Text Rule",
+        "body": "Anything the computer produced or will print (paths, hashes, progress counts) is set in the mono style with tabular figures. Prose never is. The mono stack falls back to Hiragino Sans, Yu Gothic UI and Meiryo so Japanese path segments render.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed Page Rule",
+        "body": "If it could not be printed in two inks on paper, it does not belong. Separate with rules, frames, tints and reversal, never with shadows or elevation.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** print every colour from the seeded scheme and its light overrides. Reach for `colorScheme` roles, not new hex values.",
+      "**Do** give a coloured region its own scheme through `themeFromScheme`, with `primary` set to the colour that contrasts with the region, so its buttons and focus ring stay visible.",
+      "**Do** rank text by weight, reversal and rules at 15px and 13px. Reserve 24px for the band title.",
+      "**Do** set paths, hashes and counts in the mono style with tabular figures.",
+      "**Do** explain with a captioned figure (sumi frame, reversed caption bar stating the claim, a short legend) when something can be shown rather than described, and put the longer notes in a page disclosure.",
+      "**Do** head steps with what the reader does (「分析するフォルダーを選ぶ」).",
+      "**Do** build every screen's top on `bandAppBar` and `pageMeasure`.",
+      "**Do** scale fixed measurements that sit beside text (step disc, note marker line, figure breakpoint) with the text scaler.",
+      "**Do** keep 4px square-cut corners and 1px sumi rules."
+    ],
+    "donts": [
+      "**Don't** use shadows, elevation or floating cards. Separate with rules, frames and tints.",
+      "**Don't** add a third hue. Amber marks a replaced value and nothing else, and becomes the text colour under high contrast.",
+      "**Don't** introduce a third body size or a display ladder.",
+      "**Don't** place a button on the blue band or the answer tint under the page theme. Its focus ring would vanish into the region.",
+      "**Don't** add a dark theme by hand. Dark appears only as the seeded high-contrast dark theme.",
+      "**Don't** put the primary action in a floating bar. It closes the last step."
+    ]
+  }
+}

@@ -38,18 +38,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'The scan runs on this computer. Results are never sent automatically.';
 
   @override
-  String get folderHeading => 'Folder to scan';
+  String get folderHeading => 'Choose the folder';
 
   @override
   String get dropHint =>
-      'Drop a folder here, or choose one with the button below. You can scan one folder at a time.';
+      'Drop a folder here, or choose one below. You can scan one folder at a time.';
 
   @override
   String get dropActive => 'Drop to select';
 
   @override
   String get changeFolderHint =>
-      'To change the selection, drop another folder or choose again with the button.';
+      'To change it, drop another folder or choose again.';
 
   @override
   String get dropRefusedNotAFolder =>
@@ -60,64 +60,65 @@ class AppLocalizationsEn extends AppLocalizations {
       'Several items cannot be scanned at once. You can scan one folder at a time.';
 
   @override
-  String get privacyHeading => 'What the report contains';
+  String get privacyHeading => 'Check what the report contains';
 
   @override
   String get privacyContents =>
-      'The report contains numbers such as the file count, the lines per language, and the length and complexity of functions, plus information about the libraries in use. No source code text is included. Commit messages, and the names and email addresses of authors, are not included at any setting.';
+      'The report holds numbers, such as the file count, lines per language, and the length and complexity of functions, plus the libraries in use. It never includes source code, commit messages, or the names and email addresses of authors.';
 
   @override
   String get privacyHashedLead =>
-      'File names, folder names, class names, function names, the names of in-house libraries and the name of the scanned folder are hashed. Each is replaced by a 16-character string of letters and digits that cannot be turned back into the original, so the report does not reveal the original names. The strings change with every scan.';
+      'File, folder, class and function names, in-house library names and the scanned folder\'s name are each replaced by a 16-character hash that cannot be turned back into the name. The hashes change with every scan.';
 
   @override
   String get privacyHashedLinkable =>
-      'Within the same report, however, the same name always gets the same string. A string that appears repeatedly is recognizable as the same file or the same library, so the entries can be linked to one another.';
+      'Within one report, the same name always gets the same hash, so entries for the same file or library can be linked to each other.';
 
   @override
   String get privacyHashedClear =>
-      'The following are included as they are, without hashing: the names of well-known public libraries (for example: jackson-databind) and version numbers. Version numbers include this project\'s own (for example: 1.4.0-SNAPSHOT) and those of in-house libraries.';
+      'Not hashed: the names of well-known public libraries (such as jackson-databind) and all version numbers, including the project\'s own (such as 1.4.0-SNAPSHOT) and those of in-house libraries.';
 
   @override
   String get privacyAggregateLead =>
-      'No list of named items, such as files, folders, classes, functions or in-house libraries, is included in the report. Only totals and distributions are included.';
+      'The report lists no named items (files, folders, classes, functions or in-house libraries), only totals and distributions.';
 
   @override
   String get privacyAggregateClear =>
-      'As an exception, the names of well-known public libraries (for example: jackson-databind) and their version numbers are included as they are. For in-house libraries, only the count is included.';
+      'The exception is well-known public libraries (such as jackson-databind), whose names and version numbers are included. In-house libraries are only counted.';
 
   @override
   String get privacyPlainLead =>
-      'Paths relative to the scanned folder, the name of the scanned folder itself, file names, folder names, class names, function names, package names, and the names and version numbers of in-house libraries are included as they are. Anyone who receives the report can read them.';
+      'The report includes real names as they are: paths relative to the scanned folder, the scanned folder\'s own name, file, folder, class, function and package names, and the names and version numbers of in-house libraries. Anyone who receives the report can read them.';
 
   @override
   String get privacyPlainAuthors =>
-      'The names and email addresses of authors (the people who made commits) are not included, even in plain text.';
+      'The names and email addresses of authors are still left out.';
 
   @override
   String get privacyExampleAggregate =>
-      'No list of files is included (only totals such as the file count)';
+      'No file list (only totals such as the file count)';
 
   @override
   String privacyCurrent(String level) {
-    return 'Next scan\'s setting: $level';
+    return 'Next scan: $level';
   }
 
   @override
-  String get privacyNameAggregate => 'Aggregate only (aggregate)';
+  String get privacyNameAggregate => 'Aggregate only';
 
   @override
-  String get privacyNameHashed => 'Hashed (hashed)';
+  String get privacyNameHashed => 'Hashed';
 
   @override
-  String get privacyNamePlain => 'Plain text (plain)';
+  String get privacyNamePlain => 'Plain text';
 
   @override
-  String get advancedSettingsTitle => 'Advanced settings';
+  String get advancedSettingsTitle =>
+      'Change how names appear (aggregate / plain)';
 
   @override
   String get advancedSettingsSubtitle =>
-      'You normally do not need to change this. Here you can choose how names are handled in the report.';
+      'Choose how names appear in the report. You normally do not need to change this.';
 
   @override
   String get privacyOptionAggregate =>
@@ -125,11 +126,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyOptionHashed =>
-      'Names are replaced by strings. This is the standard setting.';
+      'Names are replaced by hashes. This is the default.';
 
   @override
   String get privacyOptionPlain =>
-      'The real names are included as they are. You are asked to confirm for every scan.';
+      'Real names are included as they are. You confirm before every scan.';
 
   @override
   String get privacyNotSaved =>
@@ -140,11 +141,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plainConfirmBody =>
-      'The report will contain the real file paths, folder names, file names, class names, function names, the names of in-house libraries and similar names, as they are. Anyone who receives the report can read them. The names and email addresses of authors and the source code text are not included.';
+      'The report will contain real paths and names as they are: folders, files, classes, functions, in-house libraries and similar. Anyone who receives the report can read them. Author names, email addresses and source code are not included.';
 
   @override
   String get plainConfirmAsk =>
-      'Do you want to run this scan in plain text? You will be asked again for the next scan.';
+      'Run this scan in plain text? You will be asked again next time.';
 
   @override
   String get plainConfirmCancel => 'Cancel';
@@ -165,7 +166,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyExamplePath => 'customer-data/project-a/issue-invoice.java';
 
   @override
-  String get outputHeading => 'Where the report is saved';
+  String get figureHashed =>
+      'Figure 1. Names are replaced by hashes (a made-up file)';
+
+  @override
+  String get figureAggregate =>
+      'Figure 1. No list of names is included (a made-up file)';
+
+  @override
+  String get figurePlain =>
+      'Figure 1. Names are included as they are (a made-up file)';
+
+  @override
+  String get legendReplaced => 'Replaced';
+
+  @override
+  String get legendKept => 'As is';
+
+  @override
+  String get legendOmitted => 'Left out';
+
+  @override
+  String get legendNames =>
+      'File, folder, class, function and in-house library names';
+
+  @override
+  String get legendPublic => 'Public library names and version numbers';
+
+  @override
+  String get legendAuthors => 'Author names and email addresses';
+
+  @override
+  String get changeFolder => 'Change';
+
+  @override
+  String get changeFolderLabel => 'Change the folder to scan';
+
+  @override
+  String get outputAboutFiles => 'About the saved files';
+
+  @override
+  String get outputHeading => 'Check where it is saved, then start';
 
   @override
   String get outputLocation => 'Save location';
@@ -175,19 +216,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outputNewFolder =>
-      'Each scan creates a new folder inside this save location. Earlier results are not overwritten.';
+      'Each scan creates a new folder here, so earlier results are never overwritten.';
 
   @override
   String get outputRemains =>
-      'After you close the app, the save location and the two report files in it (codecensus-report.html and codecensus-report.json) remain. This app does not record the location of the folder you chose, and it does not delete the save location automatically. When you no longer need them, delete the folder.';
+      'The folder and its two report files (codecensus-report.html and codecensus-report.json) stay after you close the app. The app does not remember which folder you scanned and never deletes the save location. Delete it when you no longer need it.';
 
   @override
   String get osMemoryMac =>
-      'However, macOS itself keeps a history in Finder\'s settings of any place you type into \"Go to Folder\" (Command+Shift+G) in the folder selection window. This history is outside this app, and this app does not delete it.';
+      'macOS itself, outside this app, remembers any place you type into Go to Folder (Command+Shift+G) in the folder picker, in Finder\'s settings. This app does not delete that history.';
 
   @override
   String get osMemoryWindows =>
-      'However, Windows itself may keep the last opened location of the folder selection window in your user settings (the registry). This record is outside this app, and this app does not delete it.';
+      'Windows itself, outside this app, may remember the folder picker\'s last location in your user settings (the registry). This app does not delete that record.';
 
   @override
   String get problemInputMissing =>

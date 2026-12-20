@@ -36,6 +36,8 @@ Future<void> pumpAndStart(WidgetTester tester, ScanController c) async {
   );
   await tester.tap(find.text('分析するフォルダーを選択'));
   await tester.pump();
+  await tester.ensureVisible(find.text('分析を開始'));
+  await tester.pump();
   await tester.tap(find.text('分析を開始'));
   await tester.pump();
 }
@@ -94,7 +96,9 @@ void main() {
       isNull,
     );
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '分析を開始'))
+          .onPressed,
       isNull,
       reason: 'no new scan until the old scanner has exited',
     );
@@ -105,6 +109,8 @@ void main() {
     expect(find.text('分析を中止しました。もう一度分析を開始できます。'), findsOneWidget);
     expect(find.text('分析結果'), findsNothing);
 
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pumpAndSettle();
     expect(c.state, isA<Succeeded>());
