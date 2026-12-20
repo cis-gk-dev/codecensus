@@ -1,0 +1,1475 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "cffa9e126dd9083e",
+        "tokens": 32
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "a6562f49d43ecbbf",
+        "tokens": 218
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "0817a0cf9911c5fd",
+        "tokens": 48
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "8f65ba9f0d312e7f",
+        "tokens": 74
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "4b3e5ad77f9dc486",
+        "tokens": 59
+      }
+    ],
+    "languages": {
+      "Kotlin": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 5,
+        "tokens": 431
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 5,
+      "tokens": 431
+    }
+  },
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "cffa9e126dd9083e",
+        "status": "parsed"
+      },
+      {
+        "id": "a6562f49d43ecbbf",
+        "status": "parsed"
+      },
+      {
+        "id": "0817a0cf9911c5fd",
+        "status": "parsed"
+      },
+      {
+        "id": "8f65ba9f0d312e7f",
+        "status": "parsed"
+      },
+      {
+        "id": "4b3e5ad77f9dc486",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 5,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 5,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "com.android.application",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "8.2.0"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "org.jetbrains.kotlin.android",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "literal",
+          "value": "1.9.22"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "id": "950ced29ebb455e8",
+          "system": "maven",
+          "visibility": "not_public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.6.0"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "ktor-client-core",
+          "namespace": "io.ktor",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "2.3.7"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "kotlinx-coroutines-core",
+          "namespace": "org.jetbrains.kotlinx",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.7.3"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "junit",
+          "namespace": "junit",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "status": "literal",
+          "value": "4.13.2"
+        }
+      },
+      {
+        "build_system": "gradle_kotlin",
+        "coordinate": {
+          "name": "mockk",
+          "namespace": "io.mockk",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "4b3e5ad77f9dc486",
+        "role": "dependency",
+        "scope": "test",
+        "version": {
+          "status": "literal",
+          "value": "1.13.9"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "gradle_kotlin",
+        "children": 0,
+        "depth": 0,
+        "id": "4b3e5ad77f9dc486",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 5,
+        "plugin": 2
+      },
+      "by_scope": {
+        "compile": 3,
+        "test": 2
+      },
+      "by_version_status": {
+        "literal": 7
+      },
+      "by_visibility": {
+        "not_public": 1,
+        "public": 6
+      },
+      "lockfiles": {},
+      "manifests": {
+        "gradle_kotlin": 1
+      },
+      "modules": {
+        "gradle_kotlin": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 1,
+        "not_public_namespaces": 1
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "kotlin": {
+      "counts": {
+        "composables": 1,
+        "data_classes": 1,
+        "extension_functions": 1,
+        "sealed_types": 1,
+        "suspend_functions": 2,
+        "types": 8
+      },
+      "indicators": {
+        "android": {
+          "evidence": 3,
+          "files": 2
+        },
+        "coroutines": {
+          "evidence": 1,
+          "files": 1
+        },
+        "jetpack_compose": {
+          "evidence": 1,
+          "files": 1
+        },
+        "ktor": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "source_files": 4
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "cffa9e126dd9083e",
+        "kind": "import",
+        "status": "external",
+        "to": "7a45c9a86dbef480"
+      },
+      {
+        "from": "cffa9e126dd9083e",
+        "kind": "import",
+        "status": "external",
+        "to": "7a45c9a86dbef480"
+      },
+      {
+        "from": "a6562f49d43ecbbf",
+        "kind": "import",
+        "status": "external",
+        "to": "b0a4a00a7a1d6fd9"
+      },
+      {
+        "from": "a6562f49d43ecbbf",
+        "kind": "import",
+        "status": "external",
+        "to": "6112abb370314c23"
+      },
+      {
+        "from": "4b757a1501eb86b2",
+        "kind": "implements",
+        "status": "internal",
+        "to": "274b2d0ff6778a17"
+      },
+      {
+        "from": "50cb7d3dcc6dfab8",
+        "kind": "implements",
+        "status": "internal",
+        "to": "274b2d0ff6778a17"
+      },
+      {
+        "from": "0817a0cf9911c5fd",
+        "kind": "import",
+        "status": "external",
+        "to": "bc1b84095043fca0"
+      },
+      {
+        "from": "0817a0cf9911c5fd",
+        "kind": "import",
+        "status": "internal",
+        "to": "b8566a37d2c93e8f"
+      },
+      {
+        "from": "0817a0cf9911c5fd",
+        "kind": "import",
+        "status": "internal",
+        "to": "4b757a1501eb86b2"
+      },
+      {
+        "from": "8f65ba9f0d312e7f",
+        "kind": "import",
+        "status": "external",
+        "to": "888a633e07df4bf8"
+      },
+      {
+        "from": "8f65ba9f0d312e7f",
+        "kind": "import",
+        "status": "external",
+        "to": "aa70fd7f5fca2d18"
+      },
+      {
+        "from": "8f65ba9f0d312e7f",
+        "kind": "import",
+        "status": "external",
+        "to": "aa70fd7f5fca2d18"
+      },
+      {
+        "from": "8f65ba9f0d312e7f",
+        "kind": "import",
+        "status": "internal",
+        "to": "b8566a37d2c93e8f"
+      },
+      {
+        "from": "8f65ba9f0d312e7f",
+        "kind": "import",
+        "status": "internal",
+        "to": "4b757a1501eb86b2"
+      },
+      {
+        "from": "8f65ba9f0d312e7f",
+        "kind": "import",
+        "status": "internal",
+        "to": "8478e68b791b59d4"
+      }
+    ],
+    "languages": {
+      "Kotlin": {
+        "edges": {
+          "by_kind": {
+            "implements": {
+              "external": 0,
+              "internal": 2,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 8,
+              "internal": 5,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 8,
+            "internal": 7,
+            "unresolved": 0
+          },
+          "total": 15
+        },
+        "file_level": {
+          "cycles": {
+            "components": 5,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 2,
+          "in_degree": {
+            "count": 5,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "nodes": 5,
+          "out_degree": {
+            "count": 5,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        },
+        "files": 5,
+        "nodes": {
+          "external": 6,
+          "file": 5,
+          "package": 4,
+          "type": 8
+        },
+        "package_level": {
+          "cycles": {
+            "components": 4,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 2,
+          "in_degree": {
+            "count": 4,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "nodes": 4,
+          "out_degree": {
+            "count": 4,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "cffa9e126dd9083e",
+        "kind": "file",
+        "language": "Kotlin",
+        "parent": "bcbe7b75ab2cb36c"
+      },
+      {
+        "id": "a6562f49d43ecbbf",
+        "kind": "file",
+        "language": "Kotlin",
+        "parent": "7e76d19d053ff2a3"
+      },
+      {
+        "id": "0817a0cf9911c5fd",
+        "kind": "file",
+        "language": "Kotlin",
+        "parent": "83fecf9d9fc16d16"
+      },
+      {
+        "id": "8f65ba9f0d312e7f",
+        "kind": "file",
+        "language": "Kotlin",
+        "parent": "bcbe7b75ab2cb36c"
+      },
+      {
+        "id": "4b3e5ad77f9dc486",
+        "kind": "file",
+        "language": "Kotlin",
+        "parent": "494410ac9c31d127"
+      },
+      {
+        "id": "993cf390302aaab5",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "cffa9e126dd9083e"
+      },
+      {
+        "id": "5d9254f0a0a6d22a",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "a6562f49d43ecbbf"
+      },
+      {
+        "id": "274b2d0ff6778a17",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "a6562f49d43ecbbf"
+      },
+      {
+        "id": "4b757a1501eb86b2",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "a6562f49d43ecbbf"
+      },
+      {
+        "id": "50cb7d3dcc6dfab8",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "a6562f49d43ecbbf"
+      },
+      {
+        "id": "8478e68b791b59d4",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "a6562f49d43ecbbf"
+      },
+      {
+        "id": "b8566a37d2c93e8f",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "a6562f49d43ecbbf"
+      },
+      {
+        "id": "bcd74deb6e24d68a",
+        "kind": "type",
+        "language": "Kotlin",
+        "parent": "8f65ba9f0d312e7f"
+      },
+      {
+        "id": "494410ac9c31d127",
+        "kind": "package",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "7e76d19d053ff2a3",
+        "kind": "package",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "83fecf9d9fc16d16",
+        "kind": "package",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "bcbe7b75ab2cb36c",
+        "kind": "package",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "6112abb370314c23",
+        "kind": "external",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "7a45c9a86dbef480",
+        "kind": "external",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "888a633e07df4bf8",
+        "kind": "external",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "aa70fd7f5fca2d18",
+        "kind": "external",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "b0a4a00a7a1d6fd9",
+        "kind": "external",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "bc1b84095043fca0",
+        "kind": "external",
+        "language": "Kotlin",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 5
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "cffa9e126dd9083e",
+        "language": "Kotlin",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 159
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a6562f49d43ecbbf",
+        "language": "Kotlin",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 11,
+          "code": 33,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 977
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0817a0cf9911c5fd",
+        "language": "Kotlin",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 201
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8f65ba9f0d312e7f",
+        "language": "Kotlin",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 3,
+          "code": 14,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 328
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "4b3e5ad77f9dc486",
+        "language": "Kotlin",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 21,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 546
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "kinds": {
+      "programming": {
+        "blanks": 20,
+        "code": 86,
+        "comments": 0,
+        "files": 5
+      }
+    },
+    "languages": {
+      "Kotlin": {
+        "blanks": 20,
+        "code": 86,
+        "comments": 0,
+        "files": 5
+      }
+    },
+    "line_endings": {
+      "lf": 5
+    },
+    "origins": {
+      "first_party": 5
+    },
+    "roots": [
+      "f4477b78258259bd"
+    ],
+    "totals": {
+      "blanks": 20,
+      "code": 86,
+      "comments": 0,
+      "files": 5
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.29.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "cffa9e126dd9083e",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 4,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "f48d9c6a0ebab58a",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "a6562f49d43ecbbf",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 4,
+          "total_operands": 4,
+          "total_operators": 5
+        },
+        "id": "bafe8b1237c7b808",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "a6562f49d43ecbbf",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 6,
+          "total_operands": 12,
+          "total_operators": 11
+        },
+        "id": "0a37ca17289587dc",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 6,
+        "cyclomatic": 7,
+        "file": "a6562f49d43ecbbf",
+        "halstead": {
+          "distinct_operands": 16,
+          "distinct_operators": 22,
+          "total_operands": 30,
+          "total_operators": 39
+        },
+        "id": "1a66c8ce42e4a49a",
+        "kind": "method",
+        "length_lines": 14,
+        "max_nesting": 2,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "a6562f49d43ecbbf",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 6,
+          "total_operands": 5,
+          "total_operators": 7
+        },
+        "id": "b90121e49254529f",
+        "kind": "function",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "a6562f49d43ecbbf",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 4,
+          "total_operands": 3,
+          "total_operators": 5
+        },
+        "id": "aee0315e23823331",
+        "kind": "function",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "0817a0cf9911c5fd",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 8,
+          "total_operands": 10,
+          "total_operators": 10
+        },
+        "id": "376bc61cefb8c7ce",
+        "kind": "function",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "8f65ba9f0d312e7f",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 5,
+          "total_operands": 8,
+          "total_operators": 8
+        },
+        "id": "e62f00fa60878cf7",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "4b3e5ad77f9dc486",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 2,
+          "total_operands": 8,
+          "total_operators": 3
+        },
+        "id": "655b1f55a9a72f6d",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "4b3e5ad77f9dc486",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 2,
+          "total_operands": 10,
+          "total_operators": 7
+        },
+        "id": "67a05f85f54e8463",
+        "kind": "function",
+        "length_lines": 10,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "4b3e5ad77f9dc486",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 2,
+          "total_operands": 10,
+          "total_operators": 6
+        },
+        "id": "50a3b759d70dd6bf",
+        "kind": "function",
+        "length_lines": 7,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "Kotlin": {
+        "files": 5,
+        "functions": {
+          "cognitive": {
+            "count": 11,
+            "max": 6,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 6,
+            "sum": 6
+          },
+          "count": 11,
+          "cyclomatic": {
+            "count": 11,
+            "max": 7,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 7,
+            "sum": 17
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 11,
+              "max": 16,
+              "min": 2,
+              "p50": 7,
+              "p90": 10,
+              "p99": 16,
+              "sum": 79
+            },
+            "distinct_operators": {
+              "count": 11,
+              "max": 22,
+              "min": 2,
+              "p50": 4,
+              "p90": 8,
+              "p99": 22,
+              "sum": 65
+            },
+            "total_operands": {
+              "count": 11,
+              "max": 30,
+              "min": 3,
+              "p50": 8,
+              "p90": 12,
+              "p99": 30,
+              "sum": 104
+            },
+            "total_operators": {
+              "count": 11,
+              "max": 39,
+              "min": 3,
+              "p50": 7,
+              "p90": 11,
+              "p99": 39,
+              "sum": 106
+            }
+          },
+          "length_lines": {
+            "count": 11,
+            "max": 14,
+            "min": 1,
+            "p50": 4,
+            "p90": 10,
+            "p99": 14,
+            "sum": 55
+          },
+          "max_nesting": {
+            "count": 11,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 2,
+            "sum": 2
+          },
+          "parameters": {
+            "count": 11,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 4
+          }
+        },
+        "types": {
+          "count": 8,
+          "fields": {
+            "count": 8,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 6
+          },
+          "length_lines": {
+            "count": 8,
+            "max": 23,
+            "min": 1,
+            "p50": 1,
+            "p90": 23,
+            "p99": 23,
+            "sum": 44
+          },
+          "methods": {
+            "count": 8,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 5
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "cffa9e126dd9083e",
+        "id": "993cf390302aaab5",
+        "kind": "class",
+        "length_lines": 6,
+        "methods": 1
+      },
+      {
+        "fields": 2,
+        "file": "a6562f49d43ecbbf",
+        "id": "5d9254f0a0a6d22a",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "a6562f49d43ecbbf",
+        "id": "274b2d0ff6778a17",
+        "kind": "interface",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "a6562f49d43ecbbf",
+        "id": "4b757a1501eb86b2",
+        "kind": "object",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 1,
+        "file": "a6562f49d43ecbbf",
+        "id": "50cb7d3dcc6dfab8",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "a6562f49d43ecbbf",
+        "id": "8478e68b791b59d4",
+        "kind": "interface",
+        "length_lines": 3,
+        "methods": 1
+      },
+      {
+        "fields": 2,
+        "file": "a6562f49d43ecbbf",
+        "id": "b8566a37d2c93e8f",
+        "kind": "class",
+        "length_lines": 23,
+        "methods": 2
+      },
+      {
+        "fields": 1,
+        "file": "8f65ba9f0d312e7f",
+        "id": "bcd74deb6e24d68a",
+        "kind": "class",
+        "length_lines": 8,
+        "methods": 1
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "android": {
+        "android_min_sdk": {
+          "24": 1
+        },
+        "android_target_sdk": {
+          "34": 1
+        }
+      },
+      "kotlin": {
+        "kotlin_jvm_target": {
+          "17": 1
+        },
+        "kotlin_version": {
+          "1.9.22": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "kotlin_version",
+        "manifest": "4b3e5ad77f9dc486",
+        "platform": "kotlin",
+        "version": "1.9.22"
+      },
+      {
+        "kind": "android_min_sdk",
+        "manifest": "4b3e5ad77f9dc486",
+        "platform": "android",
+        "version": "24"
+      },
+      {
+        "kind": "android_target_sdk",
+        "manifest": "4b3e5ad77f9dc486",
+        "platform": "android",
+        "version": "34"
+      },
+      {
+        "kind": "kotlin_jvm_target",
+        "manifest": "4b3e5ad77f9dc486",
+        "platform": "kotlin",
+        "version": "17"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 5,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {
+      "equal": 1,
+      "true": 1
+    },
+    "assertions_total": 2,
+    "e2e": {},
+    "frameworks": {
+      "junit4": {
+        "evidence": 2,
+        "files": 1
+      },
+      "kotlin_test": {
+        "evidence": 2,
+        "files": 1
+      }
+    },
+    "functions": {
+      "junit4": 1,
+      "kotlin_test": 1
+    },
+    "languages": {
+      "kotlin": {
+        "production_files": 3,
+        "production_lines": 63,
+        "test_files": 2,
+        "test_lines": 23
+      }
+    },
+    "mocking": {
+      "mockk": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "production_lines": 63,
+    "test_files": 2,
+    "test_functions": 2,
+    "test_lines": 23,
+    "test_to_production_permille": 365
+  },
+  "text": {
+    "languages": {
+      "kotlin": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 5,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 159,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 5,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 159,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 159,
+        "chars": 159,
+        "id": "cffa9e126dd9083e",
+        "tokens": 37
+      },
+      {
+        "bytes": 977,
+        "chars": 977,
+        "id": "a6562f49d43ecbbf",
+        "tokens": 228
+      },
+      {
+        "bytes": 201,
+        "chars": 201,
+        "id": "0817a0cf9911c5fd",
+        "tokens": 46
+      },
+      {
+        "bytes": 328,
+        "chars": 328,
+        "id": "8f65ba9f0d312e7f",
+        "tokens": 81
+      },
+      {
+        "bytes": 546,
+        "chars": 546,
+        "id": "4b3e5ad77f9dc486",
+        "tokens": 162
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Kotlin": {
+        "bytes": 2211,
+        "chars": 2211,
+        "files": 5,
+        "tokens": 554
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 2211,
+      "chars": 2211,
+      "files": 5,
+      "tokens": 554
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {},
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {
+      "ktor": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}

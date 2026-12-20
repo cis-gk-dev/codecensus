@@ -104,6 +104,7 @@ fn pool(language: LanguageType) -> u8 {
         LanguageType::Dart => 6,
         LanguageType::Python => 7,
         LanguageType::Rust => 8,
+        LanguageType::Kotlin => 9,
         _ => 0,
     }
 }

@@ -20,6 +20,10 @@
 //!   `#[test]` functions in other files are read too, and their lines count
 //!   as test lines; see `rust.rs`.
 //!
+//! - Kotlin: a `test` directory (and no `main` one), an `androidTest`,
+//!   `commonTest`, `jvmTest`, `iosTest` or `jsTest` source set directory, or
+//!   a file named `*Test`, `*Tests` or `*Spec`.
+//!
 //! Test functions, assertions, frameworks, mocks and end-to-end tools are read
 //! in test files only, from the syntax tree, so a name in a comment or a
 //! string is not a hit. Every other first-party source file is production
@@ -44,6 +48,7 @@ mod csharp;
 mod dart;
 mod java;
 mod js;
+mod kotlin;
 mod php;
 mod python;
 mod rust;
@@ -147,6 +152,13 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
                 || stem == "conftest"
                 || file.in_dir("tests")
                 || file.in_dir("test")
+        }
+        SourceLanguage::Kotlin => {
+            (file.in_dir("test") && !file.in_dir("main"))
+                || ["androidTest", "commonTest", "jvmTest", "iosTest", "jsTest"]
+                    .iter()
+                    .any(|d| file.in_dir(d))
+                || ["Test", "Tests", "Spec"].iter().any(|s| stem.ends_with(s))
         }
     }
 }
@@ -253,6 +265,7 @@ impl Extractor for TestingExtractor {
                 SourceLanguage::Dart => dart::read(root, text, &mut found),
                 SourceLanguage::Rust => unreachable!("read above"),
                 SourceLanguage::Python => python::read(root, text, &mut found),
+                SourceLanguage::Kotlin => kotlin::read(root, text, &mut found),
             }
             found.close();
         }

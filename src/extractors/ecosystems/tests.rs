@@ -358,6 +358,81 @@ fn dart_pubspec_and_platform_files() {
 }
 
 #[test]
+fn kotlin_imports_modifiers_and_constructs() {
+    use super::kotlin;
+    use crate::report::{KotlinCount as KC, KotlinIndicator as KI};
+
+    let f = kotlin::read_for_test(
+        "app/src/main/kotlin/A.kt",
+        "package a\nimport android.os.Bundle\nimport androidx.compose.runtime.Composable\n\
+         import androidx.room.Dao\nimport io.ktor.server.application.*\nimport kotlinx.coroutines.launch\n\
+         import org.springframework.stereotype.Service\nimport com.acme.secret.Thing\n\
+         import androidx_fake.X\n// import dagger.hilt.Foo\n\
+         data class D(val a: Int)\nsealed interface S\n\
+         @Composable\nfun Screen() {}\n\
+         suspend fun load() {}\nfun String.shout() = this\n\
+         object O\nclass C {\n    lateinit var x: String\n    fun f(s: String?) = s!!\n}\n\
+         expect fun p()\nactual fun q() {}\n",
+    );
+    assert!(f.source);
+    for indicator in [
+        KI::Android,
+        KI::JetpackCompose,
+        KI::Room,
+        KI::Ktor,
+        KI::Coroutines,
+        KI::SpringBoot,
+    ] {
+        assert!(f.indicators.contains_key(&indicator), "{indicator:?}");
+    }
+    assert!(!f.indicators.contains_key(&KI::Hilt));
+    assert_eq!(f.counts[&KC::DataClasses], 1);
+    assert_eq!(f.counts[&KC::SealedTypes], 1);
+    assert_eq!(f.counts[&KC::Composables], 1);
+    assert_eq!(f.counts[&KC::SuspendFunctions], 1);
+    assert_eq!(f.counts[&KC::ExtensionFunctions], 1);
+    assert_eq!(f.counts[&KC::NotNullAssertions], 1);
+    assert_eq!(f.counts[&KC::Lateinit], 1);
+    assert_eq!(f.counts[&KC::ExpectDeclarations], 1);
+    assert_eq!(f.counts[&KC::ActualDeclarations], 1);
+    assert_eq!(f.counts[&KC::Types], 4);
+}
+
+#[test]
+fn kotlin_gradle_plugins_name_indicators_only_with_source() {
+    use super::kotlin;
+    use crate::report::{KotlinFacts, KotlinIndicator as KI};
+
+    let f = kotlin::read_for_test(
+        "build.gradle.kts",
+        "plugins {\n    id(\"com.android.application\")\n    kotlin(\"multiplatform\")\n    id(\"io.ktor.plugin\") version \"2.3.0\"\n}\n",
+    );
+    assert!(!f.source);
+    assert!(f.indicators.contains_key(&KI::Android));
+    assert!(f.indicators.contains_key(&KI::Multiplatform));
+    assert!(f.indicators.contains_key(&KI::Ktor));
+    let mut facts = KotlinFacts::default();
+    kotlin::fold(f, &mut facts);
+    kotlin::drop_without_kotlin(&mut facts);
+    assert!(facts.indicators.is_empty());
+}
+
+/// Spring Initializr's Java project has `settings.gradle.kts`: a build
+/// script, not Kotlin source, so it must not keep Kotlin indicators alive.
+#[test]
+fn gradle_settings_and_convention_scripts_are_not_kotlin_source() {
+    use super::kotlin;
+    for name in [
+        "settings.gradle.kts",
+        "buildSrc/src/main/kotlin/conventions.gradle.kts",
+        "deploy.main.kts",
+    ] {
+        let f = kotlin::read_for_test(name, "rootProject.name = \"demo\"\n");
+        assert!(!f.source, "{name}");
+    }
+}
+
+#[test]
 fn rust_crates_by_use_path_and_cargo_toml_and_counts() {
     use super::rust;
     use crate::report::{RustCount as RC, RustIndicator as RI};

@@ -30,6 +30,7 @@ pub(super) enum Lang {
     Js,
     Php,
     Dart,
+    Kotlin,
     Rust,
     Python,
 }
@@ -65,6 +66,13 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("ibm_db", Hit::Db(D::Db2)),
     ("org.h2", Hit::Db(D::H2)),
     ("org.sqlite", Hit::Db(D::Sqlite)),
+    ("androidx.room", Hit::Db(D::Sqlite)),
+    ("androidx.sqlite", Hit::Db(D::Sqlite)),
+    ("android.database.sqlite", Hit::Db(D::Sqlite)),
+    ("app.cash.sqldelight", Hit::Db(D::Sqlite)),
+    ("com.squareup.sqldelight", Hit::Db(D::Sqlite)),
+    ("org.jetbrains.exposed", Hit::Db(D::OtherJdbc)),
+    ("org.litote.kmongo", Hit::Db(D::Mongodb)),
     ("system.data.sqlite", Hit::Db(D::Sqlite)),
     ("microsoft.data.sqlite", Hit::Db(D::Sqlite)),
     ("sqlite3", Hit::Db(D::Sqlite)),
@@ -154,6 +162,7 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("javax.ws.rs.client", Hit::Http(H::JaxRsClient)),
     ("jakarta.ws.rs.client", Hit::Http(H::JaxRsClient)),
     ("retrofit2", Hit::Http(H::Retrofit)),
+    ("io.ktor.client", Hit::Http(H::Ktor)),
     ("restsharp", Hit::Http(H::Restsharp)),
     ("refit", Hit::Http(H::Refit)),
     ("axios", Hit::Http(H::Axios)),
@@ -260,6 +269,7 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("com.google.cloud", Hit::Cloud(C::Gcp)),
     ("googleapis", Hit::Cloud(C::Gcp)),
     ("firebase-admin", Hit::Cloud(C::Gcp)),
+    ("com.google.firebase", Hit::Cloud(C::Gcp)),
 ];
 
 /// JavaScript module names matched whole.
@@ -470,7 +480,7 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
 /// name, case-sensitive, in one language.
 pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
     let hit = match lang {
-        Lang::Java => match name {
+        Lang::Java | Lang::Kotlin => match name {
             "RestTemplate" => Hit::Http(H::SpringRestTemplate),
             "WebClient" => Hit::Http(H::SpringWebClient),
             "RestClient" => Hit::Http(H::SpringRestClient),
@@ -544,6 +554,7 @@ pub(super) fn function_hits(lang: Lang, name: &str) -> Option<Hit> {
         (Lang::Php, "ssh2_connect" | "ssh2_sftp") => Hit::Proto(P::Sftp),
         (Lang::Php, "ldap_connect") => Hit::Proto(P::Ldap),
         (Lang::Dart, "File" | "Directory" | "RandomAccessFile") => Hit::FileIo,
+        (Lang::Kotlin, "File") => Hit::FileIo,
         (Lang::Python, "open") => Hit::FileIo,
         (Lang::Php, "mysql_connect" | "mysql_pconnect" | "mysqli_connect" | "mysqli_init") => {
             Hit::Db(D::Mysql)

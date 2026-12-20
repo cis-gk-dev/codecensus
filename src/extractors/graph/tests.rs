@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use super::{
-    csharp, dart, java, js, js_config, php, python, rust, FileGraph, Index, Language, Resolution,
-    Target,
+    csharp, dart, java, js, js_config, kotlin, php, python, rust, FileGraph, Index, Language,
+    Resolution, Target,
 };
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
@@ -785,6 +785,129 @@ fn csharp_deep_nesting_does_not_overflow_the_stack() {
     for source in [namespaces, generics, qualified] {
         let _ = csharp::CSharp.facts(&FileInput::for_test("A.cs", &source), &source);
     }
+}
+
+// ---------------------------------------------------------------- Kotlin
+
+/// The edges of a mixed Java and Kotlin scan, each file read and resolved by
+/// its own language against one index.
+fn jvm_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    let tree: Vec<&str> = sources.iter().map(|(path, _)| *path).collect();
+    let reader = |path: &str| -> &'static dyn Language {
+        if path.ends_with(".kt") {
+            &kotlin::Kotlin
+        } else {
+            &java::Java
+        }
+    };
+    let files: Vec<FileGraph> = sources
+        .iter()
+        .map(|(path, source)| graph_file(reader(path), &tree, path, source, 0))
+        .collect();
+    let (configs, pubspecs, cargos) = (HashMap::new(), HashMap::new(), HashMap::new());
+    let index = Index::new(&files, &configs, &pubspecs, &cargos);
+    let mut out = Vec::new();
+    for (f, file) in files.iter().enumerate() {
+        for usage in &file.facts.uses {
+            out.push((
+                f,
+                usage.kind,
+                reader(sources[f].0).resolve(&index, f, usage),
+            ));
+        }
+    }
+    out
+}
+
+fn kotlin_facts(source: &str) -> super::Facts {
+    kotlin::Kotlin
+        .facts(&FileInput::for_test("A.kt", source), source)
+        .expect("parses")
+}
+
+#[test]
+fn kotlin_reads_the_package_and_the_types_as_the_metrics_name_them() {
+    let facts = kotlin_facts(
+        "package a.b\n\nimport c.D\n\ninterface I\n\nclass Outer {\n    class Inner\n    companion object {\n        fun f() {}\n    }\n    object Single\n}\n\nenum class E {\n    X\n}\n\nobject O\n\nfun top() {\n    class Local\n}\n",
+    );
+    assert_eq!(facts.unit, "a.b");
+    assert_eq!(
+        facts.types,
+        [
+            "I",
+            "Outer",
+            "Outer.Inner",
+            "Outer.Companion",
+            "Outer.Single",
+            "E",
+            "O"
+        ]
+    );
+    assert!(!facts.syntax_errors);
+}
+
+#[test]
+fn kotlin_imports_supertypes_and_injection_resolve_in_one_jvm_index() {
+    let edges = jvm_files(&[
+        (
+            "src/a/Base.kt",
+            "package a\n\nopen class Base\ninterface Port\ninterface Service : Port\nfun helper() {}\nobject Util {\n    const val K = 1\n}\n",
+        ),
+        (
+            "src/b/Use.kt",
+            "package b\n\nimport a.Base\nimport a.Util.K\nimport a.helper\nimport a.Gone\nimport a.*\nimport a.Port as P\nimport kotlinx.coroutines.launch\nimport org.springframework.stereotype.Service\n\nclass Child : Base(), P\n\nclass Holder @Inject constructor(private val port: Port, val list: List<Base>) {\n    @Autowired lateinit var base: Base\n}\n",
+        ),
+        (
+            "src/c/Legacy.java",
+            "package c;\nimport a.Base;\nimport b.Child;\nclass Legacy extends Base {}\n",
+        ),
+        (
+            "src/a/Mixed.java",
+            "package a;\nclass Mixed implements Port {}\n",
+        ),
+    ]);
+    let kt: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 1).collect();
+    // Imports: Base, Util.K, helper, Gone, a.*, Port as P, launch, Service.
+    assert!(matches!(kt[0].2, Resolution::Internal(Target::Type(0, 0))));
+    assert!(matches!(kt[1].2, Resolution::Internal(Target::Type(0, 3))));
+    assert!(matches!(&kt[2].2, Resolution::Internal(Target::Unit(u)) if u == "a"));
+    assert_eq!(kt[3].2, Resolution::Unresolved);
+    assert!(matches!(&kt[4].2, Resolution::Internal(Target::Unit(u)) if u == "a"));
+    assert!(matches!(kt[5].2, Resolution::Internal(Target::Type(0, 1))));
+    assert_eq!(kt[6].2, Resolution::External("kotlinx.coroutines".into()));
+    assert_eq!(
+        kt[7].2,
+        Resolution::External("org.springframework.stereotype".into())
+    );
+    // `Child : Base(), P` extends Base and implements the aliased Port.
+    assert_eq!((kt[8].1, &kt[8].2), (Extends, &kt[0].2));
+    assert_eq!((kt[9].1, &kt[9].2), (Implements, &kt[5].2));
+    // The injected constructor parameters, with type arguments, and the
+    // injected property.
+    let injected: Vec<_> = kt.iter().filter(|(_, k, _)| *k == Injects).collect();
+    assert_eq!(injected.len(), 4);
+    assert!(injected
+        .iter()
+        .all(|(_, _, r)| matches!(r, Resolution::Internal(_) | Resolution::External(_))));
+    // Java reads Kotlin's types and Kotlin's reads Java's.
+    let java: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 2).collect();
+    assert!(matches!(
+        java[0].2,
+        Resolution::Internal(Target::Type(0, 0))
+    ));
+    assert!(matches!(
+        java[1].2,
+        Resolution::Internal(Target::Type(1, _))
+    ));
+    assert!(matches!(
+        java[2].2,
+        Resolution::Internal(Target::Type(0, 0))
+    ));
+    let mixed: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 3).collect();
+    assert!(matches!(
+        mixed[0].2,
+        Resolution::Internal(Target::Type(0, 1))
+    ));
 }
 
 // ---------------------------------------------------------------- Dart

@@ -957,6 +957,10 @@ criteria = "safe-to-deploy"
 version = "0.25.0"
 criteria = "safe-to-deploy"
 
+[[exemptions.tree-sitter-kotlin-ng]]
+version = "1.1.0"
+criteria = "safe-to-deploy"
+
 [[exemptions.tree-sitter-language]]
 version = "0.1.9"
 criteria = "safe-to-deploy"

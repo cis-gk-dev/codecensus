@@ -276,6 +276,11 @@ expression: report
       "react_majors": {},
       "source_files": 0
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {
         "dynamic_includes": 2,
@@ -995,7 +1000,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.28.0"
+    "schema_version": "0.29.0"
   },
   "metrics": {
     "functions": [

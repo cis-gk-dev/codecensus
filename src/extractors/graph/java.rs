@@ -374,7 +374,12 @@ fn external_unit(path: &str, is_type: bool) -> String {
 }
 
 /// A fully qualified name: a type, or (`is_type` false) a package or type.
-fn resolve_qualified(index: &Index<'_>, from: usize, path: &str, is_type: bool) -> Resolution {
+pub(super) fn resolve_qualified(
+    index: &Index<'_>,
+    from: usize,
+    path: &str,
+    is_type: bool,
+) -> Resolution {
     let segments: Vec<&str> = path.split('.').collect();
     for split in (1..segments.len()).rev() {
         let (unit, name) = (segments[..split].join("."), segments[split..].join("."));
@@ -388,7 +393,7 @@ fn resolve_qualified(index: &Index<'_>, from: usize, path: &str, is_type: bool) 
     Resolution::External(external_unit(path, is_type))
 }
 
-fn resolve_on_demand(index: &Index<'_>, from: usize, path: &str) -> Resolution {
+pub(super) fn resolve_on_demand(index: &Index<'_>, from: usize, path: &str) -> Resolution {
     if index.has_unit(path) {
         return Resolution::Internal(Target::Unit(path.to_string()));
     }
@@ -400,7 +405,7 @@ fn resolve_on_demand(index: &Index<'_>, from: usize, path: &str) -> Resolution {
 }
 
 /// A qualified name in type position: `pkg.Type` or `Outer.Inner`.
-fn resolve_written(index: &Index<'_>, from: usize, name: &str) -> Resolution {
+pub(super) fn resolve_written(index: &Index<'_>, from: usize, name: &str) -> Resolution {
     let (head, rest) = name.split_once('.').expect("caller checked for a dot");
     if head.starts_with(|c: char| c.is_lowercase()) {
         return resolve_qualified(index, from, name, true);
@@ -417,7 +422,7 @@ fn resolve_written(index: &Index<'_>, from: usize, name: &str) -> Resolution {
     }
 }
 
-fn resolve_simple(index: &Index<'_>, from: usize, name: &str) -> Resolution {
+pub(super) fn resolve_simple(index: &Index<'_>, from: usize, name: &str) -> Resolution {
     let file = index.facts(from);
     let nested = format!(".{name}");
     if let Some(t) = file

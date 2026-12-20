@@ -2697,6 +2697,10 @@
           "$ref": "#/$defs/JsFacts",
           "description": "Libraries, build tools and language features found in JavaScript and\nTypeScript source, `package.json` and `.parcelrc` files, and HTML\n`<script src>` tags. See `src/extractors/ecosystems/`."
         },
+        "kotlin": {
+          "$ref": "#/$defs/KotlinFacts",
+          "description": "Kotlin files. See `src/extractors/ecosystems/kotlin.rs`."
+        },
         "php": {
           "$ref": "#/$defs/PhpFacts",
           "description": "Frameworks, removed APIs and language features found in PHP files."
@@ -2716,6 +2720,7 @@
         "js",
         "php",
         "dart",
+        "kotlin",
         "rust",
         "python"
       ],
@@ -3173,7 +3178,7 @@
         },
         {
           "const": "accessor",
-          "description": "A C# property, indexer or event accessor with a body, a JS/TS `get`\nor `set` method, or a Dart getter or setter.",
+          "description": "A C# property, indexer or event accessor with a body, a JS/TS `get`\nor `set` method, a Dart getter or setter, or a Kotlin property getter or setter with a body.",
           "type": "string"
         }
       ]
@@ -6673,6 +6678,39 @@
       ],
       "type": "object"
     },
+    "KotlinFacts": {
+      "description": "Kotlin facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and other constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.kt` and `.kts` files read. Gradle and `*.main.kts`\nscripts are build files, not source, and are not counted.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "LanguageGraph": {
       "description": "Summary of one language's graph. The `file_level` and `package_level`\ngraphs hold only internal edges between distinct nodes, collapsed so that\ntwo nodes have at most one edge per direction. An edge to a package (an\non-demand import) counts at package level only.",
       "properties": {
@@ -8720,6 +8758,16 @@
           "type": "string"
         },
         {
+          "const": "kotlin",
+          "description": "Kotlin: the Kotlin Gradle plugin version and the JVM target of Kotlin\ncode.",
+          "type": "string"
+        },
+        {
+          "const": "android",
+          "description": "Android: the `minSdk` and `targetSdk` of a Gradle build.",
+          "type": "string"
+        },
+        {
           "const": "rust",
           "description": "Rust: the `edition` and `rust-version` of a `Cargo.toml`.",
           "type": "string"
@@ -9067,6 +9115,26 @@
         {
           "const": "constraint_max",
           "description": "The highest version an engine constraint names: `^18` gives 19\n(exclusive), `<=20` gives 20. Absent when the constraint has no ceiling.",
+          "type": "string"
+        },
+        {
+          "const": "kotlin_version",
+          "description": "The Kotlin version of an `org.jetbrains.kotlin` Gradle plugin written\nwith a literal version (`kotlin(\"jvm\") version \"1.9.22\"`). Platform\n`kotlin`.",
+          "type": "string"
+        },
+        {
+          "const": "kotlin_jvm_target",
+          "description": "The JVM bytecode level Kotlin compiles to (`jvmTarget`). Platform\n`kotlin`.",
+          "type": "string"
+        },
+        {
+          "const": "android_min_sdk",
+          "description": "The Android `minSdk` or `minSdkVersion` API level. Platform `android`.",
+          "type": "string"
+        },
+        {
+          "const": "android_target_sdk",
+          "description": "The Android `targetSdk` or `targetSdkVersion` API level. Platform\n`android`.",
           "type": "string"
         }
       ]
@@ -9523,12 +9591,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is\n`rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a\n`#[cfg(test)]` module is test lines of a production file. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is\n`rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a\n`#[cfg(test)]` module is test lines of a production file. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`.\nKotlin reads JUnit annotations like Java, and `kotest` and `spek` spec\ncalls (`test`, `it`, `should` and a string-titled `\"name\" { }`) from the\nimport. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
-          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`, `python`). A language with no source\nfiles is absent.",
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`, `python`, `kotlin`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
@@ -9540,6 +9608,9 @@
               "$ref": "#/$defs/LanguageTests"
             },
             "javascript": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "kotlin": {
               "$ref": "#/$defs/LanguageTests"
             },
             "php": {
@@ -9561,7 +9632,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`, `unittest_mock`, `pytest_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`, `unittest_mock`, `pytest_mock`, `mockk`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
@@ -9630,6 +9701,9 @@
               "$ref": "#/$defs/TextCounts"
             },
             "javascript": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "kotlin": {
               "$ref": "#/$defs/TextCounts"
             },
             "php": {
@@ -11130,7 +11204,7 @@
       "type": "object"
     },
     "TypeKind": {
-      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart\nmixin and `extension` a Dart extension (which adds members to another\ntype and is not a type itself).",
+      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart\nmixin, `extension` a Dart extension (which adds members to another\ntype and is not a type itself) and `object` a Kotlin `object` or\n`companion object`.",
       "enum": [
         "class",
         "interface",
@@ -11140,7 +11214,8 @@
         "struct",
         "trait",
         "mixin",
-        "extension"
+        "extension",
+        "object"
       ],
       "type": "string"
     },
@@ -11288,7 +11363,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.28.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.29.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

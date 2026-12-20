@@ -231,6 +231,57 @@ fn gradle_reads_plugins_runtime_levels_and_group() {
 }
 
 #[test]
+fn gradle_kotlin_dsl_reads_the_kotlin_plugin_targets_and_android_levels() {
+    let project = gradle_build(
+        r#"
+        plugins {
+            id("com.android.application")
+            kotlin("android") version "1.9.22"
+        }
+        android {
+            defaultConfig {
+                minSdk = 24
+                targetSdk = 34
+            }
+            kotlinOptions { jvmTarget = "17" }
+        }
+        kotlin { jvmToolchain(21) }
+        tasks.withType<KotlinCompile> { compilerOptions.jvmTarget.set(JvmTarget.JVM_11) }
+        dependencies {
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
+            testImplementation(kotlin("test"))
+        }
+        "#,
+    );
+    assert_eq!(
+        dep(&project, "org.jetbrains.kotlin.android")
+            .version
+            .as_deref(),
+        Some("1.9.22")
+    );
+    assert!(project
+        .deps
+        .iter()
+        .any(|d| d.name == "kotlinx-coroutines-core"));
+    let levels: Vec<_> = project
+        .runtimes
+        .iter()
+        .map(|r| (r.kind, r.value.as_str()))
+        .collect();
+    assert_eq!(
+        levels,
+        [
+            (RuntimeKind::KotlinVersion, "1.9.22"),
+            (RuntimeKind::AndroidMinSdk, "24"),
+            (RuntimeKind::AndroidTargetSdk, "34"),
+            (RuntimeKind::KotlinJvmTarget, "17"),
+            (RuntimeKind::Toolchain, "21"),
+            (RuntimeKind::KotlinJvmTarget, "11"),
+        ]
+    );
+}
+
+#[test]
 fn gradle_settings_lists_included_projects_that_have_a_build_file() {
     let tree = [
         "settings.gradle",

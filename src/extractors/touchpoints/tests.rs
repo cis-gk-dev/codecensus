@@ -208,6 +208,32 @@ fn only_the_activemq_key_classifies_a_tcp_url_as_activemq() {
 }
 
 #[test]
+fn kotlin_imports_types_calls_and_strings() {
+    let src = "import io.ktor.client.HttpClient\nimport okhttp3.OkHttpClient\nimport retrofit2.Retrofit\n\
+               import androidx.room.Room\nimport org.jetbrains.exposed.sql.Database\n\
+               import com.google.firebase.auth.FirebaseAuth\nimport kotlinx.coroutines.launch\n\
+               import java.io.File as F\n\n\
+               class Repo(private val jdbc: JdbcTemplate) {\n    fun go() {\n        val f = File(\"a.txt\")\n        \
+               val url = \"jdbc:postgresql://db.internal/app\"\n        // Files.list()\n        Files.list(p)\n    }\n}\n";
+    let found = evidence("src/Repo.kt", src);
+    assert_eq!(found[&Hit::Http(H::Ktor)], 1);
+    assert_eq!(found[&Hit::Http(H::Okhttp)], 1);
+    assert_eq!(found[&Hit::Http(H::Retrofit)], 1);
+    assert_eq!(found[&Hit::Db(D::Sqlite)], 1);
+    assert!(
+        found.contains_key(&Hit::Db(D::OtherJdbc)),
+        "exposed and JdbcTemplate"
+    );
+    assert_eq!(found[&Hit::Db(D::Postgresql)], 1);
+    assert_eq!(found[&Hit::Cloud(CloudKind::Gcp)], 1);
+    assert!(
+        found.contains_key(&Hit::FileIo),
+        "java.io.File, File() and Files"
+    );
+    assert_eq!(found.len(), 8, "coroutines name nothing");
+}
+
+#[test]
 fn dart_imports_calls_strings_and_pubspec() {
     let src = "import 'package:sqflite/sqflite.dart';\nimport 'package:http/http.dart' as http;\n\
                import 'package:cloud_firestore/cloud_firestore.dart';\nimport 'package:postgres/postgres.dart';\n\

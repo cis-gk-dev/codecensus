@@ -498,10 +498,19 @@ impl<'a> Builder<'a> {
             for runtime in &project.runtimes {
                 let resolved = self.graph.interpolate(i, &runtime.value);
                 if let Some(version) = resolved.as_deref().and_then(Version::parse) {
+                    let platform = match runtime.kind {
+                        RuntimeKind::KotlinVersion | RuntimeKind::KotlinJvmTarget => {
+                            Platform::Kotlin
+                        }
+                        RuntimeKind::AndroidMinSdk | RuntimeKind::AndroidTargetSdk => {
+                            Platform::Android
+                        }
+                        _ => Platform::Java,
+                    };
                     add_runtime(
                         report.runtimes,
                         manifest.clone(),
-                        Platform::Java,
+                        platform,
                         runtime.kind,
                         version,
                     );

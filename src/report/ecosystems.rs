@@ -27,6 +27,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems_dart::DartFacts;
+use super::ecosystems_kotlin::KotlinFacts;
 use super::ecosystems_python::PythonFacts;
 use super::ecosystems_rust::RustFacts;
 use super::ecosystems_web::{JsFacts, PhpFacts};
@@ -66,6 +67,8 @@ pub struct Ecosystems {
     /// Frameworks, libraries, platform folders and widget classes found in
     /// Dart and Flutter files. See `src/extractors/ecosystems/dart.rs`.
     pub dart: DartFacts,
+    /// Kotlin files. See `src/extractors/ecosystems/kotlin.rs`.
+    pub kotlin: KotlinFacts,
     /// Frameworks, libraries and `unsafe`, `unwrap` and `expect` counts found
     /// in Rust files and `Cargo.toml`. See `src/extractors/ecosystems/rust.rs`.
     pub rust: RustFacts,

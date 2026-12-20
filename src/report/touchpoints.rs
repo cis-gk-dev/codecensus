@@ -174,7 +174,7 @@ pub enum QueueKind {
 /// `curl_init`. Dart packages come from `package:` imports and `pubspec.yaml`;
 /// Rust crates from `use` paths and `Cargo.toml`.
 /// Python libraries come from `import` statements and the names a Python
-/// manifest declares.
+/// manifest declares. Kotlin reads imports and the Java type names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HttpClientKind {
@@ -204,6 +204,8 @@ pub enum HttpClientKind {
     /// A Dart or Flutter HTTP client: `package:http`, `dio` or `chopper`, or
     /// `dart:io`'s `HttpClient`.
     DartHttp,
+    /// A Kotlin Ktor client: an import of `io.ktor.client`.
+    Ktor,
     /// A Rust HTTP client crate: `reqwest`, `hyper`, `ureq`, `surf`, `isahc`
     /// or `attohttpc`.
     RustHttp,

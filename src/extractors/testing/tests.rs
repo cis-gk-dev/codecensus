@@ -378,6 +378,49 @@ fn flutter_test_dart_test_mockito_and_integration_test() {
 }
 
 #[test]
+fn kotlin_junit_kotlin_test_kotest_mockk_and_source_sets() {
+    let tests = run(&[
+        (
+            "src/test/kotlin/CalcTest.kt",
+            "import org.junit.jupiter.api.Test\nimport io.mockk.mockk\nimport org.mockito.kotlin.mock\n\
+             class CalcTest {\n  @Test fun adds() { assertEquals(2, 1 + 1); assertTrue(true) }\n  \
+             @org.junit.jupiter.params.ParameterizedTest fun more() { assertNull(x) }\n  fun helper() {}\n}\n",
+        ),
+        (
+            "src/test/kotlin/KtTest.kt",
+            "import kotlin.test.Test\nimport kotlin.test.assertEquals\n\
+             class KtTest { @Test fun a() { assertEquals(1, 1); assertFailsWith<E> { f() } } }\n",
+        ),
+        (
+            "src/test/kotlin/SpecTest.kt",
+            "import io.kotest.core.spec.style.FunSpec\nimport io.kotest.matchers.shouldBe\n\
+             class SpecTest : FunSpec({\n  test(\"adds\") { (1 + 1) shouldBe 2 }\n  \"plain\" { x.shouldBeTrue() }\n  test(name) {}\n})\n",
+        ),
+        (
+            "src/androidTest/java/AppTest.kt",
+            "import org.junit.Test\nclass AppTest { @Test fun launches() {} }\n",
+        ),
+        ("src/main/kotlin/Calc.kt", "class Calc { fun add() = 1 }\n"),
+        ("src/main/kotlin/test/Helper.kt", "class Helper\n"),
+    ]);
+    assert_eq!(tests.test_files, 4);
+    assert_eq!(count(&tests.functions, TestFramework::Junit5), 2);
+    assert_eq!(count(&tests.functions, TestFramework::Junit4), 1);
+    assert_eq!(count(&tests.functions, TestFramework::KotlinTest), 1);
+    assert_eq!(count(&tests.functions, TestFramework::Kotest), 2);
+    assert_eq!(tests.test_functions, 6);
+    assert_eq!(count(&tests.assertions, Assertion::Equal), 3);
+    assert_eq!(count(&tests.assertions, Assertion::Throws), 1);
+    assert_eq!(count(&tests.assertions, Assertion::True), 2);
+    assert_eq!(count(&tests.assertions, Assertion::Null), 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockk].files, 1);
+    assert_eq!(tests.mocking[&MockLibrary::Mockito].files, 1);
+    assert_eq!(tests.frameworks[&TestFramework::Kotest].files, 1);
+    let kotlin = tests.languages[&SourceLanguage::Kotlin];
+    assert_eq!((kotlin.test_files, kotlin.production_files), (4, 2));
+}
+
+#[test]
 fn a_pubspec_names_the_dart_test_packages() {
     let tests = one(
         "pubspec.yaml",

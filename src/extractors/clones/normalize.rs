@@ -141,6 +141,7 @@ mod tests {
         let path = match language {
             LanguageType::CSharp => "A.cs",
             LanguageType::Dart => "a.dart",
+            LanguageType::Kotlin => "a.kt",
             LanguageType::Java => "A.java",
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",

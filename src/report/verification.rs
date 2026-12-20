@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript, PHP, Dart, Rust and Python. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP, Dart, Rust, Python and Kotlin. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -23,6 +23,7 @@ pub enum SourceLanguage {
     Typescript,
     Php,
     Dart,
+    Kotlin,
     Rust,
     Python,
 }
@@ -63,12 +64,12 @@ pub struct Tests {
     /// per thousand. Null when `production_lines` is zero.
     pub test_to_production_permille: Option<u64>,
     /// Test and production file and line counts, keyed by language (`java`,
-    /// `csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`, `python`). A language with no source
+    /// `csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`, `python`, `kotlin`). A language with no source
     /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
     /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
@@ -76,7 +77,10 @@ pub struct Tests {
     /// a `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is
     /// `rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a
     /// `#[cfg(test)]` module is test lines of a production file. Python reads `def test*`
-    /// functions, as `pytest` or, in a class with a `*TestCase` base, `unittest`. `other`
+    /// functions, as `pytest` or, in a class with a `*TestCase` base, `unittest`.
+    /// Kotlin reads JUnit annotations like Java, and `kotest` and `spek` spec
+    /// calls (`test`, `it`, `should` and a string-titled `"name" { }`) from the
+    /// import. `other`
     /// is a Java or JS test function whose file shows no framework by those
     /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
@@ -93,7 +97,7 @@ pub struct Tests {
     pub frameworks: BTreeMap<TestFramework, Tally>,
     /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
     /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
-    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`, `unittest_mock`, `pytest_mock`). They are
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`, `unittest_mock`, `pytest_mock`, `mockk`). They are
     /// read from imports and calls in test files, and `sinon` also from the
     /// dependencies of first-party `package.json` files, so it can count in a
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
@@ -157,6 +161,14 @@ pub enum TestFramework {
     /// A Flutter or Dart import of `package:flutter_test`, a `testWidgets`
     /// call, or `flutter_test` in a `pubspec.yaml`.
     FlutterTest,
+    /// A Kotlin import of `kotlin.test`, with no JUnit import that names the
+    /// annotation's framework.
+    KotlinTest,
+    /// A Kotlin import of `io.kotest`: spec styles such as `FunSpec` and
+    /// `StringSpec`.
+    Kotest,
+    /// A Kotlin import of `org.spekframework`.
+    Spek,
     /// A Rust `#[test]` function, or one with another test attribute that
     /// has no key of its own (`#[test_case]`, `#[wasm_bindgen_test]`, a path
     /// ending in `::test` such as `#[sqlx::test]`).
@@ -230,6 +242,8 @@ pub enum MockLibrary {
     /// import of `package:mockito`, or `mockito` in a `pubspec.yaml`, is
     /// `mockito`.
     Mocktail,
+    /// An import of `io.mockk`.
+    Mockk,
     /// A Rust `use mockall`, `#[automock]` or `mock!`, or `mockall` in a
     /// `Cargo.toml`. The Rust `mockito` crate is `mockito`.
     Mockall,
