@@ -759,6 +759,14 @@ expression: report
       "files": 1
     },
     "gitignored_files": 0,
+    "kinds": {
+      "programming": {
+        "blanks": 5,
+        "code": 59,
+        "comments": 0,
+        "files": 8
+      }
+    },
     "languages": {
       "ASP.NET": {
         "blanks": 0,
@@ -820,7 +828,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [

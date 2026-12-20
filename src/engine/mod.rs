@@ -24,6 +24,7 @@ pub mod coords;
 mod decode;
 mod git;
 pub mod input;
+mod language_kind;
 pub mod privacy;
 pub mod ranges;
 pub mod vocab;

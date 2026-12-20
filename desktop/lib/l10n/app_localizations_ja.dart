@@ -16,7 +16,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get languageSwitchLabel => '表示言語';
 
   @override
-  String get chooseFolder => '分析するフォルダーを選択';
+  String get chooseFolder => 'フォルダーを選ぶ';
 
   @override
   String get startScan => '分析を開始';
@@ -28,34 +28,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scanResult => '分析結果';
 
   @override
-  String get noFolderSelected => 'フォルダーが選択されていません。';
-
-  @override
   String get selectedFolder => '選択したフォルダー';
 
   @override
-  String get localOnlyNotice => '分析はこのパソコン内で行います。結果は自動送信されません。';
+  String get localOnlyNotice => 'このパソコンの中だけで分析します';
 
   @override
   String get folderHeading => '分析するフォルダーを選ぶ';
 
   @override
-  String get dropHint => 'ここにフォルダーをドロップするか、下のボタンで選択してください。1回に分析できるフォルダーは1つです。';
-
-  @override
   String get dropActive => 'ドロップして選択';
-
-  @override
-  String get changeFolderHint => '別のフォルダーをドロップするか、ボタンで選び直すと、選択を変更できます。';
 
   @override
   String get dropRefusedNotAFolder => 'ファイルは分析できません。フォルダーを1つドロップしてください。';
 
   @override
   String get dropRefusedSeveral => '複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。';
-
-  @override
-  String get privacyHeading => 'レポートに入る内容を確かめる';
 
   @override
   String get privacyContents =>
@@ -89,14 +77,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyPlainAuthors => '作成者（コミットした人）の名前とメールアドレスは、平文でも入りません。';
 
   @override
-  String get privacyExampleAggregate => 'ファイルの一覧は入りません（ファイル数などの合計だけが入ります）';
-
-  @override
-  String privacyCurrent(String level) {
-    return '次の分析の設定: $level';
-  }
-
-  @override
   String get privacyNameAggregate => '集計のみ（aggregate）';
 
   @override
@@ -104,21 +84,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyNamePlain => '平文（plain）';
-
-  @override
-  String get advancedSettingsTitle => '名前の扱いを変える（集計のみ／平文）';
-
-  @override
-  String get advancedSettingsSubtitle => '通常は変更する必要はありません。ここでレポートの名前の扱いを選べます。';
-
-  @override
-  String get privacyOptionAggregate => '名前の一覧を入れず、集計値だけを入れます。';
-
-  @override
-  String get privacyOptionHashed => '名前を符号に置き換えます。標準の設定です。';
-
-  @override
-  String get privacyOptionPlain => '実際の名前をそのまま入れます。分析のたびに確認します。';
 
   @override
   String get privacyNotSaved => 'この設定は保存されません。分析を始めるたびに、ハッシュ化に戻ります。';
@@ -143,49 +108,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyExampleTitle => '例（架空のファイルです）';
 
   @override
-  String get privacyExampleOriginal => '元のパス';
-
-  @override
-  String get privacyExampleReport => 'レポートでの表記';
-
-  @override
   String get privacyExamplePath => '顧客資料/案件A/請求書発行.java';
-
-  @override
-  String get figureHashed => '図1　名前はハッシュに置き換わります（架空のファイルの例）';
-
-  @override
-  String get figureAggregate => '図1　名前の一覧は入りません（架空のファイルの例）';
-
-  @override
-  String get figurePlain => '図1　名前はそのまま入ります（架空のファイルの例）';
-
-  @override
-  String get legendReplaced => '置き換え';
-
-  @override
-  String get legendKept => 'そのまま';
-
-  @override
-  String get legendOmitted => '入らない';
-
-  @override
-  String get legendNames => 'ファイル・フォルダー・クラス・関数・社内ライブラリの名前';
-
-  @override
-  String get legendPublic => '公開ライブラリの名前とバージョン番号';
-
-  @override
-  String get legendAuthors => '作成者の名前とメールアドレス';
 
   @override
   String get changeFolder => '変更';
 
   @override
   String get changeFolderLabel => '分析するフォルダーを変更';
-
-  @override
-  String get outputAboutFiles => '保存したファイルについて';
 
   @override
   String get outputHeading => '保存先を確かめて開始する';
@@ -236,7 +165,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cancelling => '中止しています';
 
   @override
-  String get scanCancelled => '分析を中止しました。もう一度分析を開始できます。';
+  String get scanCancelled => '分析を中止しました';
 
   @override
   String scanProgress(int done, int total) {
@@ -327,6 +256,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get totalRow => '合計';
+
+  @override
+  String linesOfCode(int count) {
+    return 'コード行数: $count行';
+  }
+
+  @override
+  String get linesOfCodeNote =>
+      'プログラミング言語のコードだけを数えています。JSON や YAML などのデータ、HTML や CSS などのマークアップ、Markdown などの文章は含みません。下の表の合計には含まれます。';
+
+  @override
+  String get linesOfCodeLegacyNote =>
+      'このレポートには種別ごとの内訳がないため、認識できたすべての言語の行数です（データや文章も含みます）。';
 
   @override
   String get noLanguages => '言語を判別できたファイルはありません。';
@@ -826,4 +768,81 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get completeExclusionsNote =>
       'バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。';
+
+  @override
+  String get dropTitle => 'フォルダーをここにドロップ';
+
+  @override
+  String get dropOr => 'または';
+
+  @override
+  String get namesLabel => '名前';
+
+  @override
+  String get levelHashed => 'ハッシュ化';
+
+  @override
+  String get levelAggregate => '集計のみ';
+
+  @override
+  String get levelPlain => 'そのまま';
+
+  @override
+  String get levelHashedHint => '名前を符号に置き換えます（おすすめ）';
+
+  @override
+  String get levelAggregateHint => '名前の一覧を入れません';
+
+  @override
+  String get levelPlainHint => '実際の名前が入ります';
+
+  @override
+  String get aboutNames => '名前の扱いについて';
+
+  @override
+  String get aboutOutput => '保存先について';
+
+  @override
+  String get changeShort => '変更';
+
+  @override
+  String get closeDialog => '閉じる';
+
+  @override
+  String get doneTitle => '分析が完了しました';
+
+  @override
+  String get statFiles => 'ファイル';
+
+  @override
+  String get statLines => '行のコード';
+
+  @override
+  String get statLanguages => '言語';
+
+  @override
+  String moreLanguages(int count) {
+    return 'ほか$count言語';
+  }
+
+  @override
+  String linesShort(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString行';
+  }
+
+  @override
+  String get partialShort => '一部のファイルを読み取れませんでした';
+
+  @override
+  String get showDetails => '詳細';
+
+  @override
+  String get newScan => '新しい分析';
+
+  @override
+  String get backToSetup => '戻る';
 }

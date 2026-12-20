@@ -567,6 +567,14 @@ expression: report
       "files": 0
     },
     "gitignored_files": 0,
+    "kinds": {
+      "programming": {
+        "blanks": 26,
+        "code": 141,
+        "comments": 1,
+        "files": 6
+      }
+    },
     "languages": {
       "Java": {
         "blanks": 26,
@@ -621,7 +629,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations_ja.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/preflight.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -13,6 +14,31 @@ import 'package:path/path.dart' as p;
 import 'support.dart';
 
 final summary = loadSummary('mixed-small');
+final l10n = AppLocalizationsJa();
+
+/// The full path under the folder name on the setup screen.
+Finder selectedPath(String path) => find.descendant(
+  of: find.byKey(const ValueKey('drop-zone')),
+  matching: find.text(path),
+);
+
+/// The text of the Text.rich under [key].
+String richText(WidgetTester tester, Key key) => tester
+    .widget<Text>(
+      find.descendant(of: find.byKey(key), matching: find.byType(Text)),
+    )
+    .textSpan!
+    .toPlainText();
+
+Future<void> choose(WidgetTester tester) async {
+  await tester.tap(find.text(l10n.chooseFolder));
+  await tester.pump();
+}
+
+Future<void> start(WidgetTester tester) async {
+  await tester.tap(find.text(l10n.startScan));
+  await tester.pumpAndSettle();
+}
 
 ScanController controller({
   Preflight preflight = noPreflight,
@@ -91,17 +117,22 @@ void main() {
     'explains the hashed level with a fictional example, in Japanese',
     (tester) async {
       await pumpApp(tester, controller());
-      expect(find.text('レポートに入る内容を確かめる'), findsOneWidget);
-      // The legend says what is replaced and what is kept.
-      expect(
-        find.textContaining('置き換え　ファイル・フォルダー・クラス・関数・社内ライブラリの名前'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('そのまま　公開ライブラリの名前とバージョン番号'), findsOneWidget);
-      expect(find.textContaining('ソースコードの本文は入りません'), findsOneWidget);
-      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
-      expect(find.textContaining('顧客資料/案件A/請求書発行.java'), findsOneWidget);
-      expect(find.textContaining(privacyExampleHashed), findsOneWidget);
+      expect(find.text(l10n.namesLabel), findsOneWidget);
+      final text = richText(tester, const ValueKey('privacy-current'));
+      expect(text, contains(l10n.levelHashedHint));
+      expect(text, contains(l10n.privacyExamplePath));
+      expect(text, contains(privacyExampleHashed));
+
+      // The info dialog says what is replaced and what is kept.
+      await tester.tap(find.byKey(const ValueKey('about-names')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('info-dialog')), findsOneWidget);
+      expect(find.text(l10n.privacyContents), findsOneWidget);
+      expect(find.text(l10n.privacyHashedLead), findsOneWidget);
+      expect(find.text(l10n.privacyNotSaved), findsOneWidget);
+      await tester.tap(find.text(l10n.closeDialog));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('info-dialog')), findsNothing);
     },
   );
 
@@ -113,24 +144,22 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, controller());
-    expect(find.text('分析はこのパソコン内で行います。結果は自動送信されません。'), findsOneWidget);
+    expect(find.text(l10n.localOnlyNotice), findsOneWidget);
   });
 
   testWidgets('shows the output location and what stays on disk', (
     tester,
   ) async {
     await pumpApp(tester, controller(root: Directory('/home/user/codecensus')));
-    await tester.ensureVisible(find.text('保存したファイルについて'));
-    await tester.pump();
-    await tester.tap(find.text('保存したファイルについて'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.textContaining('レポートファイル2つ'),
-      200,
-      scrollable: find.byType(Scrollable).first,
+    expect(find.text(l10n.outputLocation), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('output-root'))).data,
+      '/home/user/codecensus',
     );
-    expect(find.text('保存先: /home/user/codecensus'), findsOneWidget);
-    expect(find.textContaining('新しいフォルダーが作られます'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('about-output')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.outputNewFolder), findsOneWidget);
+    expect(find.textContaining('レポートファイル2つ'), findsOneWidget);
     expect(find.textContaining('codecensus-report.html'), findsOneWidget);
     expect(find.textContaining('codecensus-report.json'), findsOneWidget);
     expect(find.textContaining('自動では削除しません'), findsOneWidget);
@@ -141,18 +170,13 @@ void main() {
   ) async {
     final c = controller();
     await pumpApp(tester, c);
-    await tester.scrollUntilVisible(
-      find.text('保存先を変更'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    // Clear of the always-visible bar at the bottom.
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
-    await tester.pump();
-    await tester.tap(find.text('保存先を変更'));
+    await tester.tap(find.byKey(const ValueKey('change-output')));
     await tester.pump();
     expect(c.outputRoot.path, '/elsewhere/reports');
-    expect(find.text('保存先: /elsewhere/reports'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('output-root'))).data,
+      '/elsewhere/reports',
+    );
   });
 
   testWidgets('the selected folder can be changed with the picker', (
@@ -163,15 +187,14 @@ void main() {
     await tester.pumpWidget(
       CodecensusApp(controller: c, pickFolder: () async => next),
     );
-    await tester.tap(find.text('分析するフォルダーを選択'));
-    await tester.pump();
-    expect(find.textContaining('一つ目'), findsOneWidget);
+    await choose(tester);
+    expect(selectedPath('/data/一つ目'), findsOneWidget);
 
     next = '/data/二つ目';
-    await tester.tap(find.text('変更'));
+    await tester.tap(find.widgetWithText(FilledButton, l10n.changeFolder));
     await tester.pump();
-    expect(find.textContaining('二つ目'), findsOneWidget);
-    expect(find.textContaining('一つ目'), findsNothing);
+    expect(selectedPath('/data/二つ目'), findsOneWidget);
+    expect(selectedPath('/data/一つ目'), findsNothing);
   });
 
   group('drag and drop', () {
@@ -192,12 +215,12 @@ void main() {
       await pumpApp(tester, c, picked: '/data/選び直し');
       await dropOnWindow(tester, c, [folder.path]);
       expect(c.state, isA<FolderChosen>());
-      expect(find.textContaining('案件 A (検証)'), findsOneWidget);
+      expect(selectedPath(folder.path), findsOneWidget);
 
-      await tester.tap(find.text('変更'));
+      await tester.tap(find.widgetWithText(FilledButton, l10n.changeFolder));
       await tester.pump();
-      expect(find.textContaining('選び直し'), findsOneWidget);
-      expect(find.textContaining('案件 A (検証)'), findsNothing);
+      expect(selectedPath('/data/選び直し'), findsOneWidget);
+      expect(selectedPath(folder.path), findsNothing);
     });
 
     testWidgets('the macOS drop message selects the folder as well', (
@@ -213,13 +236,13 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, controller());
-      expect(find.text('ドロップして選択'), findsNothing);
+      expect(find.text(l10n.dropActive), findsNothing);
       await sendDropEvent(tester, 'entered', [100.0, 100.0]);
       await tester.pump();
-      expect(find.text('ドロップして選択'), findsOneWidget);
+      expect(find.text(l10n.dropActive), findsOneWidget);
       await sendDropEvent(tester, 'exited', null);
       await tester.pump();
-      expect(find.text('ドロップして選択'), findsNothing);
+      expect(find.text(l10n.dropActive), findsNothing);
     });
 
     testWidgets('a dropped file is refused with a short explanation', (
@@ -238,8 +261,7 @@ void main() {
     ) async {
       final c = controller();
       await pumpApp(tester, c);
-      await tester.tap(find.text('分析するフォルダーを選択'));
-      await tester.pump();
+      await choose(tester);
       final other = Directory(p.join(temp.path, '別'))..createSync();
       await dropOnWindow(tester, c, [folder.path, other.path]);
       expect(find.text('複数の項目は同時に分析できません。1回に分析できるフォルダーは1つです。'), findsOneWidget);
@@ -257,28 +279,18 @@ void main() {
             : PreflightProblem.outputInsideInput,
       );
       await pumpApp(tester, c);
-      await tester.tap(find.text('分析するフォルダーを選択'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
-      await tester.pumpAndSettle();
+      await choose(tester);
+      await start(tester);
 
       expect(c.state, isA<Refused>());
       expect(find.textContaining('保存先が、分析するフォルダーの中にあります'), findsOneWidget);
 
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('problem-recovery')),
-      );
       await tester.tap(find.byKey(const ValueKey('problem-recovery')));
       await tester.pumpAndSettle();
       expect(c.state, isA<FolderChosen>());
       expect(find.byKey(const ValueKey('preflight-problem')), findsNothing);
 
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
-      await tester.pumpAndSettle();
+      await start(tester);
       expect(c.state, isA<Succeeded>());
     });
 
@@ -297,12 +309,8 @@ void main() {
         discardRun: noDiscard,
       );
       await pumpApp(tester, c);
-      await tester.tap(find.text('分析するフォルダーを選択'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
-      await tester.pumpAndSettle();
+      await choose(tester);
+      await start(tester);
 
       expect(scans, 0);
       expect(find.textContaining('選んだフォルダーを読み取れません'), findsOneWidget);
@@ -316,12 +324,8 @@ void main() {
         preflight: (_, _) async => PreflightProblem.outputNotWritable,
       );
       await pumpApp(tester, c);
-      await tester.tap(find.text('分析するフォルダーを選択'));
-      await tester.pump();
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
-      await tester.pumpAndSettle();
+      await choose(tester);
+      await start(tester);
       expect(find.textContaining('保存先に書き込めません'), findsOneWidget);
       final recovery = tester.widget<FilledButton>(
         find.byKey(const ValueKey('problem-recovery')),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations_ja.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 final summary = loadSummary('mixed-small');
+final l10n = AppLocalizationsJa();
 
 ScanController controller({
   required ScanRunner runScan,
@@ -37,12 +39,14 @@ void main() {
       tester,
       controller(runScan: (_, _) async => const ScanFailed(1)),
     );
-    expect(find.text('分析するフォルダーを選択'), findsOneWidget);
-    expect(find.text('分析を開始'), findsOneWidget);
-    expect(find.text('分析はこのパソコン内で行います。結果は自動送信されません。'), findsOneWidget);
+    expect(find.text(l10n.chooseFolder), findsOneWidget);
+    expect(find.text(l10n.startScan), findsOneWidget);
+    expect(find.text(l10n.localOnlyNotice), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '分析を開始'))
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, l10n.startScan),
+          )
           .onPressed,
       isNull,
     );
@@ -54,24 +58,25 @@ void main() {
     await pumpApp(tester, c);
     expect(c.state, isA<Idle>());
 
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(l10n.chooseFolder));
     await tester.pump();
     expect(c.state, isA<FolderChosen>());
-    expect(find.textContaining('案件 A (検証)'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('selected-folder'))).data,
+      '/data/顧客資料/案件 A (検証)',
+    );
 
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(l10n.startScan));
     await tester.pump();
     expect(c.state, isA<Scanning>());
-    expect(find.text('分析中'), findsOneWidget);
+    expect(find.text(l10n.scanning), findsOneWidget);
 
     scan.complete(const ScanSucceeded('/out/codecensus-report.json'));
     await tester.pumpAndSettle();
     expect(c.state, isA<Succeeded>());
-    expect(find.text('分析結果'), findsOneWidget);
-    expect(find.text('ファイル総数: 3件'), findsOneWidget);
-    expect(find.text('プライバシー設定: hashed'), findsOneWidget);
+    expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
+    expect(find.text(l10n.doneTitle), findsOneWidget);
+    expect(find.byKey(const ValueKey('drop-zone')), findsNothing);
   });
 
   testWidgets('a failed scan shows its message; one table row per kind', (
@@ -79,13 +84,12 @@ void main() {
   ) async {
     final c = controller(runScan: (_, _) async => const ScanFailed(1));
     await pumpApp(tester, c);
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(l10n.chooseFolder));
     await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(l10n.startScan));
     await tester.pumpAndSettle();
     expect(c.state, isA<Failed>());
+    expect(find.byKey(const ValueKey('failure-view')), findsOneWidget);
     expect(find.text('分析に失敗しました。レポートは作成されていません。'), findsOneWidget);
   });
 
@@ -98,20 +102,18 @@ void main() {
       readReport: (_) async => throw const FormatException('bad'),
     );
     await pumpApp(tester, c);
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(l10n.chooseFolder));
     await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.text(l10n.startScan));
     await tester.pumpAndSettle();
     expect(c.state, isA<Failed>());
-    expect(find.text('分析結果'), findsNothing);
+    expect(find.byKey(const ValueKey('done-view')), findsNothing);
   });
 
   testWidgets('cancelling the picker keeps the state', (tester) async {
     final c = controller(runScan: (_, _) async => const ScanFailed(1));
     await pumpApp(tester, c, picked: null);
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.tap(find.text(l10n.chooseFolder));
     await tester.pump();
     expect(c.state, isA<Idle>());
   });

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations_ja.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -10,6 +11,8 @@ import 'package:path/path.dart' as p;
 
 import 'details_support.dart';
 import 'support.dart';
+
+final l10n = AppLocalizationsJa();
 
 /// Runs the app to a finished scan of the real report [name].
 Future<Directory> pumpFinishedScan(WidgetTester tester, String name) async {
@@ -32,17 +35,29 @@ Future<Directory> pumpFinishedScan(WidgetTester tester, String name) async {
       openLocation: (_) async => true,
     ),
   );
-  await tester.tap(find.text('分析するフォルダーを選択'));
+  await tester.tap(find.text(l10n.chooseFolder));
   await tester.pump();
-  await tester.ensureVisible(find.text('分析を開始'));
-  await tester.pump();
-  await tester.tap(find.text('分析を開始'));
+  await tester.tap(find.text(l10n.startScan));
   await tester.pumpAndSettle();
   expect(controller.state, isA<Succeeded>());
+  await tester.tap(find.byKey(const ValueKey('show-details')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('details-dialog')), findsOneWidget);
   return outDir;
 }
 
 void main() {
+  // The dialog's title is also 詳細, so look only inside the toggle.
+  final toggle = find.byWidgetPredicate((w) => w is SegmentedButton);
+  final summaryToggle = find.descendant(
+    of: toggle,
+    matching: find.text(l10n.viewSummary),
+  );
+  final detailsToggle = find.descendant(
+    of: toggle,
+    matching: find.text(l10n.viewDetails),
+  );
+
   testWidgets('the 詳細 toggle opens the details and サマリー returns', (
     tester,
   ) async {
@@ -51,20 +66,20 @@ void main() {
     expect(find.text('スキャンの情報'), findsNothing);
     expect(find.byKey(const ValueKey('details-loading')), findsNothing);
 
-    await tester.tap(find.text('詳細'));
+    await tester.tap(detailsToggle);
     await tester.pump();
     expect(find.byKey(const ValueKey('details-loading')), findsOneWidget);
     await pumpUntil(tester, find.text('スキャンの情報'));
     expect(find.text('分析結果').hitTestable(), findsNothing);
     expect(find.textContaining('プライバシー設定: hashed'), findsWidgets);
 
-    await tester.tap(find.text('サマリー'));
+    await tester.tap(summaryToggle);
     await tester.pump();
     expect(find.text('分析結果').hitTestable(), findsOneWidget);
     expect(find.text('スキャンの情報').hitTestable(), findsNothing);
 
     // The second visit does not read the report again.
-    await tester.tap(find.text('詳細'));
+    await tester.tap(detailsToggle);
     await tester.pump();
     expect(find.byKey(const ValueKey('details-loading')), findsNothing);
     expect(find.text('スキャンの情報').hitTestable(), findsOneWidget);
@@ -72,8 +87,8 @@ void main() {
 
   testWidgets('the summary stays what it was, plus the toggle', (tester) async {
     await pumpFinishedScan(tester, 'touchpoints-java-hashed');
-    expect(find.text('サマリー'), findsOneWidget);
-    expect(find.text('詳細'), findsOneWidget);
-    expect(find.text('HTMLレポートを開く'), findsOneWidget);
+    expect(summaryToggle, findsOneWidget);
+    expect(detailsToggle, findsOneWidget);
+    expect(find.text(l10n.openReport), findsWidgets);
   });
 }

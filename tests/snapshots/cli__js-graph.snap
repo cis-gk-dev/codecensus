@@ -1015,6 +1015,26 @@ expression: report
       "files": 0
     },
     "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 0,
+        "code": 25,
+        "comments": 0,
+        "files": 3
+      },
+      "markup": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "programming": {
+        "blanks": 8,
+        "code": 52,
+        "comments": 0,
+        "files": 11
+      }
+    },
     "languages": {
       "CSS": {
         "blanks": 0,
@@ -1093,7 +1113,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [

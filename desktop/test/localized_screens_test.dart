@@ -1,10 +1,11 @@
-// Every screen in both languages, at the window the app opens at (800 x 600).
-// English text is longer, so each screen is scrolled to its end and any layout
-// overflow fails the test. In English no Japanese may be left on screen except
-// the name of the language switch.
+// Every stage of the one screen in both languages, at the window the app
+// opens at (800 x 600). Each stage must fit that window without scrolling
+// and, in English, show no Japanese except the name of the language switch.
+// The dialogs (info, details, plain confirmation) are scrolled to their end.
 import 'dart:async';
 
 import 'package:codecensus_desktop/app_language.dart';
+import 'package:codecensus_desktop/l10n/app_localizations.dart';
 import 'package:codecensus_desktop/scan/preflight.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -13,8 +14,8 @@ import 'package:codecensus_desktop/scan/scan_progress.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
 import 'package:codecensus_desktop/ui/failure_responses.dart';
+import 'package:codecensus_desktop/ui/privacy_choice.dart';
 import 'package:codecensus_desktop/ui/privacy_text.dart';
-import 'package:codecensus_desktop/ui/result_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,21 +71,23 @@ const reportPath = '/out/codecensus-report.json';
   };
 }
 
-/// Opens the advanced settings (when closed) and picks [level].
-Future<void> pickLevel(WidgetTester tester, Privacy level) async {
-  final radio = find.byKey(ValueKey('privacy-${level.cliValue}'));
-  if (radio.evaluate().isEmpty) {
-    final tile = find.byKey(const ValueKey('advanced-settings'));
-    await tester.ensureVisible(tile);
-    await tester.pumpAndSettle();
-    await tester.tap(tile);
-    await tester.pumpAndSettle();
-  }
-  await tester.ensureVisible(radio);
-  await tester.pumpAndSettle();
-  await tester.tap(radio);
-  await tester.pump();
-}
+/// The notes the about-names dialog holds at [level].
+List<String> aboutNamesNotes(AppLocalizations l10n, Privacy level) => [
+  l10n.privacyContents,
+  ...switch (level) {
+    Privacy.hashed => [
+      l10n.privacyHashedLead,
+      l10n.privacyHashedLinkable,
+      l10n.privacyHashedClear,
+    ],
+    Privacy.aggregate => [
+      l10n.privacyAggregateLead,
+      l10n.privacyAggregateClear,
+    ],
+    Privacy.plain => [l10n.privacyPlainLead, l10n.privacyPlainAuthors],
+  },
+  l10n.privacyNotSaved,
+];
 
 /// The `meta.privacy` of the details reports, by level.
 String reportFor(Privacy level) => 'maven-springboot-${level.cliValue}';
@@ -94,7 +97,7 @@ void main() {
     final l10n = textsOf(language);
 
     group(language.name, () {
-      testWidgets('idle screen', (tester) async {
+      testWidgets('setup, no folder', (tester) async {
         useDefaultWindow(tester);
         await pumpApp(
           tester,
@@ -104,26 +107,72 @@ void main() {
         );
         expect(find.text(l10n.appTitle), findsOneWidget);
         expect(find.text(l10n.localOnlyNotice), findsOneWidget);
-        expect(find.text(l10n.folderHeading), findsOneWidget);
-        expect(find.text(l10n.dropHint), findsOneWidget);
+        expect(find.text(l10n.dropTitle), findsOneWidget);
+        expect(find.text(l10n.dropOr), findsOneWidget);
         expect(find.text(l10n.chooseFolder), findsOneWidget);
-        expect(find.text(l10n.noFolderSelected), findsOneWidget);
+        expect(find.text(l10n.namesLabel), findsOneWidget);
+        for (final level in Privacy.values) {
+          expect(find.text(levelName(l10n, level)), findsOneWidget);
+        }
+        expect(find.textContaining(l10n.levelHashedHint), findsOneWidget);
+        expect(find.text(l10n.outputLocation), findsOneWidget);
+        expect(find.byKey(const ValueKey('output-root')), findsOneWidget);
+        expect(find.text(l10n.changeShort), findsOneWidget);
         expect(find.text(l10n.startScan), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.ancestor(
+                  of: find.text(l10n.startScan),
+                  matching: find.byType(FilledButton),
+                ),
+              )
+              .onPressed,
+          isNull,
+          reason: 'no folder, nothing to start',
+        );
         expect(find.text('日本語'), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
-        await openDisclosure(tester, l10n.outputAboutFiles);
-        await scrollToTopOf(tester);
-        final seen = await scrollThrough(tester, language);
-        expect(seen, contains(l10n.privacyHeading));
-        expect(seen, contains(l10n.privacyContents));
-        expect(seen, contains(l10n.figureHashed));
-        // The figure prints each side's label over its value.
-        expect(
-          seen,
-          containsAll([l10n.privacyExampleOriginal, l10n.privacyExamplePath]),
+        await scrollThrough(tester, language);
+      });
+
+      testWidgets('about the names: every level, and what is not saved', (
+        tester,
+      ) async {
+        useDefaultWindow(tester);
+        await pumpApp(
+          tester,
+          fakeController(),
+          unsavedLanguage(language),
+          picked: '/data/project-a',
         );
-        expect(seen, contains(l10n.outputHeading));
+        for (final level in Privacy.values) {
+          await pickLevel(tester, level);
+          final dialog = await openInfo(tester, 'about-names');
+          expect(
+            find.descendant(of: dialog, matching: find.text(l10n.aboutNames)),
+            findsOneWidget,
+          );
+          final seen = await scrollThrough(tester, language, within: dialog);
+          expect(seen, containsAll(aboutNamesNotes(l10n, level)));
+          await closeInfo(tester, l10n);
+        }
+      });
+
+      testWidgets('about the save location', (tester) async {
+        useDefaultWindow(tester);
+        await pumpApp(
+          tester,
+          fakeController(),
+          unsavedLanguage(language),
+          picked: '/data/project-a',
+        );
+        final dialog = await openInfo(tester, 'about-output');
+        final seen = await scrollThrough(tester, language, within: dialog);
+        expect(seen, contains(l10n.outputNewFolder));
         expect(seen, contains(l10n.outputRemains));
+        expect(seen, isNot(contains(l10n.osMemoryMac)));
+        expect(seen, isNot(contains(l10n.osMemoryWindows)));
       });
 
       for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
@@ -139,9 +188,8 @@ void main() {
               unsavedLanguage(language),
               picked: '/data/project-a',
             );
-            await openDisclosure(tester, l10n.outputAboutFiles);
-            await scrollToTopOf(tester);
-            final seen = await scrollThrough(tester, language);
+            final dialog = await openInfo(tester, 'about-output');
+            final seen = await scrollThrough(tester, language, within: dialog);
             expect(
               seen,
               contains(
@@ -161,6 +209,7 @@ void main() {
         const path =
             '/Users/someone/Documents/clients/very-long-customer-name/'
             'projects/2026/legacy-system-migration/source-code-checkout';
+        final semantics = tester.ensureSemantics();
         await pumpApp(
           tester,
           fakeController(),
@@ -169,8 +218,26 @@ void main() {
         );
         await tester.tap(find.text(l10n.chooseFolder));
         await tester.pump();
-        expect(find.text('${l10n.selectedFolder}: $path'), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('selected-folder')))
+              .data,
+          path,
+        );
+        expect(
+          find.bySemanticsLabel('${l10n.selectedFolder}: $path'),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('drop-zone')),
+            matching: find.text(l10n.changeFolder),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.chooseFolder), findsNothing);
         await scrollThrough(tester, language);
+        semantics.dispose();
       });
 
       testWidgets('scanning with a large count, then cancelling', (
@@ -206,6 +273,7 @@ void main() {
         done.complete(const ScanCancelled());
         await tester.pumpAndSettle();
         expect(find.text(l10n.scanCancelled), findsOneWidget);
+        expect(find.text(l10n.startScan), findsOneWidget);
         await scrollThrough(tester, language);
       });
 
@@ -254,14 +322,10 @@ void main() {
             picked: '/data/project-a',
           );
           await chooseAndStart(tester, language);
+          expect(find.byKey(const ValueKey('failure-view')), findsOneWidget);
           final response = failureResponse(kind);
           expect(find.text(response.message(l10n)), findsOneWidget);
-          expect(
-            find.text(
-              '${l10n.failureNextStepLabel}: ${response.nextStep(l10n)}',
-            ),
-            findsOneWidget,
-          );
+          expect(find.text(response.nextStep(l10n)), findsOneWidget);
           for (final action in response.actions) {
             expect(
               find.text(switch (action) {
@@ -271,6 +335,13 @@ void main() {
               findsOneWidget,
             );
           }
+          expect(
+            find.descendant(
+              of: find.byKey(const ValueKey('failure-back')),
+              matching: find.text(l10n.backToSetup),
+            ),
+            findsOneWidget,
+          );
           await scrollThrough(tester, language);
         });
       }
@@ -290,7 +361,7 @@ void main() {
         );
         await chooseAndStart(tester, language);
         await tester.tap(find.text(l10n.failureDetails));
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(find.text(l10n.failureDetailsNote), findsOneWidget);
         final seen = await scrollThrough(tester, language);
         expect(seen.any((t) => t.startsWith(l10n.failureExitCode(1))), isTrue);
@@ -317,8 +388,29 @@ void main() {
             picked: '/data/project-a',
           );
           await chooseAndStart(tester, language);
-          final seen = await scrollThrough(tester, language);
-          expect(seen, contains(l10n.scanResult));
+          expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
+          for (final text in [
+            l10n.doneTitle,
+            l10n.newScan,
+            l10n.statFiles,
+            l10n.statLines,
+            l10n.statLanguages,
+            l10n.openReport,
+            l10n.openFolder,
+            l10n.showDetails,
+          ]) {
+            expect(find.text(text), findsOneWidget, reason: text);
+          }
+          expect(find.byKey(const ValueKey('language-bars')), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('partial-short')),
+            partial ? findsOneWidget : findsNothing,
+          );
+          if (partial) expect(find.text(l10n.partialShort), findsOneWidget);
+          await scrollThrough(tester, language);
+
+          final dialog = await openDetails(tester);
+          final seen = await scrollThrough(tester, language, within: dialog);
           expect(seen, contains(l10n.viewSummary));
           expect(seen, contains(l10n.viewDetails));
           expect(seen, contains(l10n.languagesSectionTitle));
@@ -327,6 +419,9 @@ void main() {
           if (name == 'omissions') {
             expect(seen, contains(l10n.omissionsSectionTitle));
           }
+          await tester.tap(find.byKey(const ValueKey('close-details')));
+          await tester.pumpAndSettle();
+          expect(dialog, findsNothing);
         });
       }
 
@@ -356,26 +451,16 @@ void main() {
             picked: '/data/project-a',
           );
           await chooseAndStart(tester, language);
-          final toggle = find.descendant(
-            of: find.byType(ResultView),
-            matching: find.text(l10n.viewDetails),
-          );
-          await tester.scrollUntilVisible(
-            toggle,
-            300,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.tap(toggle);
-          await tester.pump();
-          await pumpUntil(tester, find.text(l10n.metaTitle));
-          final seen = await scrollThrough(tester, language);
+          final dialog = await openDetails(tester);
+          await showDetailsView(tester, dialog, l10n);
+          final seen = await scrollThrough(tester, language, within: dialog);
           expect(seen, contains(l10n.detailsTitle));
           expect(seen, contains(l10n.limitsTitle));
         });
       }
 
       for (final level in Privacy.values) {
-        testWidgets('privacy step: ${level.cliValue}', (tester) async {
+        testWidgets('names: ${level.cliValue}', (tester) async {
           useDefaultWindow(tester);
           await pumpApp(
             tester,
@@ -384,41 +469,23 @@ void main() {
             picked: '/data/project-a',
           );
           await pickLevel(tester, level);
-          final seen = await scrollThrough(tester, language);
-          expect(seen, contains(figureCaption(l10n, level)));
-          expect(seen, contains(l10n.privacyContents));
-          expect(
-            seen,
-            containsAll(switch (level) {
-              Privacy.hashed => [
-                l10n.privacyHashedLead,
-                l10n.privacyHashedLinkable,
-                l10n.privacyHashedClear,
-                l10n.privacyExampleReport,
-                'a3f19c7e02b58d64',
-              ],
-              Privacy.aggregate => [
-                l10n.privacyAggregateLead,
-                l10n.privacyAggregateClear,
-                l10n.privacyExampleReport,
-                l10n.privacyExampleAggregate,
-              ],
-              Privacy.plain => [
-                l10n.privacyPlainLead,
-                l10n.privacyPlainAuthors,
-                l10n.privacyExampleReport,
-                l10n.privacyExamplePath,
-              ],
-            }),
-          );
-          expect(seen, contains(l10n.advancedSettingsTitle));
-          expect(seen, contains(l10n.privacyOptionAggregate));
-          expect(seen, contains(l10n.privacyOptionHashed));
-          expect(seen, contains(l10n.privacyOptionPlain));
-          expect(seen, contains(l10n.privacyNotSaved));
-          for (final other in Privacy.values) {
-            expect(seen, contains(privacyName(l10n, other)));
+          expect(selectedLevel(tester), level);
+          final current = find.byKey(const ValueKey('privacy-current'));
+          final shown = textsIn(tester, current).single;
+          switch (level) {
+            case Privacy.hashed:
+              expect(shown, contains(l10n.levelHashedHint));
+              expect(shown, contains(l10n.privacyExamplePath));
+              expect(shown, contains(privacyExampleHashed));
+            case Privacy.aggregate:
+              expect(shown, contains(l10n.levelAggregateHint));
+              expect(shown, isNot(contains(l10n.privacyExamplePath)));
+            case Privacy.plain:
+              expect(shown, contains(l10n.levelPlainHint));
+              expect(shown, contains(l10n.privacyExamplePath));
+              expect(shown, isNot(contains(privacyExampleHashed)));
           }
+          await scrollThrough(tester, language);
         });
       }
 
@@ -439,10 +506,7 @@ void main() {
         await tester.tap(find.text(l10n.chooseFolder));
         await tester.pump();
         await pickLevel(tester, Privacy.plain);
-        await tester.ensureVisible(find.text(l10n.startScan));
-        await tester.pump();
-        await tester.tap(find.text(l10n.startScan));
-        await tester.pumpAndSettle();
+        await pressStart(tester, l10n);
         final dialog = find.byKey(const ValueKey('plain-confirmation'));
         expect(dialog, findsOneWidget);
         for (final text in [
@@ -464,7 +528,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(dialog, findsNothing);
         expect(scans, 0);
-        expect(find.text(figureCaption(l10n, Privacy.hashed)), findsOneWidget);
+        expect(selectedLevel(tester), Privacy.hashed);
+        expect(find.textContaining(l10n.levelHashedHint), findsOneWidget);
         await scrollThrough(tester, language);
       });
 
@@ -486,20 +551,16 @@ void main() {
           await tester.tap(find.text(l10n.chooseFolder));
           await tester.pump();
           await pickLevel(tester, level);
-          await tester.ensureVisible(find.text(l10n.startScan));
-          await tester.pump();
-          await tester.tap(find.text(l10n.startScan));
-          await tester.pumpAndSettle();
+          await pressStart(tester, l10n);
           if (level == Privacy.plain) {
             await tester.tap(find.text(l10n.plainConfirmOk));
             await tester.pumpAndSettle();
           }
-          tester
-              .state<ScrollableState>(find.byType(Scrollable).first)
-              .position
-              .jumpTo(0);
-          await tester.pump();
-          final banner = find.byKey(const ValueKey('result-privacy-banner'));
+          final dialog = await openDetails(tester);
+          final banner = find.descendant(
+            of: dialog,
+            matching: find.byKey(const ValueKey('result-privacy-banner')),
+          );
           expect(banner, findsOneWidget);
           expect(
             find.descendant(
@@ -515,10 +576,17 @@ void main() {
             ),
             findsOneWidget,
           );
-          // The level comes back to hashed when a scan starts, so the privacy
-          // section names the next scan, not the one that ran.
-          final seen = await scrollThrough(tester, language);
-          expect(seen, contains(figureCaption(l10n, Privacy.hashed)));
+          await scrollThrough(tester, language, within: dialog);
+          await tester.tap(find.byKey(const ValueKey('close-details')));
+          await tester.pumpAndSettle();
+
+          // The level comes back to hashed when a scan starts, so a new scan
+          // starts from the setting of the next scan, not the one that ran.
+          await tester.tap(find.byKey(const ValueKey('new-scan')));
+          await tester.pumpAndSettle();
+          expect(selectedLevel(tester), Privacy.hashed);
+          expect(find.textContaining(l10n.levelHashedHint), findsOneWidget);
+          await scrollThrough(tester, language);
         });
       }
 
@@ -539,19 +607,9 @@ void main() {
           picked: '/data/project-a',
         );
         await chooseAndStart(tester, language);
-        final toggle = find.descendant(
-          of: find.byType(ResultView),
-          matching: find.text(l10n.viewDetails),
-        );
-        await tester.scrollUntilVisible(
-          toggle,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(toggle);
-        await tester.pump();
-        await pumpUntil(tester, find.text(l10n.metaTitle));
-        final seen = await scrollThrough(tester, language);
+        final dialog = await openDetails(tester);
+        await showDetailsView(tester, dialog, l10n);
+        final seen = await scrollThrough(tester, language, within: dialog);
         expect(seen, contains(privacyDescription(l10n, Privacy.plain)));
         expect(seen, contains(privacyDescription(l10n, Privacy.hashed)));
       });

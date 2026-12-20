@@ -3,6 +3,7 @@
 // scan.
 import 'dart:io';
 
+import 'package:codecensus_desktop/l10n/app_localizations_ja.dart';
 import 'package:codecensus_desktop/main.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 const reportPath = '/out/codecensus-report.json';
+final l10n = AppLocalizationsJa();
 
 /// Scans that end as [outcomes] say, one per run, then repeat the last.
 ScanController controllerFor(
@@ -39,13 +41,15 @@ Future<void> startScan(WidgetTester tester, ScanController c) async {
   await tester.pumpWidget(
     CodecensusApp(controller: c, pickFolder: () async => '/data/案件'),
   );
-  await tester.tap(find.text('分析するフォルダーを選択'));
+  await tester.tap(find.text(l10n.chooseFolder));
   await tester.pump();
-  await tester.ensureVisible(find.text('分析を開始'));
-  await tester.pump();
-  await tester.ensureVisible(find.text('分析を開始'));
-  await tester.pump();
-  await tester.tap(find.text('分析を開始'));
+  await tester.tap(find.text(l10n.startScan));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the details dialog of the finished-scan screen.
+Future<void> openDetails(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('show-details')));
   await tester.pumpAndSettle();
 }
 
@@ -156,7 +160,7 @@ void main() {
 
       expect((c.state as Failed).failure.kind, kind);
       expect(find.text(message), findsOneWidget);
-      expect(find.text('次の操作: $next'), findsOneWidget);
+      expect(find.text(next), findsOneWidget);
       for (final label in ['もう一度分析する', '設定を初期状態に戻す']) {
         expect(
           find.widgetWithText(FilledButton, label),
@@ -164,7 +168,7 @@ void main() {
           reason: label,
         );
       }
-      expect(find.text('分析結果'), findsNothing);
+      expect(find.byKey(const ValueKey('done-view')), findsNothing);
     });
   }
 
@@ -176,6 +180,7 @@ void main() {
     await tester.tap(find.text('設定を初期状態に戻す'));
     await tester.pump();
     expect(c.state, isA<FolderChosen>());
+    expect(find.byKey(const ValueKey('failure-view')), findsNothing);
     expect(find.text('スキャナーが分析の設定を受け付けませんでした。'), findsNothing);
   });
 
@@ -188,7 +193,7 @@ void main() {
     await tester.tap(find.text('もう一度分析する'));
     await tester.pumpAndSettle();
     expect(c.state, isA<Succeeded>());
-    expect(find.text('分析結果'), findsOneWidget);
+    expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
     expect(find.text('分析に失敗しました。レポートは作成されていません。'), findsNothing);
   });
 
@@ -204,11 +209,11 @@ void main() {
       final c = controllerFor([const ScanFailed(1, stderr)]);
       await startScan(tester, c);
 
-      expect(find.text('詳細'), findsOneWidget);
+      expect(find.byKey(const ValueKey('failure-details')), findsOneWidget);
       expect(find.textContaining('scan path does not exist'), findsNothing);
       expect(find.textContaining('終了コード'), findsNothing);
 
-      await tester.tap(find.text('詳細'));
+      await tester.tap(find.byKey(const ValueKey('failure-details')));
       await tester.pumpAndSettle();
       expect(
         find.text(
@@ -221,7 +226,7 @@ void main() {
     testWidgets('are hidden when the scanner never started', (tester) async {
       final c = controllerFor([const ScanFailed(null)]);
       await startScan(tester, c);
-      expect(find.text('詳細'), findsNothing);
+      expect(find.byKey(const ValueKey('failure-details')), findsNothing);
     });
 
     testWidgets('of a bad report stay behind the same control', (tester) async {
@@ -229,7 +234,7 @@ void main() {
         const ScanSucceeded(reportPath, stderrTail: stderr),
       ], readReport: (_) async => throw const FormatException('x'));
       await startScan(tester, c);
-      expect(find.text('詳細'), findsOneWidget);
+      expect(find.byKey(const ValueKey('failure-details')), findsOneWidget);
       expect(find.textContaining('scan path does not exist'), findsNothing);
     });
   });
@@ -256,6 +261,8 @@ void main() {
         }),
       );
       await startScan(tester, c);
+      expect(find.byKey(const ValueKey('partial-short')), findsOneWidget);
+      await openDetails(tester);
       expect(find.text('一部のファイルを分析できませんでした'), findsOneWidget);
       expect(
         find.text('アクセス権限などの理由で開けなかったフォルダーが2個あります。中のファイルは数えていません。'),
@@ -263,7 +270,7 @@ void main() {
       );
       expect(find.text('読み取りに失敗した、またはサイズの上限を超えたファイルが5件あります。'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'もう一度分析する'), findsOneWidget);
-      expect(find.text('分析結果'), findsOneWidget);
+      expect(find.text(l10n.viewSummary), findsOneWidget);
     });
 
     testWidgets('oversized files only: reason shown, no recovery offered', (
@@ -279,9 +286,11 @@ void main() {
         }),
       );
       await startScan(tester, c);
+      expect(find.byKey(const ValueKey('partial-short')), findsOneWidget);
+      await openDetails(tester);
       expect(find.text('一部のファイルを分析できませんでした'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'もう一度分析する'), findsNothing);
-      expect(find.text('分析結果'), findsOneWidget);
+      expect(find.text(l10n.viewSummary), findsOneWidget);
     });
 
     testWidgets('exit 3 whose report names no reason says where to look', (
@@ -295,14 +304,17 @@ void main() {
         }),
       );
       await startScan(tester, c);
+      await openDetails(tester);
       expect(find.text('理由は、下の「読み取らなかったファイル」で確認できます。'), findsOneWidget);
     });
 
     testWidgets('a complete scan shows no partial notice', (tester) async {
       final c = controllerFor([const ScanSucceeded(reportPath)]);
       await startScan(tester, c);
+      expect(find.byKey(const ValueKey('partial-short')), findsNothing);
+      await openDetails(tester);
       expect(find.text('一部のファイルを分析できませんでした'), findsNothing);
-      expect(find.text('分析結果'), findsOneWidget);
+      expect(find.text(l10n.viewSummary), findsOneWidget);
     });
 
     testWidgets('a complete scan with skipped files explains the exclusions', (
@@ -317,6 +329,7 @@ void main() {
         }),
       );
       await startScan(tester, c);
+      await openDetails(tester);
       expect(
         find.text('バイナリや圧縮されたコードなど、読み取らない種類のファイルは、数だけを記録します。これは正常な動作です。'),
         findsOneWidget,
@@ -332,17 +345,15 @@ void main() {
       const ScanFailed(1),
     ]);
     await startScan(tester, c);
-    expect(find.text('ファイル総数: 3件'), findsOneWidget);
+    expect(find.byKey(const ValueKey('done-view')), findsOneWidget);
 
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.ensureVisible(find.text('分析を開始'));
-    await tester.pump();
-    await tester.tap(find.text('分析を開始'));
+    await tester.tap(find.byKey(const ValueKey('new-scan')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.startScan));
     await tester.pumpAndSettle();
     expect(c.state, isA<Failed>());
-    expect(find.text('分析結果'), findsNothing);
-    expect(find.text('ファイル総数: 3件'), findsNothing);
-    expect(find.textContaining('出力フォルダー'), findsNothing);
+    expect(find.byKey(const ValueKey('done-view')), findsNothing);
+    expect(find.byKey(const ValueKey('language-bars')), findsNothing);
+    expect(find.textContaining(l10n.outputFolder), findsNothing);
   });
 }

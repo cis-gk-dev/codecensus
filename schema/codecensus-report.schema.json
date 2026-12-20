@@ -5316,7 +5316,7 @@
       "type": "object"
     },
     "Inventory": {
-      "description": "Files, line counts, encodings and origin. Counts in `totals` and\n`languages` cover first-party files only; generated and vendored files are\ncounted in their own buckets.",
+      "description": "Files, line counts, encodings and origin. Counts in `totals`, `kinds` and\n`languages` cover first-party files only; generated and vendored files are\ncounted in their own buckets.",
       "properties": {
         "encodings": {
           "additionalProperties": {
@@ -5343,6 +5343,25 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "kinds": {
+          "additionalProperties": false,
+          "description": "The same files and lines as `totals`, split by the kind of language:\n`programming`, `markup`, `data` or `prose` (GitHub Linguist's types).\nA kind with no files has no entry. Summed, the entries equal `totals`.",
+          "properties": {
+            "data": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "markup": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "programming": {
+              "$ref": "#/$defs/LineCounts"
+            },
+            "prose": {
+              "$ref": "#/$defs/LineCounts"
+            }
+          },
+          "type": "object"
         },
         "languages": {
           "additionalProperties": false,
@@ -6377,7 +6396,7 @@
         },
         "totals": {
           "$ref": "#/$defs/LineCounts",
-          "description": "First-party files with a recognized language that were read: not\nskipped (minified or oversized, for example) and not failed."
+          "description": "First-party files with a recognized language that were read: not\nskipped (minified or oversized, for example) and not failed. Every\nrecognized language counts here, so `code` includes the lines of data\nfiles such as JSON and YAML and `comments` includes the text of prose\nsuch as Markdown. `kinds` splits these counts by kind; its\n`programming` entry is the measure of code."
         },
         "unrecognized_files": {
           "description": "First-party readable text files with no recognized language.",
@@ -6393,6 +6412,7 @@
       "required": [
         "roots",
         "totals",
+        "kinds",
         "languages",
         "generated",
         "vendored",
@@ -11193,7 +11213,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.25.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.26.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

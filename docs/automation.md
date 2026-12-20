@@ -44,7 +44,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.25.0",
+  "schema_version": "0.26.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -56,6 +56,10 @@ which can be tens of megabytes.
     }
   ],
   "totals": { "files": 9, "code": 156, "comments": 6, "blanks": 29 },
+  "kinds": {
+    "programming": { "files": 7, "code": 140, "comments": 6, "blanks": 25 },
+    "data": { "files": 2, "code": 16, "comments": 0, "blanks": 4 }
+  },
   "coverage": {
     "files_total": 9,
     "parsed": 9,
@@ -79,11 +83,12 @@ which can be tens of megabytes.
 | `root_indexes` | The scan roots one report covers, counting from 1 in command-line order. One root per report with `--per-root` and several roots, otherwise every root. |
 | `json_path` | Path of the JSON report. Written as `--out` and the report directory give it, so a relative `--out` gives a relative path. |
 | `html_path` | Path of the HTML report, next to the JSON. |
-| `totals` | First-party line counts (`inventory.totals`), summed over `reports`. |
+| `totals` | First-party line counts (`inventory.totals`), summed over `reports`. They include data, markup and prose files: JSON lines are `code` and Markdown text is `comments`. Read `kinds.programming` for lines of code. |
 | `files` | Number of first-party files with a recognized language that were read and counted, not skipped or failed. |
 | `code` | Lines holding code. |
 | `comments` | Lines holding only comment text. |
 | `blanks` | Empty lines and lines of whitespace only. |
+| `kinds` | First-party line counts by language kind (`inventory.kinds`), summed over `reports`. The keys are `programming`, `markup`, `data` and `prose`, after GitHub Linguist's language types, except that SQL, Razor and Blade count as `programming`. A kind with no files has no entry. Added in schema 0.26.0. |
 | `coverage` | File counts from each report's `coverage`, summed over `reports`. |
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |

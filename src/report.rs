@@ -62,13 +62,13 @@ pub use crate::engine::coords::{
     Coordinate, PackageSystem, PublicName, RegistryKind, Version, Visibility,
 };
 pub use crate::engine::vocab::{
-    Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LineEnding, Origin,
-    SkipReason,
+    Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LanguageKind, LineEnding,
+    Origin, SkipReason,
 };
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.25.0";
+pub const SCHEMA_VERSION: &str = "0.26.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -326,7 +326,7 @@ pub enum FileStatus {
     },
 }
 
-/// Files, line counts, encodings and origin. Counts in `totals` and
+/// Files, line counts, encodings and origin. Counts in `totals`, `kinds` and
 /// `languages` cover first-party files only; generated and vendored files are
 /// counted in their own buckets.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
@@ -334,8 +334,16 @@ pub struct Inventory {
     /// One identifier per scan root, in command-line order. Empty in `aggregate`.
     pub roots: Vec<Ident>,
     /// First-party files with a recognized language that were read: not
-    /// skipped (minified or oversized, for example) and not failed.
+    /// skipped (minified or oversized, for example) and not failed. Every
+    /// recognized language counts here, so `code` includes the lines of data
+    /// files such as JSON and YAML and `comments` includes the text of prose
+    /// such as Markdown. `kinds` splits these counts by kind; its
+    /// `programming` entry is the measure of code.
     pub totals: LineCounts,
+    /// The same files and lines as `totals`, split by the kind of language:
+    /// `programming`, `markup`, `data` or `prose` (GitHub Linguist's types).
+    /// A kind with no files has no entry. Summed, the entries equal `totals`.
+    pub kinds: BTreeMap<LanguageKind, LineCounts>,
     /// First-party counts keyed by language name, sorted by name.
     pub languages: BTreeMap<LanguageKey, LineCounts>,
     /// Generated files with a recognized language that were read, as for

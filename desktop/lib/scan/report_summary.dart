@@ -59,6 +59,13 @@ class InventoryTotals {
         blanks: jsonInt(json, 'blanks'),
       );
 
+  static const zero = InventoryTotals(
+    files: 0,
+    code: 0,
+    comments: 0,
+    blanks: 0,
+  );
+
   final int files;
   final int code;
   final int comments;
@@ -111,6 +118,7 @@ class ReportSummary {
     required this.unreadableDirectories,
     required this.incompleteFirstParty,
     required this.inventoryTotals,
+    required this.kinds,
     required this.languages,
     required this.generated,
     required this.vendored,
@@ -124,6 +132,8 @@ class ReportSummary {
     InventoryTotals counts(String key) =>
         InventoryTotals.fromJson(jsonObject(inventory[key], 'inventory.$key'));
     final languages = jsonObject(inventory['languages'], 'inventory.languages');
+    // Added in schema 0.26.0: an older report has none.
+    final kinds = inventory['kinds'];
     return ReportSummary(
       collectorVersion: jsonString(meta, 'collector_version'),
       schemaVersion: jsonString(meta, 'schema_version'),
@@ -136,6 +146,17 @@ class ReportSummary {
       unreadableDirectories: jsonInt(coverage, 'unreadable_directories'),
       incompleteFirstParty: jsonInt(coverage, 'incomplete_first_party'),
       inventoryTotals: counts('totals'),
+      kinds: kinds == null
+          ? null
+          : {
+              for (final MapEntry(:key, :value) in jsonObject(
+                kinds,
+                'inventory.kinds',
+              ).entries)
+                key: InventoryTotals.fromJson(
+                  jsonObject(value, 'inventory.kinds.$key'),
+                ),
+            },
       languages: [
         for (final MapEntry(:key, :value) in languages.entries)
           LanguageCounts(
@@ -174,6 +195,23 @@ class ReportSummary {
   /// `inventory.totals` and `inventory.languages` cover first-party files
   /// only. [generated] and [vendored] are their own buckets.
   final InventoryTotals inventoryTotals;
+
+  /// `inventory.kinds`: the same counts split by language kind
+  /// (`programming`, `markup`, `data`, `prose`). A kind with no files has no
+  /// entry. Null for a report older than schema 0.26.0.
+  final Map<String, InventoryTotals>? kinds;
+
+  /// Lines of code: `kinds.programming`, so JSON lines and Markdown text are
+  /// not in it. A report with no `kinds` falls back to [inventoryTotals],
+  /// which holds every recognized language.
+  InventoryTotals get linesOfCode => switch (kinds) {
+    final kinds? => kinds['programming'] ?? InventoryTotals.zero,
+    null => inventoryTotals,
+  };
+
+  /// True when [linesOfCode] leaves data, markup and prose out.
+  bool get linesOfCodeIsProgrammingOnly => kinds != null;
+
   final List<LanguageCounts> languages;
   final InventoryTotals generated;
   final InventoryTotals vendored;

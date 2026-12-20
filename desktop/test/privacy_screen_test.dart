@@ -1,22 +1,24 @@
+// The names setting on the one screen: what the user sees of the level before
+// a scan, the question before a `plain` scan, and that nothing outlives it.
 import 'dart:io';
 
-import 'package:codecensus_desktop/main.dart';
+import 'package:codecensus_desktop/app_language.dart';
 import 'package:codecensus_desktop/scan/report_summary.dart';
 import 'package:codecensus_desktop/scan/scan_controller.dart';
 import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/scan/scanner_process.dart';
+import 'package:codecensus_desktop/ui/privacy_choice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'details_support.dart';
+import 'localized_support.dart';
 import 'support.dart';
 
-const advanced = '名前の扱いを変える（集計のみ／平文）';
+final l10n = textsOf(AppLanguage.ja);
 final dialog = find.byKey(const ValueKey('plain-confirmation'));
-final hashedNote = find.textContaining('結び付けて読めます');
-final aggregateNote = find.textContaining('合計や分布などの集計値だけです');
-final plainNote = find.textContaining('作成者（コミットした人）の名前とメールアドレスは、平文でも入りません');
+final current = find.byKey(const ValueKey('privacy-current'));
 
 late List<ScanRequest> requests;
 var runFolders = 0;
@@ -38,35 +40,28 @@ ScanController newController() => ScanController(
   ),
 );
 
-Future<void> pumpApp(WidgetTester tester, ScanController controller) async {
-  tester.view.physicalSize = const Size(1000, 2600);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    CodecensusApp(controller: controller, pickFolder: () async => '/data/in'),
+/// The app in Japanese at the default window, with a folder chosen.
+Future<void> pumpChosen(WidgetTester tester, ScanController controller) async {
+  useDefaultWindow(tester);
+  await pumpApp(
+    tester,
+    controller,
+    unsavedLanguage(AppLanguage.ja),
+    picked: '/data/in',
   );
-  await tester.tap(find.text('分析するフォルダーを選択'));
+  await tester.tap(find.text(l10n.chooseFolder));
   await tester.pump();
 }
 
-Future<void> choose(WidgetTester tester, Privacy level) async {
-  if (find.byKey(ValueKey('privacy-${level.cliValue}')).evaluate().isEmpty) {
-    await tester.tap(find.text(advanced));
-    await tester.pumpAndSettle();
-  }
-  await tester.tap(find.byKey(ValueKey('privacy-${level.cliValue}')));
-  await tester.pump();
-}
+/// What the line under the level shows.
+String currentText(WidgetTester tester) => textsIn(tester, current).single;
 
-Privacy? selected(WidgetTester tester) => tester
-    .widget<RadioGroup<Privacy>>(find.byType(RadioGroup<Privacy>))
-    .groupValue;
-
-Future<void> pressStart(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('分析を開始'));
-  await tester.pump();
-  await tester.tap(find.text('分析を開始'));
-  await tester.pumpAndSettle();
+/// The notes the about-names dialog holds, then closes it.
+Future<Set<String>> aboutNames(WidgetTester tester) async {
+  final info = await openInfo(tester, 'about-names');
+  final notes = textsIn(tester, info);
+  await closeInfo(tester, l10n);
+  return notes;
 }
 
 void main() {
@@ -76,64 +71,66 @@ void main() {
   });
 
   group('the choice', () {
-    testWidgets('is under collapsed advanced settings, with hashed selected', (
+    testWidgets('lists the three levels, with hashed selected and shown', (
       tester,
     ) async {
-      await pumpApp(tester, newController());
-      expect(find.text(advanced), findsOneWidget);
+      await pumpChosen(tester, newController());
       for (final level in Privacy.values) {
-        expect(find.byKey(ValueKey('privacy-${level.cliValue}')), findsNothing);
+        expect(find.byKey(ValueKey('privacy-${level.cliValue}')), findsOne);
       }
-      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
-
-      await tester.tap(find.text(advanced));
-      await tester.pumpAndSettle();
-      for (final level in Privacy.values) {
-        expect(
-          find.byKey(ValueKey('privacy-${level.cliValue}')),
-          findsOneWidget,
-        );
-      }
-      expect(selected(tester), Privacy.hashed);
-      expect(find.textContaining('保存されません'), findsOneWidget);
+      expect(selectedLevel(tester), Privacy.hashed);
+      expect(currentText(tester), contains(l10n.levelHashedHint));
+      expect(await aboutNames(tester), contains(l10n.privacyNotSaved));
     });
 
-    testWidgets('changes the explanation, whose figure and legend stay in '
-        'view when the settings are collapsed', (tester) async {
-      await pumpApp(tester, newController());
-      // Collapsed: the figure and its legend; the notes open with the choice.
-      expect(find.textContaining('置き換え　'), findsOneWidget);
-      expect(hashedNote, findsNothing);
+    testWidgets('the line under it follows the level, and shows what the '
+        'report prints for the example path', (tester) async {
+      await pumpChosen(tester, newController());
+      expect(currentText(tester), contains(l10n.privacyExamplePath));
+      expect(currentText(tester), contains(privacyExampleHashed));
 
-      await tester.ensureVisible(find.text(advanced));
-      await tester.pump();
-      await tester.tap(find.text(advanced));
-      await tester.pumpAndSettle();
-      expect(hashedNote, findsOneWidget);
-      expect(aggregateNote, findsNothing);
-      expect(plainNote, findsNothing);
-      expect(find.textContaining('「ハッシュ化」されます'), findsOneWidget);
-      expect(find.textContaining('1.4.0-SNAPSHOT'), findsOneWidget);
+      await pickLevel(tester, Privacy.aggregate);
+      expect(currentText(tester), l10n.levelAggregateHint);
+      expect(currentText(tester), isNot(contains(l10n.privacyExamplePath)));
 
-      await choose(tester, Privacy.aggregate);
-      expect(find.text('図1　名前の一覧は入りません（架空のファイルの例）'), findsOneWidget);
-      expect(aggregateNote, findsOneWidget);
-      expect(hashedNote, findsNothing);
-      expect(find.textContaining('「ハッシュ化」されます'), findsNothing);
-      expect(find.textContaining('1.4.0-SNAPSHOT'), findsNothing);
-      expect(find.textContaining('社内ライブラリは、件数だけが入ります'), findsOneWidget);
+      await pickLevel(tester, Privacy.plain);
+      expect(currentText(tester), contains(l10n.levelPlainHint));
+      expect(currentText(tester), contains(l10n.privacyExamplePath));
+      expect(currentText(tester), isNot(contains(privacyExampleHashed)));
+    });
 
-      await choose(tester, Privacy.plain);
-      expect(find.text('図1　名前はそのまま入ります（架空のファイルの例）'), findsOneWidget);
-      expect(plainNote, findsOneWidget);
-      expect(aggregateNote, findsNothing);
-      expect(find.textContaining('相対パス'), findsOneWidget);
+    testWidgets('the notes in the dialog follow the level', (tester) async {
+      await pumpChosen(tester, newController());
+      var notes = await aboutNames(tester);
+      expect(
+        notes,
+        containsAll([
+          l10n.privacyContents,
+          l10n.privacyHashedLead,
+          l10n.privacyHashedLinkable,
+          l10n.privacyHashedClear,
+        ]),
+      );
+      expect(notes, isNot(contains(l10n.privacyAggregateLead)));
+      expect(notes, isNot(contains(l10n.privacyPlainLead)));
 
-      await tester.tap(find.text(advanced));
-      await tester.pumpAndSettle();
-      expect(find.text('図1　名前はそのまま入ります（架空のファイルの例）'), findsOneWidget);
-      expect(find.textContaining('入らない　作成者の名前とメールアドレス'), findsOneWidget);
-      expect(plainNote, findsNothing);
+      await pickLevel(tester, Privacy.aggregate);
+      notes = await aboutNames(tester);
+      expect(
+        notes,
+        containsAll([l10n.privacyAggregateLead, l10n.privacyAggregateClear]),
+      );
+      expect(notes, isNot(contains(l10n.privacyHashedLead)));
+      expect(notes, isNot(contains(l10n.privacyHashedClear)));
+
+      await pickLevel(tester, Privacy.plain);
+      notes = await aboutNames(tester);
+      expect(
+        notes,
+        containsAll([l10n.privacyPlainLead, l10n.privacyPlainAuthors]),
+      );
+      expect(notes, isNot(contains(l10n.privacyAggregateLead)));
+      expect(notes, contains(l10n.privacyNotSaved));
     });
 
     testWidgets('cannot be changed while a scan runs', (tester) async {
@@ -147,16 +144,23 @@ void main() {
           return const ScanCancelled();
         },
       );
-      await pumpApp(tester, c);
-      await choose(tester, Privacy.aggregate);
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
+      await pumpChosen(tester, c);
+      await pickLevel(tester, Privacy.aggregate);
+      await tester.tap(find.text(l10n.startScan));
       await tester.pump();
       expect(c.state, isA<Scanning>());
+      expect(
+        tester
+            .widget<SegmentedButton<Privacy>>(
+              find.byKey(const ValueKey('privacy-choice')),
+            )
+            .onSelectionChanged,
+        isNull,
+      );
       await tester.tap(find.byKey(const ValueKey('privacy-plain')));
       await tester.pump();
       expect(c.privacy, Privacy.hashed);
+      expect(selectedLevel(tester), Privacy.hashed);
       expect(dialog, findsNothing);
       await c.cancel();
       await tester.pumpAndSettle();
@@ -165,22 +169,20 @@ void main() {
 
   group('a plain scan', () {
     testWidgets('asks first, saying what the report will hold', (tester) async {
-      await pumpApp(tester, newController());
-      await choose(tester, Privacy.plain);
-      await tester.ensureVisible(find.text('分析を開始'));
-      await tester.pump();
-      await tester.tap(find.text('分析を開始'));
-      await tester.pumpAndSettle();
+      await pumpChosen(tester, newController());
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
       expect(dialog, findsOneWidget);
-      expect(find.text('平文で分析しますか？'), findsOneWidget);
-      expect(find.textContaining('実際のファイルパス'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: dialog,
-          matching: find.textContaining('作成者の名前とメールアドレス'),
-        ),
-        findsOneWidget,
-      );
+      for (final text in [
+        l10n.plainConfirmTitle,
+        l10n.plainConfirmBody,
+        l10n.plainConfirmAsk,
+      ]) {
+        expect(
+          find.descendant(of: dialog, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
       expect(requests, isEmpty);
       expect(runFolders, 0);
     });
@@ -188,25 +190,25 @@ void main() {
     testWidgets('cancelling starts no scan, creates no folder and leaves '
         'hashed', (tester) async {
       final c = newController();
-      await pumpApp(tester, c);
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
-      await tester.tap(find.text('キャンセル'));
+      await pumpChosen(tester, c);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
+      await tester.tap(find.text(l10n.plainConfirmCancel));
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
       expect(requests, isEmpty);
       expect(runFolders, 0);
       expect(c.state, isA<FolderChosen>());
       expect(c.privacy, Privacy.hashed);
-      expect(selected(tester), Privacy.hashed);
-      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
+      expect(selectedLevel(tester), Privacy.hashed);
+      expect(currentText(tester), contains(l10n.levelHashedHint));
     });
 
     testWidgets('Escape cancels it too', (tester) async {
       final c = newController();
-      await pumpApp(tester, c);
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
+      await pumpChosen(tester, c);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
@@ -217,21 +219,21 @@ void main() {
     testWidgets('Enter alone does not confirm: cancel has the focus', (
       tester,
     ) async {
-      await pumpApp(tester, newController());
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
+      await pumpChosen(tester, newController());
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(requests, isEmpty);
     });
 
-    testWidgets('confirming scans with --confirm-plain, and the review '
-        'screen shows plain', (tester) async {
+    testWidgets('confirming scans with --confirm-plain, and the details '
+        'show plain', (tester) async {
       final c = newController();
-      await pumpApp(tester, c);
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
-      await tester.tap(find.text('平文で分析する'));
+      await pumpChosen(tester, c);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
+      await tester.tap(find.text(l10n.plainConfirmOk));
       await tester.pumpAndSettle();
 
       expect(requests, hasLength(1));
@@ -241,10 +243,14 @@ void main() {
         contains('--confirm-plain'),
       );
       expect(c.state, isA<Succeeded>());
+      await openDetails(tester);
       final banner = find.byKey(const ValueKey('result-privacy-banner'));
       expect(banner, findsOneWidget);
       expect(
-        find.descendant(of: banner, matching: find.text('プライバシー設定: plain')),
+        find.descendant(
+          of: banner,
+          matching: find.text('${l10n.privacyLevel}: plain'),
+        ),
         findsOneWidget,
       );
       expect(
@@ -256,19 +262,21 @@ void main() {
     testWidgets('a second plain scan asks again, and the level between '
         'is hashed', (tester) async {
       final c = newController();
-      await pumpApp(tester, c);
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
-      await tester.tap(find.text('平文で分析する'));
+      await pumpChosen(tester, c);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
+      await tester.tap(find.text(l10n.plainConfirmOk));
       await tester.pumpAndSettle();
-      expect(selected(tester), Privacy.hashed);
-      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('new-scan')));
+      await tester.pumpAndSettle();
+      expect(selectedLevel(tester), Privacy.hashed);
+      expect(currentText(tester), contains(l10n.levelHashedHint));
 
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
       expect(dialog, findsOneWidget, reason: 'asked again');
       expect(requests, hasLength(1), reason: 'nothing started yet');
-      await tester.tap(find.text('平文で分析する'));
+      await tester.tap(find.text(l10n.plainConfirmOk));
       await tester.pumpAndSettle();
       expect(requests, hasLength(2));
       expect(
@@ -280,13 +288,15 @@ void main() {
     testWidgets('the next scan after a plain one is hashed and has no '
         'confirmation', (tester) async {
       final c = newController();
-      await pumpApp(tester, c);
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
-      await tester.tap(find.text('平文で分析する'));
+      await pumpChosen(tester, c);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
+      await tester.tap(find.text(l10n.plainConfirmOk));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('new-scan')));
       await tester.pumpAndSettle();
 
-      await pressStart(tester);
+      await pressStart(tester, l10n);
       expect(dialog, findsNothing);
       expect(requests, hasLength(2));
       expect(requests.last.privacy, Privacy.hashed);
@@ -294,10 +304,11 @@ void main() {
         ScannerProcess.arguments(requests.last),
         isNot(contains('--confirm-plain')),
       );
+      await openDetails(tester);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('result-privacy-banner')),
-          matching: find.text('プライバシー設定: hashed'),
+          matching: find.text('${l10n.privacyLevel}: hashed'),
         ),
         findsOneWidget,
       );
@@ -306,40 +317,41 @@ void main() {
     testWidgets('after an app restart the level is hashed and nothing '
         'asks', (tester) async {
       final first = newController();
-      await pumpApp(tester, first);
-      await choose(tester, Privacy.plain);
-      await pressStart(tester);
-      await tester.tap(find.text('平文で分析する'));
+      await pumpChosen(tester, first);
+      await pickLevel(tester, Privacy.plain);
+      await pressStart(tester, l10n);
+      await tester.tap(find.text(l10n.plainConfirmOk));
       await tester.pumpAndSettle();
-      await choose(tester, Privacy.plain);
+      await tester.tap(find.byKey(const ValueKey('new-scan')));
+      await tester.pumpAndSettle();
+      await pickLevel(tester, Privacy.plain);
 
       // A new process: a new controller, and no storage to read from.
       await tester.pumpWidget(const SizedBox.shrink());
       final second = newController();
-      await pumpApp(tester, second);
+      await pumpChosen(tester, second);
       expect(second.privacy, Privacy.hashed);
-      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
-      await tester.tap(find.text(advanced));
-      await tester.pumpAndSettle();
-      expect(selected(tester), Privacy.hashed);
-      await pressStart(tester);
+      expect(selectedLevel(tester), Privacy.hashed);
+      expect(currentText(tester), contains(l10n.levelHashedHint));
+      await pressStart(tester, l10n);
       expect(dialog, findsNothing);
       expect(requests.last.privacy, Privacy.hashed);
     });
   });
 
-  group('the review screen', () {
+  group('the details', () {
     for (final level in [Privacy.aggregate, Privacy.hashed]) {
-      testWidgets('names the ${level.cliValue} level', (tester) async {
-        await pumpApp(tester, newController());
-        await choose(tester, level);
-        await pressStart(tester);
+      testWidgets('name the ${level.cliValue} level', (tester) async {
+        await pumpChosen(tester, newController());
+        await pickLevel(tester, level);
+        await pressStart(tester, l10n);
         expect(dialog, findsNothing);
         expect(requests.single.privacy, level);
+        await openDetails(tester);
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('result-privacy-banner')),
-            matching: find.text('プライバシー設定: ${level.cliValue}'),
+            matching: find.text('${l10n.privacyLevel}: ${level.cliValue}'),
           ),
           findsOneWidget,
         );

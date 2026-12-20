@@ -856,6 +856,20 @@ expression: report
       "files": 0
     },
     "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 5,
+        "code": 174,
+        "comments": 0,
+        "files": 5
+      },
+      "programming": {
+        "blanks": 5,
+        "code": 17,
+        "comments": 0,
+        "files": 2
+      }
+    },
     "languages": {
       "Java": {
         "blanks": 5,
@@ -916,7 +930,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [

@@ -133,6 +133,18 @@ class _LanguagesSection extends StatelessWidget {
         const SizedBox(height: 8),
         _Heading(l10n.firstPartyTitle),
         _Note(l10n.firstPartyNote),
+        const SizedBox(height: 8),
+        Text(
+          l10n.linesOfCode(summary.linesOfCode.code),
+          key: const ValueKey('linesOfCode'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        _Note(
+          summary.linesOfCodeIsProgrammingOnly
+              ? l10n.linesOfCodeNote
+              : l10n.linesOfCodeLegacyNote,
+        ),
+        const SizedBox(height: 8),
         if (summary.languages.isEmpty)
           Text(l10n.noLanguages)
         else

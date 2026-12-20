@@ -486,6 +486,14 @@ expression: report
       "files": 0
     },
     "gitignored_files": 0,
+    "kinds": {
+      "programming": {
+        "blanks": 8,
+        "code": 70,
+        "comments": 0,
+        "files": 3
+      }
+    },
     "languages": {
       "C#": {
         "blanks": 8,
@@ -540,7 +548,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [
