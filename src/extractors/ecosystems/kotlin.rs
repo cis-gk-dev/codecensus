@@ -42,8 +42,12 @@ fn is_source(file: &FileInput) -> bool {
     !is_build_file(file) && (file.has_extension("kt") || file.has_extension("kts"))
 }
 
+/// Gradle scripts (`build.gradle.kts`, `settings.gradle.kts`, convention
+/// plugins) and `*.main.kts` scripts configure a build; they are not the
+/// project's Kotlin source.
 fn is_build_file(file: &FileInput) -> bool {
-    file.has_name("build.gradle") || file.has_name("build.gradle.kts")
+    let name = file.name_lowercase();
+    name.ends_with(".gradle") || name.ends_with(".gradle.kts") || name.ends_with(".main.kts")
 }
 
 pub(super) fn wants(file: &FileInput) -> bool {

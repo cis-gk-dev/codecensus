@@ -12,7 +12,8 @@ use super::ecosystems::Tally;
 /// Kotlin facts. Every map key comes from a fixed vocabulary.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct KotlinFacts {
-    /// First-party `.kt` and `.kts` files read.
+    /// First-party `.kt` and `.kts` files read. Gradle and `*.main.kts`
+    /// scripts are build files, not source, and are not counted.
     pub source_files: u64,
     /// Frameworks and libraries found. Key is the indicator; value is the
     /// files that show it and the evidence count.

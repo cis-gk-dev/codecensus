@@ -504,15 +504,18 @@ impl Built {
         let unit_id =
             |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));
         // A unit only the other language declares is that language's node.
+        // Built once: wildcard imports ask for it per import.
+        let mut unit_owner: HashMap<&str, LanguageKey> = HashMap::new();
+        for f in files {
+            unit_owner
+                .entry(f.facts.unit.as_str())
+                .or_insert_with(|| LanguageKey::from(f.language));
+        }
+        for &f in own {
+            unit_owner.insert(files[f].facts.unit.as_str(), language);
+        }
         let target_unit_id = |unit: &str| {
-            let owner = if own.iter().any(|&f| files[f].facts.unit == unit) {
-                language
-            } else {
-                files
-                    .iter()
-                    .find(|f| f.facts.unit == unit)
-                    .map_or(language, |f| LanguageKey::from(f.language))
-            };
+            let owner = unit_owner.get(unit).copied().unwrap_or(language);
             scan.entity_id(ScanEntityKind::Package, &format!("{}:{unit}", owner.name()))
         };
 

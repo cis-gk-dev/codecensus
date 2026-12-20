@@ -6657,7 +6657,7 @@
           "type": "object"
         },
         "source_files": {
-          "description": "First-party `.kt` and `.kts` files read.",
+          "description": "First-party `.kt` and `.kts` files read. Gradle and `*.main.kts`\nscripts are build files, not source, and are not counted.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"

@@ -416,3 +416,18 @@ fn kotlin_gradle_plugins_name_indicators_only_with_source() {
     kotlin::drop_without_kotlin(&mut facts);
     assert!(facts.indicators.is_empty());
 }
+
+/// Spring Initializr's Java project has `settings.gradle.kts`: a build
+/// script, not Kotlin source, so it must not keep Kotlin indicators alive.
+#[test]
+fn gradle_settings_and_convention_scripts_are_not_kotlin_source() {
+    use super::kotlin;
+    for name in [
+        "settings.gradle.kts",
+        "buildSrc/src/main/kotlin/conventions.gradle.kts",
+        "deploy.main.kts",
+    ] {
+        let f = kotlin::read_for_test(name, "rootProject.name = \"demo\"\n");
+        assert!(!f.source, "{name}");
+    }
+}
