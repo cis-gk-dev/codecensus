@@ -211,6 +211,11 @@ expression: report
       "namespaces": {},
       "source_files": 0
     },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "java": {
       "annotations": {
         "autowired": 1,

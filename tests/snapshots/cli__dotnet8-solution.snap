@@ -537,6 +537,11 @@ expression: report
       "namespaces": {},
       "source_files": 3
     },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "java": {
       "annotations": {},
       "counts": {},

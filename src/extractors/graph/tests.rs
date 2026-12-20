@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
-use super::{csharp, java, js, js_config, php, FileGraph, Index, Language, Resolution, Target};
+use super::{
+    csharp, dart, java, js, js_config, php, FileGraph, Index, Language, Resolution, Target,
+};
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
 use crate::report::EdgeKind::{Extends, Implements, Import, Injects};
@@ -36,16 +38,20 @@ fn resolve_in(
     let tree: Vec<&str> = sources.iter().map(|(path, _)| *path).collect();
     let mut files = Vec::new();
     let mut configs = HashMap::new();
+    let mut pubspecs = HashMap::new();
     for (path, source) in sources {
         let input = FileInput::for_test_in(&tree, path, source);
-        if js_config::is_config(&input) {
+        if dart::is_pubspec(&input) {
+            let pubspec = dart::Pubspec::read(&input, source);
+            pubspecs.insert(pubspec.key(), pubspec);
+        } else if js_config::is_config(&input) {
             let config = js_config::PathConfig::read(&input, source);
             configs.insert(config.key(), config);
         } else if input.language().and_then(super::language_for).is_some() {
             files.push(graph_file(reader, &tree, path, source, 0));
         }
     }
-    let index = Index::new(&files, &configs);
+    let index = Index::new(&files, &configs, &pubspecs);
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -391,7 +397,8 @@ fn in_roots(
         .map(|(root, path, source)| graph_file(reader, &tree, path, source, *root))
         .collect();
     let configs = HashMap::new();
-    let index = Index::new(&graph, &configs);
+    let pubspecs = HashMap::new();
+    let index = Index::new(&graph, &configs, &pubspecs);
     let mut out = Vec::new();
     for (f, file) in graph.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -772,4 +779,194 @@ fn csharp_deep_nesting_does_not_overflow_the_stack() {
     for source in [namespaces, generics, qualified] {
         let _ = csharp::CSharp.facts(&FileInput::for_test("A.cs", &source), &source);
     }
+}
+
+// ---------------------------------------------------------------- Dart
+
+fn dart_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&dart::Dart, sources)
+}
+
+fn dart_facts(source: &str) -> super::Facts {
+    dart::Dart
+        .facts(&FileInput::for_test("a.dart", source), source)
+        .expect("parses")
+}
+
+#[test]
+fn dart_reads_the_types_a_file_declares_as_the_metrics_name_them() {
+    let facts = dart_facts(
+        "class A {}\nmixin M {}\nenum E { x }\nextension X on int {}\nextension on String {}\nextension on num {}\nextension type Id(int v) {}\nclass Alias = A with M;\nclass A {}\n",
+    );
+    assert_eq!(
+        facts.types,
+        [
+            "A",
+            "M",
+            "E",
+            "X",
+            "<extension>",
+            "<extension>#2",
+            "Id",
+            "Alias",
+            "A#2"
+        ]
+    );
+    assert!(!facts.syntax_errors);
+}
+
+#[test]
+fn dart_directives_resolve_relative_package_and_sdk_uris() {
+    let edges = dart_files(&[
+        ("app/pubspec.yaml", "name: app\n"),
+        (
+            "app/lib/main.dart",
+            "import 'dart:io';\nimport 'dart:async' show Future;\nimport 'package:app/src/a.dart';\nimport 'package:app/src/gone.dart';\nimport 'package:flutter/material.dart';\nimport 'src/a.dart';\nimport 'src/gone.dart';\nimport '../../x/other.dart';\nimport 'file:///abs.dart';\nimport 'package:lib_only';\nexport 'src/a.dart' show A;\npart 'main.part.dart';\n",
+        ),
+        ("app/lib/src/a.dart", "class A {}"),
+        ("app/lib/main.part.dart", "part of '../lib/main.dart';"),
+        ("x/pubspec.yaml", "name: other\n"),
+        ("x/other.dart", "class O {}"),
+    ]);
+    let main = of(&edges, 0);
+    assert_eq!(
+        main,
+        [
+            (Import, &external("dart:io")),
+            (Import, &external("dart:async")),
+            (Import, &file(1)),
+            (Import, &Resolution::Unresolved),
+            (Import, &external("flutter")),
+            (Import, &file(1)),
+            (Import, &Resolution::Unresolved),
+            (Import, &file(3)),
+            (Import, &Resolution::Unresolved),
+            (Import, &Resolution::Unresolved),
+            (Import, &file(1)),
+            (Import, &file(2)),
+        ]
+    );
+    // A part file points back at its library.
+    assert_eq!(of(&edges, 2), [(Import, &file(0))]);
+}
+
+#[test]
+fn dart_packages_of_the_scan_resolve_by_pubspec_name_across_roots() {
+    let edges = dart_files(&[
+        ("pubspec.yaml", "name: app\ndependencies:\n  core:\n    path: packages/core\n"),
+        (
+            "lib/main.dart",
+            "import 'package:core/core.dart';\nimport 'package:core/missing.dart';\nimport 'package:app/main.dart';\n",
+        ),
+        ("packages/core/pubspec.yaml", "name: core\n"),
+        ("packages/core/lib/core.dart", "class Core {}"),
+    ]);
+    assert_eq!(
+        of(&edges, 0),
+        [
+            (Import, &file(1)),
+            (Import, &Resolution::Unresolved),
+            (Import, &file(0)),
+        ]
+    );
+}
+
+#[test]
+fn dart_conditional_imports_give_one_edge_per_uri() {
+    let edges = dart_files(&[
+        (
+            "a.dart",
+            "import 'stub.dart' if (dart.library.io) 'io.dart' if (dart.library.html) 'web.dart';",
+        ),
+        ("stub.dart", ""),
+        ("io.dart", ""),
+        ("web.dart", ""),
+    ]);
+    assert_eq!(
+        of(&edges, 0),
+        [(Import, &file(1)), (Import, &file(2)), (Import, &file(3))]
+    );
+}
+
+#[test]
+fn dart_heritage_resolves_through_imports_exports_prefixes_and_combinators() {
+    let edges = dart_files(&[
+        ("pubspec.yaml", "name: app\n"),
+        (
+            "lib/a.dart",
+            "import 'package:flutter/material.dart';\nimport 'package:other/o.dart' show Omit;\nimport 'dart:async';\nimport 'b.dart';\nimport 'hidden.dart' hide Secret;\nimport 'c.dart' as c;\nclass W extends StatelessWidget with Local, Mix implements Face, c.Deep, Secret, Object, Nowhere {}\nclass Local {}\nmixin Mix on Base {}\nmixin Lone on c.Deep {}\nenum E with Mix implements Face { a }\nextension type Id(int v) implements Face {}\nextension X on Base {}",
+        ),
+        ("lib/b.dart", "export 'barrel.dart' show Face, Base;\nclass Unseen {}"),
+        ("lib/barrel.dart", "class Face {}\nclass Base {}\nclass Hidden {}"),
+        ("lib/hidden.dart", "class Secret {}"),
+        ("lib/c.dart", "class Deep {}"),
+    ]);
+    let heritage = not_imports(&edges, 0);
+    assert_eq!(
+        heritage,
+        [
+            // StatelessWidget: one external package is a candidate.
+            (Extends, &external("flutter")),
+            (Extends, &ty(0, 1)),
+            (Extends, &ty(0, 2)),
+            (Implements, &ty(2, 0)),
+            (Implements, &ty(4, 0)),
+            // Secret is hidden from the import of hidden.dart, so the name
+            // has no source in the scan and flutter is the one candidate.
+            (Implements, &external("flutter")),
+            (Implements, &external("dart:core")),
+            // Nowhere: flutter is the one candidate package.
+            (Implements, &external("flutter")),
+            (Extends, &ty(2, 1)),
+            (Extends, &ty(4, 0)),
+            (Extends, &ty(0, 2)),
+            (Implements, &ty(2, 0)),
+            (Implements, &ty(2, 0)),
+        ]
+    );
+}
+
+#[test]
+fn dart_a_name_two_packages_could_hold_is_unresolved_and_an_sdk_name_is_attributed() {
+    let edges = dart_files(&[
+        (
+            "a.dart",
+            "import 'package:one/one.dart';\nimport 'package:two/two.dart';\nclass A extends Anything {}",
+        ),
+        ("b.dart", "import 'dart:io';\nclass B extends HttpOverrides {}"),
+        ("c.dart", "import 'dart:io';\nimport 'dart:async';\nclass C extends Either {}"),
+        ("d.dart", "import 'dart:io';\nimport 'package:flutter/widgets.dart';\nimport 'package:flutter/material.dart';\nclass D extends Widget {}"),
+        ("e.dart", "import 'package:flutter/material.dart';\nimport 'package:path/path.dart';\nclass E extends StatefulWidget {}\nclass F extends Anything {}"),
+    ]);
+    assert_eq!(
+        not_imports(&edges, 4),
+        [
+            (Extends, &external("flutter")),
+            (Extends, &Resolution::Unresolved)
+        ]
+    );
+    assert_eq!(not_imports(&edges, 0), [(Extends, &Resolution::Unresolved)]);
+    assert_eq!(not_imports(&edges, 1), [(Extends, &external("dart:io"))]);
+    assert_eq!(not_imports(&edges, 2), [(Extends, &Resolution::Unresolved)]);
+    assert_eq!(not_imports(&edges, 3), [(Extends, &external("flutter"))]);
+}
+
+#[test]
+fn dart_part_files_share_the_library_scope() {
+    let edges = dart_files(&[
+        (
+            "lib/a.dart",
+            "import 'base.dart';\npart 'a.part.dart';\nclass A extends Base {}\nclass Helper {}",
+        ),
+        (
+            "lib/a.part.dart",
+            "part of 'a.dart';\nclass P extends Base implements Helper {}",
+        ),
+        ("lib/base.dart", "class Base {}"),
+    ]);
+    assert_eq!(
+        not_imports(&edges, 1),
+        [(Extends, &ty(2, 0)), (Implements, &ty(0, 1))]
+    );
+    assert_eq!(not_imports(&edges, 0), [(Extends, &ty(2, 0))]);
 }

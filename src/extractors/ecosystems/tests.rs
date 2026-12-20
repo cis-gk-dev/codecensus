@@ -282,3 +282,77 @@ fn csharp_counts_await_foreach_and_using_and_web_hosting_only() {
     assert_eq!(page.counts[&CC::InlineExpressions], 1);
     assert_eq!(page.counts[&CC::DataBindings], 1);
 }
+
+#[test]
+fn dart_flutter_imports_widgets_and_constructs() {
+    use super::dart;
+    use crate::report::{DartCount as DC, DartIndicator as DI};
+    let f = dart::read_for_test(
+        "lib/main.dart",
+        "// @dart=2.9\nimport 'package:flutter/material.dart';\nimport 'package:flutter/cupertino.dart';\n\
+         import 'package:flutter_riverpod/flutter_riverpod.dart';\nimport 'package:firebase_auth/firebase_auth.dart';\n\
+         import 'package:acme_internal/secret.dart';\nimport 'dart:ffi';\nimport 'dart:html';\n\
+         part 'main.g.dart';\n// ignore: unused_import\nclass A extends StatelessWidget { Widget build(c) { dynamic x = 1; return Text('a'); } }\n\
+         class B extends StatefulWidget {}\nclass _S extends State<B> { Future<void> f() async { await g(); } }\n\
+         mixin M {}\nenum E { a }\n// import 'package:redux/redux.dart';\n",
+    );
+    assert!(f.source);
+    assert_eq!(f.indicators[&DI::Flutter], 2);
+    assert_eq!(f.indicators[&DI::FlutterMaterial], 1);
+    assert_eq!(f.indicators[&DI::FlutterCupertino], 1);
+    assert_eq!(f.indicators[&DI::Riverpod], 1);
+    assert_eq!(f.indicators[&DI::Firebase], 1);
+    assert_eq!(f.indicators[&DI::Ffi], 1);
+    assert_eq!(f.indicators[&DI::LegacyWeb], 1);
+    assert_eq!(
+        f.indicators.len(),
+        7,
+        "an unlisted package and a comment name nothing"
+    );
+    assert_eq!(f.counts[&DC::StatelessWidgets], 1);
+    assert_eq!(f.counts[&DC::StatefulWidgets], 1);
+    assert_eq!(f.counts[&DC::States], 1);
+    assert_eq!(f.counts[&DC::Types], 5);
+    assert_eq!(f.counts[&DC::Awaits], 1);
+    assert_eq!(f.counts[&DC::DynamicTypes], 1);
+    assert_eq!(f.counts[&DC::Parts], 1);
+    assert_eq!(f.counts[&DC::IgnoreComments], 1);
+    assert_eq!(f.counts[&DC::NullSafetyOptOuts], 1);
+}
+
+#[test]
+fn dart_pubspec_and_platform_files() {
+    use super::dart;
+    use crate::report::DartIndicator as DI;
+    let f = dart::read_for_test(
+        "pubspec.yaml",
+        "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  bloc: ^8.0.0\n  acme_private: ^1.0.0\ndev_dependencies:\n  build_runner: ^2.0.0\nflutter:\n  uses-material-design: true\n",
+    );
+    assert!(!f.source);
+    assert_eq!(f.indicators[&DI::Flutter], 1);
+    assert!(f.indicators.contains_key(&DI::Bloc));
+    assert!(f.indicators.contains_key(&DI::BuildRunner));
+    assert_eq!(f.indicators.len(), 3);
+    for (path, text, expected) in [
+        (
+            "android/app/src/main/AndroidManifest.xml",
+            "<manifest/>",
+            DI::PlatformAndroid,
+        ),
+        ("ios/Runner/Info.plist", "<plist/>", DI::PlatformIos),
+        ("macos/Runner/Info.plist", "<plist/>", DI::PlatformMacos),
+        ("linux/CMakeLists.txt", "project(x)", DI::PlatformLinux),
+        ("windows/CMakeLists.txt", "project(x)", DI::PlatformWindows),
+        (
+            "web/index.html",
+            "<script src=\"flutter_bootstrap.js\" async></script>",
+            DI::PlatformWeb,
+        ),
+    ] {
+        let f = dart::read_for_test(path, text);
+        assert!(f.indicators.contains_key(&expected), "{path}");
+    }
+    assert!(dart::read_for_test("web/index.html", "<html/>")
+        .indicators
+        .is_empty());
+}

@@ -205,6 +205,8 @@ mod tests {
         assert_eq!(plain, interpolated);
         let template = classes(LanguageType::JavaScript, "f(`a ${b} c`);");
         assert_eq!(template, classes(LanguageType::JavaScript, "f('a');"));
+        let dart = classes(LanguageType::Dart, "void f() { g('a $b ${c + 1}'); }");
+        assert_eq!(dart, classes(LanguageType::Dart, "void f() { g('a'); }"));
     }
 
     #[test]
@@ -224,6 +226,11 @@ mod tests {
                 LanguageType::Php,
                 "<?php function f() { return 1; }",
                 "<?php\n// c\n# d\nfunction f() { /** doc */ return 1; }",
+            ),
+            (
+                LanguageType::Dart,
+                "int f() { return g(1); }",
+                "/// Docs.\nint f() {\n  // why\n  return g( 1 ); /* x */\n}",
             ),
         ] {
             assert_eq!(classes(language, bare), classes(language, noisy));

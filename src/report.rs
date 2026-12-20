@@ -16,6 +16,7 @@ pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
 };
+pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
 pub use ecosystems_web::{
     JsCount, JsFacts, JsHook, JsIndicator, JsModule, PhpCount, PhpFacts, PhpIndicator,
     PhpRemovedApi, PhpSuperglobal,
@@ -41,6 +42,7 @@ pub use verification::{
 
 mod clones;
 mod ecosystems;
+mod ecosystems_dart;
 mod ecosystems_web;
 mod git;
 mod invisible;
@@ -618,13 +620,15 @@ pub enum FunctionKind {
     /// A function that belongs to no type: a JS/TS function or bound arrow
     /// function, or a C# local function.
     Function,
-    /// A C# property, indexer or event accessor with a body, or a JS/TS
-    /// `get` or `set` method.
+    /// A C# property, indexer or event accessor with a body, a JS/TS `get`
+    /// or `set` method, or a Dart getter or setter.
     Accessor,
 }
 
 /// What kind of type declaration a record describes. `annotation` is a Java
-/// annotation type, `struct` a C# struct and `trait` a PHP trait.
+/// annotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart
+/// mixin and `extension` a Dart extension (which adds members to another
+/// type and is not a type itself).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeKind {
@@ -635,6 +639,8 @@ pub enum TypeKind {
     Annotation,
     Struct,
     Trait,
+    Mixin,
+    Extension,
 }
 
 /// Halstead base counts for one function. Volume, difficulty and effort follow

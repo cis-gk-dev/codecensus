@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use super::model::{Project, RawDep};
 use super::resolve::Projects;
-use super::{composer, dotnet, gradle, lock, npm, split_jar_name, xml};
+use super::{composer, dotnet, gradle, lock, npm, pubspec, split_jar_name, xml};
 use crate::extract::{FileInput, PackageSystem, RegistryKind};
 use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
 
@@ -665,6 +665,22 @@ fn composer_json_skips_platform_requirements_and_reads_repositories_as_kinds() {
 }
 
 #[test]
+fn pubspec_reads_the_project_and_the_sdk_constraint_and_relates_the_lock() {
+    let tree = ["pubspec.yaml", "pubspec.lock"];
+    let text = "name: app\nversion: 1.2.3+4\nenvironment:\n  sdk: \">=3.0.0 <4.0.0\"\n  flutter: \">=3.10.0\"\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.0.0\n";
+    let project = pubspec::manifest(&file_in(&tree, "pubspec.yaml", text), text).unwrap();
+    assert_eq!(project.system, BuildSystem::Pub);
+    assert_eq!(
+        (project.artifact.as_deref(), project.version.as_deref()),
+        (Some("app"), Some("1.2.3+4"))
+    );
+    assert_eq!(project.engines.len(), 1, "only the Dart SDK counts");
+    assert_eq!(project.engines[0].value, ">=3.0.0 <4.0.0");
+    assert_eq!(project.locks, [key_of(&tree, "pubspec.lock")]);
+    assert!(pubspec::manifest(&file_in(&tree, "pubspec.yaml", "x: 1\n"), "x: 1\n").is_none());
+}
+
+#[test]
 fn lockfiles_are_counted_without_reading_a_name() {
     use crate::report::LockfileKind::*;
     let count = |kind, text: &str| lock::read(kind, Some(text)).packages;
@@ -695,6 +711,8 @@ fn lockfiles_are_counted_without_reading_a_name() {
     );
     let pnpm = "lockfileVersion: '6.0'\n\npackages:\n\n  /a@1.0.0:\n    resolution: {}\n  /b@2.0.0:\n    dev: true\nsnapshots:\n  x:\n";
     assert_eq!(count(Pnpm, pnpm), 2);
+    let pub_lock = "packages:\n  http:\n    dependency: \"direct main\"\n    version: \"1.0.0\"\n  meta:\n    dependency: transitive\nsdks:\n  dart: \">=3.0.0 <4.0.0\"\n";
+    assert_eq!(count(Pub, pub_lock), 2);
     assert_eq!(
         lock::read(Composer, None).packages,
         0,

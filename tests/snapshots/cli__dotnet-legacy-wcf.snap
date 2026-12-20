@@ -221,6 +221,11 @@ expression: report
       },
       "source_files": 4
     },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "java": {
       "annotations": {},
       "counts": {},

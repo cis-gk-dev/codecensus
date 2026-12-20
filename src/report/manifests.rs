@@ -57,6 +57,8 @@ pub enum BuildSystem {
     NpmConfig,
     /// A `composer.json`.
     Composer,
+    /// A Dart or Flutter `pubspec.yaml`.
+    Pub,
 }
 
 /// A language platform a runtime target is for.
@@ -71,6 +73,8 @@ pub enum Platform {
     Node,
     /// PHP: `composer.json` requirements.
     Php,
+    /// Dart: the `environment.sdk` constraint of a `pubspec.yaml`.
+    Dart,
 }
 
 /// What a runtime target version says: a source level, a target level, a
@@ -322,6 +326,8 @@ pub enum LockfileKind {
     Pnpm,
     /// `composer.lock`.
     Composer,
+    /// `pubspec.lock`.
+    Pub,
 }
 
 /// A lockfile beside a manifest.

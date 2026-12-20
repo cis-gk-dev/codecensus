@@ -206,3 +206,31 @@ fn only_the_activemq_key_classifies_a_tcp_url_as_activemq() {
         0,
     );
 }
+
+#[test]
+fn dart_imports_calls_strings_and_pubspec() {
+    let src = "import 'package:sqflite/sqflite.dart';\nimport 'package:http/http.dart' as http;\n\
+               import 'package:cloud_firestore/cloud_firestore.dart';\nimport 'package:postgres/postgres.dart';\n\
+               import 'package:flutter/material.dart';\nimport 'package:http_parser/http_parser.dart';\n\
+               void main() { final f = File('a.txt'); final d = Dio(); \n\
+               var u = 'mongodb://db.internal/app'; /* Directory() */ }\n";
+    let found = evidence("lib/main.dart", src);
+    assert_eq!(found[&Hit::Db(D::Sqlite)], 1);
+    assert_eq!(found[&Hit::Db(D::Postgresql)], 1);
+    assert_eq!(found[&Hit::Cloud(CloudKind::Gcp)], 1);
+    assert_eq!(
+        found[&Hit::Http(H::DartHttp)],
+        1,
+        "the Dio call is the use; the import adds none"
+    );
+    assert_eq!(found[&Hit::FileIo], 1);
+    assert_eq!(found[&Hit::Db(D::Mongodb)], 1);
+    assert_eq!(found.len(), 6, "flutter and http_parser name nothing");
+
+    let pubspec = "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  dio: ^5.0.0\n  mongo_dart: ^0.9.0\ndev_dependencies:\n  drift: ^2.0.0\nflutter:\n  http: nope\n";
+    let found = evidence("pubspec.yaml", pubspec);
+    assert_eq!(found.len(), 3);
+    assert!(found.contains_key(&Hit::Http(H::DartHttp)));
+    assert!(found.contains_key(&Hit::Db(D::Mongodb)));
+    assert!(found.contains_key(&Hit::Db(D::Sqlite)));
+}
