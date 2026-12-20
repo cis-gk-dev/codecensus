@@ -2474,7 +2474,7 @@
         },
         {
           "const": "managed",
-          "description": "A version constraint under `dependencyManagement`.",
+          "description": "A version constraint under `dependencyManagement`, or a pub\n`dependency_overrides` entry.",
           "type": "string"
         },
         {
@@ -8539,6 +8539,11 @@
           "const": "packagist",
           "description": "A Packagist package, `vendor/name`: the vendor is the namespace.",
           "type": "string"
+        },
+        {
+          "const": "pub",
+          "description": "A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no\nnamespace.",
+          "type": "string"
         }
       ]
     },
@@ -8811,6 +8816,11 @@
           "type": "string"
         },
         {
+          "const": "pub_dev",
+          "description": "pub.dev, and the mirrors of it.",
+          "type": "string"
+        },
+        {
           "const": "vcs",
           "description": "A composer repository of type `vcs`, `git`, `github`, `svn` and the\nlike: a dependency fetched from a source repository, not a registry.",
           "type": "string"
@@ -8988,7 +8998,7 @@
       "oneOf": [
         {
           "const": "compile",
-          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
+          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, pub\n`dependencies`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
           "type": "string"
         },
         {
@@ -9023,7 +9033,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
+          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -9038,7 +9048,7 @@
         },
         {
           "const": "other",
-          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management). A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
+          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management) and pub\n`dependency_overrides`. A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
           "type": "string"
         }
       ]

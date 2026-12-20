@@ -116,7 +116,8 @@ pub enum RuntimeKind {
 pub enum DependencyRole {
     /// A library the project uses.
     Dependency,
-    /// A version constraint under `dependencyManagement`.
+    /// A version constraint under `dependencyManagement`, or a pub
+    /// `dependency_overrides` entry.
     Managed,
     /// A bill of materials imported by `scope import` or `platform(...)`.
     Bom,
@@ -139,7 +140,8 @@ pub enum DependencyRole {
 pub enum Scope {
     /// The Maven `compile` scope (also the default, for a dependency and for a
     /// `dependencyManagement` entry), Gradle `compile`, `api` and
-    /// `implementation`, npm `dependencies`, composer `require`, a .NET package
+    /// `implementation`, npm `dependencies`, composer `require`, pub
+    /// `dependencies`, a .NET package
     /// reference outside a test project and without `PrivateAssets="all"`, and
     /// an Ivy `compile`, `default` or `master` conf.
     Compile,
@@ -160,7 +162,8 @@ pub enum Scope {
     Import,
     /// A Gradle annotation processor configuration.
     AnnotationProcessor,
-    /// `devDependencies` (npm), `require-dev` (composer), a development
+    /// `devDependencies` (npm), `require-dev` (composer),
+    /// `dev_dependencies` (pub), a development
     /// dependency (`packages.config`), and a .NET package reference with
     /// `PrivateAssets="all"`.
     Dev,
@@ -171,7 +174,8 @@ pub enum Scope {
     /// A Maven scope, Gradle configuration or Ivy conf not listed above, and
     /// declarations that carry no scope: build plugins (Maven and Gradle),
     /// Maven parents, dependencies of a Gradle `buildscript`, and .NET
-    /// `PackageVersion` entries (central package management). A Maven
+    /// `PackageVersion` entries (central package management) and pub
+    /// `dependency_overrides`. A Maven
     /// `dependencyManagement` entry without a scope is `compile`, not `other`.
     Other,
 }

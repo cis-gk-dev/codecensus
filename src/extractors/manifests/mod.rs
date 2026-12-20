@@ -129,10 +129,8 @@ fn package_system(system: BuildSystem) -> Option<PackageSystem> {
         | BuildSystem::PackagesConfig => Some(PackageSystem::Nuget),
         BuildSystem::Npm => Some(PackageSystem::Npm),
         BuildSystem::Composer => Some(PackageSystem::Packagist),
-        BuildSystem::DotnetSolution
-        | BuildSystem::NugetConfig
-        | BuildSystem::NpmConfig
-        | BuildSystem::Pub => None,
+        BuildSystem::Pub => Some(PackageSystem::Pub),
+        BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
     }
 }
 
@@ -303,11 +301,15 @@ impl<'a> Builder<'a> {
                             .map(|a| (PackageSystem::Nuget, a.to_ascii_lowercase())),
                     );
                 }
-                Some(system @ (PackageSystem::Npm | PackageSystem::Packagist)) => {
-                    // The full name: `@scope/name` or `vendor/name`.
+                Some(
+                    system @ (PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub),
+                ) => {
+                    // The full name: `@scope/name`, `vendor/name` or a pub name.
                     let full = match (&project.group, &project.artifact) {
                         (Some(group), Some(name)) => Some(format!("{group}/{name}")),
-                        (None, Some(name)) if system == PackageSystem::Npm => Some(name.clone()),
+                        (None, Some(name)) if system != PackageSystem::Packagist => {
+                            Some(name.clone())
+                        }
                         _ => None,
                     };
                     own.extend(full.map(|f| (system, f)));
@@ -354,7 +356,7 @@ impl<'a> Builder<'a> {
                                 .is_some_and(|rest| rest.starts_with('.')))
                 })
             }
-            PackageSystem::Npm | PackageSystem::Packagist => match group {
+            PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub => match group {
                 Some(group) => has(&format!("{group}/{name}")),
                 None => has(name),
             },
@@ -375,10 +377,10 @@ impl<'a> Builder<'a> {
         let group = dep.group.as_deref().map(resolve);
         let name = resolve(&dep.name);
         let declared = self.declared_in_scan(dep.system, group.as_deref(), &name);
-        // An npm alias, git, file or tarball source is not the public package
-        // its key spells.
+        // An npm alias, git, file or tarball source, and a pub git, path or
+        // custom-hosted source, is not the public package its key spells.
         if !declared
-            && dep.system == PackageSystem::Npm
+            && matches!(dep.system, PackageSystem::Npm | PackageSystem::Pub)
             && matches!(
                 dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),
                 Some(Spec::External | Spec::Local)
