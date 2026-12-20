@@ -24,6 +24,14 @@
    "files": 0
   },
   "gitignored_files": 0,
+  "kinds": {
+   "programming": {
+    "blanks": 5,
+    "code": 29,
+    "comments": 11,
+    "files": 4
+   }
+  },
   "languages": {
    "C#": {
     "blanks": 2,
@@ -57,7 +65,7 @@
    "first_party": 4
   },
   "roots": [
-   "960f086bd953560e"
+   "ae8b938a1f6281ca"
   ],
   "totals": {
    "blanks": 5,
@@ -81,6 +89,6 @@
    "root_count": 1
   },
   "privacy": "hashed",
-  "schema_version": "0.20.0"
+  "schema_version": "0.26.0"
  }
 }

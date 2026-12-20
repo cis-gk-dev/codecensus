@@ -93,10 +93,16 @@ impl Extractor for InventoryExtractor {
                     };
                     match facts.origin {
                         Origin::FirstParty => {
+                            let language = LanguageKey::from(language);
                             inventory.totals.add(&counts);
                             inventory
+                                .kinds
+                                .entry(language.kind())
+                                .or_default()
+                                .add(&counts);
+                            inventory
                                 .languages
-                                .entry(LanguageKey::from(language))
+                                .entry(language)
                                 .or_default()
                                 .add(&counts);
                         }

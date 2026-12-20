@@ -92,6 +92,39 @@ void main() {
     );
   });
 
+  testWidgets('the headline counts programming lines, not data or prose', (
+    tester,
+  ) async {
+    final json = loadReport('mixed-small');
+    final inventory = json['inventory']! as Map<String, Object?>;
+    inventory['kinds'] = {
+      'programming': {'files': 2, 'code': 10, 'comments': 1, 'blanks': 0},
+      'data': {'files': 1, 'code': 90, 'comments': 0, 'blanks': 0},
+    };
+    await pumpSummary(tester, ReportSummary.fromJson(json));
+
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('linesOfCode'))).data,
+      'コード行数: 10行',
+    );
+    expect(find.textContaining('プログラミング言語のコードだけを数えています'), findsOneWidget);
+  });
+
+  testWidgets('an older report headlines the totals and says so', (
+    tester,
+  ) async {
+    final json = loadReport('mixed-small');
+    (json['inventory']! as Map<String, Object?>).remove('kinds');
+    final s = ReportSummary.fromJson(json);
+    await pumpSummary(tester, s);
+
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('linesOfCode'))).data,
+      'コード行数: ${s.inventoryTotals.code}行',
+    );
+    expect(find.textContaining('種別ごとの内訳がない'), findsOneWidget);
+  });
+
   testWidgets('explains unreadable folders and counts them in folders', (
     tester,
   ) async {

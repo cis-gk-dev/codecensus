@@ -34,6 +34,20 @@
    "files": 2
   },
   "gitignored_files": 0,
+  "kinds": {
+   "programming": {
+    "blanks": 3,
+    "code": 15,
+    "comments": 5,
+    "files": 3
+   },
+   "prose": {
+    "blanks": 1,
+    "code": 0,
+    "comments": 3000,
+    "files": 1
+   }
+  },
   "languages": {
    "Java": {
     "blanks": 1,
@@ -70,7 +84,7 @@
    "vendored": 2
   },
   "roots": [
-   "8b7ab1d216fc86de"
+   "3047b0ca89c61f01"
   ],
   "totals": {
    "blanks": 4,
@@ -94,6 +108,6 @@
    "root_count": 1
   },
   "privacy": "hashed",
-  "schema_version": "0.20.0"
+  "schema_version": "0.26.0"
  }
 }

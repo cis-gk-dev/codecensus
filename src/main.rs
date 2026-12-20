@@ -324,7 +324,11 @@ impl Plan {
             report.coverage.parsed + report.coverage.counted_only,
             report.coverage.skipped.values().sum::<u64>(),
             report.coverage.failed.values().sum::<u64>(),
-            report.inventory.totals.code,
+            report
+                .inventory
+                .kinds
+                .get(&codecensus::report::LanguageKind::Programming)
+                .map_or(0, |lines| lines.code),
             target.display(),
             html_target.display()
         );

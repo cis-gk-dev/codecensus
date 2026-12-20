@@ -5,12 +5,13 @@
 //! never holds an identifier that the Report at the same privacy level does
 //! not already hold, and `docs/automation.md` documents the shape.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
 
 use crate::privacy::PrivacyLevel;
-use crate::report::{LineCounts, Report, COLLECTOR_VERSION, SCHEMA_VERSION};
+use crate::report::{LanguageKind, LineCounts, Report, COLLECTOR_VERSION, SCHEMA_VERSION};
 use crate::scan::Outcome;
 
 /// The one JSON object printed on stdout after the reports are written.
@@ -29,7 +30,12 @@ pub struct ScanSummary {
     /// One entry per report file pair written, in command-line order.
     pub reports: Vec<ReportFiles>,
     /// First-party line counts (`inventory.totals`), summed over `reports`.
+    /// They include data, markup and prose files; read `kinds.programming`
+    /// for lines of code.
     pub totals: LineCounts,
+    /// First-party line counts by language kind (`inventory.kinds`), summed
+    /// over `reports`. A kind with no files has no entry.
+    pub kinds: BTreeMap<LanguageKind, LineCounts>,
     /// Coverage counts, summed over `reports`.
     pub coverage: CoverageCounts,
 }
@@ -97,6 +103,7 @@ pub struct FinishedReport {
     files: ReportFiles,
     outcome: Outcome,
     totals: LineCounts,
+    kinds: BTreeMap<LanguageKind, LineCounts>,
     coverage: CoverageCounts,
 }
 
@@ -116,6 +123,7 @@ impl FinishedReport {
             },
             outcome: Outcome::of(report),
             totals: report.inventory.totals,
+            kinds: report.inventory.kinds.clone(),
             coverage: CoverageCounts {
                 files_total: coverage.files_total,
                 parsed: coverage.parsed,
@@ -137,11 +145,15 @@ impl ScanSummary {
     /// Combines the finished reports of one scan command.
     pub fn new(privacy: PrivacyLevel, finished: Vec<FinishedReport>) -> Self {
         let mut totals = LineCounts::default();
+        let mut kinds: BTreeMap<LanguageKind, LineCounts> = BTreeMap::new();
         let mut coverage = CoverageCounts::default();
         let mut partial = false;
         let mut reports = Vec::with_capacity(finished.len());
         for one in finished {
             totals.add(&one.totals);
+            for (kind, counts) in &one.kinds {
+                kinds.entry(*kind).or_default().add(counts);
+            }
             coverage.add(&one.coverage);
             partial |= one.outcome == Outcome::PartialCoverage;
             reports.push(one.files);
@@ -159,6 +171,7 @@ impl ScanSummary {
             outcome,
             reports,
             totals,
+            kinds,
             coverage,
         }
     }
