@@ -265,6 +265,7 @@ impl<'a> Projects<'a> {
         let dialect = match dep.system {
             PackageSystem::Npm => Some(Dialect::Npm),
             PackageSystem::Pub => Some(Dialect::Pub),
+            PackageSystem::Cargo => Some(Dialect::Cargo),
             PackageSystem::Pypi => Some(Dialect::Python),
             PackageSystem::Packagist => Some(Dialect::Composer),
             PackageSystem::Nuget => Some(Dialect::Nuget),

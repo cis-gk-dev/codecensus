@@ -97,6 +97,7 @@ pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
                 continue;
             };
             project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Packagist,
                 role: DependencyRole::Dependency,
                 scope,

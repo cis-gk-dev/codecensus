@@ -236,6 +236,47 @@ fn dart_imports_calls_strings_and_pubspec() {
 }
 
 #[test]
+fn rust_use_paths_calls_strings_and_cargo_toml() {
+    let src = "use reqwest::Client;\nuse sqlx::{postgres::PgPool, Row};\nuse tokio_postgres::NoTls;\n\
+               use aws_sdk_sqs::Client as Sqs;\nuse aws_sdk_s3 as s3;\nuse lapin::Connection;\n\
+               use std::fs;\nuse std::collections::HashMap;\nuse crate::reqwest_like::Thing;\n\
+               fn main() {\n    let body = fs::read_to_string(\"a\");\n    let f = File::open(\"b\");\n\
+               let r = hyper::Client::new();\n    let u = \"mongodb://db.internal/app\";\n\
+               let raw = r#\"redis://cache.internal:6379\"#;\n    // use ureq::get(\"x\");\n}\n";
+    let found = evidence("src/main.rs", src);
+    assert_eq!(found[&Hit::Http(H::RustHttp)], 1);
+    assert_eq!(found[&Hit::Db(D::Postgresql)], 1);
+    assert_eq!(found[&Hit::Db(D::Other)], 1);
+    assert_eq!(found[&Hit::Queue(QueueKind::Sqs)], 1);
+    assert_eq!(found[&Hit::Cloud(CloudKind::Aws)], 1);
+    assert_eq!(found[&Hit::Queue(QueueKind::Rabbitmq)], 1);
+    assert_eq!(
+        found[&Hit::FileIo],
+        2,
+        "fs::read_to_string and File::open; the import adds none"
+    );
+    assert_eq!(found[&Hit::Db(D::Mongodb)], 1);
+    assert_eq!(found[&Hit::Db(D::Redis)], 1);
+    assert!(!found.contains_key(&Hit::Proto(ProtocolKind::Smtp)));
+    assert_eq!(
+        found.len(),
+        9,
+        "ureq is in a comment; crate:: names nothing"
+    );
+
+    let manifest = "[package]\nname = \"app\"\n[dependencies]\nreqwest = \"0.12\"\nrusqlite = { version = \"0.31\" }\nserde = \"1\"\n\
+                    [dev-dependencies]\nlapin = \"2\"\n[target.'cfg(unix)'.dependencies]\naws-sdk-s3 = \"1\"\n\
+                    [workspace.dependencies]\nsqlx = \"0.7\"\n";
+    let found = evidence("Cargo.toml", manifest);
+    assert!(found.contains_key(&Hit::Http(H::RustHttp)));
+    assert!(found.contains_key(&Hit::Db(D::Sqlite)));
+    assert!(found.contains_key(&Hit::Queue(QueueKind::Rabbitmq)));
+    assert!(found.contains_key(&Hit::Cloud(CloudKind::Aws)));
+    assert!(found.contains_key(&Hit::Db(D::Other)));
+    assert_eq!(found.len(), 5, "serde names nothing");
+}
+
+#[test]
 fn python_imports_calls_and_strings() {
     let src = "import requests\nimport psycopg2.extras\nfrom urllib import request\nfrom google.cloud import storage\n\
                import boto3 as b\nfrom . import requests_local\nimport os\n\n\

@@ -358,6 +358,57 @@ fn dart_pubspec_and_platform_files() {
 }
 
 #[test]
+fn rust_crates_by_use_path_and_cargo_toml_and_counts() {
+    use super::rust;
+    use crate::report::{RustCount as RC, RustIndicator as RI};
+    let f = rust::read_for_test(
+        "src/main.rs",
+        "use tokio::sync::Mutex;\nuse serde::{Deserialize, Serialize};\nuse clap::Parser;\nuse acme_internal::secret;\n\
+         use bevy_ecs::prelude::*;\nuse wasm_bindgen::prelude::*;\n\
+         #[derive(Serialize)] struct A;\nenum B {}\ntrait C {}\nunion D { a: u8 }\n\
+         #[tokio::main]\nasync fn main() {\n    let x = Some(1).unwrap();\n    let y = r.expect(\"msg\");\n\
+         let z = unsafe { *p };\n    f().await;\n    axum::Router::new();\n    println!(\"{}\", q.unwrap());\n}\n\
+         unsafe fn raw() {}\nunsafe impl Send for A {}\nunsafe trait T {}\n// use rocket::get;\n",
+    );
+    assert!(f.source);
+    assert_eq!(f.indicators[&RI::Tokio], 2, "a use and an attribute path");
+    assert_eq!(f.indicators[&RI::Serde], 2);
+    assert_eq!(f.indicators[&RI::Clap], 1);
+    assert_eq!(f.indicators[&RI::Bevy], 1);
+    assert_eq!(f.indicators[&RI::WasmBindgen], 1);
+    assert_eq!(f.indicators[&RI::Axum], 1);
+    assert_eq!(
+        f.indicators.len(),
+        6,
+        "an unlisted crate and a comment name nothing"
+    );
+    assert_eq!(f.counts[&RC::UnsafeBlocks], 1);
+    assert_eq!(f.counts[&RC::UnsafeItems], 3);
+    assert_eq!(f.counts[&RC::Unwraps], 1, "not inside a macro invocation");
+    assert_eq!(f.counts[&RC::Expects], 1);
+    assert_eq!(f.counts[&RC::AsyncFunctions], 1);
+    assert_eq!(f.counts[&RC::Awaits], 1);
+    assert_eq!(f.counts[&RC::Types], 5);
+
+    let manifest = rust::read_for_test(
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nactix-web = \"4\"\ntauri = { version = \"1\", features = [\"x\"] }\nacme-private = \"1\"\n\
+         [dev-dependencies]\nrocket = \"0.5\"\n[workspace.dependencies]\nwarp = \"0.3\"\nweb-sys = \"0.3\"\n",
+    );
+    assert!(!manifest.source);
+    for indicator in [
+        RI::ActixWeb,
+        RI::Tauri,
+        RI::Rocket,
+        RI::Warp,
+        RI::WasmBindgen,
+    ] {
+        assert_eq!(manifest.indicators[&indicator], 1);
+    }
+    assert_eq!(manifest.indicators.len(), 5);
+}
+
+#[test]
 fn python_imports_pick_libraries_and_count_constructs() {
     use super::python;
     use crate::report::{PythonCount as PC, PythonIndicator as PI};

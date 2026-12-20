@@ -30,6 +30,7 @@ pub(super) enum Lang {
     Js,
     Php,
     Dart,
+    Rust,
     Python,
 }
 
@@ -119,6 +120,9 @@ const PREFIXES: &[(&str, Hit)] = &[
         Hit::Queue(Q::AzureServiceBus),
     ),
     ("azure.messaging.servicebus", Hit::Queue(Q::AzureServiceBus)),
+    ("azure_messaging_servicebus", Hit::Queue(Q::AzureServiceBus)),
+    ("aws_sdk_sqs", Hit::Queue(Q::Sqs)),
+    ("google_cloud_pubsub", Hit::Queue(Q::GooglePubsub)),
     ("microsoft.azure.servicebus", Hit::Queue(Q::AzureServiceBus)),
     ("microsoft.servicebus", Hit::Queue(Q::AzureServiceBus)),
     ("@azure/service-bus", Hit::Queue(Q::AzureServiceBus)),
@@ -249,6 +253,8 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("com.azure", Hit::Cloud(C::Azure)),
     ("com.microsoft.azure", Hit::Cloud(C::Azure)),
     ("google.cloud", Hit::Cloud(C::Gcp)),
+    ("google_cloud", Hit::Cloud(C::Gcp)),
+    ("rusoto", Hit::Cloud(C::Aws)),
     ("google/cloud", Hit::Cloud(C::Gcp)),
     ("@google-cloud", Hit::Cloud(C::Gcp)),
     ("com.google.cloud", Hit::Cloud(C::Gcp)),
@@ -303,6 +309,47 @@ const DART_PACKAGES: &[(&str, Hit)] = &[
     ("cloud_functions", Hit::Cloud(C::Gcp)),
     ("amplify_flutter", Hit::Cloud(C::Aws)),
     ("amplify_auth_cognito", Hit::Cloud(C::Aws)),
+];
+
+/// Rust crate names matched whole, with `-` read as `_`, plus the standard
+/// and async file system modules. Several crates (`redis`, `mongodb`,
+/// `postgres`, `mysql_async`, `rdkafka`, `aws_*`, `azure_*`) are rows of
+/// [`PREFIXES`] already.
+const RUST_CRATES: &[(&str, Hit)] = &[
+    ("reqwest", Hit::Http(H::RustHttp)),
+    ("reqwest_middleware", Hit::Http(H::RustHttp)),
+    ("hyper", Hit::Http(H::RustHttp)),
+    ("hyper_util", Hit::Http(H::RustHttp)),
+    ("ureq", Hit::Http(H::RustHttp)),
+    ("surf", Hit::Http(H::RustHttp)),
+    ("isahc", Hit::Http(H::RustHttp)),
+    ("attohttpc", Hit::Http(H::RustHttp)),
+    ("sqlx", Hit::Db(D::Other)),
+    ("diesel", Hit::Db(D::Other)),
+    ("diesel_async", Hit::Db(D::Other)),
+    ("sea_orm", Hit::Db(D::Other)),
+    ("rbatis", Hit::Db(D::Other)),
+    ("rusqlite", Hit::Db(D::Sqlite)),
+    ("libsqlite3_sys", Hit::Db(D::Sqlite)),
+    ("tokio_postgres", Hit::Db(D::Postgresql)),
+    ("deadpool_postgres", Hit::Db(D::Postgresql)),
+    ("bb8_postgres", Hit::Db(D::Postgresql)),
+    ("deadpool_redis", Hit::Db(D::Redis)),
+    ("bb8_redis", Hit::Db(D::Redis)),
+    ("tiberius", Hit::Db(D::SqlServer)),
+    ("scylla", Hit::Db(D::Cassandra)),
+    ("aws_sdk_dynamodb", Hit::Db(D::Other)),
+    ("lapin", Hit::Queue(Q::Rabbitmq)),
+    ("amiquip", Hit::Queue(Q::Rabbitmq)),
+    ("kafka", Hit::Queue(Q::Kafka)),
+    ("lettre", Hit::Proto(P::Smtp)),
+    ("ldap3", Hit::Proto(P::Ldap)),
+    ("suppaftp", Hit::Proto(P::Ftp)),
+    ("russh_sftp", Hit::Proto(P::Sftp)),
+    ("ssh2", Hit::Proto(P::Sftp)),
+    ("std::fs", Hit::FileIo),
+    ("tokio::fs", Hit::FileIo),
+    ("async_std::fs", Hit::FileIo),
 ];
 
 /// Python module names, matched whole or as the start of a dotted name
@@ -384,6 +431,14 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
     if lang == Lang::Js {
         for (row, hit) in JS_MODULES {
             if lower == *row && !hits.contains(hit) {
+                hits.push(*hit);
+            }
+        }
+    }
+    if lang == Lang::Rust {
+        let crate_name = lower.replace('-', "_");
+        for (row, hit) in RUST_CRATES {
+            if crate_name == *row && !hits.contains(hit) {
                 hits.push(*hit);
             }
         }
@@ -471,6 +526,7 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
             "HttpClient" | "Dio" => Hit::Http(H::DartHttp),
             _ => return None,
         },
+        Lang::Rust => return None,
         Lang::Python => return None,
     };
     Some(hit)

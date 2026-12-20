@@ -18,6 +18,7 @@ pub use ecosystems::{
 };
 pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
 pub use ecosystems_python::{PythonCount, PythonFacts, PythonIndicator};
+pub use ecosystems_rust::{RustCount, RustFacts, RustIndicator};
 pub use ecosystems_web::{
     JsCount, JsFacts, JsHook, JsIndicator, JsModule, PhpCount, PhpFacts, PhpIndicator,
     PhpRemovedApi, PhpSuperglobal,
@@ -45,6 +46,7 @@ mod clones;
 mod ecosystems;
 mod ecosystems_dart;
 mod ecosystems_python;
+mod ecosystems_rust;
 mod ecosystems_web;
 mod git;
 mod invisible;
@@ -68,7 +70,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.27.0";
+pub const SCHEMA_VERSION: &str = "0.28.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");

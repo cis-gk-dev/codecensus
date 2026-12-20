@@ -268,6 +268,11 @@ expression: report
       "counts": {},
       "indicators": {},
       "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
@@ -1036,7 +1041,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.27.0"
+    "schema_version": "0.28.0"
   },
   "metrics": {
     "functions": [

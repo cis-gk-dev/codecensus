@@ -17,6 +17,8 @@ pub(super) struct RawDep {
     pub group: Option<String>,
     pub name: String,
     pub version: Option<String>,
+    /// How many `features` a Cargo dependency enables. 0 for the others.
+    pub features: u64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -66,6 +68,8 @@ pub(super) struct Project {
     /// `finish` resolves properties and splits `a;b`.
     pub tfms: Vec<String>,
     pub engines: Vec<RawEngine>,
+    /// Rust editions as written (`2021`).
+    pub editions: Vec<String>,
     pub local_file_deps: u64,
     /// Projects this one references (.NET `ProjectReference`) that exist in
     /// the scan, and how many it declares in all.
@@ -94,6 +98,7 @@ impl Project {
             runtimes: Vec::new(),
             tfms: Vec::new(),
             engines: Vec::new(),
+            editions: Vec::new(),
             local_file_deps: 0,
             references: Vec::new(),
             references_declared: 0,

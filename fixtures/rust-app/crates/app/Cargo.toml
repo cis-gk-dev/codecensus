@@ -1,0 +1,15 @@
+[package]
+name = "shop-app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+shop-core = { path = "../core" }
+tokio.workspace = true
+clap = { version = "4.5", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false }
+sqlx = { version = "0.7", optional = true }
+patched = { git = "https://github.com/acme/patched.git" }
+
+[build-dependencies]
+cc = "1.0"

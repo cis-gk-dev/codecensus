@@ -171,7 +171,8 @@ pub enum QueueKind {
 /// An HTTP or REST client library. Recognized from package imports and
 /// manifest packages, `class` attributes in XML configuration, created types
 /// such as `RestTemplate` or `HttpClient`, and calls such as `fetch` and PHP
-/// `curl_init`. Dart packages come from `package:` imports and `pubspec.yaml`.
+/// `curl_init`. Dart packages come from `package:` imports and `pubspec.yaml`;
+/// Rust crates from `use` paths and `Cargo.toml`.
 /// Python libraries come from `import` statements and the names a Python
 /// manifest declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
@@ -203,6 +204,9 @@ pub enum HttpClientKind {
     /// A Dart or Flutter HTTP client: `package:http`, `dio` or `chopper`, or
     /// `dart:io`'s `HttpClient`.
     DartHttp,
+    /// A Rust HTTP client crate: `reqwest`, `hyper`, `ureq`, `surf`, `isahc`
+    /// or `attohttpc`.
+    RustHttp,
     /// A Python HTTP client library: `requests`, `httpx`, `aiohttp`,
     /// `urllib3`, `urllib.request`, `http.client` or `pycurl`.
     PythonHttp,

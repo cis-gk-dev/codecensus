@@ -15,11 +15,16 @@
 //! - Python: `test_*.py`, `*_test.py`, `conftest.py`, or a file under a `tests`
 //!   or `test` directory.
 //!
+//! - Rust: a file under a `tests` directory, or named `tests.rs`, `test.rs`,
+//!   `*_tests.rs` or `*_test.rs`. Inline `#[cfg(test)]` modules and
+//!   `#[test]` functions in other files are read too, and their lines count
+//!   as test lines; see `rust.rs`.
+//!
 //! Test functions, assertions, frameworks, mocks and end-to-end tools are read
 //! in test files only, from the syntax tree, so a name in a comment or a
 //! string is not a hit. Every other first-party source file is production
 //! code and contributes lines to the ratio. Frameworks and end-to-end tools
-//! are also read from `package.json`, from `pubspec.yaml` and from the config
+//! are also read from `package.json`, `pubspec.yaml`, `Cargo.toml` and from the config
 //! files of Cypress and Playwright.
 //!
 //! Facts only: closed enums and counts. A test name is never read into the
@@ -29,7 +34,7 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
-use super::parse::{code_lines, source_language, syntax_tree};
+use super::parse::{code_rows, source_language, syntax_tree};
 use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{
     Assertion, E2eFramework, MockLibrary, Origin, Sections, SourceLanguage, TestFramework,
@@ -41,6 +46,7 @@ mod java;
 mod js;
 mod php;
 mod python;
+mod rust;
 
 pub struct TestingExtractor;
 
@@ -96,7 +102,11 @@ pub struct Read {
 struct Source {
     language: SourceLanguage,
     is_test: bool,
+    /// Lines with code in the file.
     lines: u64,
+    /// Of `lines`, those in test code inside a production file (a Rust
+    /// `#[cfg(test)]` module).
+    inline_test_lines: u64,
     found: Found,
 }
 
@@ -130,6 +140,7 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
                 || file.in_dir("integration_test")
                 || file.in_dir("test_driver")
         }
+        SourceLanguage::Rust => rust::is_test_file(stem, file.in_dir("tests")),
         SourceLanguage::Python => {
             stem.starts_with("test_")
                 || stem.ends_with("_test")
@@ -175,6 +186,8 @@ fn read_declared(file: &FileInput, text: &str, found: &mut Found) {
         js::read_package(text, found);
     } else if name == "pubspec.yaml" {
         dart::read_pubspec(text, found);
+    } else if name == "cargo.toml" {
+        rust::read_cargo(text, found);
     } else if is_python_manifest(&name) {
         for dependency in crate::extractors::manifests::python::dependency_names(file, text) {
             python::read_dependency(&dependency, found);
@@ -219,7 +232,17 @@ impl Extractor for TestingExtractor {
         read.syntax_errors = root.has_error();
         let is_test = is_test_file(language, file);
         let mut found = Found::default();
-        if is_test {
+        let mut inline_test_lines = 0;
+        let mut rows = code_rows(root);
+        if language == SourceLanguage::Rust {
+            let inline = rust::read(root, text, is_test, &mut found);
+            if !inline.is_empty() {
+                let test_rows: std::collections::BTreeSet<usize> =
+                    inline.iter().flat_map(|n| code_rows(*n)).collect();
+                inline_test_lines = rows.intersection(&test_rows).count() as u64;
+            }
+            found.close();
+        } else if is_test {
             match language {
                 SourceLanguage::Java => java::read(root, text, &mut found),
                 SourceLanguage::Csharp => csharp::read(root, text, &mut found),
@@ -228,6 +251,7 @@ impl Extractor for TestingExtractor {
                 }
                 SourceLanguage::Php => php::read(root, text, &mut found),
                 SourceLanguage::Dart => dart::read(root, text, &mut found),
+                SourceLanguage::Rust => unreachable!("read above"),
                 SourceLanguage::Python => python::read(root, text, &mut found),
             }
             found.close();
@@ -235,7 +259,8 @@ impl Extractor for TestingExtractor {
         read.source = Some(Source {
             language,
             is_test,
-            lines: code_lines(root),
+            lines: std::mem::take(&mut rows).len() as u64,
+            inline_test_lines,
             found,
         });
         Ok(read)
@@ -258,24 +283,31 @@ fn fold(partials: Vec<Read>, tests: &mut crate::report::Tests) {
                 continue;
             };
             let language = tests.languages.entry(source.language).or_default();
-            if source.is_test {
+            let (test_lines, production_lines) = if source.is_test {
                 language.test_files += 1;
-                language.test_lines += source.lines;
                 tests.test_files += 1;
-                tests.test_lines += source.lines;
-                fold_found(&source.found, tests);
-                for (framework, n) in source.found.functions {
-                    *tests.functions.entry(framework).or_default() += n;
-                    tests.test_functions += n;
-                }
-                for (assertion, n) in source.found.assertions {
-                    *tests.assertions.entry(assertion).or_default() += n;
-                    tests.assertions_total += n;
-                }
+                (source.lines, 0)
             } else {
                 language.production_files += 1;
-                language.production_lines += source.lines;
-                tests.production_lines += source.lines;
+                (
+                    source.inline_test_lines,
+                    source.lines - source.inline_test_lines,
+                )
+            };
+            language.test_lines += test_lines;
+            language.production_lines += production_lines;
+            tests.test_lines += test_lines;
+            tests.production_lines += production_lines;
+            // A production file holds evidence only when it has test code of
+            // its own (a Rust `#[cfg(test)]` module).
+            fold_found(&source.found, tests);
+            for (framework, n) in source.found.functions {
+                *tests.functions.entry(framework).or_default() += n;
+                tests.test_functions += n;
+            }
+            for (assertion, n) in source.found.assertions {
+                *tests.assertions.entry(assertion).or_default() += n;
+                tests.assertions_total += n;
             }
         }
         tests.test_to_production_permille =
@@ -287,6 +319,7 @@ fn is_declaring_file(file: &FileInput) -> bool {
     let name = file.name_lowercase();
     name == "package.json"
         || name == "pubspec.yaml"
+        || name == "cargo.toml"
         || name == "pytest.ini"
         || is_python_manifest(&name)
         || name == "cypress.json"

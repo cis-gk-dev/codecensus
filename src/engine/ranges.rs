@@ -36,6 +36,10 @@ pub enum Dialect {
     /// major and minor (`^0.0.3` is below `0.1`, not `0.0.4`), as pub_semver
     /// does.
     Pub,
+    /// Cargo's requirements: comparators joined by `,`, and a bare version is
+    /// a caret requirement (`1.2` is `^1.2`), unlike npm where it is exact.
+    /// `=1.2.3` is exact, `^` and `~` read as npm's.
+    Cargo,
     /// Python: PEP 440 specifiers (`>=1.0,<2`, `~=1.4`, `==1.2.*`, `!=1.3`),
     /// Poetry constraints (`^1.2`, `~1.2`, `*`) and bare versions, which Poetry
     /// and Pipenv read as exact. Read as npm's grammar after a rewrite: `,` is
@@ -268,8 +272,6 @@ fn comparators(set: &str) -> Vec<(String, String)> {
             pending = op;
         } else {
             pending.clear();
-            // `=` alone means exact, which an empty operator already is.
-            let op = if op == "=" { String::new() } else { op };
             out.push((op, rest.to_string()));
         }
     }
@@ -299,6 +301,12 @@ fn alternative(dialect: Dialect, raw: &str) -> Option<Interval> {
     }
     for (op, version) in comparators(raw) {
         let partial = Partial::parse(&version)?;
+        // A bare version is a caret requirement in Cargo, exact elsewhere.
+        let op = if dialect == Dialect::Cargo && op.is_empty() && !partial.wild {
+            "^".to_string()
+        } else {
+            op
+        };
         apply(dialect, &mut interval, &op, &partial)?;
     }
     Some(interval)
@@ -542,7 +550,7 @@ impl Spec {
         if dialect == Dialect::Nuget {
             return nuget(raw);
         }
-        if matches!(dialect, Dialect::Npm | Dialect::Pub) {
+        if matches!(dialect, Dialect::Npm | Dialect::Pub | Dialect::Cargo) {
             if is_local_npm(raw) {
                 return Self::Local;
             }
@@ -576,8 +584,12 @@ impl Spec {
             raw
         };
         // `1.2.3-beta.1`: one version, if its tag is in the closed grammar.
+        // A bare Cargo version is a caret requirement even with a tag, so
+        // only `=1.2.3-beta.1` is one version there.
         let bare = raw.trim_start_matches(['v', 'V', '=']);
-        if bare.starts_with(|c: char| c.is_ascii_digit())
+        let cargo_caret = dialect == Dialect::Cargo && !raw.starts_with('=');
+        if !cargo_caret
+            && bare.starts_with(|c: char| c.is_ascii_digit())
             && bare.contains(['-', '+'])
             && bare
                 .bytes()
@@ -690,6 +702,24 @@ mod tests {
         assert_eq!(range(Dialect::Pub, "^1.2.3"), some("1.2.3", "2"));
         assert_eq!(range(Dialect::Pub, "^0.2.3"), some("0.2.3", "0.3"));
         assert_eq!(range(Dialect::Pub, "^0.0.3"), some("0.0.3", "0.1"));
+        assert_eq!(range(Dialect::Cargo, "1.2.3"), some("1.2.3", "2"));
+        assert_eq!(range(Dialect::Cargo, "1.2"), some("1.2", "2"));
+        assert_eq!(range(Dialect::Cargo, "0.2.3"), some("0.2.3", "0.3"));
+        assert_eq!(range(Dialect::Cargo, "0.0.3"), some("0.0.3", "0.0.4"));
+        assert_eq!(range(Dialect::Cargo, "~1.2.3"), some("1.2.3", "1.3"));
+        assert_eq!(range(Dialect::Cargo, ">=1.2, <1.5"), some("1.2", "1.5"));
+        assert_eq!(range(Dialect::Cargo, "1.*"), some("1", "2"));
+        assert_eq!(
+            Spec::parse(Dialect::Cargo, "=1.2.3"),
+            Spec::Exact(Version::parse("1.2.3").unwrap())
+        );
+        assert_eq!(
+            Spec::parse(Dialect::Cargo, "=1.0.0-beta.1"),
+            Spec::Exact(Version::parse("1.0.0-beta.1").unwrap())
+        );
+        assert_eq!(range(Dialect::Cargo, "1.0.0-beta.1"), some("1.0.0", "2"));
+        assert_eq!(Spec::parse(Dialect::Cargo, "file:"), Spec::Local);
+        assert_eq!(Spec::parse(Dialect::Cargo, "git+https:"), Spec::External);
         assert_eq!(range(Npm, "~1.2.3"), some("1.2.3", "1.3"));
         use Dialect::Python as Py;
         assert_eq!(range(Py, ">=1.0,<2"), range(Npm, ">=1.0 <2"));
