@@ -93,11 +93,54 @@ pub(super) enum Token {
     Operand,
 }
 
+/// Where a node sits, as the walk knows it. tree-sitter's `Node::parent`
+/// and sibling lookups walk down from the root and cost the node's depth, so
+/// a classifier that called them for every node would make the walk
+/// quadratic in the nesting. Classifiers read this instead.
+pub(super) struct Context<'a, 't> {
+    /// The node's ancestors, the root first and the parent last.
+    pub ancestors: &'a [Node<'t>],
+    /// The named sibling right before the node, comments included.
+    pub previous_named: Option<Node<'t>>,
+    /// Some function record encloses the node, even with a type between
+    /// them.
+    pub in_function: bool,
+    /// The simple name of the innermost function whose counts the node adds
+    /// to.
+    pub function: Option<&'a str>,
+}
+
+impl<'t> Context<'_, 't> {
+    pub fn parent(&self) -> Option<Node<'t>> {
+        self.ancestors.last().copied()
+    }
+
+    pub fn grandparent(&self) -> Option<Node<'t>> {
+        self.ancestors.iter().rev().nth(1).copied()
+    }
+
+    /// The nearest ancestor of `node` whose kind is not one of `wrappers`,
+    /// and the node or wrapper right below it.
+    pub fn unwrapped_parent(
+        &self,
+        node: Node<'t>,
+        wrappers: &[&str],
+    ) -> Option<(Node<'t>, Node<'t>)> {
+        let mut child = node;
+        for &ancestor in self.ancestors.iter().rev() {
+            if !wrappers.contains(&ancestor.kind()) {
+                return Some((child, ancestor));
+            }
+            child = ancestor;
+        }
+        None
+    }
+}
+
 pub(super) trait Syntax: Sync {
     fn grammar(&self) -> tree_sitter::Language;
-    fn entity(&self, node: Node<'_>, source: &[u8]) -> Option<Entity>;
-    /// `function` is the simple name of the innermost enclosing function.
-    fn effects(&self, node: Node<'_>, source: &[u8], function: Option<&str>) -> Effects;
+    fn entity<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Option<Entity>;
+    fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects;
     fn token(&self, node: Node<'_>) -> Token;
 }
 
@@ -144,9 +187,23 @@ struct Scope {
 
 struct Frame<'t> {
     node: Node<'t>,
+    /// How many ancestors the node has: its place on the walk's path.
+    generation: usize,
+    previous_named: Option<Node<'t>>,
     nest: u32,
     depth: u32,
     function: Option<usize>,
+    in_function: bool,
+    scope: usize,
+}
+
+/// What a node hands down to its children.
+#[derive(Clone, Copy)]
+struct Inherited {
+    nest: u32,
+    depth: u32,
+    function: Option<usize>,
+    in_function: bool,
     scope: usize,
 }
 
@@ -213,14 +270,21 @@ impl<'s> Walk<'s> {
     fn run(&mut self, root: Node<'_>) {
         let mut stack = vec![Frame {
             node: root,
+            generation: 0,
+            previous_named: None,
             nest: 0,
             depth: 0,
             function: None,
+            in_function: false,
             scope: 0,
         }];
+        // The ancestors of the node being visited, root first.
+        let mut path = Vec::new();
         while let Some(frame) = stack.pop() {
+            path.truncate(frame.generation);
             let at = stack.len();
-            self.visit(&frame, &mut stack);
+            self.visit(&frame, &path, &mut stack);
+            path.push(frame.node);
             // Children were pushed in source order; reverse so they pop in it.
             stack[at..].reverse();
         }
@@ -242,13 +306,27 @@ impl<'s> Walk<'s> {
         self.scopes.len() - 1
     }
 
-    fn visit<'t>(&mut self, frame: &Frame<'t>, stack: &mut Vec<Frame<'t>>) {
+    fn visit<'t>(&mut self, frame: &Frame<'t>, path: &[Node<'t>], stack: &mut Vec<Frame<'t>>) {
         let node = frame.node;
-        let children = |stack: &mut Vec<Frame<'t>>, nest, depth, function, scope| {
-            push_children(node, stack, (nest, depth), None, function, scope);
+        let generation = frame.generation + 1;
+        let children = |stack: &mut Vec<Frame<'t>>, function, in_function, scope| {
+            let inherited = Inherited {
+                nest: 0,
+                depth: 0,
+                function,
+                in_function,
+                scope,
+            };
+            push_children(node, generation, stack, inherited, None);
+        };
+        let mut at = Context {
+            ancestors: path,
+            previous_named: frame.previous_named,
+            in_function: frame.in_function,
+            function: None,
         };
 
-        match self.syntax.entity(node, self.bytes) {
+        match self.syntax.entity(node, self.bytes, &at) {
             Some(Entity::Function {
                 kind,
                 name,
@@ -272,7 +350,7 @@ impl<'s> Walk<'s> {
                     operators: HashSet::new(),
                     operands: HashSet::new(),
                 });
-                children(stack, 0, 0, Some(self.open.len() - 1), scope);
+                children(stack, Some(self.open.len() - 1), true, scope);
             }
             Some(Entity::Type {
                 kind,
@@ -288,14 +366,14 @@ impl<'s> Walk<'s> {
                     methods,
                     fields,
                 });
-                children(stack, 0, 0, None, scope);
+                children(stack, None, frame.in_function, scope);
             }
             Some(Entity::Anonymous) => {
                 let n = self.anonymous.entry(frame.scope).or_insert(0);
                 *n += 1;
                 let name = format!("<anonymous{n}>");
                 let scope = self.enter(frame.scope, &name);
-                children(stack, 0, 0, None, scope);
+                children(stack, None, frame.in_function, scope);
             }
             None => {
                 let (mut nest, mut depth) = (frame.nest, frame.depth);
@@ -303,9 +381,8 @@ impl<'s> Walk<'s> {
                     (&[], false);
                 if let Some(index) = frame.function {
                     let open = &mut self.open[index];
-                    let effects =
-                        self.syntax
-                            .effects(node, self.bytes, Some(open.simple_name.as_str()));
+                    at.function = Some(open.simple_name.as_str());
+                    let effects = self.syntax.effects(node, self.bytes, &at);
                     let m = &mut open.measure;
                     m.cyclomatic += u64::from(effects.cyclomatic);
                     m.cognitive += u64::from(effects.cognitive);
@@ -344,35 +421,37 @@ impl<'s> Walk<'s> {
                         effects_headers,
                     ))
                 };
-                push_children(
-                    node,
-                    stack,
-                    (nest, depth),
-                    outer,
-                    frame.function,
-                    frame.scope,
-                );
+                let inherited = Inherited {
+                    nest,
+                    depth,
+                    function: frame.function,
+                    in_function: frame.in_function,
+                    scope: frame.scope,
+                };
+                push_children(node, generation, stack, inherited, outer);
             }
         }
     }
 }
 
-/// Pushes the children of `node`. A child in a `headers` field, or the first
-/// named child when `headers` has [`FIRST_NAMED_CHILD`], takes the `outer`
-/// nesting and depth instead of `inner`.
+/// Pushes the children of `node`, which sit at `generation`. A child in a
+/// `headers` field, or the first named child when `headers` has
+/// [`FIRST_NAMED_CHILD`], takes the `outer` nesting and depth instead of the
+/// inherited ones.
 fn push_children<'t>(
     node: Node<'t>,
+    generation: usize,
     stack: &mut Vec<Frame<'t>>,
-    inner: (u32, u32),
+    inherited: Inherited,
     outer: Option<((u32, u32), &'static [&'static str])>,
-    function: Option<usize>,
-    scope: usize,
 ) {
     let mut cursor = node.walk();
     if !cursor.goto_first_child() {
         return;
     }
     let mut awaiting_subject = outer.is_some_and(|(_, h)| h.contains(&FIRST_NAMED_CHILD));
+    let inner = (inherited.nest, inherited.depth);
+    let mut previous_named = None;
     loop {
         let child = cursor.node();
         let is_subject = awaiting_subject && child.is_named() && !child.is_extra();
@@ -383,12 +462,18 @@ fn push_children<'t>(
             _ => inner,
         };
         stack.push(Frame {
-            node: cursor.node(),
+            node: child,
+            generation,
+            previous_named,
             nest,
             depth,
-            function,
-            scope,
+            function: inherited.function,
+            in_function: inherited.in_function,
+            scope: inherited.scope,
         });
+        if child.is_named() {
+            previous_named = Some(child);
+        }
         if !cursor.goto_next_sibling() {
             break;
         }

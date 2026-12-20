@@ -3,7 +3,7 @@
 
 use tree_sitter::Node;
 
-use super::measure::{Effects, Token};
+use super::measure::{Context, Effects, Token};
 
 pub(super) fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
@@ -35,13 +35,13 @@ pub(super) fn is(node: Node<'_>, other: Option<Node<'_>>) -> bool {
     other.is_some_and(|o| o.id() == node.id())
 }
 
-/// The parent, looking through parentheses.
-fn parent_skipping_parentheses(node: Node<'_>) -> Option<Node<'_>> {
-    let mut parent = node.parent();
-    while let Some(p) = parent.filter(|p| p.kind() == "parenthesized_expression") {
-        parent = p.parent();
-    }
-    parent
+/// The parent of `node`, looking through parentheses.
+pub(super) fn parent_skipping_parentheses<'t>(
+    node: Node<'t>,
+    at: &Context<'_, 't>,
+) -> Option<Node<'t>> {
+    at.unwrapped_parent(node, &["parenthesized_expression"])
+        .map(|(_, parent)| parent)
 }
 
 /// A statement that costs 1 plus the nesting level, nests its body and
@@ -81,12 +81,12 @@ pub(super) fn catch() -> Effects {
 
 /// A `binary_expression` (the `operator` field) that is `&&` or `||`: one
 /// cyclomatic point each, and one cognitive point per run of the same operator.
-pub(super) fn boolean_operator(node: Node<'_>, source: &[u8]) -> Effects {
+pub(super) fn boolean_operator<'t>(node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
     let operator = text_of_field(node, "operator", source);
     if operator != "&&" && operator != "||" {
         return Effects::default();
     }
-    let continues_run = parent_skipping_parentheses(node).is_some_and(|p| {
+    let continues_run = parent_skipping_parentheses(node, at).is_some_and(|p| {
         p.kind() == "binary_expression" && text_of_field(p, "operator", source) == operator
     });
     Effects {

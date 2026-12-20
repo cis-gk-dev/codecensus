@@ -56,8 +56,10 @@
 
 use tree_sitter::Node;
 
-use super::common::{self, count_kinds, is, leaf_token, structural, text, text_of_field};
-use super::measure::{Effects, Entity, Syntax, Token};
+use super::common::{
+    self, count_kinds, is, leaf_token, parent_skipping_parentheses, structural, text, text_of_field,
+};
+use super::measure::{Context, Effects, Entity, Syntax, Token};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct Dart;
@@ -103,18 +105,6 @@ fn signature(node: Node<'_>) -> Option<Node<'_>> {
 /// (and not a variable).
 fn is_callable(node: Node<'_>) -> bool {
     CALLABLES.contains(&node.kind()) && signature(node).is_some()
-}
-
-/// `node` is, or sits inside, a function whose body it contributes to.
-fn inside_a_function(node: Node<'_>) -> bool {
-    let mut ancestor = node.parent();
-    while let Some(a) = ancestor {
-        if is_callable(a) || a.kind() == "function_expression" {
-            return true;
-        }
-        ancestor = a.parent();
-    }
-    false
 }
 
 fn parameter_count(signature: Node<'_>) -> u64 {
@@ -264,18 +254,18 @@ fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
 }
 
 /// The `if` in `else if`: it is the `alternative` of an `if` of the same kind.
-fn is_else_if(node: Node<'_>) -> bool {
-    node.parent()
+fn is_else_if<'t>(node: Node<'t>, at: &Context<'_, 't>) -> bool {
+    at.parent()
         .is_some_and(|p| p.kind() == node.kind() && is(node, p.child_by_field_name("alternative")))
 }
 
-fn if_effects(node: Node<'_>) -> Effects {
+fn if_effects<'t>(node: Node<'t>, at: &Context<'_, 't>) -> Effects {
     // `else` with no `if` after it costs one more.
     let plain_else = node
         .child_by_field_name("alternative")
         .is_some_and(|a| a.kind() != node.kind());
     let headers: &[&str] = &["condition", "guard"];
-    if is_else_if(node) {
+    if is_else_if(node, at) {
         Effects {
             cyclomatic: 1,
             cognitive: 1 + u32::from(plain_else),
@@ -292,12 +282,9 @@ fn if_effects(node: Node<'_>) -> Effects {
 
 /// A boolean operator: one cyclomatic point, and one cognitive point per run
 /// of the same operator.
-fn boolean_operator(node: Node<'_>) -> Effects {
-    let mut parent = node.parent();
-    while let Some(p) = parent.filter(|p| p.kind() == "parenthesized_expression") {
-        parent = p.parent();
-    }
-    let continues_run = parent.is_some_and(|p| p.kind() == node.kind());
+fn boolean_operator<'t>(node: Node<'t>, at: &Context<'_, 't>) -> Effects {
+    let continues_run =
+        parent_skipping_parentheses(node, at).is_some_and(|p| p.kind() == node.kind());
     Effects {
         cyclomatic: 1,
         cognitive: u32::from(!continues_run),
@@ -307,10 +294,10 @@ fn boolean_operator(node: Node<'_>) -> Effects {
 
 /// A `catch` or `on` handler body. The grammar lays a `try` out flat, so the
 /// handler is the block that follows its `on` type or its `catch` clause.
-fn is_handler_body(block: Node<'_>) -> bool {
-    block.parent().is_some_and(|p| p.kind() == "try_statement")
-        && block
-            .prev_named_sibling()
+fn is_handler_body(at: &Context<'_, '_>) -> bool {
+    at.parent().is_some_and(|p| p.kind() == "try_statement")
+        && at
+            .previous_named
             .is_some_and(|s| matches!(s.kind(), "type" | "catch_clause"))
 }
 
@@ -343,10 +330,10 @@ impl Syntax for Dart {
         tree_sitter_dart::LANGUAGE.into()
     }
 
-    fn entity(&self, node: Node<'_>, source: &[u8]) -> Option<Entity> {
+    fn entity<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Option<Entity> {
         Some(match node.kind() {
             _ if is_callable(node) => function(node, source),
-            "function_expression" if !inside_a_function(node) => Entity::Function {
+            "function_expression" if !at.in_function => Entity::Function {
                 kind: FunctionKind::Function,
                 name: "<anonymous>".to_string(),
                 signature: "<anonymous>".to_string(),
@@ -361,9 +348,9 @@ impl Syntax for Dart {
         })
     }
 
-    fn effects(&self, node: Node<'_>, source: &[u8], function: Option<&str>) -> Effects {
+    fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
         match node.kind() {
-            "if_statement" | "if_element" => if_effects(node),
+            "if_statement" | "if_element" => if_effects(node, at),
             "for_statement" | "for_element" => {
                 structural(1, &["init", "condition", "update", "value"])
             }
@@ -381,19 +368,19 @@ impl Syntax for Dart {
                 deepens: true,
                 ..Effects::default()
             },
-            "block" if is_handler_body(node) => common::catch(),
+            "block" if is_handler_body(at) => common::catch(),
             "conditional_expression" => common::ternary(),
             "function_expression" => Effects {
                 nests: true,
                 ..Effects::default()
             },
-            "logical_and_expression" | "logical_or_expression" => boolean_operator(node),
+            "logical_and_expression" | "logical_or_expression" => boolean_operator(node, at),
             "break_statement" | "continue_statement" => Effects {
                 cognitive: u32::from(node.named_child(0).is_some()),
                 ..Effects::default()
             },
             "call_expression" => Effects {
-                cognitive: u32::from(function.is_some_and(|f| calls_itself(node, f, source))),
+                cognitive: u32::from(at.function.is_some_and(|f| calls_itself(node, f, source))),
                 ..Effects::default()
             },
             _ => Effects::default(),
