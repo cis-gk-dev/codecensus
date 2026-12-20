@@ -965,6 +965,10 @@ criteria = "safe-to-deploy"
 version = "0.25.2"
 criteria = "safe-to-deploy"
 
+[[exemptions.tree-sitter-rust]]
+version = "0.24.2"
+criteria = "safe-to-deploy"
+
 [[exemptions.tree-sitter-typescript]]
 version = "0.23.2"
 criteria = "safe-to-deploy"
