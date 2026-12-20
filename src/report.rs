@@ -17,6 +17,7 @@ pub use ecosystems::{
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
 };
 pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
+pub use ecosystems_python::{PythonCount, PythonFacts, PythonIndicator};
 pub use ecosystems_web::{
     JsCount, JsFacts, JsHook, JsIndicator, JsModule, PhpCount, PhpFacts, PhpIndicator,
     PhpRemovedApi, PhpSuperglobal,
@@ -43,6 +44,7 @@ pub use verification::{
 mod clones;
 mod ecosystems;
 mod ecosystems_dart;
+mod ecosystems_python;
 mod ecosystems_web;
 mod git;
 mod invisible;
