@@ -76,7 +76,11 @@ void main() {
     await tester.pumpWidget(
       CodecensusApp(controller: controller, pickFolder: () async => fixtureDir),
     );
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
@@ -90,6 +94,8 @@ void main() {
     final before = File('${outDir.path}/codecensus-report.json')
         .readAsBytesSync();
 
+    await tester.ensureVisible(find.text('詳細'));
+    await tester.pump();
     await tester.tap(find.text('詳細'));
     await tester.pump();
     await until(

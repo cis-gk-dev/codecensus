@@ -123,7 +123,11 @@ void main() {
     expect(await menuTitles(tester), contains('設定…'));
     await step(tester, 'ja-idle');
 
+    await tester.ensureVisible(find.text(ja.chooseFolder));
+    await tester.pump();
     await tester.tap(find.text(ja.chooseFolder));
+    await tester.pump();
+    await tester.ensureVisible(find.text(ja.startScan));
     await tester.pump();
     await tester.ensureVisible(find.text(ja.startScan));
     await tester.pump();

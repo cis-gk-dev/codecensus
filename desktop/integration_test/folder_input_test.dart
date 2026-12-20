@@ -130,11 +130,15 @@ void main() {
     await pumpApp(tester);
     await step(tester, '01-idle');
 
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
     expect(find.textContaining('案件 A (検証)'), findsOneWidget);
     await step(tester, '02-selected');
 
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
     await until(tester, () => controller.state is! Scanning);
@@ -152,6 +156,8 @@ void main() {
 
     final firstBytes = File(p.join(first.outDir.path, reportJsonFileName))
         .readAsBytesSync();
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
     await until(tester, () => controller.state is! Scanning);
@@ -199,6 +205,8 @@ void main() {
   ) async {
     nextOutput = p.join(input.path, 'reports');
     await pumpApp(tester);
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -209,10 +217,14 @@ void main() {
     // Clear of the always-visible bar at the bottom.
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
     await tester.pump();
+    await tester.ensureVisible(find.text('保存先を変更'));
+    await tester.pump();
     await tester.tap(find.text('保存先を変更'));
     await tester.pump();
     expect(controller.outputRoot.path, nextOutput);
 
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
     await until(tester, () => controller.state is! Scanning);
@@ -224,7 +236,11 @@ void main() {
     await step(tester, '07-output-inside-refused');
 
     nextOutput = outputRoot.path;
+    await tester.ensureVisible(find.byKey(const ValueKey('problem-recovery')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('problem-recovery')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
@@ -239,7 +255,11 @@ void main() {
     outputRoot.createSync();
     Process.runSync('chmod', ['555', outputRoot.path]);
     await pumpApp(tester);
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
@@ -252,7 +272,12 @@ void main() {
     await step(tester, '09-output-unwritable');
 
     nextInput = p.join(base.path, 'gone');
-    await tester.tap(find.text('分析するフォルダーを選択'));
+    // With a folder chosen, the button reads 変更 (change).
+    await tester.ensureVisible(find.text('変更'));
+    await tester.pump();
+    await tester.tap(find.text('変更'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
@@ -268,7 +293,11 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
+    await tester.ensureVisible(find.text('分析するフォルダーを選択'));
+    await tester.pump();
     await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
