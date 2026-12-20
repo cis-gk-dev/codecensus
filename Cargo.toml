@@ -42,6 +42,7 @@ gix-diff = { version = "0.71.0", default-features = false, features = ["blob", "
 gix-hash = { version = "0.29.0", features = ["sha1"] }
 tree-sitter-dart = "0.3.0"
 tree-sitter-rust = "0.24.2"
+toml = { version = "0.9.12", default-features = false, features = ["parse", "serde", "std"] }
 
 # Embeds the Windows version resource (product name and version) in
 # codecensus.exe. build.rs uses it only when the target is Windows.

@@ -159,7 +159,7 @@ fn impl_entity(node: Node<'_>, source: &[u8]) -> Entity {
 }
 
 /// `if` and `else if`. A plain `else` is scored on its `else_clause`.
-fn if_effects<'t>(node: Node<'t>, at: &Context<'_, 't>) -> Effects {
+fn if_effects<'t>(at: &Context<'_, 't>) -> Effects {
     let headers: &[&str] = &["condition"];
     if at.parent().is_some_and(|p| p.kind() == "else_clause") {
         Effects {
@@ -236,7 +236,7 @@ impl Syntax for Rust {
 
     fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
         match node.kind() {
-            "if_expression" => if_effects(node, at),
+            "if_expression" => if_effects(at),
             "else_clause" => Effects {
                 cognitive: u32::from(node.named_child(0).is_some_and(|c| c.kind() == "block")),
                 ..Effects::default()

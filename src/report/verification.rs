@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript, PHP and Dart. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP, Dart and Rust. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -23,6 +23,7 @@ pub enum SourceLanguage {
     Typescript,
     Php,
     Dart,
+    Rust,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
@@ -151,6 +152,20 @@ pub enum TestFramework {
     /// A Flutter or Dart import of `package:flutter_test`, a `testWidgets`
     /// call, or `flutter_test` in a `pubspec.yaml`.
     FlutterTest,
+    /// A Rust `#[test]` function, or one with another test attribute that
+    /// has no key of its own (`#[test_case]`, `#[wasm_bindgen_test]`, a path
+    /// ending in `::test` such as `#[sqlx::test]`).
+    RustTest,
+    /// A Rust `#[tokio::test]` function, or `tokio` test utilities in a
+    /// `Cargo.toml`.
+    TokioTest,
+    /// A Rust `#[rstest]` function, a `use rstest`, or `rstest` in a
+    /// `Cargo.toml`.
+    Rstest,
+    /// Snapshot testing with `insta`: a `use insta`, an `insta::` path or
+    /// `insta` in a `Cargo.toml`. A key of `frameworks` only, since a
+    /// snapshot is checked inside an ordinary test function.
+    Insta,
     /// A Java or JS test function in a file that shows no listed framework.
     /// Only a key of `functions`.
     Other,
@@ -204,6 +219,9 @@ pub enum MockLibrary {
     /// import of `package:mockito`, or `mockito` in a `pubspec.yaml`, is
     /// `mockito`.
     Mocktail,
+    /// A Rust `use mockall`, `#[automock]` or `mock!`, or `mockall` in a
+    /// `Cargo.toml`. The Rust `mockito` crate is `mockito`.
+    Mockall,
 }
 
 /// An end-to-end test framework: Selenium, Cypress, Playwright or Flutter's

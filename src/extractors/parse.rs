@@ -40,14 +40,15 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
     } else if file.has_extension("dart") {
         Some((SourceLanguage::Dart, tree_sitter_dart::LANGUAGE.into()))
+    } else if file.has_extension("rs") {
+        Some((SourceLanguage::Rust, tree_sitter_rust::LANGUAGE.into()))
     } else {
         None
     }
 }
 
-/// The number of lines that hold a token outside a comment: the lines with
-/// code.
-pub(super) fn code_lines(root: Node<'_>) -> u64 {
+/// The rows (0-based lines) that hold a token of `root` outside a comment.
+pub(super) fn code_rows(root: Node<'_>) -> std::collections::BTreeSet<usize> {
     let mut rows = std::collections::BTreeSet::new();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
@@ -63,7 +64,7 @@ pub(super) fn code_lines(root: Node<'_>) -> u64 {
         let mut cursor = node.walk();
         stack.extend(node.children(&mut cursor));
     }
-    rows.len() as u64
+    rows
 }
 
 /// Upper bound on parsing one file. Files are capped by `--max-file-size`;
