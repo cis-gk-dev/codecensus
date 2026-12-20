@@ -365,6 +365,11 @@ expression: report
       },
       "source_files": 3,
       "superglobals": {}
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {

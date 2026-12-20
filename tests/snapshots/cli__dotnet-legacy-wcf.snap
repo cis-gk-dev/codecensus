@@ -247,6 +247,11 @@ expression: report
       "removed_apis": {},
       "source_files": 0,
       "superglobals": {}
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {

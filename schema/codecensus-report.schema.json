@@ -187,6 +187,11 @@
           "const": "pub",
           "description": "A Dart or Flutter `pubspec.yaml`.",
           "type": "string"
+        },
+        {
+          "const": "cargo",
+          "description": "A Rust `Cargo.toml`: a package, or the root of a workspace.",
+          "type": "string"
         }
       ]
     },
@@ -2431,6 +2436,12 @@
           "$ref": "#/$defs/Coordinate",
           "description": "The package the declaration names. Named in clear only for a public\ncoordinate or in `plain`; otherwise an identifier."
         },
+        "features": {
+          "description": "How many Cargo `features` the declaration enables, by count: the names\nare not kept. Absent for 0 and for every other build system.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "manifest": {
           "anyOf": [
             {
@@ -2669,6 +2680,10 @@
         "php": {
           "$ref": "#/$defs/PhpFacts",
           "description": "Frameworks, removed APIs and language features found in PHP files."
+        },
+        "rust": {
+          "$ref": "#/$defs/RustFacts",
+          "description": "Frameworks, libraries and `unsafe`, `unwrap` and `expect` counts found\nin Rust files and `Cargo.toml`. See `src/extractors/ecosystems/rust.rs`."
         }
       },
       "required": [
@@ -2676,7 +2691,8 @@
         "csharp",
         "js",
         "php",
-        "dart"
+        "dart",
+        "rust"
       ],
       "type": "object"
     },
@@ -7249,6 +7265,11 @@
           "const": "pub",
           "description": "`pubspec.lock`.",
           "type": "string"
+        },
+        {
+          "const": "cargo",
+          "description": "`Cargo.lock`.",
+          "type": "string"
         }
       ]
     },
@@ -8564,6 +8585,11 @@
           "const": "pub",
           "description": "A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no\nnamespace.",
           "type": "string"
+        },
+        {
+          "const": "cargo",
+          "description": "A crates.io crate (`serde_json`): lower case `[a-z0-9_-]`, no namespace.\n`-` and `_` spell the same crate.",
+          "type": "string"
         }
       ]
     },
@@ -8646,6 +8672,11 @@
         {
           "const": "dart",
           "description": "Dart: the `environment.sdk` constraint of a `pubspec.yaml`.",
+          "type": "string"
+        },
+        {
+          "const": "rust",
+          "description": "Rust: the `edition` and `rust-version` of a `Cargo.toml`.",
           "type": "string"
         }
       ]
@@ -8841,6 +8872,11 @@
           "type": "string"
         },
         {
+          "const": "crates_io",
+          "description": "crates.io and its index.",
+          "type": "string"
+        },
+        {
           "const": "vcs",
           "description": "A composer repository of type `vcs`, `git`, `github`, `svn` and the\nlike: a dependency fetched from a source repository, not a registry.",
           "type": "string"
@@ -9013,6 +9049,39 @@
       ],
       "type": "object"
     },
+    "RustFacts": {
+      "description": "Rust facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.rs` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "Scope": {
       "description": "The scope or configuration a dependency is declared in. Maven reads the\n`scope` element of a dependency and of a `dependencyManagement` entry, and\nIvy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).\nA Maven dependency or `dependencyManagement` entry with no scope, or an Ivy\n`conf` of `default` or `master` or none, is `compile`. See\n`src/extractors/manifests/`.",
       "oneOf": [
@@ -9053,7 +9122,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
+          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), `dev-dependencies` (Cargo), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -9063,12 +9132,12 @@
         },
         {
           "const": "optional",
-          "description": "`optionalDependencies`.",
+          "description": "`optionalDependencies`, and a Cargo dependency with `optional = true`.",
           "type": "string"
         },
         {
           "const": "other",
-          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management) and pub\n`dependency_overrides`. A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
+          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management) and pub\n`dependency_overrides`. A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.\nCargo `build-dependencies` and `[workspace.dependencies]` entries are\n`other` too.",
           "type": "string"
         }
       ]
@@ -9388,6 +9457,9 @@
             "php": {
               "$ref": "#/$defs/LanguageTests"
             },
+            "rust": {
+              "$ref": "#/$defs/LanguageTests"
+            },
             "typescript": {
               "$ref": "#/$defs/LanguageTests"
             }
@@ -9470,6 +9542,9 @@
               "$ref": "#/$defs/TextCounts"
             },
             "php": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "rust": {
               "$ref": "#/$defs/TextCounts"
             },
             "typescript": {

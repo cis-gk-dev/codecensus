@@ -181,6 +181,11 @@ expression: report
       "superglobals": {
         "globals": 1
       }
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
