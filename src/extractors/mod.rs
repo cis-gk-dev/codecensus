@@ -22,6 +22,7 @@ pub mod testing;
 pub mod text;
 pub mod tokens;
 pub mod touchpoints;
+pub(in crate::extractors) mod yaml;
 
 /// All extractors, in finish order.
 pub fn registry() -> Registry {

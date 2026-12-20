@@ -41,7 +41,6 @@ mod config;
 mod infra;
 mod manifest;
 mod names;
-mod yaml;
 
 #[cfg(test)]
 mod tests;

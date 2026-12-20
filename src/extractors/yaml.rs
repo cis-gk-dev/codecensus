@@ -4,7 +4,7 @@
 //! Nothing is evaluated.
 
 /// One `key: value` line, or a list item with a bare value (empty `key`).
-pub(super) struct Entry {
+pub(in crate::extractors) struct Entry {
     /// Document index, bumped at each `---`.
     pub doc: usize,
     /// Keys above this one, then the key, joined with `.`.
@@ -64,7 +64,7 @@ fn split_pair(content: &str) -> Option<(&str, &str)> {
     Some((&content[start..key_end], rest.trim()))
 }
 
-pub(super) fn entries(text: &str) -> Vec<Entry> {
+pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
     let mut out = Vec::new();
     let mut stack: Vec<(usize, String)> = Vec::new();
     let mut doc = 0;

@@ -228,31 +228,36 @@ fn count_members(body: Node<'_>) -> (u64, u64) {
     (methods, fields)
 }
 
-fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
-    let body = node.child_by_field_name("body");
-    let (methods, fields) = body.map_or((0, 0), count_members);
-    let representation = u64::from(node.kind() == "extension_type_declaration");
-    let name = match node.kind() {
-        "extension_declaration" => node
-            .child_by_field_name("name")
-            .map_or("<extension>", |n| text(n, source)),
+/// The name the metrics and the graph give a type declaration, or `None` for
+/// a node that declares none. An unnamed extension is `<extension>`.
+pub(in crate::extractors) fn type_name(node: Node<'_>, source: &[u8]) -> Option<String> {
+    let named =
+        |n: Option<Node<'_>>, fallback: &str| n.map_or(fallback, |n| text(n, source)).to_string();
+    Some(match node.kind() {
+        "extension_declaration" => named(node.child_by_field_name("name"), "<extension>"),
         "class_declaration" if node.child_by_field_name("name").is_none() => {
             // `class A = B with C;` names the class in its first child.
             let mut cursor = node.walk();
             let alias = node
                 .children(&mut cursor)
                 .find(|c| c.kind() == "mixin_application_class");
-            alias
-                .and_then(|a| a.named_child(0))
-                .map_or("<class>", |n| text(n, source))
+            named(alias.and_then(|a| a.named_child(0)), "<class>")
         }
-        _ => node
-            .child_by_field_name("name")
-            .map_or("<type>", |n| text(n, source)),
-    };
+        "class_declaration"
+        | "mixin_declaration"
+        | "enum_declaration"
+        | "extension_type_declaration" => named(node.child_by_field_name("name"), "<type>"),
+        _ => return None,
+    })
+}
+
+fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
+    let body = node.child_by_field_name("body");
+    let (methods, fields) = body.map_or((0, 0), count_members);
+    let representation = u64::from(node.kind() == "extension_type_declaration");
     Entity::Type {
         kind,
-        name: name.to_string(),
+        name: type_name(node, source).unwrap_or_default(),
         methods,
         fields: fields + representation,
     }

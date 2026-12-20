@@ -37,7 +37,7 @@ use crate::report::{
 
 mod common;
 mod csharp;
-mod dart;
+pub(in crate::extractors) mod dart;
 mod ecma;
 mod java;
 mod measure;
