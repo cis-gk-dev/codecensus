@@ -515,7 +515,12 @@ fn requirement_line(project: &mut Project, line: &str, scope: Scope) {
         }
         return;
     }
-    if is_direct(line) || is_path(line) {
+    // `name @ https://...` is a named requirement with a direct reference;
+    // `requirement` reads it as it does in `pyproject.toml`.
+    let named = line
+        .split_once('@')
+        .is_some_and(|(name, _)| !name.trim().is_empty() && !name.contains(['/', ':']));
+    if !named && (is_direct(line) || is_path(line)) {
         direct_reference(project, line, scope);
         return;
     }

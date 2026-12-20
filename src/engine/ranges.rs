@@ -503,6 +503,15 @@ fn python(raw: &str) -> Option<Rewritten> {
                 upper.push(upper_last.checked_add(1)?);
                 clauses.push(format!(">={number} <{}", text(&upper)));
             }
+            // PEP 440 pads with zeros (`==1.0` is 1.0.0), where npm reads a
+            // short version as a range.
+            "==" | "===" | "=" | "" if !number.contains(['x', '*']) => {
+                let parts = number.split('.').count();
+                clauses.push(format!(
+                    "{number}{}",
+                    ".0".repeat(3usize.saturating_sub(parts))
+                ));
+            }
             "==" | "===" | "=" | "" => clauses.push(number),
             "^" | "~" | ">=" | ">" | "<=" | "<" | "~>" => clauses.push(format!("{op}{number}")),
             _ => return None,
@@ -689,6 +698,8 @@ mod tests {
         assert_eq!(range(Py, "==1.2.*"), some("1.2", "1.3"));
         assert_eq!(Spec::parse(Py, "==1.2.3"), Spec::Exact(v("1.2.3")));
         assert_eq!(Spec::parse(Py, "1.2.3"), Spec::Exact(v("1.2.3")));
+        assert_eq!(Spec::parse(Py, "==1.0"), Spec::Exact(v("1.0.0")));
+        assert_eq!(Spec::parse(Py, "=== 2"), Spec::Exact(v("2.0.0")));
         assert_eq!(Spec::parse(Py, "== 2.0.0rc1"), Spec::Exact(v("2.0.0")));
         assert_eq!(range(Py, ">=3.8, !=3.9.1, <4.0.post1"), some("3.8", "4.0"));
         assert_eq!(range(Py, "^3.8"), some("3.8", "4"));

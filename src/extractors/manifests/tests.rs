@@ -1073,6 +1073,14 @@ fn a_pyproject_that_only_configures_tools_is_not_a_project() {
 }
 
 #[test]
+fn a_named_direct_reference_in_requirements_is_a_dependency() {
+    let text = "acme-tool @ https://files.example.internal/acme_tool-1.0.whl\n";
+    let project = python_project(&["requirements.txt"], "requirements.txt", text).unwrap();
+    let names: Vec<String> = declared(&project).into_iter().map(|d| d.0).collect();
+    assert_eq!(names, ["acme-tool"]);
+}
+
+#[test]
 fn requirements_files_scope_by_name_and_read_every_kind_of_line() {
     let text = "# base\n-r base.txt\n--index-url https://pypi.org/simple\n--extra-index-url=https://pypi.acme.internal/simple\n\
 Django==4.2.1 --hash=sha256:abc \\\n    --hash=sha256:def\nrequests>=2,<3  # http\nnumpy ; python_version>'3'\n\
