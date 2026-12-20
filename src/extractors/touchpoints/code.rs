@@ -1,4 +1,4 @@
-//! Touchpoints in source: Java, C#, JS/TS and PHP, read with tree-sitter.
+//! Touchpoints in source: Java, C#, JS/TS, PHP and Dart, read with tree-sitter.
 //!
 //! A walk collects raw signals (imports, type and annotation names, calls,
 //! string literals) and [`decide`] is the one place they become hits, through
@@ -22,6 +22,7 @@ const JAVA: &[&str] = &["java"];
 const CSHARP: &[&str] = &["cs"];
 const JS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
 const PHP: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
+const DART: &[&str] = &["dart"];
 
 pub(super) fn lang(file: &FileInput) -> Option<Lang> {
     let any = |list: &[&str]| list.iter().any(|e| file.has_extension(e));
@@ -33,6 +34,8 @@ pub(super) fn lang(file: &FileInput) -> Option<Lang> {
         Some(Lang::Js)
     } else if any(PHP) && !file.name_lowercase().ends_with(".blade.php") {
         Some(Lang::Php)
+    } else if any(DART) {
+        Some(Lang::Dart)
     } else {
         None
     }
@@ -83,6 +86,7 @@ pub(super) fn read(
         }
         Lang::Js => tree_sitter_javascript::LANGUAGE.into(),
         Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
+        Lang::Dart => tree_sitter_dart::LANGUAGE.into(),
     };
     let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
@@ -121,6 +125,7 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
         Lang::Csharp => csharp_node(node, source, sig),
         Lang::Js => js_node(node, source, sig),
         Lang::Php => php_node(node, source, sig),
+        Lang::Dart => dart_node(node, source, sig),
     };
     if done {
         return;
@@ -215,6 +220,35 @@ fn csharp_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     if matches!(path.as_str(), "System.IO.File" | "global::System.IO.File") {
                         sig.direct.push(Hit::FileIo);
                     }
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+fn dart_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import_specification" | "library_export" => {
+            if let Some(uri) = node.child_by_field_name("uri") {
+                let uri = unquote(text(uri, source));
+                if let Some(package) = uri.strip_prefix("package:") {
+                    sig.imports.push(package.to_string());
+                }
+            }
+            true
+        }
+        "string_literal" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        "call_expression" => {
+            if let Some(function) = node.child_by_field_name("function") {
+                if function.kind() == "identifier" {
+                    let name = text(function, source);
+                    sig.calls.push(name.to_string());
+                    sig.types.push(name.to_string());
                 }
             }
             false

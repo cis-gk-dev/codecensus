@@ -171,7 +171,7 @@ pub enum QueueKind {
 /// An HTTP or REST client library. Recognized from package imports and
 /// manifest packages, `class` attributes in XML configuration, created types
 /// such as `RestTemplate` or `HttpClient`, and calls such as `fetch` and PHP
-/// `curl_init`.
+/// `curl_init`. Dart packages come from `package:` imports and `pubspec.yaml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HttpClientKind {
@@ -198,6 +198,9 @@ pub enum HttpClientKind {
     Guzzle,
     /// `curl_*` functions in PHP.
     Curl,
+    /// A Dart or Flutter HTTP client: `package:http`, `dio` or `chopper`, or
+    /// `dart:io`'s `HttpClient`.
+    DartHttp,
 }
 
 /// A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and
