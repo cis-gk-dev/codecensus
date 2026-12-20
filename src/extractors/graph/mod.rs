@@ -51,6 +51,7 @@ mod java;
 mod js;
 mod js_config;
 pub(in crate::extractors) mod php;
+mod rust;
 mod stats;
 
 #[cfg(test)]
@@ -93,6 +94,8 @@ pub(super) enum Reference {
     /// A Dart `import`, `export`, `part` or `part of` directive and the names
     /// it brings into scope.
     Directive(Box<dart::Directive>),
+    /// A Rust `use` leaf or `extern crate`, as a path from its module.
+    Rust(Box<rust::UsePath>),
 }
 
 /// One reference from a file, or from a type in it, to a name.
@@ -118,6 +121,8 @@ pub(super) struct Facts {
     pub interfaces: Vec<bool>,
     /// Configuration files that govern this file, nearest first.
     pub configs: Vec<FileKey>,
+    /// The module declarations and names of a Rust file.
+    pub rust: Option<rust::Layout>,
     pub syntax_errors: bool,
 }
 
@@ -168,6 +173,7 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
         | LanguageType::Tsx => Some(&js::Js),
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
+        LanguageType::Rust => Some(&rust::Rust),
         _ => None,
     }
 }
@@ -187,6 +193,7 @@ pub enum Part {
     Source(FileGraph),
     Config(js_config::PathConfig),
     Pubspec(dart::Pubspec),
+    Cargo(rust::CargoToml),
 }
 
 /// What one file contributes.
@@ -220,6 +227,9 @@ pub(super) struct Index<'a> {
     packages: HashMap<&'a str, Vec<&'a js_config::PathConfig>>,
     /// Dart packages by name, best first.
     pubspecs: HashMap<&'a str, Vec<&'a dart::Pubspec>>,
+    /// The `Cargo.toml` files of the scan, for Rust.
+    cargos: &'a HashMap<FileKey, rust::CargoToml>,
+    rust_memo: rust::Memo,
 }
 
 impl<'a> Index<'a> {
@@ -227,6 +237,7 @@ impl<'a> Index<'a> {
         files: &'a [FileGraph],
         configs: &'a HashMap<FileKey, js_config::PathConfig>,
         pubspecs: &'a HashMap<FileKey, dart::Pubspec>,
+        cargos: &'a HashMap<FileKey, rust::CargoToml>,
     ) -> Self {
         let mut types: HashMap<(&str, &str), Vec<(usize, usize)>> = HashMap::new();
         let mut units = HashSet::new();
@@ -277,7 +288,14 @@ impl<'a> Index<'a> {
             configs,
             packages,
             pubspecs: by_name,
+            cargos,
+            rust_memo: rust::Memo::new(),
         }
+    }
+
+    /// The module tree of the Rust files, built on first use.
+    fn rust_tree(&self) -> &rust::Tree {
+        rust::tree_of(&self.rust_memo, self)
     }
 
     /// The Dart package called `name`, as file `from` sees it: the one in its
@@ -392,7 +410,8 @@ impl Extractor for GraphExtractor {
             && file.origin() == Origin::FirstParty
             && (file.language().and_then(language_for).is_some()
                 || js_config::is_config(file)
-                || dart::is_pubspec(file))
+                || dart::is_pubspec(file)
+                || rust::is_cargo(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Part, Failure> {
@@ -400,6 +419,9 @@ impl Extractor for GraphExtractor {
         let Some(language) = file.language().filter(|l| language_for(*l).is_some()) else {
             if dart::is_pubspec(file) {
                 return Ok(Part::Pubspec(dart::Pubspec::read(file, text)));
+            }
+            if rust::is_cargo(file) {
+                return Ok(Part::Cargo(rust::CargoToml::read(file, text)));
             }
             return Ok(Part::Config(js_config::PathConfig::read(file, text)));
         };
@@ -429,6 +451,7 @@ impl Extractor for GraphExtractor {
         let mut by_language: BTreeMap<LanguageKey, Vec<FileGraph>> = BTreeMap::new();
         let mut configs = HashMap::new();
         let mut pubspecs = HashMap::new();
+        let mut cargos = HashMap::new();
         for partial in partials {
             match partial {
                 Part::Source(file) => by_language
@@ -441,16 +464,36 @@ impl Extractor for GraphExtractor {
                 Part::Pubspec(pubspec) => {
                     pubspecs.insert(pubspec.key(), pubspec);
                 }
+                Part::Cargo(cargo) => {
+                    cargos.insert(cargo.key(), cargo);
+                }
             }
         }
         for (key, files) in by_language {
             let reader = language_for(files[0].language).expect("partials are of read languages");
-            let built = Built::new(reader, key, &files, (&configs, &pubspecs), scan);
+            let built = Built::new(
+                reader,
+                key,
+                &files,
+                Sidecars {
+                    configs: &configs,
+                    pubspecs: &pubspecs,
+                    cargos: &cargos,
+                },
+                scan,
+            );
             report.graph.languages.insert(key, built.summary);
             report.graph.nodes.extend(built.nodes);
             report.graph.edges.extend(built.edges);
         }
     }
+}
+
+/// The configuration files that resolve each language's paths.
+struct Sidecars<'a> {
+    configs: &'a HashMap<FileKey, js_config::PathConfig>,
+    pubspecs: &'a HashMap<FileKey, dart::Pubspec>,
+    cargos: &'a HashMap<FileKey, rust::CargoToml>,
 }
 
 /// One language's nodes, edges and summary.
@@ -465,13 +508,10 @@ impl Built {
         reader: &dyn Language,
         language: LanguageKey,
         files: &[FileGraph],
-        (configs, pubspecs): (
-            &HashMap<FileKey, js_config::PathConfig>,
-            &HashMap<FileKey, dart::Pubspec>,
-        ),
+        sidecars: Sidecars<'_>,
         scan: &Scan,
     ) -> Self {
-        let index = Index::new(files, configs, pubspecs);
+        let index = Index::new(files, sidecars.configs, sidecars.pubspecs, sidecars.cargos);
         let has_units = reader.declares_units();
         let unit_id =
             |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));
