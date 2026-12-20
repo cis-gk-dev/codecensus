@@ -42,6 +42,7 @@ mod js;
 mod markup;
 mod php;
 mod python;
+mod swift;
 
 pub struct EcosystemsExtractor;
 
@@ -134,6 +135,7 @@ pub struct Partial {
     php: Option<php::Found>,
     dart: Option<dart::Found>,
     python: Option<python::Found>,
+    swift: Option<swift::Found>,
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -151,7 +153,8 @@ impl Extractor for EcosystemsExtractor {
                 || js::wants(file)
                 || php::wants(file)
                 || dart::wants(file)
-                || python::wants(file))
+                || python::wants(file)
+                || swift::wants(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {
@@ -186,6 +189,11 @@ impl Extractor for EcosystemsExtractor {
         } else {
             None
         };
+        let swift = if swift::wants(file) {
+            Some(swift::read(file, text)?)
+        } else {
+            None
+        };
         Ok(Partial {
             java,
             csharp,
@@ -193,6 +201,7 @@ impl Extractor for EcosystemsExtractor {
             php,
             dart,
             python,
+            swift,
         })
     }
 
@@ -203,6 +212,7 @@ impl Extractor for EcosystemsExtractor {
             || partial.php.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.dart.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.python.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.swift.as_ref().is_some_and(|f| f.syntax_errors)
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
@@ -241,6 +251,9 @@ impl Extractor for EcosystemsExtractor {
             }
             if let Some(found) = partial.python.filter(|f| !f.is_empty()) {
                 python::fold(found, &mut section.python);
+            }
+            if let Some(found) = partial.swift.filter(|f| !f.is_empty()) {
+                swift::fold(found, &mut section.swift);
             }
         }
         dart::drop_platforms_without_dart(&mut section.dart);

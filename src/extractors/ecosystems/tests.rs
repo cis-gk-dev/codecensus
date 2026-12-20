@@ -412,3 +412,41 @@ fn python_manifests_pick_libraries_by_distribution_name() {
     );
     assert!(g.indicators.contains_key(&PI::Fastapi) && g.indicators.contains_key(&PI::Celery));
 }
+
+#[test]
+fn swift_imports_pick_frameworks_and_count_constructs() {
+    use super::swift;
+    use crate::report::{SwiftCount as SC, SwiftIndicator as SI};
+    let f = swift::read_for_test(
+        "A.swift",
+        "import SwiftUI\nimport struct Alamofire.Session\nimport FirebaseAuth\nimport Foundation\n\
+         // import Vapor\nactor Store {}\n@objc class V: UIView {}\nprotocol P {}\n\
+         func load() async throws { let a = try! f(); let b = await g(); let c = d!; _ = (a, b, c) }\n",
+    );
+    assert!(!f.syntax_errors);
+    for i in [SI::SwiftUi, SI::Alamofire, SI::Firebase] {
+        assert!(f.indicators.contains_key(&i), "{i:?}");
+    }
+    assert!(!f.indicators.contains_key(&SI::Vapor));
+    assert_eq!(f.counts[&SC::Types], 3);
+    assert_eq!(f.counts[&SC::Actors], 1);
+    assert_eq!(f.counts[&SC::ObjcAttributes], 1);
+    assert_eq!(f.counts[&SC::AsyncFunctions], 1);
+    assert_eq!(f.counts[&SC::Awaits], 1);
+    assert_eq!(f.counts[&SC::ForceTries], 1);
+    assert_eq!(f.counts[&SC::ForceUnwraps], 1);
+}
+
+#[test]
+fn swift_manifest_picks_libraries_by_repository() {
+    use super::swift;
+    use crate::report::SwiftIndicator as SI;
+    let f = swift::read_for_test(
+        "Package.swift",
+        "import PackageDescription\nlet p = Package(name: \"x\", dependencies: [\n\
+         .package(url: \"https://github.com/vapor/vapor.git\", from: \"4.0.0\"),\n\
+         .package(url: \"https://github.com/Alamofire/Alamofire\", from: \"5.0.0\")])\n",
+    );
+    assert!(f.indicators.contains_key(&SI::Vapor));
+    assert!(f.indicators.contains_key(&SI::Alamofire));
+}
