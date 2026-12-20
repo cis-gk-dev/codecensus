@@ -1,0 +1,1516 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "01f2a696d72f9916",
+        "tokens": 121
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "7c98ab524bfd38aa",
+        "tokens": 15
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "5a4557d7af938f66",
+        "tokens": 163
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f5f156ca520d9b83",
+        "tokens": 123
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "7f6327e8bb8b3796",
+        "tokens": 23
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "b34f16047b8bdbb0",
+        "tokens": 63
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "40b92c58f26d5948",
+        "tokens": 29
+      }
+    ],
+    "languages": {
+      "Swift": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 7,
+        "tokens": 537
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 7,
+      "tokens": 537
+    }
+  },
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "01f2a696d72f9916",
+        "status": "parsed"
+      },
+      {
+        "id": "7c98ab524bfd38aa",
+        "status": "parsed"
+      },
+      {
+        "id": "5a4557d7af938f66",
+        "status": "parsed"
+      },
+      {
+        "id": "f5f156ca520d9b83",
+        "status": "parsed"
+      },
+      {
+        "id": "7f6327e8bb8b3796",
+        "status": "parsed"
+      },
+      {
+        "id": "b34f16047b8bdbb0",
+        "status": "parsed"
+      },
+      {
+        "id": "40b92c58f26d5948",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 7,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 7,
+    "skipped": {},
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "swift_pm",
+        "coordinate": {
+          "name": "alamofire/alamofire",
+          "system": "swift_pm",
+          "visibility": "public"
+        },
+        "manifest": "01f2a696d72f9916",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "6",
+          "min": "5.8.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "swift_pm",
+        "coordinate": {
+          "name": "pointfreeco/swift-composable-architecture",
+          "system": "swift_pm",
+          "visibility": "public"
+        },
+        "manifest": "01f2a696d72f9916",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "1.8",
+          "min": "1.7.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "swift_pm",
+        "coordinate": {
+          "id": "4a3c4231147fd9b2",
+          "system": "swift_pm",
+          "visibility": "not_public"
+        },
+        "manifest": "01f2a696d72f9916",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "2.1.0"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "swift_pm",
+        "children": 0,
+        "depth": 0,
+        "id": "01f2a696d72f9916",
+        "parent": null
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "swift_pm",
+        "kind": "vcs",
+        "manifest": "01f2a696d72f9916",
+        "source": "project"
+      },
+      {
+        "build_system": "swift_pm",
+        "kind": "vcs",
+        "manifest": "01f2a696d72f9916",
+        "source": "project"
+      },
+      {
+        "build_system": "swift_pm",
+        "kind": "custom",
+        "manifest": "01f2a696d72f9916",
+        "source": "project"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 3
+      },
+      "by_scope": {
+        "compile": 3
+      },
+      "by_version_status": {
+        "literal": 1,
+        "range": 2
+      },
+      "by_visibility": {
+        "not_public": 1,
+        "public": 2
+      },
+      "lockfiles": {},
+      "manifests": {
+        "swift_pm": 1
+      },
+      "modules": {
+        "swift_pm": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 3,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 1,
+        "not_public_namespaces": 1
+      },
+      "registries": {
+        "custom": 1,
+        "vcs": 2
+      }
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "swift": {
+      "counts": {
+        "async_functions": 1,
+        "awaits": 1,
+        "force_tries": 1,
+        "force_unwraps": 1,
+        "types": 7
+      },
+      "indicators": {
+        "alamofire": {
+          "evidence": 2,
+          "files": 2
+        },
+        "composable_architecture": {
+          "evidence": 1,
+          "files": 1
+        },
+        "swift_ui": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "source_files": 6
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "01f2a696d72f9916",
+        "kind": "import",
+        "status": "external",
+        "to": "3e56af0231f999cd"
+      },
+      {
+        "from": "7c98ab524bfd38aa",
+        "kind": "import",
+        "status": "internal",
+        "to": "ba0535e51b2742fb"
+      },
+      {
+        "from": "5a4557d7af938f66",
+        "kind": "import",
+        "status": "external",
+        "to": "0d525005d65c3223"
+      },
+      {
+        "from": "0c9c8599753a69fc",
+        "kind": "extends",
+        "status": "internal",
+        "to": "0c5646d1aeff48b3"
+      },
+      {
+        "from": "1760cb1b57cdbda8",
+        "kind": "implements",
+        "status": "external",
+        "to": "48fbaf78324ebe80"
+      },
+      {
+        "from": "f5f156ca520d9b83",
+        "kind": "import",
+        "status": "external",
+        "to": "0d525005d65c3223"
+      },
+      {
+        "from": "f5f156ca520d9b83",
+        "kind": "import",
+        "status": "external",
+        "to": "a3f9d201784b43e5"
+      },
+      {
+        "from": "7f6327e8bb8b3796",
+        "kind": "import",
+        "status": "external",
+        "to": "2f2b8a2844b6ea8f"
+      },
+      {
+        "from": "281a96e949afc532",
+        "kind": "implements",
+        "status": "external",
+        "to": "2f2b8a2844b6ea8f"
+      },
+      {
+        "from": "b34f16047b8bdbb0",
+        "kind": "import",
+        "status": "external",
+        "to": "1215b6db3a80a566"
+      },
+      {
+        "from": "b34f16047b8bdbb0",
+        "kind": "import",
+        "status": "internal",
+        "to": "ba0535e51b2742fb"
+      },
+      {
+        "from": "6528debc5a08987f",
+        "kind": "extends",
+        "status": "external",
+        "to": "1215b6db3a80a566"
+      },
+      {
+        "from": "40b92c58f26d5948",
+        "kind": "import",
+        "status": "external",
+        "to": "8ba35fbbbeea8c88"
+      },
+      {
+        "from": "40b92c58f26d5948",
+        "kind": "import",
+        "status": "internal",
+        "to": "ba0535e51b2742fb"
+      }
+    ],
+    "languages": {
+      "Swift": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 1,
+              "internal": 1,
+              "unresolved": 0
+            },
+            "implements": {
+              "external": 2,
+              "internal": 0,
+              "unresolved": 0
+            },
+            "import": {
+              "external": 7,
+              "internal": 3,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 10,
+            "internal": 4,
+            "unresolved": 0
+          },
+          "total": 14
+        },
+        "file_level": {
+          "cycles": {
+            "components": 7,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 7,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 7,
+          "out_degree": {
+            "count": 7,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 7,
+        "nodes": {
+          "external": 7,
+          "file": 7,
+          "package": 4,
+          "type": 6
+        },
+        "package_level": {
+          "cycles": {
+            "components": 4,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 2,
+          "in_degree": {
+            "count": 4,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 2
+          },
+          "nodes": 4,
+          "out_degree": {
+            "count": 4,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 2
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "01f2a696d72f9916",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "2c3b45332032e736"
+      },
+      {
+        "id": "7c98ab524bfd38aa",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "880332b6fa8c0b2d"
+      },
+      {
+        "id": "5a4557d7af938f66",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "ba0535e51b2742fb"
+      },
+      {
+        "id": "f5f156ca520d9b83",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "ba0535e51b2742fb"
+      },
+      {
+        "id": "7f6327e8bb8b3796",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "ba0535e51b2742fb"
+      },
+      {
+        "id": "b34f16047b8bdbb0",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "88b4a5ae7457ad1a"
+      },
+      {
+        "id": "40b92c58f26d5948",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "88b4a5ae7457ad1a"
+      },
+      {
+        "id": "0c5646d1aeff48b3",
+        "kind": "type",
+        "language": "Swift",
+        "parent": "5a4557d7af938f66"
+      },
+      {
+        "id": "0c9c8599753a69fc",
+        "kind": "type",
+        "language": "Swift",
+        "parent": "5a4557d7af938f66"
+      },
+      {
+        "id": "1760cb1b57cdbda8",
+        "kind": "type",
+        "language": "Swift",
+        "parent": "5a4557d7af938f66"
+      },
+      {
+        "id": "a8beb23f8c4def79",
+        "kind": "type",
+        "language": "Swift",
+        "parent": "f5f156ca520d9b83"
+      },
+      {
+        "id": "281a96e949afc532",
+        "kind": "type",
+        "language": "Swift",
+        "parent": "7f6327e8bb8b3796"
+      },
+      {
+        "id": "6528debc5a08987f",
+        "kind": "type",
+        "language": "Swift",
+        "parent": "b34f16047b8bdbb0"
+      },
+      {
+        "id": "2c3b45332032e736",
+        "kind": "package",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "880332b6fa8c0b2d",
+        "kind": "package",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "88b4a5ae7457ad1a",
+        "kind": "package",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "ba0535e51b2742fb",
+        "kind": "package",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "0d525005d65c3223",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "1215b6db3a80a566",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "2f2b8a2844b6ea8f",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "3e56af0231f999cd",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "48fbaf78324ebe80",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "8ba35fbbbeea8c88",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "a3f9d201784b43e5",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 7
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "01f2a696d72f9916",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 15,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 667
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7c98ab524bfd38aa",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 47
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5a4557d7af938f66",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 7,
+          "code": 33,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 818
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f5f156ca520d9b83",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 5,
+          "code": 22,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 554
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7f6327e8bb8b3796",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 7,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 124
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b34f16047b8bdbb0",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 13,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 326
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "40b92c58f26d5948",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 115
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "kinds": {
+      "programming": {
+        "blanks": 19,
+        "code": 98,
+        "comments": 1,
+        "files": 7
+      }
+    },
+    "languages": {
+      "Swift": {
+        "blanks": 19,
+        "code": 98,
+        "comments": 1,
+        "files": 7
+      }
+    },
+    "line_endings": {
+      "lf": 7
+    },
+    "origins": {
+      "first_party": 7
+    },
+    "roots": [
+      "7e86705dc819affd"
+    ],
+    "totals": {
+      "blanks": 19,
+      "code": 98,
+      "comments": 1,
+      "files": 7
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.30.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "5a4557d7af938f66",
+        "halstead": {
+          "distinct_operands": 0,
+          "distinct_operators": 4,
+          "total_operands": 0,
+          "total_operators": 4
+        },
+        "id": "54c7ec355bca5910",
+        "kind": "constructor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "5a4557d7af938f66",
+        "halstead": {
+          "distinct_operands": 12,
+          "distinct_operators": 8,
+          "total_operands": 14,
+          "total_operators": 11
+        },
+        "id": "48e0c59473b69197",
+        "kind": "method",
+        "length_lines": 6,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "5a4557d7af938f66",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 5,
+          "total_operands": 6,
+          "total_operators": 7
+        },
+        "id": "75bf94e736d1a1aa",
+        "kind": "accessor",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 12,
+        "cyclomatic": 6,
+        "file": "5a4557d7af938f66",
+        "halstead": {
+          "distinct_operands": 13,
+          "distinct_operators": 15,
+          "total_operands": 24,
+          "total_operators": 30
+        },
+        "id": "ef098299fb95afb9",
+        "kind": "method",
+        "length_lines": 13,
+        "max_nesting": 4,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f5f156ca520d9b83",
+        "halstead": {
+          "distinct_operands": 0,
+          "distinct_operators": 4,
+          "total_operands": 0,
+          "total_operators": 4
+        },
+        "id": "ba340eb060413c69",
+        "kind": "constructor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f5f156ca520d9b83",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 13,
+          "total_operands": 14,
+          "total_operators": 17
+        },
+        "id": "934a122345b84055",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f5f156ca520d9b83",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 11,
+          "total_operands": 12,
+          "total_operators": 14
+        },
+        "id": "7553c62faaddd4a8",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f5f156ca520d9b83",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 9,
+          "total_operands": 4,
+          "total_operators": 11
+        },
+        "id": "9604c27fcdfa6b75",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f5f156ca520d9b83",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 8,
+          "total_operands": 5,
+          "total_operators": 10
+        },
+        "id": "fb50637815900a3f",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "7f6327e8bb8b3796",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 2,
+          "total_operands": 2,
+          "total_operators": 2
+        },
+        "id": "578a1796569c392a",
+        "kind": "accessor",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "b34f16047b8bdbb0",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 7,
+          "total_operands": 7,
+          "total_operators": 10
+        },
+        "id": "7ff021f8b2d6e470",
+        "kind": "method",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "b34f16047b8bdbb0",
+        "halstead": {
+          "distinct_operands": 8,
+          "distinct_operators": 7,
+          "total_operands": 11,
+          "total_operators": 11
+        },
+        "id": "0637a39aed8eb8b0",
+        "kind": "method",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "40b92c58f26d5948",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 7,
+          "total_operands": 7,
+          "total_operators": 11
+        },
+        "id": "e37be5bb8b3ddcfe",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "Swift": {
+        "files": 7,
+        "functions": {
+          "cognitive": {
+            "count": 13,
+            "max": 12,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 12,
+            "sum": 13
+          },
+          "count": 13,
+          "cyclomatic": {
+            "count": 13,
+            "max": 6,
+            "min": 1,
+            "p50": 1,
+            "p90": 2,
+            "p99": 6,
+            "sum": 19
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 13,
+              "max": 13,
+              "min": 0,
+              "p50": 6,
+              "p90": 12,
+              "p99": 13,
+              "sum": 81
+            },
+            "distinct_operators": {
+              "count": 13,
+              "max": 15,
+              "min": 2,
+              "p50": 7,
+              "p90": 13,
+              "p99": 15,
+              "sum": 100
+            },
+            "total_operands": {
+              "count": 13,
+              "max": 24,
+              "min": 0,
+              "p50": 7,
+              "p90": 14,
+              "p99": 24,
+              "sum": 106
+            },
+            "total_operators": {
+              "count": 13,
+              "max": 30,
+              "min": 2,
+              "p50": 11,
+              "p90": 17,
+              "p99": 30,
+              "sum": 142
+            }
+          },
+          "length_lines": {
+            "count": 13,
+            "max": 13,
+            "min": 1,
+            "p50": 4,
+            "p90": 6,
+            "p99": 13,
+            "sum": 54
+          },
+          "max_nesting": {
+            "count": 13,
+            "max": 4,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 4,
+            "sum": 5
+          },
+          "parameters": {
+            "count": 13,
+            "max": 1,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 1,
+            "sum": 4
+          }
+        },
+        "types": {
+          "count": 7,
+          "fields": {
+            "count": 7,
+            "max": 2,
+            "min": 0,
+            "p50": 0,
+            "p90": 2,
+            "p99": 2,
+            "sum": 5
+          },
+          "length_lines": {
+            "count": 7,
+            "max": 30,
+            "min": 3,
+            "p50": 7,
+            "p90": 30,
+            "p99": 30,
+            "sum": 78
+          },
+          "methods": {
+            "count": 7,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 8
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 1,
+        "file": "5a4557d7af938f66",
+        "id": "0c5646d1aeff48b3",
+        "kind": "interface",
+        "length_lines": 3,
+        "methods": 0
+      },
+      {
+        "fields": 2,
+        "file": "5a4557d7af938f66",
+        "id": "0c9c8599753a69fc",
+        "kind": "class",
+        "length_lines": 30,
+        "methods": 2
+      },
+      {
+        "fields": 0,
+        "file": "5a4557d7af938f66",
+        "id": "1760cb1b57cdbda8",
+        "kind": "enum",
+        "length_lines": 3,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "f5f156ca520d9b83",
+        "id": "a8beb23f8c4def79",
+        "kind": "struct",
+        "length_lines": 17,
+        "methods": 3
+      },
+      {
+        "fields": 0,
+        "file": "f5f156ca520d9b83",
+        "id": "ef9e7cd1c65b09f4",
+        "kind": "extension",
+        "length_lines": 6,
+        "methods": 1
+      },
+      {
+        "fields": 2,
+        "file": "7f6327e8bb8b3796",
+        "id": "281a96e949afc532",
+        "kind": "struct",
+        "length_lines": 7,
+        "methods": 0
+      },
+      {
+        "fields": 0,
+        "file": "b34f16047b8bdbb0",
+        "id": "6528debc5a08987f",
+        "kind": "class",
+        "length_lines": 12,
+        "methods": 2
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "ios": {
+        "constraint_min": {
+          "15": 1
+        }
+      },
+      "macos": {
+        "constraint_min": {
+          "12": 1
+        }
+      },
+      "swift": {
+        "constraint_min": {
+          "5.9": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "01f2a696d72f9916",
+        "platform": "swift",
+        "version": "5.9"
+      },
+      {
+        "kind": "constraint_min",
+        "manifest": "01f2a696d72f9916",
+        "platform": "ios",
+        "version": "15"
+      },
+      {
+        "kind": "constraint_min",
+        "manifest": "01f2a696d72f9916",
+        "platform": "macos",
+        "version": "12"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 7,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {
+      "equal": 1,
+      "fluent": 1,
+      "throws": 1
+    },
+    "assertions_total": 3,
+    "e2e": {},
+    "frameworks": {
+      "swift_testing": {
+        "evidence": 1,
+        "files": 1
+      },
+      "xctest": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "functions": {
+      "swift_testing": 1,
+      "xctest": 2
+    },
+    "languages": {
+      "swift": {
+        "production_files": 5,
+        "production_lines": 80,
+        "test_files": 2,
+        "test_lines": 18
+      }
+    },
+    "mocking": {},
+    "production_lines": 80,
+    "test_files": 2,
+    "test_functions": 3,
+    "test_lines": 18,
+    "test_to_production_permille": 225
+  },
+  "text": {
+    "languages": {
+      "swift": {
+        "comment_chars": 27,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 1,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 7,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 150,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 0,
+      "comment_chars_non_ascii_permille": 0,
+      "comments_japanese_permille": 0,
+      "comments_non_ascii_permille": 0,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 27,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 1,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 7,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 150,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 667,
+        "chars": 667,
+        "id": "01f2a696d72f9916",
+        "tokens": 192
+      },
+      {
+        "bytes": 47,
+        "chars": 47,
+        "id": "7c98ab524bfd38aa",
+        "tokens": 14
+      },
+      {
+        "bytes": 818,
+        "chars": 818,
+        "id": "5a4557d7af938f66",
+        "tokens": 186
+      },
+      {
+        "bytes": 554,
+        "chars": 554,
+        "id": "f5f156ca520d9b83",
+        "tokens": 128
+      },
+      {
+        "bytes": 124,
+        "chars": 124,
+        "id": "7f6327e8bb8b3796",
+        "tokens": 33
+      },
+      {
+        "bytes": 326,
+        "chars": 326,
+        "id": "b34f16047b8bdbb0",
+        "tokens": 80
+      },
+      {
+        "bytes": 115,
+        "chars": 115,
+        "id": "40b92c58f26d5948",
+        "tokens": 31
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Swift": {
+        "bytes": 2651,
+        "chars": 2651,
+        "files": 7,
+        "tokens": 664
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 2651,
+      "chars": 2651,
+      "files": 7,
+      "tokens": 664
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {},
+    "file_io": {
+      "evidence": 1,
+      "files": 1
+    },
+    "http_clients": {
+      "swift_http": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}

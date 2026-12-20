@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript, PHP, Dart, Rust, Python and Kotlin. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP, Dart, Rust, Python, Kotlin and Swift. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -26,6 +26,7 @@ pub enum SourceLanguage {
     Kotlin,
     Rust,
     Python,
+    Swift,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
@@ -69,7 +70,7 @@ pub struct Tests {
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`, `xctest`, `swift_testing`, `quick`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
     /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
@@ -103,7 +104,7 @@ pub struct Tests {
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
     pub mocking: BTreeMap<MockLibrary, Tally>,
     /// End-to-end test frameworks seen, keyed by `selenium`, `cypress`,
-    /// `playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls
+    /// `playwright`, `flutter_integration_test` or `xcuitest`. They are read from imports in test files (and `cy.` calls
     /// for Cypress), from the dependencies of first-party `package.json` files,
     /// and from the first-party config files `cypress.config.*`, `cypress.json`
     /// and `playwright.config.*`.
@@ -189,6 +190,13 @@ pub enum TestFramework {
     /// An import of `unittest`, or a `test*` method of a class whose base is
     /// named `*TestCase`.
     Unittest,
+    /// An import of `XCTest`, or a `test*` method with no parameters in a class
+    /// of a Swift test file.
+    Xctest,
+    /// An import of `Testing`, or a function with the `@Test` attribute.
+    SwiftTesting,
+    /// An import of `Quick` or `Nimble`, or an `it` call with a string title.
+    Quick,
     /// A Java or JS test function in a file that shows no listed framework.
     /// Only a key of `functions`.
     Other,
@@ -261,6 +269,11 @@ pub enum MockLibrary {
 /// and the first-party config files `cypress.config.*`, `cypress.json` and
 /// `playwright.config.*`. `flutter_integration_test` is a Flutter import of
 /// `package:integration_test`, or `integration_test` in a `pubspec.yaml`.
+/// `xcuitest` is a Swift UI test that drives `XCUIApplication`.
+///
+/// Variants carry no doc comments: one would make the schema describe this
+/// enum as `oneOf`, and the `tests.e2e` map keyed by it would lose its closed
+/// key list (`schema.rs` tests guard this).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
@@ -268,6 +281,7 @@ pub enum E2eFramework {
     Cypress,
     Playwright,
     FlutterIntegrationTest,
+    Xcuitest,
 }
 
 /// The `text` section: how much of the comment and identifier text of

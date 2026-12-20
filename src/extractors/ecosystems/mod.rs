@@ -47,6 +47,7 @@ mod markup;
 mod php;
 mod python;
 mod rust;
+mod swift;
 
 pub struct EcosystemsExtractor;
 
@@ -141,6 +142,7 @@ pub struct Partial {
     kotlin: Option<kotlin::Found>,
     rust: Option<rust::Found>,
     python: Option<python::Found>,
+    swift: Option<swift::Found>,
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -160,7 +162,8 @@ impl Extractor for EcosystemsExtractor {
                 || dart::wants(file)
                 || rust::wants(file)
                 || python::wants(file)
-                || kotlin::wants(file))
+                || kotlin::wants(file)
+                || swift::wants(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {
@@ -200,6 +203,11 @@ impl Extractor for EcosystemsExtractor {
         } else {
             None
         };
+        let swift = if swift::wants(file) {
+            Some(swift::read(file, text)?)
+        } else {
+            None
+        };
         let kotlin = if kotlin::wants(file) {
             Some(kotlin::read(file, text)?)
         } else {
@@ -214,6 +222,7 @@ impl Extractor for EcosystemsExtractor {
             kotlin,
             rust,
             python,
+            swift,
         })
     }
 
@@ -226,6 +235,7 @@ impl Extractor for EcosystemsExtractor {
             || partial.kotlin.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.rust.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.python.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.swift.as_ref().is_some_and(|f| f.syntax_errors)
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
@@ -267,6 +277,9 @@ impl Extractor for EcosystemsExtractor {
             }
             if let Some(found) = partial.python.filter(|f| !f.is_empty()) {
                 python::fold(found, &mut section.python);
+            }
+            if let Some(found) = partial.swift.filter(|f| !f.is_empty()) {
+                swift::fold(found, &mut section.swift);
             }
             if let Some(found) = partial.kotlin.filter(|f| !f.is_empty()) {
                 kotlin::fold(found, &mut section.kotlin);

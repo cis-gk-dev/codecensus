@@ -105,6 +105,7 @@ fn pool(language: LanguageType) -> u8 {
         LanguageType::Python => 7,
         LanguageType::Rust => 8,
         LanguageType::Kotlin => 9,
+        LanguageType::Swift => 10,
         _ => 0,
     }
 }

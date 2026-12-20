@@ -45,6 +45,7 @@ tree-sitter-kotlin-ng = "1.1.0"
 tree-sitter-python = "0.25.0"
 tree-sitter-rust = "0.24.2"
 toml = { version = "0.9.12", default-features = false, features = ["parse", "serde", "std"] }
+tree-sitter-swift = "0.7.4"
 
 # Embeds the Windows version resource (product name and version) in
 # codecensus.exe. build.rs uses it only when the target is Windows.

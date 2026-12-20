@@ -50,6 +50,7 @@ mod npm;
 mod pubspec;
 pub(in crate::extractors) mod python;
 mod resolve;
+pub(in crate::extractors) mod swift;
 pub(in crate::extractors) mod xml;
 
 #[cfg(test)]
@@ -124,6 +125,7 @@ fn is_manifest(file: &FileInput) -> bool {
         || dotnet::is_solution_file(file)
         || dotnet::is_nuget_config(file)
         || python::is_manifest(file)
+        || swift::is_manifest(file)
 }
 
 /// The package system a build system declares its dependencies in.
@@ -146,6 +148,7 @@ fn package_system(system: BuildSystem) -> Option<PackageSystem> {
         | BuildSystem::Requirements
         | BuildSystem::SetupCfg
         | BuildSystem::Pipenv => Some(PackageSystem::Pypi),
+        BuildSystem::SwiftPm => Some(PackageSystem::SwiftPm),
         BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
     }
 }
@@ -224,6 +227,8 @@ impl Extractor for ManifestsExtractor {
                 parsed(cargo::manifest(file, text))
             } else if python::is_manifest(file) {
                 parsed(python::manifest(file, text))
+            } else if swift::is_manifest(file) {
+                parsed(swift::manifest(file, text))
             } else if npm::is_config(file) {
                 Body::Links(npm::config(file, text))
             } else if name_is("pnpm-workspace.yaml") {
@@ -325,7 +330,8 @@ impl<'a> Builder<'a> {
                     system @ (PackageSystem::Npm
                     | PackageSystem::Packagist
                     | PackageSystem::Pub
-                    | PackageSystem::Pypi),
+                    | PackageSystem::Pypi
+                    | PackageSystem::SwiftPm),
                 ) => {
                     // The full name: `@scope/name`, `vendor/name` or a pub name.
                     let full = match (&project.group, &project.artifact) {
@@ -335,7 +341,14 @@ impl<'a> Builder<'a> {
                         }
                         _ => None,
                     };
-                    own.extend(full.map(|f| (system, f)));
+                    own.extend(full.map(|f| {
+                        let f = if system == PackageSystem::SwiftPm {
+                            f.to_ascii_lowercase()
+                        } else {
+                            f
+                        };
+                        (system, f)
+                    }));
                 }
                 Some(PackageSystem::Cargo) => {
                     own.extend(
@@ -390,7 +403,8 @@ impl<'a> Builder<'a> {
             PackageSystem::Npm
             | PackageSystem::Packagist
             | PackageSystem::Pub
-            | PackageSystem::Pypi => match group {
+            | PackageSystem::Pypi
+            | PackageSystem::SwiftPm => match group {
                 Some(group) => has(&format!("{group}/{name}")),
                 None => has(name),
             },
@@ -422,6 +436,7 @@ impl<'a> Builder<'a> {
                     | PackageSystem::Pub
                     | PackageSystem::Cargo
                     | PackageSystem::Pypi
+                    | PackageSystem::SwiftPm
             )
             && matches!(
                 dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),

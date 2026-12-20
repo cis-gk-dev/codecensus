@@ -16,6 +16,7 @@ use super::measure::{measure, Syntax};
 use super::php::Php;
 use super::python::Python;
 use super::rust::Rust;
+use super::swift::Swift;
 
 /// Terms, nesting levels or chain links in each input.
 const N: u64 = 30_000;
@@ -96,6 +97,42 @@ fn deeply_nested_dart_handlers() {
         lines("} on E {\n}")
     );
     assert_measured(&Dart, &source, (N + 1, N, N));
+}
+
+#[test]
+fn a_long_swift_boolean_chain() {
+    let source = format!(
+        "func f(_ a: Bool) -> Bool {{\nreturn a\n{}}}\n",
+        lines("&& a")
+    );
+    assert_measured(&Swift, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_swift_ifs() {
+    let source = format!(
+        "func f(_ a: Bool) {{\n{}{}}}\n",
+        lines("if a {"),
+        lines("}")
+    );
+    assert_measured(&Swift, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn deeply_nested_swift_closures() {
+    // Each closure nests its body one cognitive level deeper.
+    let source = format!(
+        "func f(_ a: Bool) {{\nlet g =\n{}a ? 1 : 0\n{}}}\n",
+        lines("{ () in"),
+        lines("}")
+    );
+    assert_measured(&Swift, &source, (2, N + 1, 0));
+}
+
+#[test]
+fn a_long_swift_optional_chain() {
+    let source = format!("func f(_ a: Foo?) {{\nlet x = a?\n{}}}\n", lines(".b()?"));
+    assert_measured(&Swift, &source, (1, 0, 0));
 }
 
 #[test]

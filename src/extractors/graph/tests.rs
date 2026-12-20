@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use super::{
-    csharp, dart, java, js, js_config, kotlin, php, python, rust, FileGraph, Index, Language,
-    Resolution, Target,
+    csharp, dart, java, js, js_config, kotlin, php, python, rust, swift, FileGraph, Index,
+    Language, Resolution, Target,
 };
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
@@ -1368,4 +1368,76 @@ fn python_bases_resolve_through_the_names_imports_bind() {
             Resolution::Unresolved,
         ]
     );
+}
+
+#[test]
+fn swift_reads_the_module_the_types_and_the_heritage_of_a_file() {
+    let source = "import Foundation\n@testable import struct App.Model\n\nclass A: Base, Codable, P<Int> {\n    class Inner {}\n    func f() { class Local {} }\n}\nstruct S: P {}\nprotocol P: Q {}\nextension A: Equatable { struct Nested {} }\nextension Unknown: P {}\nclass A {}\n";
+    let input = FileInput::for_test_in(&["Sources/App/A.swift"], "Sources/App/A.swift", source);
+    let facts = swift::Swift.facts(&input, source).unwrap();
+    assert_eq!(facts.unit, "App");
+    assert_eq!(facts.types, ["A", "A.Inner", "S", "P", "A#2.Nested", "A#3"]);
+    assert!(!facts.syntax_errors);
+    let kinds: Vec<(Option<usize>, EdgeKind)> =
+        facts.uses.iter().map(|u| (u.from, u.kind)).collect();
+    assert_eq!(
+        kinds,
+        [
+            (None, Import),
+            (None, Import),
+            (Some(0), Extends),
+            (Some(0), Implements),
+            (Some(0), Implements),
+            (Some(2), Implements),
+            (Some(3), Extends),
+            (Some(0), Implements),
+            (None, Implements),
+        ]
+    );
+    let xcode = FileInput::for_test_in(&["MyApp/Views/V.swift"], "MyApp/Views/V.swift", "");
+    assert_eq!(swift::Swift.facts(&xcode, "").unwrap().unit, "MyApp");
+    let tests = FileInput::for_test_in(&["Tests/AppTests/T.swift"], "Tests/AppTests/T.swift", "");
+    assert_eq!(swift::Swift.facts(&tests, "").unwrap().unit, "AppTests");
+}
+
+#[test]
+fn swift_imports_and_names_resolve_by_module() {
+    let edges = resolve_in(
+        &swift::Swift,
+        &[
+            (
+                "Sources/App/Main.swift",
+                "import Foundation\nimport Core\nimport Alamofire\nclass Main: Base, Codable, Session, Missing {}\n",
+            ),
+            ("Sources/Core/Base.swift", "open class Base {}\n"),
+            (
+                "Sources/Other/Hidden.swift",
+                "class Missing {}\n",
+            ),
+            (
+                "Tests/AppTests/MainTests.swift",
+                "import XCTest\n@testable import App\nclass MainTests: XCTestCase {}\n",
+            ),
+        ],
+    );
+    let of = |f: usize| -> Vec<Resolution> {
+        edges
+            .iter()
+            .filter(|(file, ..)| *file == f)
+            .map(|(.., r)| r.clone())
+            .collect()
+    };
+    assert_eq!(
+        of(0),
+        [
+            external("Foundation"),
+            unit("Core"),
+            external("Alamofire"),
+            ty(1, 0),
+            external("Swift"),
+            external("Alamofire"),
+            external("Alamofire"),
+        ]
+    );
+    assert_eq!(of(3), [external("XCTest"), unit("App"), external("XCTest")]);
 }

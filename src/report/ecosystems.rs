@@ -30,6 +30,7 @@ use super::ecosystems_dart::DartFacts;
 use super::ecosystems_kotlin::KotlinFacts;
 use super::ecosystems_python::PythonFacts;
 use super::ecosystems_rust::RustFacts;
+use super::ecosystems_swift::SwiftFacts;
 use super::ecosystems_web::{JsFacts, PhpFacts};
 
 /// How often a framework or product shows up.
@@ -75,6 +76,9 @@ pub struct Ecosystems {
     /// Frameworks, libraries and legacy constructs found in Python files and
     /// manifests. See `src/extractors/ecosystems/python.rs`.
     pub python: PythonFacts,
+    /// Frameworks, libraries and unsafe constructs found in Swift files and
+    /// `Package.swift` manifests. See `src/extractors/ecosystems/swift.rs`.
+    pub swift: SwiftFacts,
 }
 
 /// Java facts. Every map key comes from a fixed vocabulary.

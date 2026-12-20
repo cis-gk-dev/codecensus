@@ -55,6 +55,7 @@ pub(in crate::extractors) mod php;
 mod python;
 mod rust;
 mod stats;
+mod swift;
 
 #[cfg(test)]
 mod tests;
@@ -178,6 +179,7 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
         LanguageType::Kotlin => Some(&kotlin::Kotlin),
         LanguageType::Rust => Some(&rust::Rust),
         LanguageType::Python => Some(&python::Python),
+        LanguageType::Swift => Some(&swift::Swift),
         _ => None,
     }
 }

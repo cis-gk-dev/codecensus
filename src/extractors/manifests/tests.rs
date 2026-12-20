@@ -1401,3 +1401,94 @@ fn python_lockfiles_are_counted() {
     assert_eq!(count(Pipenv, pipenv), 3);
     assert_eq!(count(Pipenv, "not json"), 0);
 }
+
+const PACKAGE_SWIFT: &str = r#"// swift-tools-version: 5.9
+// .package(url: "https://github.com/commented/out.git", from: "1.0.0")
+import PackageDescription
+
+let package = Package(
+    name: "Shop",
+    platforms: [.iOS(.v15), .macOS(.v10_15), .visionOS("1.0")],
+    dependencies: [
+        .package(url: "https://github.com/Alamofire/Alamofire.git", from: "5.8.0"),
+        .package(url: "git@github.com:pointfreeco/swift-composable-architecture.git", .upToNextMinor(from: "1.7.0")),
+        .package(url: "https://token:x@git.internal.example/team/Billing.git", exact: "2.1.0"),
+        .package(url: "https://github.com/acme/Fork", branch: "main"),
+        .package(url: "https://github.com/vapor/vapor", "4.0.0"..<"5.0.0"),
+        .package(path: "../Core"),
+    ],
+    targets: [
+        .target(name: "Shop", dependencies: [.product(name: "Alamofire", package: "Alamofire")]),
+        .testTarget(name: "ShopTests", dependencies: ["Shop"]),
+    ]
+)
+"#;
+
+#[test]
+fn package_swift_reads_name_platforms_and_dependencies() {
+    use crate::report::Platform;
+    let file = FileInput::for_test("Package.swift", PACKAGE_SWIFT);
+    assert!(super::swift::is_manifest(&file));
+    let project = super::swift::manifest(&file, PACKAGE_SWIFT).unwrap();
+    assert_eq!(project.system, BuildSystem::SwiftPm);
+    assert_eq!(project.artifact.as_deref(), Some("Shop"));
+    assert!(project
+        .deps
+        .iter()
+        .all(|d| d.system == PackageSystem::SwiftPm && d.group.is_none()));
+    let names: Vec<&str> = project.deps.iter().map(|d| d.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "alamofire/alamofire",
+            "pointfreeco/swift-composable-architecture",
+            "billing",
+            "acme/fork",
+            "vapor/vapor",
+            "core"
+        ]
+    );
+    let version = |name: &str| dep(&project, name).version.as_deref();
+    assert_eq!(version("alamofire/alamofire"), Some("^5.8.0"));
+    assert_eq!(
+        version("pointfreeco/swift-composable-architecture"),
+        Some("~1.7.0")
+    );
+    assert_eq!(version("billing"), Some("2.1.0"));
+    assert_eq!(version("acme/fork"), None);
+    assert_eq!(version("vapor/vapor"), Some(">=4.0.0 <5.0.0"));
+    assert_eq!(version("core"), Some("file:"));
+    let engines: Vec<(Platform, &str)> = project
+        .engines
+        .iter()
+        .map(|e| (e.platform, e.value.as_str()))
+        .collect();
+    assert_eq!(
+        engines,
+        [
+            (Platform::Swift, ">=5.9"),
+            (Platform::Ios, ">=15"),
+            (Platform::Macos, ">=10.15"),
+            (Platform::Visionos, ">=1.0"),
+        ]
+    );
+    let kinds: Vec<RegistryKind> = project.repos.iter().map(|r| r.kind).collect();
+    assert_eq!(kinds[2], RegistryKind::Custom);
+    assert_eq!(kinds[5], RegistryKind::Local);
+    assert!(super::swift::manifest(&file, "let x = 1\n").is_none());
+}
+
+#[test]
+fn swiftpm_resolved_pins_are_counted() {
+    use crate::report::LockfileKind::SwiftPm;
+    let count = |text: &str| lock::read(SwiftPm, Some(text)).packages;
+    assert_eq!(
+        count(r#"{"pins":[{"identity":"a"},{"identity":"b"}],"version":2}"#),
+        2
+    );
+    assert_eq!(
+        count(r#"{"object":{"pins":[{"package":"a"}]},"version":1}"#),
+        1
+    );
+    assert_eq!(count("nope"), 0);
+}

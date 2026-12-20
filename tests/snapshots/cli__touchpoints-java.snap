@@ -310,6 +310,11 @@ expression: report
       "counts": {},
       "indicators": {},
       "source_files": 0
+    },
+    "swift": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
@@ -810,7 +815,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.29.0"
+    "schema_version": "0.30.0"
   },
   "metrics": {
     "functions": [

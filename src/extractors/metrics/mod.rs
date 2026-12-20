@@ -8,11 +8,11 @@
 //!
 //! Languages: Java (`java.rs`), C# (`csharp.rs`), JavaScript, JSX, TypeScript
 //! TSX (`ecma.rs`), PHP (`php.rs`), Dart (`dart.rs`), Rust (`rust.rs`) and Python
-//! (`python.rs`). Each file documents its own
+//! (`python.rs`) and Swift (`swift.rs`). Each file documents its own
 //! counting policy. The one policy that spans them: an anonymous callback (a
 //! Java or C# lambda, a JS/TS anonymous arrow or function expression, a PHP
 //! closure or `fn` inside a function, a Dart or Rust closure inside a function, a
-//! Python `lambda` inside a function)
+//! Python `lambda` or Swift closure inside a function)
 //! is not a function. Its body counts toward the function around it and adds
 //! one cognitive nesting level. A named function (a C# local function, a JS/TS
 //! declaration or a function bound to a name, which covers React function
@@ -47,6 +47,7 @@ mod measure;
 mod php;
 pub(in crate::extractors) mod python;
 mod rust;
+pub(in crate::extractors) mod swift;
 
 use crate::extractors::parse::syntax_tree;
 use measure::{FunctionMeasure, Syntax, TypeMeasure};
@@ -70,6 +71,7 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::Kotlin => Some(&kotlin::Kotlin),
         LanguageType::Rust => Some(&rust::Rust),
         LanguageType::Python => Some(&python::Python),
+        LanguageType::Swift => Some(&swift::Swift),
         _ => None,
     }
 }
@@ -287,5 +289,7 @@ mod php_tests;
 mod python_tests;
 #[cfg(test)]
 mod rust_tests;
+#[cfg(test)]
+mod swift_tests;
 #[cfg(test)]
 mod tests;

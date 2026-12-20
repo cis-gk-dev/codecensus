@@ -62,6 +62,11 @@ pub enum PackageSystem {
     /// PEP 503: lower case, every run of `-`, `_` and `.` one `-`. No
     /// namespace.
     Pypi,
+    /// A Swift package, keyed by its repository: `owner/repo` in lower case for
+    /// a GitHub repository, and the bare lower case repository name for a
+    /// package from any other host or a local path. The URL and the host are
+    /// never kept. No namespace.
+    SwiftPm,
 }
 
 impl PackageSystem {
@@ -75,6 +80,7 @@ impl PackageSystem {
             Self::Pub => "pub",
             Self::Cargo => "cargo",
             Self::Pypi => "pypi",
+            Self::SwiftPm => "swiftpm",
         }
     }
 }
@@ -299,6 +305,13 @@ fn catalog_entry(
             Some((None, catalog_pkg::PYPI[at]))
         }
         (PackageSystem::Pypi, Some(_)) => None,
+        (PackageSystem::SwiftPm, None) => {
+            let at = catalog_pkg::SWIFTPM
+                .binary_search_by(|row| (*row).cmp(name))
+                .ok()?;
+            Some((None, catalog_pkg::SWIFTPM[at]))
+        }
+        (PackageSystem::SwiftPm, Some(_)) => None,
     }
 }
 
@@ -778,6 +791,19 @@ mod tests {
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')),
             "PyPI names are in PEP 503 normal form"
         );
+        assert!(
+            strictly_sorted_by(catalog_pkg::SWIFTPM, |a: &str, b: &str| a.cmp(b)),
+            "SWIFTPM"
+        );
+        assert!(
+            catalog_pkg::SWIFTPM
+                .iter()
+                .all(|n| n.split('/').count() == 2
+                    && n.bytes().all(|c| c.is_ascii_lowercase()
+                        || c.is_ascii_digit()
+                        || matches!(c, b'-' | b'_' | b'.' | b'/'))),
+            "SwiftPM rows are lower case owner/repo"
+        );
         assert!(catalog_pkg::NUGET.len() >= 1500);
         assert!(catalog_pkg::NPM.len() >= 2500);
         assert!(catalog_pkg::PACKAGIST.len() >= 1000);
@@ -852,6 +878,20 @@ mod tests {
         assert!(pypi(None, "django-zebra-internal").is_none());
         assert!(pypi(None, "Django").is_none(), "names are normalized first");
         assert!(pypi(Some("acme"), "django").is_none());
+
+        let swiftpm =
+            |ns: Option<&str>, name: &str| catalog_entry(PackageSystem::SwiftPm, ns, name);
+        assert!(swiftpm(None, "alamofire/alamofire").is_some());
+        assert!(swiftpm(None, "vapor/vapor").is_some());
+        assert!(
+            swiftpm(None, "alamofire").is_none(),
+            "a bare name is not a row"
+        );
+        assert!(
+            swiftpm(None, "acme/alamofire").is_none(),
+            "a fork is not a row"
+        );
+        assert!(swiftpm(Some("acme"), "alamofire/alamofire").is_none());
     }
 
     #[test]

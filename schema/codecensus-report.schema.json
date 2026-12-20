@@ -212,6 +212,11 @@
           "const": "pipenv",
           "description": "A Pipenv `Pipfile`.",
           "type": "string"
+        },
+        {
+          "const": "swift_pm",
+          "description": "A SwiftPM `Package.swift`, read as text and never run.",
+          "type": "string"
         }
       ]
     },
@@ -2712,6 +2717,10 @@
         "rust": {
           "$ref": "#/$defs/RustFacts",
           "description": "Frameworks, libraries and `unsafe`, `unwrap` and `expect` counts found\nin Rust files and `Cargo.toml`. See `src/extractors/ecosystems/rust.rs`."
+        },
+        "swift": {
+          "$ref": "#/$defs/SwiftFacts",
+          "description": "Frameworks, libraries and unsafe constructs found in Swift files and\n`Package.swift` manifests. See `src/extractors/ecosystems/swift.rs`."
         }
       },
       "required": [
@@ -2722,7 +2731,8 @@
         "dart",
         "kotlin",
         "rust",
-        "python"
+        "python",
+        "swift"
       ],
       "type": "object"
     },
@@ -7348,6 +7358,11 @@
           "const": "pipenv",
           "description": "`Pipfile.lock`.",
           "type": "string"
+        },
+        {
+          "const": "swift_pm",
+          "description": "SwiftPM's `Package.resolved`.",
+          "type": "string"
         }
       ]
     },
@@ -8673,6 +8688,11 @@
           "const": "pypi",
           "description": "A PyPI project (`django-cors-headers`), compared in the normal form of\nPEP 503: lower case, every run of `-`, `_` and `.` one `-`. No\nnamespace.",
           "type": "string"
+        },
+        {
+          "const": "swift_pm",
+          "description": "A Swift package, keyed by its repository: `owner/repo` in lower case for\na GitHub repository, and the bare lower case repository name for a\npackage from any other host or a local path. The URL and the host are\nnever kept. No namespace.",
+          "type": "string"
         }
       ]
     },
@@ -8775,6 +8795,36 @@
         {
           "const": "python",
           "description": "Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the\nPoetry `python` dependency and a Pipfile `[requires]` section.",
+          "type": "string"
+        },
+        {
+          "const": "swift",
+          "description": "Swift: the `swift-tools-version` of a `Package.swift`.",
+          "type": "string"
+        },
+        {
+          "const": "ios",
+          "description": "The minimum iOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "macos",
+          "description": "The minimum macOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "tvos",
+          "description": "The minimum tvOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "watchos",
+          "description": "The minimum watchOS version of a `Package.swift` `platforms` list.",
+          "type": "string"
+        },
+        {
+          "const": "visionos",
+          "description": "The minimum visionOS version of a `Package.swift` `platforms` list.",
           "type": "string"
         }
       ]
@@ -9519,6 +9569,39 @@
       ],
       "type": "object"
     },
+    "SwiftFacts": {
+      "description": "Swift facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and unsafe constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.swift` files read. `Package.swift` manifests add\nindicators but are not counted.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "Tally": {
       "description": "How often a framework or product shows up.",
       "properties": {
@@ -9561,7 +9644,7 @@
         },
         "e2e": {
           "additionalProperties": false,
-          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
+          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright`, `flutter_integration_test` or `xcuitest`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
           "properties": {
             "cypress": {
               "$ref": "#/$defs/Tally"
@@ -9573,6 +9656,9 @@
               "$ref": "#/$defs/Tally"
             },
             "selenium": {
+              "$ref": "#/$defs/Tally"
+            },
+            "xcuitest": {
               "$ref": "#/$defs/Tally"
             }
           },
@@ -9591,7 +9677,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is\n`rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a\n`#[cfg(test)]` module is test lines of a production file. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`.\nKotlin reads JUnit annotations like Java, and `kotest` and `spek` spec\ncalls (`test`, `it`, `should` and a string-titled `\"name\" { }`) from the\nimport. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`, `xctest`, `swift_testing`, `quick`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is\n`rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a\n`#[cfg(test)]` module is test lines of a production file. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`.\nKotlin reads JUnit annotations like Java, and `kotest` and `spek` spec\ncalls (`test`, `it`, `should` and a string-titled `\"name\" { }`) from the\nimport. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
@@ -9620,6 +9706,9 @@
               "$ref": "#/$defs/LanguageTests"
             },
             "rust": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "swift": {
               "$ref": "#/$defs/LanguageTests"
             },
             "typescript": {
@@ -9713,6 +9802,9 @@
               "$ref": "#/$defs/TextCounts"
             },
             "rust": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "swift": {
               "$ref": "#/$defs/TextCounts"
             },
             "typescript": {
@@ -11363,7 +11455,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.29.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.30.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

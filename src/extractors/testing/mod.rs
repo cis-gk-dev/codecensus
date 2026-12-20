@@ -12,6 +12,8 @@
 //! - PHP: a `tests` or `Tests` directory, or a class named `*Test`.
 //! - Dart and Flutter: a file named `*_test.dart`, or one under a `test`
 //!   (outside `lib`), `integration_test` or `test_driver` directory.
+//! - Swift: a file under a directory named `Tests` or ending in `Tests` or
+//!   `Spec`, or named `*Tests`, `*Test` or `*Spec`.
 //! - Python: `test_*.py`, `*_test.py`, `conftest.py`, or a file under a `tests`
 //!   or `test` directory.
 //!
@@ -52,6 +54,7 @@ mod kotlin;
 mod php;
 mod python;
 mod rust;
+mod swift;
 
 pub struct TestingExtractor;
 
@@ -152,6 +155,13 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
                 || stem == "conftest"
                 || file.in_dir("tests")
                 || file.in_dir("test")
+        }
+        SourceLanguage::Swift => {
+            ["Tests", "Test", "Spec"].iter().any(|s| stem.ends_with(s))
+                || file
+                    .dir_names()
+                    .iter()
+                    .any(|d| ["Tests", "Spec"].iter().any(|s| d.ends_with(s)))
         }
         SourceLanguage::Kotlin => {
             (file.in_dir("test") && !file.in_dir("main"))
@@ -265,6 +275,7 @@ impl Extractor for TestingExtractor {
                 SourceLanguage::Dart => dart::read(root, text, &mut found),
                 SourceLanguage::Rust => unreachable!("read above"),
                 SourceLanguage::Python => python::read(root, text, &mut found),
+                SourceLanguage::Swift => swift::read(root, text, &mut found),
                 SourceLanguage::Kotlin => kotlin::read(root, text, &mut found),
             }
             found.close();

@@ -51,6 +51,8 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         Some((SourceLanguage::Rust, tree_sitter_rust::LANGUAGE.into()))
     } else if any(PYTHON_EXTENSIONS) {
         Some((SourceLanguage::Python, tree_sitter_python::LANGUAGE.into()))
+    } else if file.has_extension("swift") {
+        Some((SourceLanguage::Swift, tree_sitter_swift::LANGUAGE.into()))
     } else {
         None
     }

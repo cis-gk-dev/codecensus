@@ -322,6 +322,24 @@ fn python_imports_calls_and_strings() {
 }
 
 #[test]
+fn swift_imports_types_and_strings() {
+    let src = "import Foundation\nimport Alamofire\nimport GRDB\nimport CoreData\nimport RealmSwift\nimport FirebaseAuth\nimport SwiftUI\n\n\
+               final class Api {\n    func load() {\n        URLSession.shared.dataTask(with: u)\n        let m = FileManager.default\n        let url = \"mongodb://db.internal/app\"\n    }\n}\n";
+    let found = evidence("Sources/App/Api.swift", src);
+    for expected in [
+        Hit::Http(H::SwiftHttp),
+        Hit::Db(D::Sqlite),
+        Hit::Db(D::Other),
+        Hit::Cloud(CloudKind::Gcp),
+        Hit::FileIo,
+        Hit::Db(D::Mongodb),
+    ] {
+        assert!(found.contains_key(&expected), "{expected:?}: {found:?}");
+    }
+    assert_eq!(found.len(), 6, "{found:?}");
+}
+
+#[test]
 fn a_python_function_named_open_is_not_file_io() {
     let src = "def open(path):\n    pass\n\nopen('x')\n";
     assert!(!evidence("a.py", src).contains_key(&Hit::FileIo));
