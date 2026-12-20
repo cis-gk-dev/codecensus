@@ -6362,7 +6362,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Vendored files with a recognized language that were read, as for\n`totals`. A vendored file that a `.gitignore` matches, such as an\ninstalled `node_modules` package, is not read (`installed_dependency`\nin `coverage.skipped`) and is not counted here."
+          "description": "Vendored files with a recognized language that were read, as for\n`totals`. A file that a `.gitignore` matches, such as an installed\n`node_modules` package, is not read (`gitignored` in\n`coverage.skipped`) and is not counted here."
         }
       },
       "required": [
@@ -9143,8 +9143,8 @@
           "type": "string"
         },
         {
-          "const": "installed_dependency",
-          "description": "A vendored file that a `.gitignore` matches, such as an installed\n`node_modules` package: not part of the repository. Listed and sized,\nnot read at all.",
+          "const": "gitignored",
+          "description": "A file that a `.gitignore` inside the root, or the root repository's\n`.git/info/exclude`, matches: build output, installed packages, local\ncopies of the tree. It is not part of the\nrepository. Listed and sized, not read at all.",
           "type": "string"
         }
       ]
@@ -10709,7 +10709,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/TokenCounts",
-          "description": "Vendored readable text files. A vendored file that a `.gitignore`\nmatches, such as an installed `node_modules` package, is not read and\nis not counted here."
+          "description": "Vendored readable text files. A file that a `.gitignore` matches,\nsuch as an installed `node_modules` package, is not read and is not\ncounted here."
         }
       },
       "required": [

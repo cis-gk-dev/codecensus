@@ -88,7 +88,7 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded or installed_dependency (a vendored file that a `.gitignore` matches, such as an installed `node_modules` package). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
+| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded or gitignored (a file that a `.gitignore` inside the root or the root's `.git/info/exclude` matches, such as build output or an installed `node_modules` package). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
 | `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |
@@ -111,12 +111,12 @@ Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
 
 A scan that exits 0 can still have skipped files: binary, minified, symlinked,
-special, excluded and installed-dependency files are not gaps. They are counted in `coverage.skipped`.
+special, excluded and gitignored files are not gaps. They are counted in `coverage.skipped`.
 A file over `--max-file-size` is also counted there, and a first-party one
 that no `.gitignore` matches makes the exit code 3. Generated and vendored
-files are not gaps either. A vendored file that a `.gitignore` matches, such
-as an installed `node_modules` package, is not read and is skipped as
-`installed_dependency`. The others are read and count as `parsed` or
+files are not gaps either. A file that a `.gitignore` matches, such as an
+installed `node_modules` package, is not read and is skipped as
+`gitignored`. The others are read and count as `parsed` or
 `counted_only`, but a binary, minified or oversized one is skipped like any
 other file, and it does not make the exit code 3. `inventory.origins` counts
 them by origin, and

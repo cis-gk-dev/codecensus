@@ -20,13 +20,6 @@ expression: report
         "cross_file_tokens": 0,
         "duplicated_tokens": 0,
         "files": 1,
-        "id": "849e43b1e51b3288",
-        "tokens": 5
-      },
-      {
-        "cross_file_tokens": 0,
-        "duplicated_tokens": 0,
-        "files": 1,
         "id": "19b5914d0b41ede8",
         "tokens": 5
       },
@@ -96,8 +89,8 @@ expression: report
       "JavaScript": {
         "cross_file_tokens": 0,
         "duplicated_tokens": 0,
-        "files": 3,
-        "tokens": 30
+        "files": 2,
+        "tokens": 25
       },
       "PHP": {
         "cross_file_tokens": 0,
@@ -113,12 +106,12 @@ expression: report
     "totals": {
       "cross_file_tokens": 0,
       "duplicated_tokens": 0,
-      "files": 9,
-      "tokens": 62
+      "files": 8,
+      "tokens": 57
     }
   },
   "coverage": {
-    "counted_only": 8,
+    "counted_only": 7,
     "failed": {},
     "files": [
       {
@@ -136,7 +129,8 @@ expression: report
       },
       {
         "id": "849e43b1e51b3288",
-        "status": "parsed"
+        "reason": "gitignored",
+        "status": "skipped"
       },
       {
         "id": "af32cdfd33e41375",
@@ -144,7 +138,8 @@ expression: report
       },
       {
         "id": "ec77e202490fe2c8",
-        "status": "counted_only"
+        "reason": "gitignored",
+        "status": "skipped"
       },
       {
         "id": "6fdff56a2e6f5b45",
@@ -216,9 +211,10 @@ expression: report
       "status": "no_repository"
     },
     "incomplete_first_party": 0,
-    "parsed": 9,
+    "parsed": 8,
     "skipped": {
       "binary": 1,
+      "gitignored": 2,
       "minified": 2
     },
     "unknown_extensions": {
@@ -277,13 +273,13 @@ expression: report
     },
     "js": {
       "counts": {
-        "js_files": 3
+        "js_files": 2
       },
       "hooks": {},
       "indicators": {},
       "modules": {},
       "react_majors": {},
-      "source_files": 3
+      "source_files": 2
     },
     "php": {
       "counts": {},
@@ -508,7 +504,7 @@ expression: report
         },
         "file_level": {
           "cycles": {
-            "components": 3,
+            "components": 2,
             "cyclic_components": 0,
             "cyclic_sizes": {
               "count": 0,
@@ -523,7 +519,7 @@ expression: report
           },
           "edges": 0,
           "in_degree": {
-            "count": 3,
+            "count": 2,
             "max": 0,
             "min": 0,
             "p50": 0,
@@ -531,9 +527,9 @@ expression: report
             "p99": 0,
             "sum": 0
           },
-          "nodes": 3,
+          "nodes": 2,
           "out_degree": {
-            "count": 3,
+            "count": 2,
             "max": 0,
             "min": 0,
             "p50": 0,
@@ -542,9 +538,9 @@ expression: report
             "sum": 0
           }
         },
-        "files": 3,
+        "files": 2,
         "nodes": {
-          "file": 3
+          "file": 2
         },
         "package_level": {
           "cycles": {
@@ -752,12 +748,6 @@ expression: report
         "parent": null
       },
       {
-        "id": "849e43b1e51b3288",
-        "kind": "file",
-        "language": "JavaScript",
-        "parent": null
-      },
-      {
         "id": "efb4331ee92651f5",
         "kind": "file",
         "language": "JavaScript",
@@ -803,7 +793,7 @@ expression: report
       "shift_jis": 1,
       "utf16_be": 1,
       "utf16_le": 1,
-      "utf8": 14,
+      "utf8": 12,
       "utf8_bom": 1
     },
     "files": [
@@ -838,16 +828,12 @@ expression: report
         "size_bytes": 16
       },
       {
-        "encoding": "utf8",
+        "encoding": null,
         "gitignored": true,
         "id": "849e43b1e51b3288",
         "language": "JavaScript",
-        "line_endings": "lf",
-        "lines": {
-          "blanks": 0,
-          "code": 1,
-          "comments": 0
-        },
+        "line_endings": null,
+        "lines": null,
         "origin": "first_party",
         "size_bytes": 15
       },
@@ -862,11 +848,11 @@ expression: report
         "size_bytes": 7
       },
       {
-        "encoding": "utf8",
+        "encoding": null,
         "gitignored": true,
         "id": "ec77e202490fe2c8",
         "language": null,
-        "line_endings": "lf",
+        "line_endings": null,
         "lines": null,
         "origin": "first_party",
         "size_bytes": 8
@@ -1082,9 +1068,9 @@ expression: report
       },
       "JavaScript": {
         "blanks": 0,
-        "code": 6,
+        "code": 5,
         "comments": 0,
-        "files": 3
+        "files": 2
       },
       "PHP": {
         "blanks": 0,
@@ -1096,7 +1082,7 @@ expression: report
     "line_endings": {
       "cr": 1,
       "crlf": 1,
-      "lf": 14,
+      "lf": 12,
       "mixed": 1,
       "no_break": 2
     },
@@ -1110,11 +1096,11 @@ expression: report
     ],
     "totals": {
       "blanks": 0,
-      "code": 14,
+      "code": 13,
       "comments": 4,
-      "files": 9
+      "files": 8
     },
-    "unrecognized_files": 4,
+    "unrecognized_files": 3,
     "vendored": {
       "blanks": 0,
       "code": 2,
@@ -1389,7 +1375,7 @@ expression: report
         }
       },
       "JavaScript": {
-        "files": 3,
+        "files": 2,
         "functions": {
           "cognitive": {
             "count": 0,
@@ -1683,7 +1669,7 @@ expression: report
     "targets": []
   },
   "secrets": {
-    "files_scanned": 13,
+    "files_scanned": 11,
     "files_with_secrets": 0,
     "kinds": {},
     "total": 0
@@ -1708,8 +1694,8 @@ expression: report
         "test_lines": 0
       },
       "javascript": {
-        "production_files": 3,
-        "production_lines": 5,
+        "production_files": 2,
+        "production_lines": 4,
         "test_files": 0,
         "test_lines": 0
       },
@@ -1721,7 +1707,7 @@ expression: report
       }
     },
     "mocking": {},
-    "production_lines": 13,
+    "production_lines": 12,
     "test_files": 0,
     "test_functions": 0,
     "test_lines": 0,
@@ -1766,11 +1752,11 @@ expression: report
         "comments": 0,
         "comments_japanese": 0,
         "comments_non_ascii": 0,
-        "files": 3,
+        "files": 2,
         "files_with_japanese_comments": 0,
         "files_with_non_ascii_comments": 0,
         "files_with_non_ascii_identifiers": 0,
-        "identifiers": 6,
+        "identifiers": 5,
         "identifiers_japanese": 0,
         "identifiers_non_ascii": 0
       },
@@ -1805,11 +1791,11 @@ expression: report
       "comments": 4,
       "comments_japanese": 4,
       "comments_non_ascii": 4,
-      "files": 9,
+      "files": 8,
       "files_with_japanese_comments": 4,
       "files_with_non_ascii_comments": 4,
       "files_with_non_ascii_identifiers": 0,
-      "identifiers": 12,
+      "identifiers": 11,
       "identifiers_japanese": 0,
       "identifiers_non_ascii": 0
     }
@@ -1829,21 +1815,9 @@ expression: report
         "tokens": 3
       },
       {
-        "bytes": 15,
-        "chars": 15,
-        "id": "849e43b1e51b3288",
-        "tokens": 6
-      },
-      {
         "bytes": 7,
         "chars": 7,
         "id": "af32cdfd33e41375",
-        "tokens": 2
-      },
-      {
-        "bytes": 8,
-        "chars": 8,
-        "id": "ec77e202490fe2c8",
         "tokens": 2
       },
       {
@@ -1939,10 +1913,10 @@ expression: report
         "tokens": 73
       },
       "JavaScript": {
-        "bytes": 71,
-        "chars": 71,
-        "files": 3,
-        "tokens": 38
+        "bytes": 56,
+        "chars": 56,
+        "files": 2,
+        "tokens": 32
       },
       "PHP": {
         "bytes": 60,
@@ -1953,10 +1927,10 @@ expression: report
     },
     "tokenizer": "o200k_base",
     "totals": {
-      "bytes": 494,
-      "chars": 351,
-      "files": 13,
-      "tokens": 155
+      "bytes": 471,
+      "chars": 328,
+      "files": 11,
+      "tokens": 147
     },
     "vendored": {
       "bytes": 34,

@@ -298,12 +298,10 @@ enum Fetched {
     },
 }
 
-fn read(entry: &Entry, origin: Origin, max_file_size: u64) -> Fetched {
+fn read(entry: &Entry, max_file_size: u64) -> Fetched {
     match entry.kind {
         _ if entry.excluded => Fetched::Skipped(SkipReason::Excluded),
-        Kind::File if origin == Origin::Vendored && entry.gitignored => {
-            Fetched::Skipped(SkipReason::InstalledDependency)
-        }
+        Kind::File if entry.gitignored => Fetched::Skipped(SkipReason::Gitignored),
         Kind::Symlink => Fetched::Skipped(SkipReason::Symlink),
         Kind::Special => Fetched::Skipped(SkipReason::Special),
         Kind::File if entry.size > max_file_size => Fetched::Skipped(SkipReason::Oversized),
@@ -357,7 +355,7 @@ fn process(
         content: Content::Skipped(SkipReason::Special),
         syntax: Default::default(),
     };
-    match read(entry, input.origin, settings.max_file_size) {
+    match read(entry, settings.max_file_size) {
         Fetched::Failed => {
             return Processed {
                 id,

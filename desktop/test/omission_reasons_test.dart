@@ -37,7 +37,7 @@ void main() {
       'symlink',
       'special',
       'excluded',
-      'installed_dependency',
+      'gitignored',
     });
     expect(failure, {'io', 'parse', 'internal'});
     expect(knownReasons, {
