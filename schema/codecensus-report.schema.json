@@ -9435,12 +9435,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is\n`rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a\n`#[cfg(test)]` module is test lines of a production file. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
-          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source\nfiles is absent.",
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
@@ -9470,7 +9470,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
@@ -9486,7 +9486,7 @@
           "type": "integer"
         },
         "test_functions": {
-          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a string title and\na second argument (a title-only `it('todo')` is not counted). The sum of\n`functions`.",
+          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a string title and\na second argument (a title-only `it('todo')` is not counted), and Rust\nfunctions with `#[test]` or a runtime's `::test` attribute (`#[tokio::test]`,\n`#[rstest]`). The sum of `functions`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"

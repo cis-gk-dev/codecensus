@@ -47,8 +47,9 @@ pub struct Tests {
     /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
     /// extends `*TestCase` or `*Test`, or any method with `#[Test]` or an
     /// `@test` doc tag), and JS `it` and `test` calls with a string title and
-    /// a second argument (a title-only `it('todo')` is not counted). The sum of
-    /// `functions`.
+    /// a second argument (a title-only `it('todo')` is not counted), and Rust
+    /// functions with `#[test]` or a runtime's `::test` attribute (`#[tokio::test]`,
+    /// `#[rstest]`). The sum of `functions`.
     pub test_functions: u64,
     /// Count of assertion calls in test files. The sum of `assertions`.
     pub assertions_total: u64,
@@ -61,17 +62,19 @@ pub struct Tests {
     /// per thousand. Null when `production_lines` is zero.
     pub test_to_production_permille: Option<u64>,
     /// Test and production file and line counts, keyed by language (`java`,
-    /// `csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source
+    /// `csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`). A language with no source
     /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
     /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
     /// `test`, `testWidgets` and `blocTest` calls that have a string title and
-    /// a `package:test` or `package:flutter_test` import. `other`
+    /// a `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is
+    /// `rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a
+    /// `#[cfg(test)]` module is test lines of a production file. `other`
     /// is a Java or JS test function whose file shows no framework by those
     /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
@@ -88,7 +91,7 @@ pub struct Tests {
     pub frameworks: BTreeMap<TestFramework, Tally>,
     /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
     /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
-    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`). They are
     /// read from imports and calls in test files, and `sinon` also from the
     /// dependencies of first-party `package.json` files, so it can count in a
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
