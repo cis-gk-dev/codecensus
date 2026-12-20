@@ -90,15 +90,17 @@ const CALLABLES: &[&str] = &[
 /// `method_signature` of a method.
 fn signature(node: Node<'_>) -> Option<Node<'_>> {
     let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        if SIGNATURES.contains(&child.kind()) {
-            return Some(child);
-        }
-        if child.kind() == "method_signature" {
-            return signature(child);
-        }
+    let child = node
+        .children(&mut cursor)
+        .find(|c| SIGNATURES.contains(&c.kind()) || c.kind() == "method_signature")?;
+    if child.kind() != "method_signature" {
+        return Some(child);
     }
-    None
+    let mut cursor = child.walk();
+    let found = child
+        .children(&mut cursor)
+        .find(|c| SIGNATURES.contains(&c.kind()));
+    found
 }
 
 /// A function declaration, or a member `declaration` that holds a signature

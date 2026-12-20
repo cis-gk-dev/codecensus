@@ -344,6 +344,10 @@ impl Reader<'_> {
 
     /// The reference a base class or interface expression makes.
     fn base(&self, node: Node<'_>) -> Option<Reference> {
+        let node = match node.kind() {
+            "generic_type" => node.child_by_field_name("name")?,
+            _ => node,
+        };
         let (head, member) = match node.kind() {
             "identifier" | "type_identifier" => (self.named(node), None),
             "member_expression" => {
@@ -362,7 +366,6 @@ impl Reader<'_> {
                 }
                 (self.named(module), Some(self.named(name)))
             }
-            "generic_type" => return self.base(node.child_by_field_name("name")?),
             _ => return None,
         };
         if self.facts.types.contains(&head) && member.is_none() {
