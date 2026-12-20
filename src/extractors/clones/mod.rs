@@ -102,8 +102,8 @@ fn pool(language: LanguageType) -> u8 {
         LanguageType::TypeScript | LanguageType::Tsx => 4,
         LanguageType::Php => 5,
         LanguageType::Dart => 6,
-        LanguageType::Rust => 7,
-        LanguageType::Python => 8,
+        LanguageType::Python => 7,
+        LanguageType::Rust => 8,
         _ => 0,
     }
 }

@@ -584,8 +584,12 @@ impl Spec {
             raw
         };
         // `1.2.3-beta.1`: one version, if its tag is in the closed grammar.
+        // A bare Cargo version is a caret requirement even with a tag, so
+        // only `=1.2.3-beta.1` is one version there.
         let bare = raw.trim_start_matches(['v', 'V', '=']);
-        if bare.starts_with(|c: char| c.is_ascii_digit())
+        let cargo_caret = dialect == Dialect::Cargo && !raw.starts_with('=');
+        if !cargo_caret
+            && bare.starts_with(|c: char| c.is_ascii_digit())
             && bare.contains(['-', '+'])
             && bare
                 .bytes()
@@ -709,6 +713,11 @@ mod tests {
             Spec::parse(Dialect::Cargo, "=1.2.3"),
             Spec::Exact(Version::parse("1.2.3").unwrap())
         );
+        assert_eq!(
+            Spec::parse(Dialect::Cargo, "=1.0.0-beta.1"),
+            Spec::Exact(Version::parse("1.0.0-beta.1").unwrap())
+        );
+        assert_eq!(range(Dialect::Cargo, "1.0.0-beta.1"), some("1.0.0", "2"));
         assert_eq!(Spec::parse(Dialect::Cargo, "file:"), Spec::Local);
         assert_eq!(Spec::parse(Dialect::Cargo, "git+https:"), Spec::External);
         assert_eq!(range(Npm, "~1.2.3"), some("1.2.3", "1.3"));
