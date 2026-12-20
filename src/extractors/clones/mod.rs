@@ -229,17 +229,18 @@ impl Extractor for ClonesExtractor {
                     *m |= DUPLICATED | if cross { CROSS_FILE } else { 0 };
                 }
             }
+            // Count copies per (file, function) by sorting, not by searching
+            // the list: a fingerprint in thousands of files would be quadratic.
+            let mut places: Vec<(u32, u32)> =
+                occurrences.iter().map(|&(file, _, f)| (file, f)).collect();
+            places.sort_unstable();
             let mut locations: Locations = Vec::new();
-            for &(file, _, function) in occurrences {
-                match locations
-                    .iter_mut()
-                    .find(|l| l.0 == file && l.1 == function)
-                {
-                    Some(l) => l.2 += 1,
-                    None => locations.push((file, function, 1)),
+            for (file, function) in places {
+                match locations.last_mut() {
+                    Some(l) if l.0 == file && l.1 == function => l.2 += 1,
+                    _ => locations.push((file, function, 1)),
                 }
             }
-            locations.sort_unstable();
             let group = groups.entry(locations).or_insert((0, *key));
             group.0 += 1;
             group.1 = group.1.min(*key);
