@@ -21,6 +21,12 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
         Some(LockfileKind::Composer)
     } else if file.has_name("pubspec.lock") {
         Some(LockfileKind::Pub)
+    } else if file.has_name("poetry.lock") {
+        Some(LockfileKind::Poetry)
+    } else if file.has_name("uv.lock") {
+        Some(LockfileKind::Uv)
+    } else if file.has_name("Pipfile.lock") {
+        Some(LockfileKind::Pipenv)
     } else if file.has_name("yarn.lock") {
         // Told apart by the text, in `read`.
         Some(LockfileKind::YarnClassic)
@@ -46,6 +52,14 @@ pub(super) fn read(kind: LockfileKind, text: Option<&str>) -> Lockfile {
         LockfileKind::Pnpm | LockfileKind::Pub => Lockfile {
             kind,
             packages: pnpm(text),
+        },
+        LockfileKind::Poetry | LockfileKind::Uv => Lockfile {
+            kind,
+            packages: toml_packages(text),
+        },
+        LockfileKind::Pipenv => Lockfile {
+            kind,
+            packages: pipenv(text),
         },
         LockfileKind::YarnClassic | LockfileKind::YarnBerry => {
             let berry = text.lines().any(|line| line.starts_with("__metadata:"));
@@ -107,6 +121,25 @@ fn yarn(text: &str) -> u64 {
                 && !line.starts_with("__metadata:")
         })
         .count() as u64
+}
+
+/// `poetry.lock` and `uv.lock`: one `[[package]]` table per pinned package.
+fn toml_packages(text: &str) -> u64 {
+    text.lines()
+        .filter(|line| line.trim_end() == "[[package]]")
+        .count() as u64
+}
+
+/// `Pipfile.lock`: the entries of `default` and `develop`.
+fn pipenv(text: &str) -> u64 {
+    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
+        return 0;
+    };
+    ["default", "develop"]
+        .iter()
+        .filter_map(|section| root.get(*section)?.as_object())
+        .map(|packages| packages.len() as u64)
+        .sum()
 }
 
 /// `pnpm-lock.yaml` and `pubspec.lock`: each key two spaces in, under the top-level `packages:`.

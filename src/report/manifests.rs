@@ -59,6 +59,16 @@ pub enum BuildSystem {
     Composer,
     /// A Dart or Flutter `pubspec.yaml`.
     Pub,
+    /// A Python `pyproject.toml`: PEP 621 `[project]`, `[dependency-groups]`,
+    /// Poetry, uv and the build backend's `[build-system]`.
+    Pyproject,
+    /// A Python `requirements*.txt`, or a `.txt` file in a `requirements`
+    /// directory.
+    Requirements,
+    /// A Python `setup.cfg`.
+    SetupCfg,
+    /// A Pipenv `Pipfile`.
+    Pipenv,
 }
 
 /// A language platform a runtime target is for.
@@ -75,6 +85,9 @@ pub enum Platform {
     Php,
     /// Dart: the `environment.sdk` constraint of a `pubspec.yaml`.
     Dart,
+    /// Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the
+    /// Poetry `python` dependency and a Pipfile `[requires]` section.
+    Python,
 }
 
 /// What a runtime target version says: a source level, a target level, a
@@ -141,7 +154,9 @@ pub enum Scope {
     /// The Maven `compile` scope (also the default, for a dependency and for a
     /// `dependencyManagement` entry), Gradle `compile`, `api` and
     /// `implementation`, npm `dependencies`, composer `require`, pub
-    /// `dependencies`, a .NET package
+    /// `dependencies`, Python `dependencies` of a `[project]`, a Poetry
+    /// `dependencies` table, `install_requires`, a plain `requirements.txt`
+    /// and a Pipfile `[packages]`, a .NET package
     /// reference outside a test project and without `PrivateAssets="all"`, and
     /// an Ivy `compile`, `default` or `master` conf.
     Compile,
@@ -163,13 +178,16 @@ pub enum Scope {
     /// A Gradle annotation processor configuration.
     AnnotationProcessor,
     /// `devDependencies` (npm), `require-dev` (composer),
-    /// `dev_dependencies` (pub), a development
+    /// `dev_dependencies` (pub), a `[dependency-groups]` or Poetry group of
+    /// development tools (Python), `requirements-dev.txt`, a Pipfile
+    /// `[dev-packages]`, a development
     /// dependency (`packages.config`), and a .NET package reference with
     /// `PrivateAssets="all"`.
     Dev,
     /// `peerDependencies`.
     Peer,
-    /// `optionalDependencies`.
+    /// `optionalDependencies`, and the Python extras of `[project.optional-dependencies]`,
+    /// `extras_require` and a Poetry dependency marked `optional`.
     Optional,
     /// A Maven scope, Gradle configuration or Ivy conf not listed above, and
     /// declarations that carry no scope: build plugins (Maven and Gradle),
@@ -332,6 +350,12 @@ pub enum LockfileKind {
     Composer,
     /// `pubspec.lock`.
     Pub,
+    /// `poetry.lock`.
+    Poetry,
+    /// uv's `uv.lock`.
+    Uv,
+    /// `Pipfile.lock`.
+    Pipenv,
 }
 
 /// A lockfile beside a manifest.

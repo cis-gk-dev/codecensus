@@ -176,7 +176,9 @@ fn read_declared(file: &FileInput, text: &str, found: &mut Found) {
     } else if name == "pubspec.yaml" {
         dart::read_pubspec(text, found);
     } else if is_python_manifest(&name) {
-        python::read_manifest(text, found);
+        for dependency in crate::extractors::manifests::python::dependency_names(file, text) {
+            python::read_dependency(&dependency, found);
+        }
     } else if name == "pytest.ini" {
         found.framework(TestFramework::Pytest, 1);
     }

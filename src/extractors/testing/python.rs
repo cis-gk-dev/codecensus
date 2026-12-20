@@ -263,45 +263,6 @@ fn unittest_assertion(name: &str) -> Option<Assertion> {
     })
 }
 
-/// The name at the start of `piece`, after quotes, brackets and spaces:
-/// `"pytest>=7"`, `pytest[extra]==8`.
-fn leading_name(piece: &str) -> &str {
-    let piece = piece.trim_start_matches(|c: char| c.is_whitespace() || "[\"'".contains(c));
-    let end = piece
-        .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
-        .unwrap_or(piece.len());
-    &piece[..end]
-}
-
-/// What a Python manifest declares: the lines of `requirements*.txt`, the
-/// dependency arrays and tables of `pyproject.toml`, and the lists of
-/// `setup.cfg`. Each line is split at commas; a bare name before an `=` counts
-/// (Poetry's `pytest = "^8"`) and so does a name at the start of a piece. A
-/// name in a description is the one false evidence this can give.
-pub(super) fn read_manifest(text: &str, found: &mut Found) {
-    for line in text.lines() {
-        let line = line.split(" #").next().unwrap_or("").trim();
-        if line.starts_with(['#', '-']) {
-            continue;
-        }
-        for piece in line.split(',') {
-            if let Some((key, value)) = piece.split_once('=') {
-                let key = key.trim();
-                if !key.is_empty()
-                    && key
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-                {
-                    read_dependency(key, found);
-                    read_dependency(leading_name(value), found);
-                    continue;
-                }
-            }
-            read_dependency(leading_name(piece), found);
-        }
-    }
-}
-
 /// What a dependency name in a manifest shows about testing: `pytest` and its
 /// plugins, `mock`, `pytest-mock`, `selenium` and `playwright`. Names are
 /// compared normalized: lower case, with `-`, `_` and `.` the same.
