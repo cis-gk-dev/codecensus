@@ -75,6 +75,11 @@ pub enum Platform {
     Php,
     /// Dart: the `environment.sdk` constraint of a `pubspec.yaml`.
     Dart,
+    /// Kotlin: the Kotlin Gradle plugin version and the JVM target of Kotlin
+    /// code.
+    Kotlin,
+    /// Android: the `minSdk` and `targetSdk` of a Gradle build.
+    Android,
 }
 
 /// What a runtime target version says: a source level, a target level, a
@@ -108,6 +113,18 @@ pub enum RuntimeKind {
     /// The highest version an engine constraint names: `^18` gives 19
     /// (exclusive), `<=20` gives 20. Absent when the constraint has no ceiling.
     ConstraintMax,
+    /// The Kotlin version of an `org.jetbrains.kotlin` Gradle plugin written
+    /// with a literal version (`kotlin("jvm") version "1.9.22"`). Platform
+    /// `kotlin`.
+    KotlinVersion,
+    /// The JVM bytecode level Kotlin compiles to (`jvmTarget`). Platform
+    /// `kotlin`.
+    KotlinJvmTarget,
+    /// The Android `minSdk` or `minSdkVersion` API level. Platform `android`.
+    AndroidMinSdk,
+    /// The Android `targetSdk` or `targetSdkVersion` API level. Platform
+    /// `android`.
+    AndroidTargetSdk,
 }
 
 /// What a dependency declaration is for.
