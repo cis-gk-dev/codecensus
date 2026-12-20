@@ -159,9 +159,10 @@ score or grade. The thresholds in it are scan settings it records, such as
   writes the version to `meta.schema_version`. Check it before you rely on a
   field.
 - Read the Report as open. Ignore keys you do not know. A new minor version
-  can add a field, a section, and a key to a map keyed by a closed list, such
-  as a new language, framework or kind. Do not validate with an older schema
-  against a newer report.
+  can add a field, a section, a key to a map keyed by a closed list, such
+  as a new language, framework or kind, and a new value to an enum field,
+  such as a new build system or type kind. Do not validate with an older
+  schema against a newer report.
 - A field's meaning and unit do not change under the same name. Descriptions
   can be reworded or made more exact at a minor version.
 - The summary object follows the same rule. The fields in the table above keep
