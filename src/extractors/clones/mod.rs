@@ -125,6 +125,49 @@ pub struct Fingerprinted {
     functions: Vec<Option<Ident>>,
 }
 
+/// For each byte, the index of the smallest span `[start, end)` that holds
+/// it (the lowest index on a tie), or `NO_FUNCTION`. Spans come from one
+/// syntax tree, so any two are nested or disjoint: a sweep in byte order with
+/// a stack of open spans finds each answer without testing every span, which
+/// was quadratic on a file with many functions.
+fn innermost(spans: &[(usize, usize)], bytes: &[usize]) -> Vec<u32> {
+    let mut opening: Vec<usize> = (0..spans.len()).collect();
+    // Outer before inner; among equal spans the lowest index ends on top.
+    opening.sort_by_key(|&i| {
+        (
+            spans[i].0,
+            std::cmp::Reverse(spans[i].1),
+            std::cmp::Reverse(i),
+        )
+    });
+    let mut order: Vec<usize> = (0..bytes.len()).collect();
+    order.sort_by_key(|&i| bytes[i]);
+    let mut answer = vec![NO_FUNCTION; bytes.len()];
+    let mut open: Vec<usize> = Vec::new();
+    let mut next = 0;
+    for i in order {
+        let byte = bytes[i];
+        while next < opening.len() && spans[opening[next]].0 <= byte {
+            let span = opening[next];
+            while open
+                .last()
+                .is_some_and(|&top| spans[top].1 <= spans[span].0)
+            {
+                open.pop();
+            }
+            open.push(span);
+            next += 1;
+        }
+        while open.last().is_some_and(|&top| spans[top].1 <= byte) {
+            open.pop();
+        }
+        if let Some(&top) = open.last() {
+            answer[i] = top as u32;
+        }
+    }
+    answer
+}
+
 impl Extractor for ClonesExtractor {
     type Partial = Fingerprinted;
 
@@ -151,22 +194,22 @@ impl Extractor for ClonesExtractor {
         let hashes = winnow::window_hashes(&classes, self.window, u64::from(pool));
         let picks = winnow::winnow(&hashes, self.winnow);
 
+        let spans: Vec<(usize, usize)> = parsed
+            .functions
+            .iter()
+            .map(|f| (f.start_byte, f.end_byte))
+            .collect();
+        let bytes: Vec<usize> = picks
+            .iter()
+            .map(|&(_, start)| tokens[start as usize].byte)
+            .collect();
         let selected = picks
             .into_iter()
-            .map(|(hash, start)| {
-                let byte = tokens[start as usize].byte;
-                let function = parsed
-                    .functions
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, f)| f.start_byte <= byte && byte < f.end_byte)
-                    .min_by_key(|(_, f)| f.end_byte - f.start_byte)
-                    .map_or(NO_FUNCTION, |(i, _)| i as u32);
-                Selected {
-                    hash,
-                    start,
-                    function,
-                }
+            .zip(innermost(&spans, &bytes))
+            .map(|((hash, start), function)| Selected {
+                hash,
+                start,
+                function,
             })
             .collect();
         Ok(Fingerprinted {
@@ -305,5 +348,50 @@ impl Extractor for ClonesExtractor {
                     .collect(),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod innermost_tests {
+    use super::{innermost, NO_FUNCTION};
+
+    fn brute(spans: &[(usize, usize)], byte: usize) -> u32 {
+        spans
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.0 <= byte && byte < s.1)
+            .min_by_key(|(_, s)| s.1 - s.0)
+            .map_or(NO_FUNCTION, |(i, _)| i as u32)
+    }
+
+    #[test]
+    fn matches_the_smallest_holding_span() {
+        // Nested, disjoint, touching and equal spans, in tree order.
+        let spans = [
+            (0, 100),
+            (10, 50),
+            (12, 20),
+            (20, 30),
+            (60, 90),
+            (60, 90),
+            (95, 99),
+        ];
+        let bytes: Vec<usize> = (0..110).rev().collect();
+        let got = innermost(&spans, &bytes);
+        for (i, &byte) in bytes.iter().enumerate() {
+            assert_eq!(got[i], brute(&spans, byte), "byte {byte}");
+        }
+    }
+
+    #[test]
+    fn many_nested_spans_are_fast() {
+        let n = 200_000;
+        let spans: Vec<(usize, usize)> = (0..n).map(|i| (i, 2 * n - i)).collect();
+        let bytes: Vec<usize> = (0..2 * n).step_by(7).collect();
+        let started = std::time::Instant::now();
+        let got = innermost(&spans, &bytes);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert_eq!(got[0], 0);
+        assert_eq!(got[bytes.len() - 1], brute(&spans, bytes[bytes.len() - 1]));
     }
 }
