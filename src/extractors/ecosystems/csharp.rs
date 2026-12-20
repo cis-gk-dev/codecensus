@@ -5,6 +5,7 @@ use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CsharpAttribute, CsharpCount, CsharpIndicator, CsharpNamespace};
 
@@ -109,55 +110,59 @@ fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Fa
 }
 
 fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    match node.kind() {
-        "using_directive" => {
-            if let Some(path) = using_path(node, source) {
-                using(&path, found);
+    deeper(|| {
+        match node.kind() {
+            "using_directive" => {
+                if let Some(path) = using_path(node, source) {
+                    using(&path, found);
+                }
+                return;
             }
-            return;
-        }
-        "attribute" => {
-            if let Some(name) = node.child_by_field_name("name") {
-                let name = name.utf8_text(source).unwrap_or("");
-                let simple = name.rsplit('.').next().unwrap_or(name).trim();
-                let attribute = attribute(simple.strip_suffix("Attribute").unwrap_or(simple));
-                found.annotate(attribute);
-                match attribute {
-                    CsharpAttribute::DllImport | CsharpAttribute::LibraryImport => {
-                        found.evidence(CsharpIndicator::PInvoke, 1)
+            "attribute" => {
+                if let Some(name) = node.child_by_field_name("name") {
+                    let name = name.utf8_text(source).unwrap_or("");
+                    let simple = name.rsplit('.').next().unwrap_or(name).trim();
+                    let attribute = attribute(simple.strip_suffix("Attribute").unwrap_or(simple));
+                    found.annotate(attribute);
+                    match attribute {
+                        CsharpAttribute::DllImport | CsharpAttribute::LibraryImport => {
+                            found.evidence(CsharpIndicator::PInvoke, 1)
+                        }
+                        CsharpAttribute::ComImport => {
+                            found.evidence(CsharpIndicator::ComInterop, 1)
+                        }
+                        CsharpAttribute::ServiceContract => found.evidence(CsharpIndicator::Wcf, 1),
+                        _ => {}
                     }
-                    CsharpAttribute::ComImport => found.evidence(CsharpIndicator::ComInterop, 1),
-                    CsharpAttribute::ServiceContract => found.evidence(CsharpIndicator::Wcf, 1),
-                    _ => {}
                 }
             }
-        }
-        "await_expression" => found.count(CsharpCount::AwaitExpressions, 1),
-        // `await foreach (...)` and `await using (...)` / `await using var`.
-        "foreach_statement"
-        | "for_each_statement"
-        | "using_statement"
-        | "local_declaration_statement"
-            if has_await_keyword(node) =>
-        {
-            found.count(CsharpCount::AwaitExpressions, 1)
-        }
-        "modifier" if node.utf8_text(source) == Ok("async") => {
-            found.count(CsharpCount::AsyncFunctions, 1)
-        }
-        "invocation_expression" => {
-            if let Some(function) = node.child_by_field_name("function") {
-                if is_host_builder(function.utf8_text(source).unwrap_or("")) {
-                    found.evidence(CsharpIndicator::AspNetCoreStartup, 1);
+            "await_expression" => found.count(CsharpCount::AwaitExpressions, 1),
+            // `await foreach (...)` and `await using (...)` / `await using var`.
+            "foreach_statement"
+            | "for_each_statement"
+            | "using_statement"
+            | "local_declaration_statement"
+                if has_await_keyword(node) =>
+            {
+                found.count(CsharpCount::AwaitExpressions, 1)
+            }
+            "modifier" if node.utf8_text(source) == Ok("async") => {
+                found.count(CsharpCount::AsyncFunctions, 1)
+            }
+            "invocation_expression" => {
+                if let Some(function) = node.child_by_field_name("function") {
+                    if is_host_builder(function.utf8_text(source).unwrap_or("")) {
+                        found.evidence(CsharpIndicator::AspNetCoreStartup, 1);
+                    }
                 }
             }
+            _ => {}
         }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, found);
-    }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, found);
+        }
+    })
 }
 
 /// `WebApplication.CreateBuilder`, `...UseStartup<T>` and

@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
 
@@ -116,29 +117,31 @@ fn simple_type(raw: &str) -> String {
 }
 
 fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
-    let kind = node.kind();
-    if matches!(kind, "comment" | "line_comment" | "block_comment") {
-        return;
-    }
-    let done = match lang {
-        Lang::Java => java_node(node, source, sig),
-        Lang::Csharp => csharp_node(node, source, sig),
-        Lang::Js => js_node(node, source, sig),
-        Lang::Php => php_node(node, source, sig),
-        Lang::Dart => dart_node(node, source, sig),
-    };
-    if done {
-        return;
-    }
-    if lang != Lang::Php {
-        if let Some(ty) = node.child_by_field_name("type") {
-            sig.types.push(simple_type(text(ty, source)));
+    deeper(|| {
+        let kind = node.kind();
+        if matches!(kind, "comment" | "line_comment" | "block_comment") {
+            return;
         }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(lang, child, source, sig);
-    }
+        let done = match lang {
+            Lang::Java => java_node(node, source, sig),
+            Lang::Csharp => csharp_node(node, source, sig),
+            Lang::Js => js_node(node, source, sig),
+            Lang::Php => php_node(node, source, sig),
+            Lang::Dart => dart_node(node, source, sig),
+        };
+        if done {
+            return;
+        }
+        if lang != Lang::Php {
+            if let Some(ty) = node.child_by_field_name("type") {
+                sig.types.push(simple_type(text(ty, source)));
+            }
+        }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(lang, child, source, sig);
+        }
+    })
 }
 
 /// Handles the nodes with a meaning of their own. True when the node's
@@ -338,31 +341,33 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
 /// Only visit names introduced by a binding. A destructured property name,
 /// a default expression and the original name of an aliased import do not bind.
 fn js_binds_fetch(node: Node<'_>, source: &[u8]) -> bool {
-    let field = match node.kind() {
-        "identifier" | "shorthand_property_identifier_pattern" => {
-            return text(node, source) == "fetch";
-        }
-        "pair_pattern" => "value",
-        "assignment_pattern" | "object_assignment_pattern" => "left",
-        "import_specifier" => {
-            return !has_type_keyword(node)
-                && node
-                    .child_by_field_name("alias")
-                    .or_else(|| node.child_by_field_name("name"))
-                    .is_some_and(|name| js_binds_fetch(name, source));
-        }
-        "array_pattern" | "object_pattern" | "rest_pattern" | "import_statement"
-        | "import_clause" | "named_imports" | "namespace_import" => {
-            let mut cursor = node.walk();
-            let found = node
-                .named_children(&mut cursor)
-                .any(|child| js_binds_fetch(child, source));
-            return found;
-        }
-        _ => return false,
-    };
-    node.child_by_field_name(field)
-        .is_some_and(|name| js_binds_fetch(name, source))
+    deeper(|| {
+        let field = match node.kind() {
+            "identifier" | "shorthand_property_identifier_pattern" => {
+                return text(node, source) == "fetch";
+            }
+            "pair_pattern" => "value",
+            "assignment_pattern" | "object_assignment_pattern" => "left",
+            "import_specifier" => {
+                return !has_type_keyword(node)
+                    && node
+                        .child_by_field_name("alias")
+                        .or_else(|| node.child_by_field_name("name"))
+                        .is_some_and(|name| js_binds_fetch(name, source));
+            }
+            "array_pattern" | "object_pattern" | "rest_pattern" | "import_statement"
+            | "import_clause" | "named_imports" | "namespace_import" => {
+                let mut cursor = node.walk();
+                let found = node
+                    .named_children(&mut cursor)
+                    .any(|child| js_binds_fetch(child, source));
+                return found;
+            }
+            _ => return false,
+        };
+        node.child_by_field_name(field)
+            .is_some_and(|name| js_binds_fetch(name, source))
+    })
 }
 
 fn has_type_keyword(node: Node<'_>) -> bool {
@@ -501,14 +506,16 @@ fn php_config_pair(node: Node<'_>, source: &[u8], sig: &mut Signals) {
 }
 
 fn collect_strings(node: Node<'_>, source: &[u8], out: &mut Vec<String>) {
-    if matches!(node.kind(), "string" | "encapsed_string") {
-        out.push(unquote(text(node, source)));
-        return;
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        collect_strings(child, source, out);
-    }
+    deeper(|| {
+        if matches!(node.kind(), "string" | "encapsed_string") {
+            out.push(unquote(text(node, source)));
+            return;
+        }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            collect_strings(child, source, out);
+        }
+    })
 }
 
 fn first_argument_is_string(creation: Node<'_>) -> bool {

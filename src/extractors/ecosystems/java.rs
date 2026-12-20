@@ -5,6 +5,7 @@ use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{JavaAnnotation, JavaCount, JavaIndicator, JavaNamespace};
 
@@ -58,25 +59,27 @@ fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Fa
 }
 
 fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    match node.kind() {
-        "import_declaration" => {
-            if let Some(path) = import_path(node, source) {
-                import(&path, found);
+    deeper(|| {
+        match node.kind() {
+            "import_declaration" => {
+                if let Some(path) = import_path(node, source) {
+                    import(&path, found);
+                }
+                return;
             }
-            return;
-        }
-        "marker_annotation" | "annotation" => {
-            if let Some(name) = node.child_by_field_name("name") {
-                let name = name.utf8_text(source).unwrap_or("");
-                found.annotate(annotation(name.rsplit('.').next().unwrap_or(name).trim()));
+            "marker_annotation" | "annotation" => {
+                if let Some(name) = node.child_by_field_name("name") {
+                    let name = name.utf8_text(source).unwrap_or("");
+                    found.annotate(annotation(name.rsplit('.').next().unwrap_or(name).trim()));
+                }
             }
+            _ => {}
         }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, found);
-    }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, found);
+        }
+    })
 }
 
 /// `a.b.C` from `import static a.b.C.*;`, whitespace and `static` removed.

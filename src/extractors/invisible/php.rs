@@ -12,6 +12,7 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic, QueryApi};
 
@@ -49,69 +50,71 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
 }
 
 fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
-    match node.kind() {
-        "string" | "encapsed_string" => {
-            if looks_like_sql(text(node, source)) {
-                out.literal(LANGUAGE);
+    deeper(|| {
+        match node.kind() {
+            "string" | "encapsed_string" => {
+                if looks_like_sql(text(node, source)) {
+                    out.literal(LANGUAGE);
+                }
+                if node.kind() == "string" {
+                    return;
+                }
             }
-            if node.kind() == "string" {
-                return;
+            "heredoc" | "nowdoc" => {
+                if node
+                    .child_by_field_name("value")
+                    .is_some_and(|v| looks_like_sql(text(v, source)))
+                {
+                    out.literal(LANGUAGE);
+                }
             }
-        }
-        "heredoc" | "nowdoc" => {
-            if node
-                .child_by_field_name("value")
-                .is_some_and(|v| looks_like_sql(text(v, source)))
-            {
-                out.literal(LANGUAGE);
+            "name" => match text(node, source) {
+                "PDO" => state.pdo = true,
+                "mysqli" => state.mysqli = true,
+                _ => {}
+            },
+            "dynamic_variable_name" => out.dynamic(LANGUAGE, DynamicKind::VariableVariable, 1),
+            "function_call_expression" => function_call(node, source, out),
+            "member_call_expression" => {
+                member_call(node, source, state, out);
             }
-        }
-        "name" => match text(node, source) {
-            "PDO" => state.pdo = true,
-            "mysqli" => state.mysqli = true,
+            "scoped_call_expression" => {
+                if node
+                    .child_by_field_name("name")
+                    .is_some_and(|n| n.kind() != "name")
+                {
+                    out.dynamic(LANGUAGE, DynamicKind::VariableCall, 1);
+                }
+            }
+            "object_creation_expression" => {
+                let class = {
+                    let mut cursor = node.walk();
+                    let first = node
+                        .named_children(&mut cursor)
+                        .find(|c| !matches!(c.kind(), "arguments" | "attribute_list"));
+                    first
+                };
+                if class.is_some_and(|c| {
+                    !matches!(
+                        c.kind(),
+                        "name"
+                            | "qualified_name"
+                            | "relative_name"
+                            | "relative_scope"
+                            | "anonymous_class"
+                            | "namespace_name"
+                    )
+                }) {
+                    out.dynamic(LANGUAGE, DynamicKind::Instantiate, 1);
+                }
+            }
             _ => {}
-        },
-        "dynamic_variable_name" => out.dynamic(LANGUAGE, DynamicKind::VariableVariable, 1),
-        "function_call_expression" => function_call(node, source, out),
-        "member_call_expression" => {
-            member_call(node, source, state, out);
         }
-        "scoped_call_expression" => {
-            if node
-                .child_by_field_name("name")
-                .is_some_and(|n| n.kind() != "name")
-            {
-                out.dynamic(LANGUAGE, DynamicKind::VariableCall, 1);
-            }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, state, out);
         }
-        "object_creation_expression" => {
-            let class = {
-                let mut cursor = node.walk();
-                let first = node
-                    .named_children(&mut cursor)
-                    .find(|c| !matches!(c.kind(), "arguments" | "attribute_list"));
-                first
-            };
-            if class.is_some_and(|c| {
-                !matches!(
-                    c.kind(),
-                    "name"
-                        | "qualified_name"
-                        | "relative_name"
-                        | "relative_scope"
-                        | "anonymous_class"
-                        | "namespace_name"
-                )
-            }) {
-                out.dynamic(LANGUAGE, DynamicKind::Instantiate, 1);
-            }
-        }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, state, out);
-    }
+    })
 }
 
 fn function_call(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {

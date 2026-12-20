@@ -80,6 +80,7 @@ use tree_sitter::Node;
 
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
 use crate::extract::PathOrder;
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
 use crate::report::EdgeKind;
@@ -406,30 +407,32 @@ impl Reader<'_> {
 
     /// The `extends`, `with`, `on` and `implements` types under `node`.
     fn heritage(&mut self, node: Node<'_>, this: usize) {
-        let edge = match node.kind() {
-            "interfaces" => EdgeKind::Implements,
-            _ => EdgeKind::Extends,
-        };
-        let direct = matches!(
-            node.kind(),
-            "superclass" | "mixin_application" | "mixin_declaration" | "mixins" | "interfaces"
-        );
-        for part in children(node) {
-            match part.kind() {
-                "type" if direct => {
-                    let name = type_name(part, self.source);
-                    if !name.is_empty() {
-                        self.push(Some(this), edge, Reference::Name(name));
+        deeper(|| {
+            let edge = match node.kind() {
+                "interfaces" => EdgeKind::Implements,
+                _ => EdgeKind::Extends,
+            };
+            let direct = matches!(
+                node.kind(),
+                "superclass" | "mixin_application" | "mixin_declaration" | "mixins" | "interfaces"
+            );
+            for part in children(node) {
+                match part.kind() {
+                    "type" if direct => {
+                        let name = type_name(part, self.source);
+                        if !name.is_empty() {
+                            self.push(Some(this), edge, Reference::Name(name));
+                        }
                     }
+                    "superclass"
+                    | "mixins"
+                    | "interfaces"
+                    | "mixin_application"
+                    | "mixin_application_class" => self.heritage(part, this),
+                    _ => {}
                 }
-                "superclass"
-                | "mixins"
-                | "interfaces"
-                | "mixin_application"
-                | "mixin_application_class" => self.heritage(part, this),
-                _ => {}
             }
-        }
+        })
     }
 }
 

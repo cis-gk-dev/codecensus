@@ -12,6 +12,7 @@ use serde_json::Value;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{JsCount, JsFacts, JsHook, JsIndicator, JsModule};
 
@@ -441,57 +442,59 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn visit(&mut self, node: Node<'_>, found: &mut Base) {
-        match node.kind() {
-            "import_statement" => {
-                self.esm = true;
-                if let Some(indicator) =
-                    import_source(node, self.source).and_then(indicator_for_module)
-                {
-                    found.evidence(indicator, 1);
+        deeper(|| {
+            match node.kind() {
+                "import_statement" => {
+                    self.esm = true;
+                    if let Some(indicator) =
+                        import_source(node, self.source).and_then(indicator_for_module)
+                    {
+                        found.evidence(indicator, 1);
+                    }
+                    return;
                 }
-                return;
-            }
-            "export_statement" => self.esm = true,
-            "call_expression" => self.call(node, found),
-            "assignment_expression" => {
-                if node
-                    .child_by_field_name("left")
-                    .is_some_and(|left| self.is_commonjs_export(left))
-                {
-                    self.commonjs = true;
+                "export_statement" => self.esm = true,
+                "call_expression" => self.call(node, found),
+                "assignment_expression" => {
+                    if node
+                        .child_by_field_name("left")
+                        .is_some_and(|left| self.is_commonjs_export(left))
+                    {
+                        self.commonjs = true;
+                    }
                 }
-            }
-            "class_declaration" | "class" => {
-                if self.extends_react_component(node) {
-                    found.count(JsCount::ClassComponents, 1);
+                "class_declaration" | "class" => {
+                    if self.extends_react_component(node) {
+                        found.count(JsCount::ClassComponents, 1);
+                    }
                 }
-            }
-            "function_declaration" => {
-                let name = text_of_field(node, "name", self.source);
-                if is_component_name(name) && returns_jsx(node) {
-                    found.count(JsCount::FunctionComponents, 1);
+                "function_declaration" => {
+                    let name = text_of_field(node, "name", self.source);
+                    if is_component_name(name) && returns_jsx(node) {
+                        found.count(JsCount::FunctionComponents, 1);
+                    }
                 }
-            }
-            "variable_declarator" => {
-                let name = text_of_field(node, "name", self.source);
-                if is_component_name(name)
-                    && node
-                        .child_by_field_name("value")
-                        .and_then(|value| self.component_function(value))
-                        .is_some_and(returns_jsx)
-                {
-                    found.count(JsCount::FunctionComponents, 1);
+                "variable_declarator" => {
+                    let name = text_of_field(node, "name", self.source);
+                    if is_component_name(name)
+                        && node
+                            .child_by_field_name("value")
+                            .and_then(|value| self.component_function(value))
+                            .is_some_and(returns_jsx)
+                    {
+                        found.count(JsCount::FunctionComponents, 1);
+                    }
                 }
+                "predefined_type" if text(node, self.source) == "any" => {
+                    found.count(JsCount::AnyTypes, 1);
+                }
+                _ => {}
             }
-            "predefined_type" if text(node, self.source) == "any" => {
-                found.count(JsCount::AnyTypes, 1);
+            let mut cursor = node.walk();
+            for child in node.children(&mut cursor) {
+                self.visit(child, found);
             }
-            _ => {}
-        }
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            self.visit(child, found);
-        }
+        })
     }
 
     fn call(&mut self, node: Node<'_>, found: &mut Base) {
@@ -602,7 +605,7 @@ impl Walk<'_> {
     /// The function a component is declared as: the value itself, or the first
     /// argument of `memo(...)` and `forwardRef(...)` (also `React.memo`).
     fn component_function<'t>(&self, value: Node<'t>) -> Option<Node<'t>> {
-        match value.kind() {
+        deeper(|| match value.kind() {
             "arrow_function" | "function_expression" | "function" => Some(value),
             "call_expression" => {
                 let function = value.child_by_field_name("function")?;
@@ -623,7 +626,7 @@ impl Walk<'_> {
                 self.component_function(first)
             }
             _ => None,
-        }
+        })
     }
 }
 
@@ -670,31 +673,33 @@ fn returns_jsx(function: Node<'_>) -> bool {
 }
 
 fn block_returns_jsx(node: Node<'_>) -> bool {
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        match child.kind() {
-            "return_statement" => {
-                if child.named_child(0).is_some_and(is_jsx_value) {
-                    return true;
+    deeper(|| {
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            match child.kind() {
+                "return_statement" => {
+                    if child.named_child(0).is_some_and(is_jsx_value) {
+                        return true;
+                    }
                 }
-            }
-            "function_declaration"
-            | "function_expression"
-            | "function"
-            | "arrow_function"
-            | "generator_function"
-            | "generator_function_declaration"
-            | "class_declaration"
-            | "class"
-            | "method_definition" => {}
-            _ => {
-                if block_returns_jsx(child) {
-                    return true;
+                "function_declaration"
+                | "function_expression"
+                | "function"
+                | "arrow_function"
+                | "generator_function"
+                | "generator_function_declaration"
+                | "class_declaration"
+                | "class"
+                | "method_definition" => {}
+                _ => {
+                    if block_returns_jsx(child) {
+                        return true;
+                    }
                 }
             }
         }
-    }
-    false
+        false
+    })
 }
 
 fn is_jsx_value(node: Node<'_>) -> bool {

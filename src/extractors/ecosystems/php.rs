@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::graph::php::{include_path, is_include};
 use crate::extractors::parse::syntax_tree;
 use crate::report::{PhpCount, PhpFacts, PhpIndicator, PhpRemovedApi, PhpSuperglobal};
@@ -80,72 +81,76 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
 
 /// The lowercase names of the functions the file declares.
 fn declared_functions(node: Node<'_>, source: &[u8], names: &mut BTreeSet<String>) {
-    if node.kind() == "function_definition" {
-        if let Some(name) = node.child_by_field_name("name") {
-            names.insert(text(name, source).to_ascii_lowercase());
+    deeper(|| {
+        if node.kind() == "function_definition" {
+            if let Some(name) = node.child_by_field_name("name") {
+                names.insert(text(name, source).to_ascii_lowercase());
+            }
         }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        declared_functions(child, source, names);
-    }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            declared_functions(child, source, names);
+        }
+    })
 }
 
 fn walk(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut Found) {
-    match node.kind() {
-        "php_tag" if text(node, source) == "<?" => found.count(PhpCount::ShortOpenTags, 1),
-        "function_definition" => found.count(PhpCount::ProceduralFunctions, 1),
-        "method_declaration" => found.count(PhpCount::Methods, 1),
-        "class_declaration"
-        | "interface_declaration"
-        | "trait_declaration"
-        | "enum_declaration" => {
-            found.count(PhpCount::Types, 1);
-            let mut cursor = node.walk();
-            for clause in node.children(&mut cursor) {
-                if clause.kind() == "base_clause" {
-                    let mut names = clause.walk();
-                    for base in clause.children(&mut names) {
-                        if let Some(indicator) = indicator_for_base(text(base, source)) {
-                            found.evidence(indicator, 1);
+    deeper(|| {
+        match node.kind() {
+            "php_tag" if text(node, source) == "<?" => found.count(PhpCount::ShortOpenTags, 1),
+            "function_definition" => found.count(PhpCount::ProceduralFunctions, 1),
+            "method_declaration" => found.count(PhpCount::Methods, 1),
+            "class_declaration"
+            | "interface_declaration"
+            | "trait_declaration"
+            | "enum_declaration" => {
+                found.count(PhpCount::Types, 1);
+                let mut cursor = node.walk();
+                for clause in node.children(&mut cursor) {
+                    if clause.kind() == "base_clause" {
+                        let mut names = clause.walk();
+                        for base in clause.children(&mut names) {
+                            if let Some(indicator) = indicator_for_base(text(base, source)) {
+                                found.evidence(indicator, 1);
+                            }
                         }
                     }
                 }
             }
-        }
-        "namespace_use_declaration" => {
-            for root in use_roots(text(node, source)) {
-                if let Some(indicator) = indicator_for_namespace(root) {
-                    found.evidence(indicator, 1);
+            "namespace_use_declaration" => {
+                for root in use_roots(text(node, source)) {
+                    if let Some(indicator) = indicator_for_namespace(root) {
+                        found.evidence(indicator, 1);
+                    }
+                }
+                return;
+            }
+            "global_declaration" => found.count(PhpCount::GlobalStatements, 1),
+            "variable_name" => {
+                if let Some(superglobal) = superglobal(text(node, source)) {
+                    found.namespace(superglobal);
                 }
             }
-            return;
-        }
-        "global_declaration" => found.count(PhpCount::GlobalStatements, 1),
-        "variable_name" => {
-            if let Some(superglobal) = superglobal(text(node, source)) {
-                found.namespace(superglobal);
+            "function_call_expression" => call(node, source, declared, found),
+            "scoped_call_expression" => scoped_call(node, source, found),
+            "eval_expression" => found.count(PhpCount::Eval, 1),
+            kind if is_include(kind) => {
+                let argument = {
+                    let mut cursor = node.walk();
+                    let first = node.children(&mut cursor).find(Node::is_named);
+                    first
+                };
+                if argument.is_some_and(|a| include_path(a, source).is_none()) {
+                    found.count(PhpCount::DynamicIncludes, 1);
+                }
             }
+            _ => {}
         }
-        "function_call_expression" => call(node, source, declared, found),
-        "scoped_call_expression" => scoped_call(node, source, found),
-        "eval_expression" => found.count(PhpCount::Eval, 1),
-        kind if is_include(kind) => {
-            let argument = {
-                let mut cursor = node.walk();
-                let first = node.children(&mut cursor).find(Node::is_named);
-                first
-            };
-            if argument.is_some_and(|a| include_path(a, source).is_none()) {
-                found.count(PhpCount::DynamicIncludes, 1);
-            }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, declared, found);
         }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, declared, found);
-    }
+    })
 }
 
 fn call(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut Found) {

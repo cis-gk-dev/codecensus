@@ -15,6 +15,7 @@
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
 use crate::report::{DartCount, DartFacts, DartIndicator};
@@ -193,48 +194,50 @@ fn superclass_name<'t>(class: Node<'t>, source: &'t [u8]) -> Option<&'t str> {
 }
 
 fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    match node.kind() {
-        "import_specification" | "library_export" => {
-            if let Some(uri) = node.child_by_field_name("uri") {
-                import(unquote(text(uri, source)), found);
+    deeper(|| {
+        match node.kind() {
+            "import_specification" | "library_export" => {
+                if let Some(uri) = node.child_by_field_name("uri") {
+                    import(unquote(text(uri, source)), found);
+                }
+                return;
             }
-            return;
-        }
-        "part_directive" | "part_of_directive" => found.count(DartCount::Parts, 1),
-        "class_declaration" => {
-            found.count(DartCount::Types, 1);
-            match superclass_name(node, source) {
-                Some("StatelessWidget") => found.count(DartCount::StatelessWidgets, 1),
-                Some("StatefulWidget") => found.count(DartCount::StatefulWidgets, 1),
-                Some("State") => found.count(DartCount::States, 1),
-                _ => {}
+            "part_directive" | "part_of_directive" => found.count(DartCount::Parts, 1),
+            "class_declaration" => {
+                found.count(DartCount::Types, 1);
+                match superclass_name(node, source) {
+                    Some("StatelessWidget") => found.count(DartCount::StatelessWidgets, 1),
+                    Some("StatefulWidget") => found.count(DartCount::StatefulWidgets, 1),
+                    Some("State") => found.count(DartCount::States, 1),
+                    _ => {}
+                }
             }
-        }
-        "mixin_declaration"
-        | "enum_declaration"
-        | "extension_declaration"
-        | "extension_type_declaration" => found.count(DartCount::Types, 1),
-        "await_expression" => found.count(DartCount::Awaits, 1),
-        "type_identifier" if text(node, source) == "dynamic" => {
-            found.count(DartCount::DynamicTypes, 1);
-        }
-        "comment" => {
-            let body = text(node, source).trim_start_matches('/').trim_start();
-            if body.starts_with("ignore:") || body.starts_with("ignore_for_file:") {
-                found.count(DartCount::IgnoreComments, 1);
+            "mixin_declaration"
+            | "enum_declaration"
+            | "extension_declaration"
+            | "extension_type_declaration" => found.count(DartCount::Types, 1),
+            "await_expression" => found.count(DartCount::Awaits, 1),
+            "type_identifier" if text(node, source) == "dynamic" => {
+                found.count(DartCount::DynamicTypes, 1);
             }
-            let compact: String = body.split_whitespace().collect();
-            if compact.starts_with("@dart=2.") {
-                found.count(DartCount::NullSafetyOptOuts, 1);
+            "comment" => {
+                let body = text(node, source).trim_start_matches('/').trim_start();
+                if body.starts_with("ignore:") || body.starts_with("ignore_for_file:") {
+                    found.count(DartCount::IgnoreComments, 1);
+                }
+                let compact: String = body.split_whitespace().collect();
+                if compact.starts_with("@dart=2.") {
+                    found.count(DartCount::NullSafetyOptOuts, 1);
+                }
+                return;
             }
-            return;
+            _ => {}
         }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, found);
-    }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, found);
+        }
+    })
 }
 
 #[cfg(test)]

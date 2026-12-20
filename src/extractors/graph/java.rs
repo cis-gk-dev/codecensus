@@ -54,6 +54,7 @@
 use tree_sitter::Node;
 
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
@@ -113,7 +114,7 @@ fn child_of_kind<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
 /// The names a type reference mentions. With `arguments`, type arguments
 /// count too; without, only the base type.
 fn type_names(node: Node<'_>, source: &[u8], arguments: bool, out: &mut Vec<String>) {
-    match node.kind() {
+    deeper(|| match node.kind() {
         "type_identifier" | "scoped_type_identifier" => out.push(compact(node, source)),
         "generic_type" => {
             for child in children(node) {
@@ -137,7 +138,7 @@ fn type_names(node: Node<'_>, source: &[u8], arguments: bool, out: &mut Vec<Stri
             }
         }
         _ => {}
-    }
+    })
 }
 
 fn is_injection_marked(member: Node<'_>, source: &[u8]) -> bool {

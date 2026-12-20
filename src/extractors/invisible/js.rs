@@ -10,6 +10,7 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
+use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic};
 
@@ -43,32 +44,34 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
 }
 
 fn walk(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {
-    match node.kind() {
-        "string" | "template_string" => {
-            if looks_like_sql(text(node, source)) {
-                out.literal(LANGUAGE);
+    deeper(|| {
+        match node.kind() {
+            "string" | "template_string" => {
+                if looks_like_sql(text(node, source)) {
+                    out.literal(LANGUAGE);
+                }
+                // A template's holes can hold calls.
+                if node.kind() == "string" {
+                    return;
+                }
             }
-            // A template's holes can hold calls.
-            if node.kind() == "string" {
-                return;
+            "with_statement" => out.dynamic(LANGUAGE, DynamicKind::ScopeInjection, 1),
+            "new_expression" => {
+                if node
+                    .child_by_field_name("constructor")
+                    .is_some_and(|c| text(c, source) == "Function")
+                {
+                    out.dynamic(LANGUAGE, DynamicKind::CodeEval, 1);
+                }
             }
+            "call_expression" => call(node, source, out),
+            _ => {}
         }
-        "with_statement" => out.dynamic(LANGUAGE, DynamicKind::ScopeInjection, 1),
-        "new_expression" => {
-            if node
-                .child_by_field_name("constructor")
-                .is_some_and(|c| text(c, source) == "Function")
-            {
-                out.dynamic(LANGUAGE, DynamicKind::CodeEval, 1);
-            }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, out);
         }
-        "call_expression" => call(node, source, out),
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, out);
-    }
+    })
 }
 
 fn call(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {
