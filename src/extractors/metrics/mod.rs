@@ -268,6 +268,8 @@ mod csharp_tests;
 #[cfg(test)]
 mod dart_tests;
 #[cfg(test)]
+mod deep_tests;
+#[cfg(test)]
 mod ecma_tests;
 #[cfg(test)]
 mod php_tests;
