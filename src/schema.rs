@@ -81,6 +81,55 @@ mod tests {
         }
     }
 
+    /// Maps keyed by a closed vocabulary list their keys and set
+    /// `additionalProperties: false`. A doc comment on one variant of the key
+    /// enum makes schemars write the enum as `oneOf` and silently opens the
+    /// map, which a minor version may not do. This list only grows.
+    const CLOSED_MAPS: &[&str] = &[
+        "Clones/properties/languages",
+        "Coverage/properties/unknown_extensions",
+        "Graph/properties/languages",
+        "Infra/properties/application_platforms",
+        "Infra/properties/base_images",
+        "Infra/properties/ci",
+        "Infra/properties/compose_images",
+        "Infra/properties/iac",
+        "Infra/properties/kubernetes_kinds",
+        "Inventory/properties/kinds",
+        "Inventory/properties/languages",
+        "InvisibleLogic/properties/dynamic_code",
+        "InvisibleLogic/properties/embedded_sql",
+        "Metrics/properties/languages",
+        "SqlFacts/properties/ddl",
+        "SqlFacts/properties/routines",
+        "Tests/properties/e2e",
+        "Tests/properties/languages",
+        "Text/properties/languages",
+        "Tokens/properties/languages",
+        "Touchpoints/properties/cloud",
+        "Touchpoints/properties/config_keys",
+        "Touchpoints/properties/protocols",
+    ];
+
+    #[test]
+    fn maps_keyed_by_a_closed_vocabulary_stay_closed() {
+        let schema = report_schema();
+        let open: Vec<&str> = CLOSED_MAPS
+            .iter()
+            .copied()
+            .filter(|path| {
+                let node = path
+                    .split('/')
+                    .fold(&schema["$defs"], |node, key| &node[key]);
+                node.get("additionalProperties") != Some(&Value::Bool(false))
+            })
+            .collect();
+        assert!(
+            open.is_empty(),
+            "these maps lost their closed key list; remove doc comments from the key enum's variants: {open:?}"
+        );
+    }
+
     #[test]
     fn every_schema_definition_and_property_has_a_description() {
         let schema = report_schema();

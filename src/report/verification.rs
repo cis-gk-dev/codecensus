@@ -269,6 +269,11 @@ pub enum MockLibrary {
 /// and the first-party config files `cypress.config.*`, `cypress.json` and
 /// `playwright.config.*`. `flutter_integration_test` is a Flutter import of
 /// `package:integration_test`, or `integration_test` in a `pubspec.yaml`.
+/// `xcuitest` is a Swift UI test that drives `XCUIApplication`.
+///
+/// Variants carry no doc comments: one would make the schema describe this
+/// enum as `oneOf`, and the `tests.e2e` map keyed by it would lose its closed
+/// key list (`schema.rs` tests guard this).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
@@ -276,7 +281,6 @@ pub enum E2eFramework {
     Cypress,
     Playwright,
     FlutterIntegrationTest,
-    /// A Swift `XCUIApplication` UI test.
     Xcuitest,
 }
 

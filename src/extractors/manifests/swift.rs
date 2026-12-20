@@ -37,8 +37,10 @@ const MAX_ENTRIES: usize = 20_000;
 /// A version `Spec::parse` reads as a local source.
 const LOCAL: &str = "file:";
 
+/// `Package.swift`, or a version-specific `Package@swift-5.9.swift`.
 pub(in crate::extractors) fn is_manifest(file: &FileInput) -> bool {
-    file.has_name("Package.swift")
+    let name = file.name_lowercase();
+    name == "package.swift" || (name.starts_with("package@swift-") && name.ends_with(".swift"))
 }
 
 /// The text with comments blanked, strings kept. Line breaks stay, so the
