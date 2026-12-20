@@ -10,6 +10,7 @@ use crate::report::SourceLanguage;
 
 const JS_EXTENSIONS: &[&str] = &["js", "jsx", "mjs", "cjs"];
 const TS_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
+const PYTHON_EXTENSIONS: &[&str] = &["py", "pyw", "pyi"];
 const PHP_EXTENSIONS: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
 
 /// The source language of a file by extension, and the grammar that reads it.
@@ -40,6 +41,8 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
     } else if file.has_extension("dart") {
         Some((SourceLanguage::Dart, tree_sitter_dart::LANGUAGE.into()))
+    } else if any(PYTHON_EXTENSIONS) {
+        Some((SourceLanguage::Python, tree_sitter_python::LANGUAGE.into()))
     } else {
         None
     }

@@ -9,7 +9,9 @@
 //! markers, build tools, module systems, `any`. PHP: frameworks, removed APIs,
 //! superglobals, procedural against OO, `eval`, dynamic includes. Dart and
 //! Flutter: Flutter and its state, routing and persistence packages, platform
-//! folders, widget classes, `dynamic` and `await`.
+//! folders, widget classes, `dynamic` and `await`. Python: web, data, task and
+//! tooling libraries by import and by manifest, `async`, decorators, Python 2
+//! statements.
 //! The `report::ecosystems` types document the output.
 //!
 //! Facts, not verdicts, and no text from the tree. Every key is a variant of a
@@ -39,6 +41,7 @@ mod java;
 mod js;
 mod markup;
 mod php;
+mod python;
 
 pub struct EcosystemsExtractor;
 
@@ -130,6 +133,7 @@ pub struct Partial {
     js: Option<js::Found>,
     php: Option<php::Found>,
     dart: Option<dart::Found>,
+    python: Option<python::Found>,
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -146,7 +150,8 @@ impl Extractor for EcosystemsExtractor {
                 || csharp::wants(file)
                 || js::wants(file)
                 || php::wants(file)
-                || dart::wants(file))
+                || dart::wants(file)
+                || python::wants(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {
@@ -176,12 +181,18 @@ impl Extractor for EcosystemsExtractor {
         } else {
             None
         };
+        let python = if python::wants(file) {
+            Some(python::read(file, text)?)
+        } else {
+            None
+        };
         Ok(Partial {
             java,
             csharp,
             js,
             php,
             dart,
+            python,
         })
     }
 
@@ -191,6 +202,7 @@ impl Extractor for EcosystemsExtractor {
             || partial.js.as_ref().is_some_and(js::Found::syntax_errors)
             || partial.php.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.dart.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.python.as_ref().is_some_and(|f| f.syntax_errors)
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
@@ -226,6 +238,9 @@ impl Extractor for EcosystemsExtractor {
             }
             if let Some(found) = partial.dart.filter(|f| !f.is_empty()) {
                 dart::fold(found, &mut section.dart);
+            }
+            if let Some(found) = partial.python.filter(|f| !f.is_empty()) {
+                python::fold(found, &mut section.python);
             }
         }
         dart::drop_platforms_without_dart(&mut section.dart);

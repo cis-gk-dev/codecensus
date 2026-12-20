@@ -457,6 +457,14 @@ impl FileInput {
             .is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case(wanted))
     }
 
+    /// The names of the directories above the file within its scan root,
+    /// outermost first. Reading is not emitting: a language reads a package's
+    /// dotted name from them, and the name reaches the Report only as an
+    /// entity identifier.
+    pub fn dir_names(&self) -> &[String] {
+        &self.dirs
+    }
+
     /// True when some directory above the file is named `dir`.
     pub fn in_dir(&self, dir: &str) -> bool {
         self.dirs.iter().any(|d| d == dir)

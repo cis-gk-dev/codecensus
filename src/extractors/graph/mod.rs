@@ -51,6 +51,7 @@ mod java;
 mod js;
 mod js_config;
 pub(in crate::extractors) mod php;
+mod python;
 mod stats;
 
 #[cfg(test)]
@@ -168,6 +169,7 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
         | LanguageType::Tsx => Some(&js::Js),
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
+        LanguageType::Python => Some(&python::Python),
         _ => None,
     }
 }

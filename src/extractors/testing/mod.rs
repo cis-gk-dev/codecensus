@@ -12,6 +12,8 @@
 //! - PHP: a `tests` or `Tests` directory, or a class named `*Test`.
 //! - Dart and Flutter: a file named `*_test.dart`, or one under a `test`
 //!   (outside `lib`), `integration_test` or `test_driver` directory.
+//! - Python: `test_*.py`, `*_test.py`, `conftest.py`, or a file under a `tests`
+//!   or `test` directory.
 //!
 //! Test functions, assertions, frameworks, mocks and end-to-end tools are read
 //! in test files only, from the syntax tree, so a name in a comment or a
@@ -38,6 +40,7 @@ mod dart;
 mod java;
 mod js;
 mod php;
+mod python;
 
 pub struct TestingExtractor;
 
@@ -127,6 +130,13 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
                 || file.in_dir("integration_test")
                 || file.in_dir("test_driver")
         }
+        SourceLanguage::Python => {
+            stem.starts_with("test_")
+                || stem.ends_with("_test")
+                || stem == "conftest"
+                || file.in_dir("tests")
+                || file.in_dir("test")
+        }
     }
 }
 
@@ -165,7 +175,19 @@ fn read_declared(file: &FileInput, text: &str, found: &mut Found) {
         js::read_package(text, found);
     } else if name == "pubspec.yaml" {
         dart::read_pubspec(text, found);
+    } else if is_python_manifest(&name) {
+        for dependency in crate::extractors::manifests::python::dependency_names(file, text) {
+            python::read_dependency(&dependency, found);
+        }
+    } else if name == "pytest.ini" {
+        found.framework(TestFramework::Pytest, 1);
     }
+}
+
+/// `pyproject.toml`, `setup.cfg`, `Pipfile` and `requirements*.txt`.
+fn is_python_manifest(name: &str) -> bool {
+    matches!(name, "pyproject.toml" | "setup.cfg" | "pipfile")
+        || (name.starts_with("requirements") && name.ends_with(".txt"))
 }
 
 impl Extractor for TestingExtractor {
@@ -206,6 +228,7 @@ impl Extractor for TestingExtractor {
                 }
                 SourceLanguage::Php => php::read(root, text, &mut found),
                 SourceLanguage::Dart => dart::read(root, text, &mut found),
+                SourceLanguage::Python => python::read(root, text, &mut found),
             }
             found.close();
         }
@@ -264,6 +287,8 @@ fn is_declaring_file(file: &FileInput) -> bool {
     let name = file.name_lowercase();
     name == "package.json"
         || name == "pubspec.yaml"
+        || name == "pytest.ini"
+        || is_python_manifest(&name)
         || name == "cypress.json"
         || name.starts_with("cypress.config.")
         || name.starts_with("playwright.config.")

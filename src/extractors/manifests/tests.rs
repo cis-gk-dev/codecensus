@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use super::model::{Project, RawDep};
 use super::resolve::Projects;
-use super::{composer, dotnet, gradle, lock, npm, pubspec, split_jar_name, xml};
+use super::{composer, dotnet, gradle, lock, npm, pubspec, python, split_jar_name, xml};
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind, Spec};
 use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
 
@@ -937,4 +937,263 @@ fn the_package_version_grammar_gives_numbers_or_a_status_never_text() {
             }
         }
     }
+}
+
+fn python_project(tree: &[&str], path: &str, text: &str) -> Option<Project> {
+    python::manifest(&file_in(tree, path, text), text)
+}
+
+fn declared(project: &Project) -> Vec<(String, Scope, Option<String>)> {
+    project
+        .deps
+        .iter()
+        .map(|d| (d.name.clone(), d.scope, d.version.clone()))
+        .collect()
+}
+
+#[test]
+fn pyproject_reads_pep_621_groups_and_the_build_system() {
+    let tree = ["pyproject.toml", "uv.lock", "poetry.lock"];
+    let text = r#"
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+
+[project]
+name = "My_App"
+version = "1.2.3"
+requires-python = ">=3.9,<4"
+dependencies = ["Django>=4.2", "requests[socks] (>=2.0) ; python_version < '3.12'", "internal-lib @ https://x.example/lib.whl", "local-lib @ file:///tmp/x"]
+
+[project.optional-dependencies]
+postgres = ["psycopg2-binary"]
+test = ["pytest>=7"]
+
+[dependency-groups]
+dev = ["ruff"]
+docs = ["sphinx", {include-group = "dev"}]
+
+[tool.uv]
+dev-dependencies = ["mypy"]
+index-url = "https://pypi.org/simple"
+
+[tool.uv.sources]
+internal-lib = { git = "https://example.com/x.git" }
+
+[[tool.uv.index]]
+url = "https://pkgs.acme.internal/simple"
+"#;
+    let project = python_project(&tree, "pyproject.toml", text).unwrap();
+    assert_eq!(project.system, BuildSystem::Pyproject);
+    assert_eq!(
+        (project.artifact.as_deref(), project.version.as_deref()),
+        (Some("my-app"), Some("1.2.3"))
+    );
+    assert_eq!(project.engines.len(), 1);
+    assert_eq!(project.engines[0].dialect, Dialect::Python);
+    assert_eq!(project.engines[0].value, ">=3.9,<4");
+    let by_name = |n: &str| dep(&project, n);
+    assert_eq!(by_name("django").scope, Scope::Compile);
+    assert_eq!(by_name("django").version.as_deref(), Some(">=4.2"));
+    assert_eq!(by_name("requests").version.as_deref(), Some(">=2.0"));
+    assert_eq!(by_name("local-lib").version.as_deref(), Some("file:"));
+    assert_eq!(
+        by_name("internal-lib").version.as_deref(),
+        Some("git+https:")
+    );
+    assert_eq!(by_name("psycopg2-binary").scope, Scope::Optional);
+    assert_eq!(by_name("pytest").scope, Scope::Test);
+    assert_eq!(by_name("ruff").scope, Scope::Dev);
+    assert_eq!(by_name("sphinx").scope, Scope::Dev);
+    assert_eq!(by_name("mypy").scope, Scope::Dev);
+    assert_eq!(by_name("setuptools").role, DependencyRole::BuildScript);
+    assert_eq!(by_name("wheel").scope, Scope::Other);
+    let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [RegistryKind::Pypi, RegistryKind::Custom, RegistryKind::Vcs]
+    );
+    assert_eq!(
+        project.locks,
+        [key_of(&tree, "poetry.lock"), key_of(&tree, "uv.lock")]
+    );
+}
+
+#[test]
+fn pyproject_reads_poetry_dependencies_groups_and_sources() {
+    let text = r#"
+[tool.poetry]
+name = "svc"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+fastapi = "^0.110"
+numpy = { version = ">=1.26", optional = true }
+mine = { path = "../mine" }
+fork = { git = "https://github.com/a/b.git" }
+
+[tool.poetry.group.test.dependencies]
+pytest = "*"
+
+[tool.poetry.group.lint.dependencies]
+Flake8 = "^7"
+
+[tool.poetry.dev-dependencies]
+black = "*"
+
+[[tool.poetry.source]]
+name = "private"
+url = "https://pypi.acme.internal/simple"
+"#;
+    let tree = ["pyproject.toml"];
+    let project = python_project(&tree, "pyproject.toml", text).unwrap();
+    assert_eq!(project.artifact.as_deref(), Some("svc"));
+    assert_eq!(project.engines[0].value, "^3.10");
+    assert!(project.deps.iter().all(|d| d.name != "python"));
+    assert_eq!(
+        declared(&project),
+        [
+            ("fastapi".into(), Scope::Compile, Some("^0.110".into())),
+            ("fork".into(), Scope::Compile, Some("git+https:".into())),
+            ("mine".into(), Scope::Compile, Some("file:".into())),
+            ("numpy".into(), Scope::Optional, Some(">=1.26".into())),
+            ("black".into(), Scope::Dev, Some("*".into())),
+            ("flake8".into(), Scope::Dev, Some("^7".into())),
+            ("pytest".into(), Scope::Test, Some("*".into())),
+        ]
+    );
+    assert!(project.repos.iter().any(|r| r.kind == RegistryKind::Custom));
+}
+
+#[test]
+fn a_pyproject_that_only_configures_tools_is_not_a_project() {
+    let text = "[tool.black]\nline-length = 100\n";
+    assert!(python_project(&["pyproject.toml"], "pyproject.toml", text).is_none());
+    assert!(python_project(&["pyproject.toml"], "pyproject.toml", "= not toml").is_none());
+}
+
+#[test]
+fn a_named_direct_reference_in_requirements_is_a_dependency() {
+    let text = "acme-tool @ https://files.example.internal/acme_tool-1.0.whl\n";
+    let project = python_project(&["requirements.txt"], "requirements.txt", text).unwrap();
+    let names: Vec<String> = declared(&project).into_iter().map(|d| d.0).collect();
+    assert_eq!(names, ["acme-tool"]);
+}
+
+#[test]
+fn requirements_files_scope_by_name_and_read_every_kind_of_line() {
+    let text = "# base\n-r base.txt\n--index-url https://pypi.org/simple\n--extra-index-url=https://pypi.acme.internal/simple\n\
+Django==4.2.1 --hash=sha256:abc \\\n    --hash=sha256:def\nrequests>=2,<3  # http\nnumpy ; python_version>'3'\n\
+git+https://example.com/x.git#egg=Private_Pkg\n-e ./vendor/thing\n-e git+https://example.com/y.git#egg=other\n./local/path\nhttps://example.com/z.whl\n";
+    let tree = [
+        "requirements.txt",
+        "requirements-dev.txt",
+        "requirements-test.txt",
+        "requirements-lint.txt",
+        "requirements/test.txt",
+    ];
+    let project = python_project(&tree, "requirements.txt", text).unwrap();
+    assert_eq!(project.system, BuildSystem::Requirements);
+    assert_eq!(
+        declared(&project),
+        [
+            ("django".into(), Scope::Compile, Some("==4.2.1".into())),
+            ("requests".into(), Scope::Compile, Some(">=2,<3".into())),
+            ("numpy".into(), Scope::Compile, None),
+            (
+                "private-pkg".into(),
+                Scope::Compile,
+                Some("git+https:".into())
+            ),
+            ("other".into(), Scope::Compile, Some("git+https:".into())),
+        ]
+    );
+    assert_eq!(project.local_file_deps, 2);
+    let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
+    assert!(kinds.contains(&RegistryKind::Pypi) && kinds.contains(&RegistryKind::Custom));
+
+    let dev = python_project(&tree, "requirements-dev.txt", "pytest\n").unwrap();
+    assert_eq!(dev.deps[0].scope, Scope::Dev);
+    let test = python_project(&tree, "requirements-test.txt", "pytest\n").unwrap();
+    assert_eq!(test.deps[0].scope, Scope::Test);
+    let lint = python_project(&tree, "requirements-lint.txt", "ruff\n").unwrap();
+    assert_eq!(lint.deps[0].scope, Scope::Dev);
+    let nested = python_project(&tree, "requirements/test.txt", "pytest\n").unwrap();
+    assert_eq!(nested.deps[0].scope, Scope::Test);
+}
+
+#[test]
+fn setup_cfg_and_pipfile_are_read_as_data() {
+    let cfg = "[metadata]\nname = Legacy_Pkg\nversion = 2.0\n\n[options]\npython_requires = >=3.7\ninstall_requires =\n    six\n    attrs>=20  # pinned\nsetup_requires = wheel\ntests_require = pytest\n\n[options.extras_require]\ntest = mock\nfull =\n    pandas\n\n[flake8]\nmax-line-length = 100\n";
+    let tree = ["setup.cfg"];
+    let project = python_project(&tree, "setup.cfg", cfg).unwrap();
+    assert_eq!(project.system, BuildSystem::SetupCfg);
+    assert_eq!(project.artifact.as_deref(), Some("legacy-pkg"));
+    assert_eq!(project.engines[0].value, ">=3.7");
+    assert_eq!(
+        declared(&project),
+        [
+            ("six".into(), Scope::Compile, None),
+            ("attrs".into(), Scope::Compile, Some(">=20".into())),
+            ("wheel".into(), Scope::Other, None),
+            ("pytest".into(), Scope::Test, None),
+            ("mock".into(), Scope::Test, None),
+            ("pandas".into(), Scope::Optional, None),
+        ]
+    );
+    assert!(python_project(&tree, "setup.cfg", "[flake8]\nx = 1\n").is_none());
+
+    let pipfile = "[[source]]\nurl = \"https://pypi.org/simple\"\nname = \"pypi\"\n\n[packages]\nrequests = \"*\"\nflask = {version = \">=2\", extras = [\"async\"]}\nlocal = {path = \".\", editable = true}\n\n[dev-packages]\npytest = \"*\"\n\n[requires]\npython_version = \"3.11\"\n";
+    let tree = ["Pipfile", "Pipfile.lock"];
+    let project = python_project(&tree, "Pipfile", pipfile).unwrap();
+    assert_eq!(project.system, BuildSystem::Pipenv);
+    assert_eq!(project.engines[0].value, "3.11");
+    assert_eq!(project.locks, [key_of(&tree, "Pipfile.lock")]);
+    assert_eq!(
+        declared(&project),
+        [
+            ("flask".into(), Scope::Compile, Some(">=2".into())),
+            ("local".into(), Scope::Compile, Some("file:".into())),
+            ("requests".into(), Scope::Compile, Some("*".into())),
+            ("pytest".into(), Scope::Dev, Some("*".into())),
+        ]
+    );
+}
+
+#[test]
+fn python_manifest_names_are_found_by_convention() {
+    let wants = |path: &str| python::is_manifest(&FileInput::for_test(path, "x"));
+    for path in [
+        "pyproject.toml",
+        "setup.cfg",
+        "Pipfile",
+        "requirements.txt",
+        "requirements-dev.txt",
+        "dev-requirements.txt",
+        "requirements.in",
+        "requirements/base.txt",
+        "docker/requirements_test.txt",
+    ] {
+        assert!(wants(path), "{path}");
+    }
+    for path in [
+        "notes.txt",
+        "setup.py",
+        "robots.txt",
+        "docs/requirements.md",
+    ] {
+        assert!(!wants(path), "{path}");
+    }
+}
+
+#[test]
+fn python_lockfiles_are_counted() {
+    use crate::report::LockfileKind::*;
+    let count = |kind, text: &str| lock::read(kind, Some(text)).packages;
+    let toml = "version = 1\n\n[[package]]\nname = \"a\"\n\n[[package]]\nname = \"b\"\n\n[package.dependencies]\nx = 1\n";
+    assert_eq!(count(Poetry, toml), 2);
+    assert_eq!(count(Uv, toml), 2);
+    let pipenv = r#"{"_meta":{},"default":{"a":{},"b":{}},"develop":{"c":{}}}"#;
+    assert_eq!(count(Pipenv, pipenv), 3);
+    assert_eq!(count(Pipenv, "not json"), 0);
 }

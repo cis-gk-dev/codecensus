@@ -187,6 +187,26 @@
           "const": "pub",
           "description": "A Dart or Flutter `pubspec.yaml`.",
           "type": "string"
+        },
+        {
+          "const": "pyproject",
+          "description": "A Python `pyproject.toml`: PEP 621 `[project]`, `[dependency-groups]`,\nPoetry, uv and the build backend's `[build-system]`.",
+          "type": "string"
+        },
+        {
+          "const": "requirements",
+          "description": "A Python `requirements*.txt`, or a `.txt` file in a `requirements`\ndirectory.",
+          "type": "string"
+        },
+        {
+          "const": "setup_cfg",
+          "description": "A Python `setup.cfg`.",
+          "type": "string"
+        },
+        {
+          "const": "pipenv",
+          "description": "A Pipenv `Pipfile`.",
+          "type": "string"
         }
       ]
     },
@@ -2669,6 +2689,10 @@
         "php": {
           "$ref": "#/$defs/PhpFacts",
           "description": "Frameworks, removed APIs and language features found in PHP files."
+        },
+        "python": {
+          "$ref": "#/$defs/PythonFacts",
+          "description": "Frameworks, libraries and legacy constructs found in Python files and\nmanifests. See `src/extractors/ecosystems/python.rs`."
         }
       },
       "required": [
@@ -2676,7 +2700,8 @@
         "csharp",
         "js",
         "php",
-        "dart"
+        "dart",
+        "python"
       ],
       "type": "object"
     },
@@ -7249,6 +7274,21 @@
           "const": "pub",
           "description": "`pubspec.lock`.",
           "type": "string"
+        },
+        {
+          "const": "poetry",
+          "description": "`poetry.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "uv",
+          "description": "uv's `uv.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "pipenv",
+          "description": "`Pipfile.lock`.",
+          "type": "string"
         }
       ]
     },
@@ -8564,6 +8604,11 @@
           "const": "pub",
           "description": "A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no\nnamespace.",
           "type": "string"
+        },
+        {
+          "const": "pypi",
+          "description": "A PyPI project (`django-cors-headers`), compared in the normal form of\nPEP 503: lower case, every run of `-`, `_` and `.` one `-`. No\nnamespace.",
+          "type": "string"
         }
       ]
     },
@@ -8646,6 +8691,11 @@
         {
           "const": "dart",
           "description": "Dart: the `environment.sdk` constraint of a `pubspec.yaml`.",
+          "type": "string"
+        },
+        {
+          "const": "python",
+          "description": "Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the\nPoetry `python` dependency and a Pipfile `[requires]` section.",
           "type": "string"
         }
       ]
@@ -8737,6 +8787,39 @@
     "PublicName": {
       "description": "A public coordinate part (group or artifact name), or any name in plain privacy.",
       "type": "string"
+    },
+    "PythonFacts": {
+      "description": "Python facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and legacy constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.py`, `.pyw` and `.pyi` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
     },
     "Registry": {
       "description": "One repository declaration: a place packages are fetched from or, for an\nnpm `publishConfig.registry`, published to.",
@@ -8838,6 +8921,11 @@
         {
           "const": "pub_dev",
           "description": "pub.dev, and the mirrors of it.",
+          "type": "string"
+        },
+        {
+          "const": "pypi",
+          "description": "pypi.org and files.pythonhosted.org.",
           "type": "string"
         },
         {
@@ -9018,7 +9106,7 @@
       "oneOf": [
         {
           "const": "compile",
-          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, pub\n`dependencies`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
+          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, pub\n`dependencies`, Python `dependencies` of a `[project]`, a Poetry\n`dependencies` table, `install_requires`, a plain `requirements.txt`\nand a Pipfile `[packages]`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
           "type": "string"
         },
         {
@@ -9053,7 +9141,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
+          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), a `[dependency-groups]` or Poetry group of\ndevelopment tools (Python), `requirements-dev.txt`, a Pipfile\n`[dev-packages]`, a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -9063,7 +9151,7 @@
         },
         {
           "const": "optional",
-          "description": "`optionalDependencies`.",
+          "description": "`optionalDependencies`, and the Python extras of `[project.optional-dependencies]`,\n`extras_require` and a Poetry dependency marked `optional`.",
           "type": "string"
         },
         {
@@ -9366,12 +9454,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `pytest`, `unittest`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
-          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source\nfiles is absent.",
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`, `python`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
@@ -9388,6 +9476,9 @@
             "php": {
               "$ref": "#/$defs/LanguageTests"
             },
+            "python": {
+              "$ref": "#/$defs/LanguageTests"
+            },
             "typescript": {
               "$ref": "#/$defs/LanguageTests"
             }
@@ -9398,7 +9489,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `unittest_mock`, `pytest_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
@@ -9470,6 +9561,9 @@
               "$ref": "#/$defs/TextCounts"
             },
             "php": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "python": {
               "$ref": "#/$defs/TextCounts"
             },
             "typescript": {
@@ -11119,7 +11213,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.26.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.27.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

@@ -271,6 +271,11 @@ expression: report
       "removed_apis": {},
       "source_files": 0,
       "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
@@ -785,7 +790,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.26.0"
+    "schema_version": "0.27.0"
   },
   "metrics": {
     "functions": [
