@@ -389,8 +389,8 @@ expression: report
       {
         "from": "232ef3a7f53c3b92",
         "kind": "extends",
-        "status": "unresolved",
-        "to": null
+        "status": "external",
+        "to": "cf59cd784f90d8ac"
       },
       {
         "from": "f846c5e8fe9686b0",
@@ -470,9 +470,9 @@ expression: report
         "edges": {
           "by_kind": {
             "extends": {
-              "external": 2,
+              "external": 3,
               "internal": 1,
-              "unresolved": 2
+              "unresolved": 1
             },
             "import": {
               "external": 10,
@@ -481,9 +481,9 @@ expression: report
             }
           },
           "by_status": {
-            "external": 12,
+            "external": 13,
             "internal": 7,
-            "unresolved": 3
+            "unresolved": 2
           },
           "total": 22
         },
