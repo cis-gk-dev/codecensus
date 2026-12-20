@@ -104,7 +104,7 @@ pub struct Tests {
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
     pub mocking: BTreeMap<MockLibrary, Tally>,
     /// End-to-end test frameworks seen, keyed by `selenium`, `cypress`,
-    /// `playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls
+    /// `playwright`, `flutter_integration_test` or `xcuitest`. They are read from imports in test files (and `cy.` calls
     /// for Cypress), from the dependencies of first-party `package.json` files,
     /// and from the first-party config files `cypress.config.*`, `cypress.json`
     /// and `playwright.config.*`.
