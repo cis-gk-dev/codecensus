@@ -36,6 +36,10 @@ pub enum Dialect {
     /// major and minor (`^0.0.3` is below `0.1`, not `0.0.4`), as pub_semver
     /// does.
     Pub,
+    /// Cargo's requirements: comparators joined by `,`, and a bare version is
+    /// a caret requirement (`1.2` is `^1.2`), unlike npm where it is exact.
+    /// `=1.2.3` is exact, `^` and `~` read as npm's.
+    Cargo,
 }
 
 /// The lowest and highest versions a constraint names. `max` is exclusive
@@ -261,8 +265,6 @@ fn comparators(set: &str) -> Vec<(String, String)> {
             pending = op;
         } else {
             pending.clear();
-            // `=` alone means exact, which an empty operator already is.
-            let op = if op == "=" { String::new() } else { op };
             out.push((op, rest.to_string()));
         }
     }
@@ -292,6 +294,12 @@ fn alternative(dialect: Dialect, raw: &str) -> Option<Interval> {
     }
     for (op, version) in comparators(raw) {
         let partial = Partial::parse(&version)?;
+        // A bare version is a caret requirement in Cargo, exact elsewhere.
+        let op = if dialect == Dialect::Cargo && op.is_empty() && !partial.wild {
+            "^".to_string()
+        } else {
+            op
+        };
         apply(dialect, &mut interval, &op, &partial)?;
     }
     Some(interval)
@@ -419,7 +427,7 @@ impl Spec {
         if dialect == Dialect::Nuget {
             return nuget(raw);
         }
-        if matches!(dialect, Dialect::Npm | Dialect::Pub) {
+        if matches!(dialect, Dialect::Npm | Dialect::Pub | Dialect::Cargo) {
             if is_local_npm(raw) {
                 return Self::Local;
             }
@@ -567,6 +575,19 @@ mod tests {
         assert_eq!(range(Dialect::Pub, "^1.2.3"), some("1.2.3", "2"));
         assert_eq!(range(Dialect::Pub, "^0.2.3"), some("0.2.3", "0.3"));
         assert_eq!(range(Dialect::Pub, "^0.0.3"), some("0.0.3", "0.1"));
+        assert_eq!(range(Dialect::Cargo, "1.2.3"), some("1.2.3", "2"));
+        assert_eq!(range(Dialect::Cargo, "1.2"), some("1.2", "2"));
+        assert_eq!(range(Dialect::Cargo, "0.2.3"), some("0.2.3", "0.3"));
+        assert_eq!(range(Dialect::Cargo, "0.0.3"), some("0.0.3", "0.0.4"));
+        assert_eq!(range(Dialect::Cargo, "~1.2.3"), some("1.2.3", "1.3"));
+        assert_eq!(range(Dialect::Cargo, ">=1.2, <1.5"), some("1.2", "1.5"));
+        assert_eq!(range(Dialect::Cargo, "1.*"), some("1", "2"));
+        assert_eq!(
+            Spec::parse(Dialect::Cargo, "=1.2.3"),
+            Spec::Exact(Version::parse("1.2.3").unwrap())
+        );
+        assert_eq!(Spec::parse(Dialect::Cargo, "file:"), Spec::Local);
+        assert_eq!(Spec::parse(Dialect::Cargo, "git+https:"), Spec::External);
         assert_eq!(range(Npm, "~1.2.3"), some("1.2.3", "1.3"));
         assert_eq!(range(Npm, "~1.2"), some("1.2", "1.3"));
         assert_eq!(range(Npm, "~1"), some("1", "2"));

@@ -82,6 +82,7 @@ pub(super) fn package(file: &FileInput, text: &str) -> Option<Project> {
         for (name, version) in map.iter().take(MAX_ENTRIES) {
             let (group, name) = split_name(name);
             project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Npm,
                 role: DependencyRole::Dependency,
                 scope: *scope,

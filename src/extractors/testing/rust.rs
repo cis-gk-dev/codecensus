@@ -57,7 +57,12 @@ fn is_comment(node: Node<'_>) -> bool {
 fn attribute_name(item: Node<'_>, source: &str) -> String {
     item.named_child(0)
         .and_then(|attribute| attribute.named_child(0))
-        .map(|name| text(name, source).chars().filter(|c| !c.is_whitespace()).collect())
+        .map(|name| {
+            text(name, source)
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -116,7 +121,10 @@ fn classify(attributes: &[Node<'_>], source: &str) -> Attributes {
 /// The first segment of every path a `use` declaration names: `mockall` of
 /// `use mockall::{automock, predicate::*};`.
 fn use_roots<'a>(declaration: Node<'_>, source: &'a str, roots: &mut Vec<&'a str>) {
-    let mut stack: Vec<Node<'_>> = declaration.child_by_field_name("argument").into_iter().collect();
+    let mut stack: Vec<Node<'_>> = declaration
+        .child_by_field_name("argument")
+        .into_iter()
+        .collect();
     while let Some(node) = stack.pop() {
         match node.kind() {
             "identifier" | "crate" | "self" | "super" => roots.push(text(node, source)),

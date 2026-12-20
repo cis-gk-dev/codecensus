@@ -266,7 +266,10 @@ fn fold(partials: Vec<Read>, tests: &mut crate::report::Tests) {
                 (source.lines, 0)
             } else {
                 language.production_files += 1;
-                (source.inline_test_lines, source.lines - source.inline_test_lines)
+                (
+                    source.inline_test_lines,
+                    source.lines - source.inline_test_lines,
+                )
             };
             language.test_lines += test_lines;
             language.production_lines += production_lines;

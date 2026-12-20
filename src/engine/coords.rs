@@ -55,6 +55,9 @@ pub enum PackageSystem {
     /// A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no
     /// namespace.
     Pub,
+    /// A crates.io crate (`serde_json`): lower case `[a-z0-9_-]`, no namespace.
+    /// `-` and `_` spell the same crate.
+    Cargo,
 }
 
 impl PackageSystem {
@@ -66,6 +69,7 @@ impl PackageSystem {
             Self::Npm => "npm",
             Self::Packagist => "packagist",
             Self::Pub => "pub",
+            Self::Cargo => "cargo",
         }
     }
 }
@@ -276,7 +280,24 @@ fn catalog_entry(
             Some((None, catalog_pkg::PUB[at]))
         }
         (PackageSystem::Pub, Some(_)) => None,
+        (PackageSystem::Cargo, None) => {
+            let at = catalog_pkg::CARGO
+                .binary_search_by(|row| cmp_crate_names(row, name))
+                .ok()?;
+            Some((None, catalog_pkg::CARGO[at]))
+        }
+        (PackageSystem::Cargo, Some(_)) => None,
     }
+}
+
+/// Orders two crate names the way crates.io reads them: `-` and `_` are the
+/// same character and case does not matter. `CARGO` is sorted in this order.
+pub(super) fn cmp_crate_names(a: &str, b: &str) -> Ordering {
+    let fold = |c: u8| match c.to_ascii_lowercase() {
+        b'_' => b'-',
+        other => other,
+    };
+    a.bytes().map(fold).cmp(b.bytes().map(fold))
 }
 
 /// Orders two ids by their ASCII lower case form, the order `NUGET` is sorted in.
@@ -429,6 +450,8 @@ pub enum RegistryKind {
     Packagist,
     /// pub.dev, and the mirrors of it.
     PubDev,
+    /// crates.io and its index.
+    CratesIo,
     /// A composer repository of type `vcs`, `git`, `github`, `svn` and the
     /// like: a dependency fetched from a source repository, not a registry.
     Vcs,
@@ -470,6 +493,7 @@ const PUBLIC_REGISTRY_HOSTS: &[(&str, RegistryKind)] = &[
     ("pub.dev", RegistryKind::PubDev),
     ("pub.dartlang.org", RegistryKind::PubDev),
     ("pub.flutter-io.cn", RegistryKind::PubDev),
+    ("crates.io", RegistryKind::CratesIo),
 ];
 
 impl RegistryKind {
@@ -705,6 +729,19 @@ mod tests {
         );
         assert!(catalog_pkg::PUB.len() >= 100);
         assert!(
+            strictly_sorted_by(catalog_pkg::CARGO, cmp_crate_names),
+            "CARGO"
+        );
+        assert!(catalog_pkg::CARGO.len() >= 400);
+        assert!(
+            catalog_pkg::CARGO.iter().all(|n| !n.is_empty()
+                && n.bytes().all(|c| c.is_ascii_lowercase()
+                    || c.is_ascii_digit()
+                    || c == b'_'
+                    || c == b'-')),
+            "crate names are lower case [a-z0-9_-]"
+        );
+        assert!(
             catalog_pkg::PUB.iter().all(|n| !n.is_empty()
                 && n.bytes()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')),
@@ -770,6 +807,14 @@ mod tests {
         assert!(pubdev(None, "core").is_none());
         assert!(pubdev(None, "Http").is_none(), "pub names are exact");
         assert!(pubdev(Some("acme"), "http").is_none());
+
+        let cargo = |ns: Option<&str>, name: &str| catalog_entry(PackageSystem::Cargo, ns, name);
+        assert_eq!(cargo(None, "serde_json").unwrap().1, "serde_json");
+        assert_eq!(cargo(None, "serde-json").unwrap().1, "serde_json");
+        assert_eq!(cargo(None, "TOKIO_UTIL").unwrap().1, "tokio-util");
+        assert!(cargo(None, "serde_zebra").is_none());
+        assert!(cargo(None, "core").is_none());
+        assert!(cargo(Some("acme"), "serde").is_none());
     }
 
     #[test]
@@ -790,6 +835,10 @@ mod tests {
             ("https://pub.dartlang.org/", PubDev),
             ("https://pub.dev.evil.example", Custom),
             ("https://pub.acme.internal", Custom),
+            ("sparse+https://index.crates.io/", CratesIo),
+            ("https://github.com/rust-lang/crates.io-index", Custom),
+            ("https://crates.io.evil.example/", Custom),
+            ("https://crates.acme.internal/index", Custom),
             ("https://pkgs.acme.internal/nuget/v3/index.json", Custom),
         ];
         for (url, kind) in cases {
@@ -801,6 +850,7 @@ mod tests {
                 && !Npmjs.is_custom()
                 && !Packagist.is_custom()
                 && !PubDev.is_custom()
+                && !CratesIo.is_custom()
         );
     }
 }

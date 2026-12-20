@@ -402,7 +402,12 @@ fn rust_test_files_are_found_by_convention() {
     ] {
         assert_eq!(one(path, "fn f() {}\n").test_files, 1, "{path}");
     }
-    for path in ["src/lib.rs", "src/testing.rs", "src/latest.rs", "benches/b.rs"] {
+    for path in [
+        "src/lib.rs",
+        "src/testing.rs",
+        "src/latest.rs",
+        "benches/b.rs",
+    ] {
         let tests = one(path, "fn f() {}\n");
         assert_eq!(tests.test_files, 0, "{path}");
         assert_eq!(tests.languages[&SourceLanguage::Rust].production_files, 1);
