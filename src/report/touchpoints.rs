@@ -172,6 +172,8 @@ pub enum QueueKind {
 /// manifest packages, `class` attributes in XML configuration, created types
 /// such as `RestTemplate` or `HttpClient`, and calls such as `fetch` and PHP
 /// `curl_init`. Dart packages come from `package:` imports and `pubspec.yaml`.
+/// Python libraries come from `import` statements and the names a Python
+/// manifest declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HttpClientKind {
@@ -201,6 +203,9 @@ pub enum HttpClientKind {
     /// A Dart or Flutter HTTP client: `package:http`, `dio` or `chopper`, or
     /// `dart:io`'s `HttpClient`.
     DartHttp,
+    /// A Python HTTP client library: `requests`, `httpx`, `aiohttp`,
+    /// `urllib3`, `urllib.request`, `http.client` or `pycurl`.
+    PythonHttp,
 }
 
 /// A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and

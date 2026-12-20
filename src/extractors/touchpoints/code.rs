@@ -1,4 +1,5 @@
-//! Touchpoints in source: Java, C#, JS/TS, PHP and Dart, read with tree-sitter.
+//! Touchpoints in source: Java, C#, JS/TS, PHP, Dart and Python, read with
+//! tree-sitter.
 //!
 //! A walk collects raw signals (imports, type and annotation names, calls,
 //! string literals) and [`decide`] is the one place they become hits, through
@@ -24,6 +25,7 @@ const CSHARP: &[&str] = &["cs"];
 const JS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
 const PHP: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
 const DART: &[&str] = &["dart"];
+const PYTHON: &[&str] = &["py", "pyw"];
 
 pub(super) fn lang(file: &FileInput) -> Option<Lang> {
     let any = |list: &[&str]| list.iter().any(|e| file.has_extension(e));
@@ -37,6 +39,8 @@ pub(super) fn lang(file: &FileInput) -> Option<Lang> {
         Some(Lang::Php)
     } else if any(DART) {
         Some(Lang::Dart)
+    } else if any(PYTHON) {
+        Some(Lang::Python)
     } else {
         None
     }
@@ -88,6 +92,7 @@ pub(super) fn read(
         Lang::Js => tree_sitter_javascript::LANGUAGE.into(),
         Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
         Lang::Dart => tree_sitter_dart::LANGUAGE.into(),
+        Lang::Python => tree_sitter_python::LANGUAGE.into(),
     };
     let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
@@ -128,6 +133,7 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
             Lang::Js => js_node(node, source, sig),
             Lang::Php => php_node(node, source, sig),
             Lang::Dart => dart_node(node, source, sig),
+            Lang::Python => python_node(node, source, sig),
         };
         if done {
             return;
@@ -255,6 +261,88 @@ fn dart_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 }
             }
             false
+        }
+        _ => false,
+    }
+}
+
+/// The text of a Python string without its prefix letters and quotes.
+fn python_string(raw: &str) -> String {
+    raw.trim_start_matches(|c: char| c.is_ascii_alphabetic())
+        .trim_matches(['"', '\''])
+        .to_string()
+}
+
+/// A dotted name written with no spaces.
+fn dotted_text(node: Node<'_>, source: &[u8]) -> String {
+    text(node, source)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect()
+}
+
+/// Strings longer than this are prose (a docstring), never a connection
+/// string or a URL.
+const MAX_PYTHON_STRING: usize = 1024;
+
+fn python_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import_statement" => {
+            let mut cursor = node.walk();
+            for name in node.children_by_field_name("name", &mut cursor) {
+                let dotted = if name.kind() == "aliased_import" {
+                    name.child_by_field_name("name")
+                } else {
+                    Some(name)
+                };
+                if let Some(dotted) = dotted {
+                    sig.imports.push(dotted_text(dotted, source));
+                }
+            }
+            true
+        }
+        "import_from_statement" => {
+            let Some(module) = node.child_by_field_name("module_name") else {
+                return true;
+            };
+            if module.kind() == "relative_import" {
+                return true;
+            }
+            let module = dotted_text(module, source);
+            let mut cursor = node.walk();
+            for name in node.children_by_field_name("name", &mut cursor) {
+                let dotted = if name.kind() == "aliased_import" {
+                    name.child_by_field_name("name")
+                } else {
+                    Some(name)
+                };
+                if let Some(dotted) = dotted {
+                    sig.imports
+                        .push(format!("{module}.{}", dotted_text(dotted, source)));
+                }
+            }
+            sig.imports.push(module);
+            true
+        }
+        "function_definition" | "class_definition" => {
+            if let Some(name) = node.child_by_field_name("name") {
+                sig.declared.insert(text(name, source).to_string());
+            }
+            false
+        }
+        "call" => {
+            if let Some(function) = node.child_by_field_name("function") {
+                if function.kind() == "identifier" {
+                    sig.calls.push(text(function, source).to_string());
+                }
+            }
+            false
+        }
+        "string" => {
+            if node.byte_range().len() <= MAX_PYTHON_STRING {
+                sig.strings.push(python_string(text(node, source)));
+            }
+            true
         }
         _ => false,
     }
