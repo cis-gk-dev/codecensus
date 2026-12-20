@@ -36,6 +36,8 @@ button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); border
 #banner.hashed { background: var(--hashed-bg); color: var(--hashed-fg); }
 #banner.aggregate { background: var(--aggregate-bg); color: var(--aggregate-fg); }
 #banner.plain { background: var(--plain-bg); color: var(--plain-fg); }
+#headline { padding: 10px 20px 0; font-size: 16px; font-weight: 600; }
+#headline small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
 main { padding: 12px 20px 40px; max-width: 1200px; }
 details { margin: 6px 0; }
 details > summary { cursor: pointer; font-weight: 600; padding: 3px 0; }
@@ -69,6 +71,7 @@ td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 
   </div>
 </header>
 <div id="banner" role="note"></div>
+<div id="headline"></div>
 <main id="root"></main>
 <script id="codecensus-data" type="application/json">__CODECENSUS_DATA__</script>
 <script>
@@ -96,9 +99,18 @@ td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 
         show_all: "Show all {0} rows",
         key: "Key",
         value: "Value",
-        no_data: "The report data could not be read."
+        no_data: "The report data could not be read.",
+        lines_of_code: "Lines of code",
+        lines_of_code_note: "Programming languages only. Data (JSON, YAML, XML), markup (HTML, CSS) and prose (Markdown, text) are counted apart, under inventory, kinds.",
+        lines_of_code_legacy_note: "All recognized languages, data and prose included. This report has no split by kind."
       },
-      keys: {}
+      keys: {
+        kinds: "Kinds",
+        programming: "Programming",
+        markup: "Markup",
+        data: "Data",
+        prose: "Prose"
+      }
     },
     ja: {
       name: "日本語",
@@ -119,7 +131,10 @@ td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 
         show_all: "{0} 行すべてを表示",
         key: "項目",
         value: "値",
-        no_data: "レポートデータを読み込めませんでした。"
+        no_data: "レポートデータを読み込めませんでした。",
+        lines_of_code: "コード行数",
+        lines_of_code_note: "プログラミング言語のみです。データ (JSON、YAML、XML)、マークアップ (HTML、CSS)、文章 (Markdown、テキスト) は、inventory の kinds で別に数えています。",
+        lines_of_code_legacy_note: "認識できたすべての言語を含みます (データや文章も含む)。このレポートには種別ごとの内訳がありません。"
       },
       keys: {
         meta: "メタ情報",
@@ -151,6 +166,11 @@ td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 
         unknown_extensions: "不明な拡張子",
         files: "ファイル",
         totals: "合計",
+        kinds: "種別",
+        programming: "プログラミング",
+        markup: "マークアップ",
+        data: "データ",
+        prose: "文章",
         languages: "言語",
         language: "言語",
         code: "コード行",
@@ -359,6 +379,22 @@ td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 
     banner.appendChild(el("small", "", ui(known ? level + "_note" : "unknown_note")));
   }
 
+  /* Lines of code are the programming kind; an older report has no `kinds`,
+     and its `totals` also hold data and prose. */
+  function renderHeadline() {
+    var box = document.getElementById("headline");
+    box.textContent = "";
+    var inv = isObject(data) && isObject(data.inventory) ? data.inventory : null;
+    if (!inv) return;
+    var counts = null;
+    var split = isObject(inv.kinds);
+    if (split) counts = inv.kinds.programming || { code: 0 };
+    else if (isObject(inv.totals)) counts = inv.totals;
+    if (!counts || typeof counts.code !== "number") return;
+    box.appendChild(document.createTextNode(ui("lines_of_code") + ": " + scalarText(counts.code)));
+    box.appendChild(el("small", "", ui(split ? "lines_of_code_note" : "lines_of_code_legacy_note")));
+  }
+
   function renderAll() {
     var root = document.getElementById("root");
     root.textContent = "";
@@ -384,6 +420,7 @@ td.bar i { display: block; height: 10px; background: var(--bar); border-radius: 
     document.getElementById("collapse").textContent = ui("collapse");
     document.getElementById("lang").textContent = T[lang === "ja" ? "en" : "ja"].name;
     renderBanner();
+    renderHeadline();
     renderAll();
   }
 

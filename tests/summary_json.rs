@@ -82,6 +82,7 @@ fn single_root_summary_matches_the_report_it_points_to() {
             "collector_version",
             "coverage",
             "exit_code",
+            "kinds",
             "outcome",
             "privacy",
             "reports",
@@ -106,6 +107,7 @@ fn single_root_summary_matches_the_report_it_points_to() {
         }])
     );
     assert_eq!(summary["totals"], report["inventory"]["totals"]);
+    assert_eq!(summary["kinds"], report["inventory"]["kinds"]);
     assert_eq!(
         keys(&summary["totals"]),
         ["blanks", "code", "comments", "files"]

@@ -505,6 +505,20 @@ expression: report
       "files": 0
     },
     "gitignored_files": 0,
+    "kinds": {
+      "markup": {
+        "blanks": 0,
+        "code": 8,
+        "comments": 0,
+        "files": 1
+      },
+      "programming": {
+        "blanks": 27,
+        "code": 114,
+        "comments": 0,
+        "files": 4
+      }
+    },
     "languages": {
       "Blade": {
         "blanks": 0,
@@ -571,7 +585,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [

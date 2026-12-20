@@ -156,6 +156,26 @@ impl LanguageKey {
     pub fn name(self) -> &'static str {
         self.0.name()
     }
+
+    /// The kind of the language, from the table in `language_kind.rs`.
+    pub fn kind(self) -> LanguageKind {
+        super::language_kind::kind_of(self.0)
+    }
+}
+
+/// What a language is for, by GitHub Linguist's language types. `programming`
+/// is code that runs; `markup` is HTML, CSS, SVG, templating and typesetting;
+/// `data` is JSON, YAML, TOML, XML, INI, SQL and other files that hold records
+/// or settings; `prose` is Markdown, plain text and other text written for
+/// people. Tokei counts the text of `prose` files as comment lines and every
+/// line of a `data` file as code, so only `programming` is a measure of code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LanguageKind {
+    Programming,
+    Markup,
+    Data,
+    Prose,
 }
 
 impl PartialOrd for LanguageKey {

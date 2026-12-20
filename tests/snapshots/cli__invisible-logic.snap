@@ -1449,6 +1449,26 @@ expression: report
       "files": 1
     },
     "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 0,
+        "code": 56,
+        "comments": 1,
+        "files": 11
+      },
+      "markup": {
+        "blanks": 0,
+        "code": 16,
+        "comments": 1,
+        "files": 6
+      },
+      "programming": {
+        "blanks": 10,
+        "code": 97,
+        "comments": 4,
+        "files": 6
+      }
+    },
     "languages": {
       "Apache Velocity": {
         "blanks": 0,
@@ -1688,7 +1708,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.25.0"
+    "schema_version": "0.26.0"
   },
   "metrics": {
     "functions": [
