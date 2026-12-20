@@ -34,6 +34,7 @@ void main() {
           l10n.chooseFolder,
           l10n.advancedSettingsTitle,
           l10n.changeOutput,
+          l10n.outputAboutFiles,
         ]);
       });
 
@@ -45,12 +46,15 @@ void main() {
         await tabTo(tester, l10n.chooseFolder);
         await press(tester, LogicalKeyboardKey.enter);
         await tester.pump();
+        // The chosen folder's button shows "change"; a screen reader still
+        // hears what it does.
         expect(await tabStops(tester), [
           AppLanguage.ja.nativeName,
           AppLanguage.en.nativeName,
-          l10n.chooseFolder,
+          l10n.changeFolder,
           l10n.advancedSettingsTitle,
           l10n.changeOutput,
+          l10n.outputAboutFiles,
           l10n.startScan,
         ]);
       });

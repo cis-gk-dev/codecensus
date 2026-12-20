@@ -111,15 +111,16 @@ void main() {
         expect(find.text(l10n.startScan), findsOneWidget);
         expect(find.text('日本語'), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
+        await openDisclosure(tester, l10n.outputAboutFiles);
+        await scrollToTopOf(tester);
         final seen = await scrollThrough(tester, language);
         expect(seen, contains(l10n.privacyHeading));
         expect(seen, contains(l10n.privacyContents));
-        expect(seen, contains(l10n.privacyHashedLead));
+        expect(seen, contains(l10n.figureHashed));
+        // The figure prints each side's label over its value.
         expect(
           seen,
-          contains(
-            '${l10n.privacyExampleOriginal}: ${l10n.privacyExamplePath}',
-          ),
+          containsAll([l10n.privacyExampleOriginal, l10n.privacyExamplePath]),
         );
         expect(seen, contains(l10n.outputHeading));
         expect(seen, contains(l10n.outputRemains));
@@ -138,6 +139,8 @@ void main() {
               unsavedLanguage(language),
               picked: '/data/project-a',
             );
+            await openDisclosure(tester, l10n.outputAboutFiles);
+            await scrollToTopOf(tester);
             final seen = await scrollThrough(tester, language);
             expect(
               seen,
@@ -167,7 +170,6 @@ void main() {
         await tester.tap(find.text(l10n.chooseFolder));
         await tester.pump();
         expect(find.text('${l10n.selectedFolder}: $path'), findsOneWidget);
-        expect(find.text(l10n.changeFolderHint), findsOneWidget);
         await scrollThrough(tester, language);
       });
 
@@ -383,7 +385,7 @@ void main() {
           );
           await pickLevel(tester, level);
           final seen = await scrollThrough(tester, language);
-          expect(seen, contains(l10n.privacyCurrent(privacyName(l10n, level))));
+          expect(seen, contains(figureCaption(l10n, level)));
           expect(seen, contains(l10n.privacyContents));
           expect(
             seen,
@@ -392,23 +394,24 @@ void main() {
                 l10n.privacyHashedLead,
                 l10n.privacyHashedLinkable,
                 l10n.privacyHashedClear,
-                '${l10n.privacyExampleReport}: a3f19c7e02b58d64',
+                l10n.privacyExampleReport,
+                'a3f19c7e02b58d64',
               ],
               Privacy.aggregate => [
                 l10n.privacyAggregateLead,
                 l10n.privacyAggregateClear,
-                '${l10n.privacyExampleReport}: '
-                    '${l10n.privacyExampleAggregate}',
+                l10n.privacyExampleReport,
+                l10n.privacyExampleAggregate,
               ],
               Privacy.plain => [
                 l10n.privacyPlainLead,
                 l10n.privacyPlainAuthors,
-                '${l10n.privacyExampleReport}: ${l10n.privacyExamplePath}',
+                l10n.privacyExampleReport,
+                l10n.privacyExamplePath,
               ],
             }),
           );
           expect(seen, contains(l10n.advancedSettingsTitle));
-          expect(seen, contains(l10n.advancedSettingsSubtitle));
           expect(seen, contains(l10n.privacyOptionAggregate));
           expect(seen, contains(l10n.privacyOptionHashed));
           expect(seen, contains(l10n.privacyOptionPlain));
@@ -436,6 +439,8 @@ void main() {
         await tester.tap(find.text(l10n.chooseFolder));
         await tester.pump();
         await pickLevel(tester, Privacy.plain);
+        await tester.ensureVisible(find.text(l10n.startScan));
+        await tester.pump();
         await tester.tap(find.text(l10n.startScan));
         await tester.pumpAndSettle();
         final dialog = find.byKey(const ValueKey('plain-confirmation'));
@@ -459,10 +464,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(dialog, findsNothing);
         expect(scans, 0);
-        expect(
-          find.text(l10n.privacyCurrent(privacyName(l10n, Privacy.hashed))),
-          findsOneWidget,
-        );
+        expect(find.text(figureCaption(l10n, Privacy.hashed)), findsOneWidget);
         await scrollThrough(tester, language);
       });
 
@@ -484,6 +486,8 @@ void main() {
           await tester.tap(find.text(l10n.chooseFolder));
           await tester.pump();
           await pickLevel(tester, level);
+          await tester.ensureVisible(find.text(l10n.startScan));
+          await tester.pump();
           await tester.tap(find.text(l10n.startScan));
           await tester.pumpAndSettle();
           if (level == Privacy.plain) {
@@ -514,10 +518,7 @@ void main() {
           // The level comes back to hashed when a scan starts, so the privacy
           // section names the next scan, not the one that ran.
           final seen = await scrollThrough(tester, language);
-          expect(
-            seen,
-            contains(l10n.privacyCurrent(privacyName(l10n, Privacy.hashed))),
-          );
+          expect(seen, contains(figureCaption(l10n, Privacy.hashed)));
         });
       }
 

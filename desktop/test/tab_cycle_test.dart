@@ -80,9 +80,10 @@ void main() {
       l10n.viewDetails,
       l10n.openReport,
       l10n.openFolder,
-      l10n.chooseFolder,
+      l10n.changeFolder,
       l10n.advancedSettingsTitle,
       l10n.changeOutput,
+      l10n.outputAboutFiles,
       l10n.startScan,
     ];
 
@@ -125,7 +126,7 @@ void main() {
             await tester.pumpAndSettle();
             expectInView(tester, heading, 'after scan $scan');
             // The person reads on, down to the folder, before the next scan.
-            await tabTo(tester, l10n.chooseFolder);
+            await tabTo(tester, l10n.changeFolder);
             await tester.pumpAndSettle();
           }
         },

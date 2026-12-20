@@ -190,6 +190,8 @@ void main() {
       await tester.tap(find.text(ja.chooseFolder));
       await tester.pump();
       expect(find.textContaining(secretFolder), findsOneWidget);
+      await tester.ensureVisible(find.text(ja.startScan));
+      await tester.pump();
       await tester.tap(find.text(ja.startScan));
       await tester.pumpAndSettle();
       await chooseLanguage(tester, AppLanguage.en);

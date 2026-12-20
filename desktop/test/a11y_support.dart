@@ -146,6 +146,8 @@ Future<void> chooseAndStartScrolled(
   bool settle = true,
 }) async {
   await _chooseFolder(tester, language);
+  await tester.ensureVisible(find.text(textsOf(language).startScan));
+  await tester.pump();
   await tester.tap(find.text(textsOf(language).startScan));
   if (settle) {
     await tester.pumpAndSettle();
@@ -215,6 +217,8 @@ Future<void> openResult(
     await reveal(tester, find.text(textsOf(language).changeOutput));
     await tester.tap(find.text(textsOf(language).changeOutput));
     await tester.pump();
+    await tester.ensureVisible(find.text(textsOf(language).startScan));
+    await tester.pump();
     await tester.tap(find.text(textsOf(language).startScan));
     await tester.pumpAndSettle();
   } else {
@@ -260,6 +264,8 @@ final a11yScreens = <A11yScreen>[
     await tester.pumpAndSettle();
     await reveal(tester, find.byKey(const ValueKey('privacy-plain')));
     await tester.tap(find.byKey(const ValueKey('privacy-plain')));
+    await tester.pump();
+    await tester.ensureVisible(find.text(textsOf(language).startScan));
     await tester.pump();
     await tester.tap(find.text(textsOf(language).startScan));
     await tester.pumpAndSettle();

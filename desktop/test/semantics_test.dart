@@ -61,6 +61,7 @@ void main() {
         expect(data.flagsCollection.isEnabled, Tristate.isFalse);
         expect(data.hasAction(SemanticsAction.tap), isFalse);
 
+        await reveal(tester, find.text(l10n.chooseFolder));
         await tester.tap(find.text(l10n.chooseFolder));
         await tester.pump();
         data = buttonData(tester, l10n.startScan);

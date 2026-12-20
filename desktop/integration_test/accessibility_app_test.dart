@@ -143,6 +143,8 @@ void main() {
       await record(tester, '${language.name}-2-long-folder');
 
       await reveal(tester, find.text(l10n.startScan));
+      await tester.ensureVisible(find.text(l10n.startScan));
+      await tester.pump();
       await tester.tap(find.text(l10n.startScan));
       await until(tester, () => controller.state is Succeeded);
       await tester.pumpAndSettle();

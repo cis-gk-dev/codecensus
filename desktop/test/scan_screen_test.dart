@@ -41,7 +41,9 @@ void main() {
     expect(find.text('分析を開始'), findsOneWidget);
     expect(find.text('分析はこのパソコン内で行います。結果は自動送信されません。'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '分析を開始'))
+          .onPressed,
       isNull,
     );
   });
@@ -57,6 +59,8 @@ void main() {
     expect(c.state, isA<FolderChosen>());
     expect(find.textContaining('案件 A (検証)'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pump();
     expect(c.state, isA<Scanning>());
@@ -77,6 +81,8 @@ void main() {
     await pumpApp(tester, c);
     await tester.tap(find.text('分析するフォルダーを選択'));
     await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
+    await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pumpAndSettle();
     expect(c.state, isA<Failed>());
@@ -93,6 +99,8 @@ void main() {
     );
     await pumpApp(tester, c);
     await tester.tap(find.text('分析するフォルダーを選択'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('分析を開始'));
     await tester.pump();
     await tester.tap(find.text('分析を開始'));
     await tester.pumpAndSettle();
