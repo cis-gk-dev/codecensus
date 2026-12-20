@@ -40,6 +40,7 @@ mod csharp;
 pub(in crate::extractors) mod dart;
 mod ecma;
 mod java;
+mod kotlin;
 mod measure;
 mod php;
 
@@ -62,6 +63,7 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::Tsx => Some(&TSX),
         LanguageType::Php => Some(&php::Php),
         LanguageType::Dart => Some(&dart::Dart),
+        LanguageType::Kotlin => Some(&kotlin::Kotlin),
         _ => None,
     }
 }
@@ -271,6 +273,8 @@ mod dart_tests;
 mod deep_tests;
 #[cfg(test)]
 mod ecma_tests;
+#[cfg(test)]
+mod kotlin_tests;
 #[cfg(test)]
 mod php_tests;
 #[cfg(test)]

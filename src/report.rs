@@ -633,14 +633,15 @@ pub enum FunctionKind {
     /// function, or a C# local function.
     Function,
     /// A C# property, indexer or event accessor with a body, a JS/TS `get`
-    /// or `set` method, or a Dart getter or setter.
+    /// or `set` method, a Dart getter or setter, or a Kotlin property getter or setter with a body.
     Accessor,
 }
 
 /// What kind of type declaration a record describes. `annotation` is a Java
 /// annotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart
-/// mixin and `extension` a Dart extension (which adds members to another
-/// type and is not a type itself).
+/// mixin, `extension` a Dart extension (which adds members to another
+/// type and is not a type itself) and `object` a Kotlin `object` or
+/// `companion object`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeKind {
@@ -653,6 +654,7 @@ pub enum TypeKind {
     Trait,
     Mixin,
     Extension,
+    Object,
 }
 
 /// Halstead base counts for one function. Volume, difficulty and effort follow

@@ -11,6 +11,7 @@ use super::csharp::CSharp;
 use super::dart::Dart;
 use super::ecma::{Dialect, Ecma};
 use super::java::Java;
+use super::kotlin::Kotlin;
 use super::measure::{measure, Syntax};
 use super::php::Php;
 
@@ -207,4 +208,50 @@ fn deeply_nested_dart_functions_keep_names_short() {
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), N as usize, "names stay unique");
+}
+
+#[test]
+fn a_long_kotlin_boolean_chain() {
+    let source = format!(
+        "fun f(a: Boolean): Boolean {{\nreturn a\n{}\n}}\n",
+        lines("&& a")
+    );
+    assert_measured(&Kotlin, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_kotlin_ifs() {
+    let source = format!(
+        "fun f(a: Boolean) {{\n{}{}}}\n",
+        lines("if (a) {"),
+        lines("}")
+    );
+    assert_measured(&Kotlin, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn a_long_kotlin_else_if_chain() {
+    let source = format!(
+        "fun f(a: Boolean) {{\nif (a) {{\n}}{}}}\n",
+        lines(" else if (a) {\n}")
+    );
+    assert_measured(&Kotlin, &source, (N + 2, N + 1, 1));
+}
+
+#[test]
+fn deeply_nested_kotlin_lambdas() {
+    // Each lambda nests its body one cognitive level deeper.
+    let source = format!(
+        "fun f(a: Boolean) {{\n{}if (a) 1 else 2\n{}}}\n",
+        lines("g {"),
+        lines("}")
+    );
+    assert_measured(&Kotlin, &source, (2, N + 2, 1));
+}
+
+#[test]
+fn a_long_kotlin_call_chain() {
+    // Each call's receiver is the whole chain before it.
+    let source = format!("fun f() {{\nval x = a\n{}\n}}\n", lines(".m()"));
+    assert_measured(&Kotlin, &source, (1, 0, 0));
 }
