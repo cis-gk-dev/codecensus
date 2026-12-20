@@ -1,4 +1,4 @@
-//! Touchpoints in source: Java, C#, JS/TS, PHP, Dart and Python, read with
+//! Touchpoints in source: Java, C#, JS/TS, PHP, Dart, Python and Swift, read with
 //! tree-sitter.
 //!
 //! A walk collects raw signals (imports, type and annotation names, calls,
@@ -26,6 +26,7 @@ const JS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
 const PHP: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
 const DART: &[&str] = &["dart"];
 const PYTHON: &[&str] = &["py", "pyw"];
+const SWIFT: &[&str] = &["swift"];
 
 pub(super) fn lang(file: &FileInput) -> Option<Lang> {
     let any = |list: &[&str]| list.iter().any(|e| file.has_extension(e));
@@ -41,6 +42,8 @@ pub(super) fn lang(file: &FileInput) -> Option<Lang> {
         Some(Lang::Dart)
     } else if any(PYTHON) {
         Some(Lang::Python)
+    } else if any(SWIFT) {
+        Some(Lang::Swift)
     } else {
         None
     }
@@ -93,6 +96,7 @@ pub(super) fn read(
         Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
         Lang::Dart => tree_sitter_dart::LANGUAGE.into(),
         Lang::Python => tree_sitter_python::LANGUAGE.into(),
+        Lang::Swift => tree_sitter_swift::LANGUAGE.into(),
     };
     let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
@@ -134,6 +138,7 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
             Lang::Php => php_node(node, source, sig),
             Lang::Dart => dart_node(node, source, sig),
             Lang::Python => python_node(node, source, sig),
+            Lang::Swift => swift_node(node, source, sig),
         };
         if done {
             return;
@@ -341,6 +346,53 @@ fn python_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         "string" => {
             if node.byte_range().len() <= MAX_PYTHON_STRING {
                 sig.strings.push(python_string(text(node, source)));
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The text of a Swift string literal without its quotes.
+fn swift_string(raw: &str) -> String {
+    raw.trim_matches(['"', '#']).to_string()
+}
+
+fn swift_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import_declaration" => {
+            let mut cursor = node.walk();
+            let module = node
+                .children(&mut cursor)
+                .find(|c| c.kind() == "identifier");
+            if let Some(module) = module {
+                sig.imports.push(dotted_text(module, source));
+            }
+            true
+        }
+        "type_identifier" => {
+            sig.types.push(text(node, source).to_string());
+            true
+        }
+        "navigation_expression" => {
+            if let Some(target) = node.child_by_field_name("target") {
+                if target.kind() == "simple_identifier" {
+                    sig.types.push(text(target, source).to_string());
+                }
+            }
+            false
+        }
+        "call_expression" => {
+            if let Some(callee) = node.named_child(0) {
+                if callee.kind() == "simple_identifier" {
+                    sig.types.push(text(callee, source).to_string());
+                }
+            }
+            false
+        }
+        "line_string_literal" | "raw_string_literal" => {
+            if node.byte_range().len() <= MAX_PYTHON_STRING {
+                sig.strings.push(swift_string(text(node, source)));
             }
             true
         }

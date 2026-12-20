@@ -206,6 +206,8 @@ pub enum HttpClientKind {
     /// A Python HTTP client library: `requests`, `httpx`, `aiohttp`,
     /// `urllib3`, `urllib.request`, `http.client` or `pycurl`.
     PythonHttp,
+    /// A Swift HTTP client: `URLSession`, `Alamofire` or `Moya`.
+    SwiftHttp,
 }
 
 /// A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and

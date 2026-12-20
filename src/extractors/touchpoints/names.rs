@@ -31,6 +31,7 @@ pub(super) enum Lang {
     Php,
     Dart,
     Python,
+    Swift,
 }
 
 /// Module and package rows, lowercase. A row matches a name that equals it or
@@ -360,6 +361,38 @@ const PYTHON_MODULES: &[(&str, Hit)] = &[
     ("pathlib", Hit::FileIo),
 ];
 
+/// Swift module names, matched whole and lowercase: what `import` names.
+/// Firebase's modules (`FirebaseFirestore`, `FirebaseAuth`) are matched by
+/// their prefix instead.
+const SWIFT_MODULES: &[(&str, Hit)] = &[
+    ("alamofire", Hit::Http(H::SwiftHttp)),
+    ("moya", Hit::Http(H::SwiftHttp)),
+    ("sqlite", Hit::Db(D::Sqlite)),
+    ("sqlite3", Hit::Db(D::Sqlite)),
+    ("grdb", Hit::Db(D::Sqlite)),
+    ("fmdb", Hit::Db(D::Sqlite)),
+    ("fluentsqlitedriver", Hit::Db(D::Sqlite)),
+    ("coredata", Hit::Db(D::Other)),
+    ("swiftdata", Hit::Db(D::Other)),
+    ("realm", Hit::Db(D::Other)),
+    ("realmswift", Hit::Db(D::Other)),
+    ("postgresnio", Hit::Db(D::Postgresql)),
+    ("postgreskit", Hit::Db(D::Postgresql)),
+    ("fluentpostgresdriver", Hit::Db(D::Postgresql)),
+    ("mysqlkit", Hit::Db(D::Mysql)),
+    ("fluentmysqldriver", Hit::Db(D::Mysql)),
+    ("mongokitten", Hit::Db(D::Mongodb)),
+    ("mongoswift", Hit::Db(D::Mongodb)),
+    ("redis", Hit::Db(D::Redis)),
+    ("swiftkafka", Hit::Queue(Q::Kafka)),
+    ("awssdkswift", Hit::Cloud(C::Aws)),
+    ("awscore", Hit::Cloud(C::Aws)),
+    ("awss3", Hit::Cloud(C::Aws)),
+    ("awsdynamodb", Hit::Cloud(C::Aws)),
+    ("firebasedatabase", Hit::Db(D::Other)),
+    ("firebasefirestore", Hit::Db(D::Other)),
+];
+
 fn boundary(c: char) -> bool {
     matches!(c, '.' | '/' | '-' | ':' | '_')
 }
@@ -386,6 +419,17 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
             if lower == *row && !hits.contains(hit) {
                 hits.push(*hit);
             }
+        }
+    }
+    if lang == Lang::Swift {
+        let module = lower.split('.').next().unwrap_or("");
+        for (row, hit) in SWIFT_MODULES {
+            if module == *row && !hits.contains(hit) {
+                hits.push(*hit);
+            }
+        }
+        if module.starts_with("firebase") && !hits.contains(&Hit::Cloud(C::Gcp)) {
+            hits.push(Hit::Cloud(C::Gcp));
         }
     }
     if lang == Lang::Python {
@@ -472,6 +516,12 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
             _ => return None,
         },
         Lang::Python => return None,
+        Lang::Swift => match name {
+            "URLSession" => Hit::Http(H::SwiftHttp),
+            "NSPersistentContainer" | "NSManagedObjectContext" => Hit::Db(D::Other),
+            "FileManager" => Hit::FileIo,
+            _ => return None,
+        },
     };
     Some(hit)
 }

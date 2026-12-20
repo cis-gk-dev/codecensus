@@ -105,7 +105,6 @@ fn children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
 #[derive(Clone)]
 struct Scope {
     qualified: String,
-    ty: Option<usize>,
 }
 
 struct Reader<'s> {
@@ -182,7 +181,7 @@ impl Reader<'_> {
                 reference: Reference::Name(bare.to_string()),
             });
         }
-        Scope { qualified, ty }
+        Scope { qualified }
     }
 }
 
