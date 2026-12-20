@@ -182,6 +182,11 @@
           "const": "composer",
           "description": "A `composer.json`.",
           "type": "string"
+        },
+        {
+          "const": "pub",
+          "description": "A Dart or Flutter `pubspec.yaml`.",
+          "type": "string"
         }
       ]
     },
@@ -2287,6 +2292,39 @@
       ],
       "type": "object"
     },
+    "DartFacts": {
+      "description": "Dart and Flutter facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of widgets, declarations and other constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks, libraries and platform folders found. Key is the\nindicator; value is the files that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.dart` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "DeclaredVersion": {
       "description": "The version a declaration states.",
       "properties": {
@@ -2436,7 +2474,7 @@
         },
         {
           "const": "managed",
-          "description": "A version constraint under `dependencyManagement`.",
+          "description": "A version constraint under `dependencyManagement`, or a pub\n`dependency_overrides` entry.",
           "type": "string"
         },
         {
@@ -2616,6 +2654,10 @@
           "$ref": "#/$defs/CsharpFacts",
           "description": "Frameworks, descriptors and API families found in C# and .NET files."
         },
+        "dart": {
+          "$ref": "#/$defs/DartFacts",
+          "description": "Frameworks, libraries, platform folders and widget classes found in\nDart and Flutter files. See `src/extractors/ecosystems/dart.rs`."
+        },
         "java": {
           "$ref": "#/$defs/JavaFacts",
           "description": "Frameworks, descriptors and API families found in Java source, JSP and\nFacelets pages, and XML config files."
@@ -2633,7 +2675,8 @@
         "java",
         "csharp",
         "js",
-        "php"
+        "php",
+        "dart"
       ],
       "type": "object"
     },
@@ -3089,7 +3132,7 @@
         },
         {
           "const": "accessor",
-          "description": "A C# property, indexer or event accessor with a body, or a JS/TS\n`get` or `set` method.",
+          "description": "A C# property, indexer or event accessor with a body, a JS/TS `get`\nor `set` method, or a Dart getter or setter.",
           "type": "string"
         }
       ]
@@ -6319,7 +6362,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Vendored files with a recognized language that were read, as for\n`totals`."
+          "description": "Vendored files with a recognized language that were read, as for\n`totals`. A vendored file that a `.gitignore` matches, such as an\ninstalled `node_modules` package, is not read (`installed_dependency`\nin `coverage.skipped`) and is not counted here."
         }
       },
       "required": [
@@ -7180,6 +7223,11 @@
         {
           "const": "composer",
           "description": "`composer.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "pub",
+          "description": "`pubspec.lock`.",
           "type": "string"
         }
       ]
@@ -8491,6 +8539,11 @@
           "const": "packagist",
           "description": "A Packagist package, `vendor/name`: the vendor is the namespace.",
           "type": "string"
+        },
+        {
+          "const": "pub",
+          "description": "A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no\nnamespace.",
+          "type": "string"
         }
       ]
     },
@@ -8568,6 +8621,11 @@
         {
           "const": "php",
           "description": "PHP: `composer.json` requirements.",
+          "type": "string"
+        },
+        {
+          "const": "dart",
+          "description": "Dart: the `environment.sdk` constraint of a `pubspec.yaml`.",
           "type": "string"
         }
       ]
@@ -8758,6 +8816,11 @@
           "type": "string"
         },
         {
+          "const": "pub_dev",
+          "description": "pub.dev, and the mirrors of it.",
+          "type": "string"
+        },
+        {
           "const": "vcs",
           "description": "A composer repository of type `vcs`, `git`, `github`, `svn` and the\nlike: a dependency fetched from a source repository, not a registry.",
           "type": "string"
@@ -8935,7 +8998,7 @@
       "oneOf": [
         {
           "const": "compile",
-          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
+          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, pub\n`dependencies`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
           "type": "string"
         },
         {
@@ -8970,7 +9033,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
+          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -8985,7 +9048,7 @@
         },
         {
           "const": "other",
-          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management). A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
+          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management) and pub\n`dependency_overrides`. A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
           "type": "string"
         }
       ]
@@ -9077,6 +9140,11 @@
         {
           "const": "excluded",
           "description": "Left out by `--include` / `--exclude`. Not read at all.",
+          "type": "string"
+        },
+        {
+          "const": "installed_dependency",
+          "description": "A vendored file that a `.gitignore` matches, such as an installed\n`node_modules` package: not part of the repository. Listed and sized,\nnot read at all.",
           "type": "string"
         }
       ]
@@ -9248,9 +9316,12 @@
         },
         "e2e": {
           "additionalProperties": false,
-          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress` or\n`playwright`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
+          "description": "End-to-end test frameworks seen, keyed by `selenium`, `cypress`,\n`playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls\nfor Cypress), from the dependencies of first-party `package.json` files,\nand from the first-party config files `cypress.config.*`, `cypress.json`\nand `playwright.config.*`.\nEach value counts files and pieces of evidence.",
           "properties": {
             "cypress": {
+              "$ref": "#/$defs/Tally"
+            },
+            "flutter_integration_test": {
               "$ref": "#/$defs/Tally"
             },
             "playwright": {
@@ -9275,14 +9346,17 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
-          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`). A language with no source\nfiles is absent.",
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "dart": {
               "$ref": "#/$defs/LanguageTests"
             },
             "java": {
@@ -9304,7 +9378,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
@@ -9364,6 +9438,9 @@
           "description": "The same counts as `totals`, split by `SourceLanguage`.",
           "properties": {
             "csharp": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "dart": {
               "$ref": "#/$defs/TextCounts"
             },
             "java": {
@@ -10632,7 +10709,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/TokenCounts",
-          "description": "Vendored readable text files."
+          "description": "Vendored readable text files. A vendored file that a `.gitignore`\nmatches, such as an installed `node_modules` package, is not read and\nis not counted here."
         }
       },
       "required": [
@@ -10864,7 +10941,7 @@
       "type": "object"
     },
     "TypeKind": {
-      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct and `trait` a PHP trait.",
+      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart\nmixin and `extension` a Dart extension (which adds members to another\ntype and is not a type itself).",
       "enum": [
         "class",
         "interface",
@@ -10872,7 +10949,9 @@
         "record",
         "annotation",
         "struct",
-        "trait"
+        "trait",
+        "mixin",
+        "extension"
       ],
       "type": "string"
     },
@@ -11020,7 +11099,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.24.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.25.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

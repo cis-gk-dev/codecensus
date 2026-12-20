@@ -17,7 +17,8 @@ use crate::report::{
 };
 
 use super::names::Hit;
-use super::{yaml, Seen};
+use super::Seen;
+use crate::extractors::yaml;
 
 #[derive(Default)]
 pub(super) struct Found {
@@ -453,7 +454,7 @@ fn kubernetes(entries: &[yaml::Entry], found: &mut Found) {
 #[cfg(test)]
 mod tests {
     use super::{dockerfile, image_family, kubernetes, Found};
-    use crate::extractors::touchpoints::yaml;
+    use crate::extractors::yaml;
     use crate::report::{BaseImageFamily as F, KubernetesKind as K};
 
     #[test]

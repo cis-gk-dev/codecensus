@@ -1,0 +1,1840 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "85a09861f2fbc712",
+        "tokens": 60
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "a570da76b9ad4ee2",
+        "tokens": 100
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f846c5e8fe9686b0",
+        "tokens": 128
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "1b78d4a8c6a5f1f5",
+        "tokens": 193
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "f703aeaf80e18dce",
+        "tokens": 33
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "86fa226898f623cc",
+        "tokens": 114
+      }
+    ],
+    "languages": {
+      "Dart": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 6,
+        "tokens": 628
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 6,
+      "tokens": 628
+    }
+  },
+  "coverage": {
+    "counted_only": 3,
+    "failed": {},
+    "files": [
+      {
+        "id": "36d99ad3062705e6",
+        "status": "counted_only"
+      },
+      {
+        "id": "85a09861f2fbc712",
+        "status": "parsed"
+      },
+      {
+        "id": "d82d33954597eb08",
+        "status": "counted_only"
+      },
+      {
+        "id": "a570da76b9ad4ee2",
+        "status": "parsed"
+      },
+      {
+        "id": "f846c5e8fe9686b0",
+        "status": "parsed"
+      },
+      {
+        "id": "1b78d4a8c6a5f1f5",
+        "status": "parsed"
+      },
+      {
+        "id": "f703aeaf80e18dce",
+        "status": "parsed"
+      },
+      {
+        "id": "01242f725b519e5d",
+        "status": "parsed"
+      },
+      {
+        "id": "d2ad4b355a42170e",
+        "status": "parsed"
+      },
+      {
+        "id": "24b6cb47785cf3a7",
+        "status": "parsed"
+      },
+      {
+        "id": "86fa226898f623cc",
+        "status": "parsed"
+      },
+      {
+        "id": "9c58008933d1e800",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 12,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 9,
+    "skipped": {},
+    "unknown_extensions": {
+      "<other>": 1,
+      "lock": 1
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "flutter",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "flutter_riverpod",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.4.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "go_router",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "14",
+          "min": "13.0.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "http",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1.1.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "sqflite",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.3.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "mockito",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "6",
+          "min": "5.4.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "id": "2208a8c26570f0e1",
+          "system": "pub",
+          "visibility": "declared_in_scan"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "local",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "flutter_test",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "integration_test",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "build_runner",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "3",
+          "min": "2.4.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "pub",
+        "children": 0,
+        "depth": 0,
+        "id": "01242f725b519e5d",
+        "parent": null
+      },
+      {
+        "build_system": "pub",
+        "children": 0,
+        "depth": 0,
+        "id": "24b6cb47785cf3a7",
+        "lockfiles": [
+          {
+            "kind": "pub",
+            "packages": 2
+          }
+        ],
+        "parent": null
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "pub",
+        "kind": "local",
+        "manifest": "24b6cb47785cf3a7",
+        "source": "project"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 10
+      },
+      "by_scope": {
+        "compile": 7,
+        "dev": 3
+      },
+      "by_version_status": {
+        "absent": 3,
+        "local": 1,
+        "range": 6
+      },
+      "by_visibility": {
+        "declared_in_scan": 1,
+        "public": 9
+      },
+      "lockfiles": {
+        "pub": 1
+      },
+      "manifests": {
+        "pub": 2
+      },
+      "modules": {
+        "pub": {
+          "children": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 2,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 1,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {
+        "local": 1
+      }
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {
+        "awaits": 3,
+        "dynamic_types": 1,
+        "parts": 1,
+        "stateful_widgets": 1,
+        "stateless_widgets": 1,
+        "states": 1,
+        "types": 7
+      },
+      "indicators": {
+        "build_runner": {
+          "evidence": 1,
+          "files": 1
+        },
+        "flutter": {
+          "evidence": 3,
+          "files": 3
+        },
+        "flutter_material": {
+          "evidence": 2,
+          "files": 2
+        },
+        "go_router": {
+          "evidence": 1,
+          "files": 1
+        },
+        "local_database": {
+          "evidence": 2,
+          "files": 2
+        },
+        "platform_android": {
+          "evidence": 1,
+          "files": 1
+        },
+        "platform_ios": {
+          "evidence": 1,
+          "files": 1
+        },
+        "platform_web": {
+          "evidence": 1,
+          "files": 1
+        },
+        "riverpod": {
+          "evidence": 2,
+          "files": 2
+        }
+      },
+      "source_files": 6
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "85a09861f2fbc712",
+        "kind": "import",
+        "status": "external",
+        "to": "cdfac18bc36a8f62"
+      },
+      {
+        "from": "85a09861f2fbc712",
+        "kind": "import",
+        "status": "external",
+        "to": "51662f53fa3a1c65"
+      },
+      {
+        "from": "85a09861f2fbc712",
+        "kind": "import",
+        "status": "internal",
+        "to": "a570da76b9ad4ee2"
+      },
+      {
+        "from": "a570da76b9ad4ee2",
+        "kind": "import",
+        "status": "internal",
+        "to": "f703aeaf80e18dce"
+      },
+      {
+        "from": "a570da76b9ad4ee2",
+        "kind": "import",
+        "status": "external",
+        "to": "cf59cd784f90d8ac"
+      },
+      {
+        "from": "a570da76b9ad4ee2",
+        "kind": "import",
+        "status": "external",
+        "to": "f8fff17ec3ede07b"
+      },
+      {
+        "from": "a570da76b9ad4ee2",
+        "kind": "import",
+        "status": "internal",
+        "to": "f846c5e8fe9686b0"
+      },
+      {
+        "from": "a570da76b9ad4ee2",
+        "kind": "import",
+        "status": "internal",
+        "to": "1b78d4a8c6a5f1f5"
+      },
+      {
+        "from": "a570da76b9ad4ee2",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
+      },
+      {
+        "from": "232ef3a7f53c3b92",
+        "kind": "extends",
+        "status": "external",
+        "to": "cf59cd784f90d8ac"
+      },
+      {
+        "from": "f846c5e8fe9686b0",
+        "kind": "import",
+        "status": "external",
+        "to": "0b77b0e4c0a728e0"
+      },
+      {
+        "from": "79be3902996093b6",
+        "kind": "extends",
+        "status": "internal",
+        "to": "12838256387264ad"
+      },
+      {
+        "from": "1b78d4a8c6a5f1f5",
+        "kind": "import",
+        "status": "external",
+        "to": "9339d256b6af4868"
+      },
+      {
+        "from": "1b78d4a8c6a5f1f5",
+        "kind": "import",
+        "status": "external",
+        "to": "cf59cd784f90d8ac"
+      },
+      {
+        "from": "1b78d4a8c6a5f1f5",
+        "kind": "import",
+        "status": "external",
+        "to": "7826f92406db35a5"
+      },
+      {
+        "from": "1b78d4a8c6a5f1f5",
+        "kind": "import",
+        "status": "internal",
+        "to": "f846c5e8fe9686b0"
+      },
+      {
+        "from": "26647299afa4bd4c",
+        "kind": "extends",
+        "status": "external",
+        "to": "cf59cd784f90d8ac"
+      },
+      {
+        "from": "5a0d05ba9a8e060c",
+        "kind": "extends",
+        "status": "external",
+        "to": "cf59cd784f90d8ac"
+      },
+      {
+        "from": "86fa226898f623cc",
+        "kind": "import",
+        "status": "external",
+        "to": "cdfac18bc36a8f62"
+      },
+      {
+        "from": "86fa226898f623cc",
+        "kind": "import",
+        "status": "external",
+        "to": "2d7892dd64296828"
+      },
+      {
+        "from": "86fa226898f623cc",
+        "kind": "import",
+        "status": "internal",
+        "to": "f846c5e8fe9686b0"
+      },
+      {
+        "from": "dc61bc49f33322a6",
+        "kind": "extends",
+        "status": "unresolved",
+        "to": null
+      }
+    ],
+    "languages": {
+      "Dart": {
+        "edges": {
+          "by_kind": {
+            "extends": {
+              "external": 3,
+              "internal": 1,
+              "unresolved": 1
+            },
+            "import": {
+              "external": 10,
+              "internal": 6,
+              "unresolved": 1
+            }
+          },
+          "by_status": {
+            "external": 13,
+            "internal": 7,
+            "unresolved": 2
+          },
+          "total": 22
+        },
+        "file_level": {
+          "cycles": {
+            "components": 6,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 6,
+          "in_degree": {
+            "count": 6,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 6
+          },
+          "nodes": 6,
+          "out_degree": {
+            "count": 6,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 6
+          }
+        },
+        "files": 6,
+        "nodes": {
+          "external": 8,
+          "file": 6,
+          "type": 7
+        },
+        "package_level": {
+          "cycles": {
+            "components": 0,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 0,
+          "out_degree": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "85a09861f2fbc712",
+        "kind": "file",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "a570da76b9ad4ee2",
+        "kind": "file",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "f846c5e8fe9686b0",
+        "kind": "file",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "1b78d4a8c6a5f1f5",
+        "kind": "file",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "f703aeaf80e18dce",
+        "kind": "file",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "86fa226898f623cc",
+        "kind": "file",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "232ef3a7f53c3b92",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "a570da76b9ad4ee2"
+      },
+      {
+        "id": "12838256387264ad",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "f846c5e8fe9686b0"
+      },
+      {
+        "id": "79be3902996093b6",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "f846c5e8fe9686b0"
+      },
+      {
+        "id": "26647299afa4bd4c",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "1b78d4a8c6a5f1f5"
+      },
+      {
+        "id": "5a0d05ba9a8e060c",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "1b78d4a8c6a5f1f5"
+      },
+      {
+        "id": "6f7f816ceedf9b1e",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "f703aeaf80e18dce"
+      },
+      {
+        "id": "dc61bc49f33322a6",
+        "kind": "type",
+        "language": "Dart",
+        "parent": "86fa226898f623cc"
+      },
+      {
+        "id": "0b77b0e4c0a728e0",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "2d7892dd64296828",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "51662f53fa3a1c65",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "7826f92406db35a5",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "9339d256b6af4868",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "cdfac18bc36a8f62",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "cf59cd784f90d8ac",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      },
+      {
+        "id": "f8fff17ec3ede07b",
+        "kind": "external",
+        "language": "Dart",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 12
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "36d99ad3062705e6",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 31
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "85a09861f2fbc712",
+        "language": "Dart",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 11,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 372
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d82d33954597eb08",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 37
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a570da76b9ad4ee2",
+        "language": "Dart",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 20,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 576
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f846c5e8fe9686b0",
+        "language": "Dart",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 5,
+          "code": 19,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 495
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "1b78d4a8c6a5f1f5",
+        "language": "Dart",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 7,
+          "code": 32,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 930
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "f703aeaf80e18dce",
+        "language": "Dart",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 5,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 125
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "01242f725b519e5d",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 38
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d2ad4b355a42170e",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 156
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "24b6cb47785cf3a7",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 24,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 444
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "86fa226898f623cc",
+        "language": "Dart",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 18,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 511
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "9c58008933d1e800",
+        "language": "HTML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 93
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "languages": {
+      "Dart": {
+        "blanks": 22,
+        "code": 105,
+        "comments": 0,
+        "files": 6
+      },
+      "HTML": {
+        "blanks": 0,
+        "code": 2,
+        "comments": 0,
+        "files": 1
+      },
+      "XML": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "YAML": {
+        "blanks": 4,
+        "code": 27,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 12
+    },
+    "origins": {
+      "first_party": 12
+    },
+    "roots": [
+      "7127cd6079eed12b"
+    ],
+    "totals": {
+      "blanks": 26,
+      "code": 135,
+      "comments": 0,
+      "files": 10
+    },
+    "unrecognized_files": 2,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.25.0"
+  },
+  "metrics": {
+    "functions": [
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "85a09861f2fbc712",
+        "halstead": {
+          "distinct_operands": 14,
+          "distinct_operators": 5,
+          "total_operands": 16,
+          "total_operators": 16
+        },
+        "id": "f50d7bae7d572d7e",
+        "kind": "function",
+        "length_lines": 9,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "a570da76b9ad4ee2",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 4,
+          "total_operands": 6,
+          "total_operators": 7
+        },
+        "id": "a07f21d7a632698f",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "a570da76b9ad4ee2",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 5,
+          "total_operands": 2,
+          "total_operators": 5
+        },
+        "id": "09f5b29ccbce3706",
+        "kind": "constructor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "a570da76b9ad4ee2",
+        "halstead": {
+          "distinct_operands": 17,
+          "distinct_operators": 12,
+          "total_operands": 19,
+          "total_operators": 18
+        },
+        "id": "a5d067e7e83fcca9",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f846c5e8fe9686b0",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 3,
+          "total_operands": 7,
+          "total_operators": 4
+        },
+        "id": "9523bad0c3b64a39",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "f846c5e8fe9686b0",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 6,
+          "total_operands": 13,
+          "total_operators": 11
+        },
+        "id": "dc1ac27bed6e3294",
+        "kind": "method",
+        "length_lines": 7,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f846c5e8fe9686b0",
+        "halstead": {
+          "distinct_operands": 7,
+          "distinct_operators": 5,
+          "total_operands": 9,
+          "total_operators": 7
+        },
+        "id": "123931bce7761fae",
+        "kind": "accessor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f846c5e8fe9686b0",
+        "halstead": {
+          "distinct_operands": 9,
+          "distinct_operators": 8,
+          "total_operands": 10,
+          "total_operators": 10
+        },
+        "id": "142513b86d0c87dd",
+        "kind": "method",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "1b78d4a8c6a5f1f5",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 5,
+          "total_operands": 2,
+          "total_operators": 5
+        },
+        "id": "a0c7820fda0fbfde",
+        "kind": "constructor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "1b78d4a8c6a5f1f5",
+        "halstead": {
+          "distinct_operands": 5,
+          "distinct_operators": 5,
+          "total_operands": 5,
+          "total_operators": 6
+        },
+        "id": "db0230611b7a792c",
+        "kind": "method",
+        "length_lines": 2,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 8,
+        "cyclomatic": 5,
+        "file": "1b78d4a8c6a5f1f5",
+        "halstead": {
+          "distinct_operands": 20,
+          "distinct_operators": 19,
+          "total_operands": 27,
+          "total_operators": 41
+        },
+        "id": "2e65232b321b0342",
+        "kind": "method",
+        "length_lines": 11,
+        "max_nesting": 3,
+        "parameters": 0
+      },
+      {
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "file": "1b78d4a8c6a5f1f5",
+        "halstead": {
+          "distinct_operands": 13,
+          "distinct_operators": 9,
+          "total_operands": 13,
+          "total_operators": 14
+        },
+        "id": "a937b179f21eb288",
+        "kind": "method",
+        "length_lines": 8,
+        "max_nesting": 1,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f703aeaf80e18dce",
+        "halstead": {
+          "distinct_operands": 2,
+          "distinct_operators": 4,
+          "total_operands": 2,
+          "total_operators": 4
+        },
+        "id": "342af8360422cff2",
+        "kind": "constructor",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f703aeaf80e18dce",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 5,
+          "total_operands": 7,
+          "total_operators": 7
+        },
+        "id": "84735efda11b7508",
+        "kind": "method",
+        "length_lines": 1,
+        "max_nesting": 0,
+        "parameters": 1
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "86fa226898f623cc",
+        "halstead": {
+          "distinct_operands": 22,
+          "distinct_operators": 9,
+          "total_operands": 29,
+          "total_operators": 32
+        },
+        "id": "f0fd4532c4bcb11d",
+        "kind": "function",
+        "length_lines": 16,
+        "max_nesting": 0,
+        "parameters": 0
+      }
+    ],
+    "languages": {
+      "Dart": {
+        "files": 6,
+        "functions": {
+          "cognitive": {
+            "count": 15,
+            "max": 8,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 8,
+            "sum": 11
+          },
+          "count": 15,
+          "cyclomatic": {
+            "count": 15,
+            "max": 5,
+            "min": 1,
+            "p50": 1,
+            "p90": 2,
+            "p99": 5,
+            "sum": 22
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 15,
+              "max": 22,
+              "min": 2,
+              "p50": 7,
+              "p90": 20,
+              "p99": 22,
+              "sum": 138
+            },
+            "distinct_operators": {
+              "count": 15,
+              "max": 19,
+              "min": 3,
+              "p50": 5,
+              "p90": 12,
+              "p99": 19,
+              "sum": 104
+            },
+            "total_operands": {
+              "count": 15,
+              "max": 29,
+              "min": 2,
+              "p50": 9,
+              "p90": 27,
+              "p99": 29,
+              "sum": 167
+            },
+            "total_operators": {
+              "count": 15,
+              "max": 41,
+              "min": 4,
+              "p50": 7,
+              "p90": 32,
+              "p99": 41,
+              "sum": 187
+            }
+          },
+          "length_lines": {
+            "count": 15,
+            "max": 16,
+            "min": 1,
+            "p50": 3,
+            "p90": 11,
+            "p99": 16,
+            "sum": 73
+          },
+          "max_nesting": {
+            "count": 15,
+            "max": 3,
+            "min": 0,
+            "p50": 0,
+            "p90": 1,
+            "p99": 3,
+            "sum": 5
+          },
+          "parameters": {
+            "count": 15,
+            "max": 1,
+            "min": 0,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 9
+          }
+        },
+        "types": {
+          "count": 7,
+          "fields": {
+            "count": 7,
+            "max": 2,
+            "min": 0,
+            "p50": 1,
+            "p90": 2,
+            "p99": 2,
+            "sum": 5
+          },
+          "length_lines": {
+            "count": 7,
+            "max": 25,
+            "min": 1,
+            "p50": 6,
+            "p90": 25,
+            "p99": 25,
+            "sum": 70
+          },
+          "methods": {
+            "count": 7,
+            "max": 3,
+            "min": 0,
+            "p50": 1,
+            "p90": 3,
+            "p99": 3,
+            "sum": 9
+          }
+        }
+      }
+    },
+    "types": [
+      {
+        "fields": 0,
+        "file": "a570da76b9ad4ee2",
+        "id": "232ef3a7f53c3b92",
+        "kind": "class",
+        "length_lines": 12,
+        "methods": 1
+      },
+      {
+        "fields": 1,
+        "file": "f846c5e8fe9686b0",
+        "id": "12838256387264ad",
+        "kind": "mixin",
+        "length_lines": 4,
+        "methods": 1
+      },
+      {
+        "fields": 1,
+        "file": "f846c5e8fe9686b0",
+        "id": "79be3902996093b6",
+        "kind": "class",
+        "length_lines": 17,
+        "methods": 3
+      },
+      {
+        "fields": 0,
+        "file": "1b78d4a8c6a5f1f5",
+        "id": "26647299afa4bd4c",
+        "kind": "class",
+        "length_lines": 6,
+        "methods": 1
+      },
+      {
+        "fields": 2,
+        "file": "1b78d4a8c6a5f1f5",
+        "id": "5a0d05ba9a8e060c",
+        "kind": "class",
+        "length_lines": 25,
+        "methods": 2
+      },
+      {
+        "fields": 1,
+        "file": "f703aeaf80e18dce",
+        "id": "6f7f816ceedf9b1e",
+        "kind": "class",
+        "length_lines": 5,
+        "methods": 1
+      },
+      {
+        "fields": 0,
+        "file": "86fa226898f623cc",
+        "id": "dc61bc49f33322a6",
+        "kind": "class",
+        "length_lines": 1,
+        "methods": 0
+      }
+    ]
+  },
+  "runtimes": {
+    "summary": {
+      "dart": {
+        "constraint_max": {
+          "4": 1,
+          "4.0.0": 1
+        },
+        "constraint_min": {
+          "3.0.0": 1,
+          "3.2.0": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "constraint_min",
+        "manifest": "01242f725b519e5d",
+        "platform": "dart",
+        "version": "3.0.0"
+      },
+      {
+        "kind": "constraint_max",
+        "manifest": "01242f725b519e5d",
+        "platform": "dart",
+        "version": "4"
+      },
+      {
+        "kind": "constraint_min",
+        "manifest": "24b6cb47785cf3a7",
+        "platform": "dart",
+        "version": "3.2.0"
+      },
+      {
+        "kind": "constraint_max",
+        "manifest": "24b6cb47785cf3a7",
+        "platform": "dart",
+        "version": "4.0.0"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 12,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {
+      "fluent": 4
+    },
+    "assertions_total": 4,
+    "e2e": {
+      "flutter_integration_test": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "frameworks": {
+      "flutter_test": {
+        "evidence": 3,
+        "files": 3
+      }
+    },
+    "functions": {
+      "flutter_test": 4
+    },
+    "languages": {
+      "dart": {
+        "production_files": 4,
+        "production_lines": 76,
+        "test_files": 2,
+        "test_lines": 29
+      }
+    },
+    "mocking": {
+      "mockito": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "production_lines": 76,
+    "test_files": 2,
+    "test_functions": 4,
+    "test_lines": 29,
+    "test_to_production_permille": 381
+  },
+  "text": {
+    "languages": {
+      "dart": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 6,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 163,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 6,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 163,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 31,
+        "chars": 31,
+        "id": "36d99ad3062705e6",
+        "tokens": 7
+      },
+      {
+        "bytes": 372,
+        "chars": 372,
+        "id": "85a09861f2fbc712",
+        "tokens": 83
+      },
+      {
+        "bytes": 37,
+        "chars": 37,
+        "id": "d82d33954597eb08",
+        "tokens": 12
+      },
+      {
+        "bytes": 576,
+        "chars": 576,
+        "id": "a570da76b9ad4ee2",
+        "tokens": 141
+      },
+      {
+        "bytes": 495,
+        "chars": 495,
+        "id": "f846c5e8fe9686b0",
+        "tokens": 140
+      },
+      {
+        "bytes": 930,
+        "chars": 930,
+        "id": "1b78d4a8c6a5f1f5",
+        "tokens": 219
+      },
+      {
+        "bytes": 125,
+        "chars": 125,
+        "id": "f703aeaf80e18dce",
+        "tokens": 32
+      },
+      {
+        "bytes": 38,
+        "chars": 38,
+        "id": "01242f725b519e5d",
+        "tokens": 16
+      },
+      {
+        "bytes": 156,
+        "chars": 156,
+        "id": "d2ad4b355a42170e",
+        "tokens": 61
+      },
+      {
+        "bytes": 444,
+        "chars": 444,
+        "id": "24b6cb47785cf3a7",
+        "tokens": 169
+      },
+      {
+        "bytes": 511,
+        "chars": 511,
+        "id": "86fa226898f623cc",
+        "tokens": 128
+      },
+      {
+        "bytes": 93,
+        "chars": 93,
+        "id": "9c58008933d1e800",
+        "tokens": 24
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "Dart": {
+        "bytes": 3009,
+        "chars": 3009,
+        "files": 6,
+        "tokens": 743
+      },
+      "HTML": {
+        "bytes": 93,
+        "chars": 93,
+        "files": 1,
+        "tokens": 24
+      },
+      "XML": {
+        "bytes": 31,
+        "chars": 31,
+        "files": 1,
+        "tokens": 7
+      },
+      "YAML": {
+        "bytes": 482,
+        "chars": 482,
+        "files": 2,
+        "tokens": 185
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 3808,
+      "chars": 3808,
+      "files": 12,
+      "tokens": 1032
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {
+      "sqlite": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {
+      "dart_http": {
+        "evidence": 2,
+        "files": 2
+      }
+    },
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}

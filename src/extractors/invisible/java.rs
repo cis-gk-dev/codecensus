@@ -13,7 +13,8 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::deeper;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{
     CodeLanguage, DynamicKind, GeneratorKind, InvisibleLogic, QueryApi, WiringKind,
 };
@@ -28,9 +29,13 @@ struct State {
     instantiations: u64,
 }
 
-pub(super) fn read(_: &FileInput, text: &str, out: &mut InvisibleLogic) -> Result<bool, Failure> {
+pub(super) fn read(
+    file: &FileInput,
+    text: &str,
+    out: &mut InvisibleLogic,
+) -> Result<bool, Failure> {
     let grammar = tree_sitter_java::LANGUAGE.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let mut state = State::default();
     walk(tree.root_node(), text.as_bytes(), &mut state, out);
     if state.reflection_import || state.lookups > 0 {
@@ -58,43 +63,45 @@ fn first_argument(node: Node<'_>) -> Option<Node<'_>> {
 }
 
 fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
-    match node.kind() {
-        "string_literal" => {
-            if looks_like_sql(text(node, source)) {
-                out.literal(LANGUAGE);
+    deeper(|| {
+        match node.kind() {
+            "string_literal" => {
+                if looks_like_sql(text(node, source)) {
+                    out.literal(LANGUAGE);
+                }
+                return;
             }
-            return;
-        }
-        "import_declaration" => {
-            if text(node, source).contains("java.lang.reflect") {
-                state.reflection_import = true;
+            "import_declaration" => {
+                if text(node, source).contains("java.lang.reflect") {
+                    state.reflection_import = true;
+                }
+                return;
             }
-            return;
-        }
-        "marker_annotation" | "annotation" => {
-            if let Some(name) = node.child_by_field_name("name") {
-                annotation(last_segment(text(name, source)), out);
-            }
-        }
-        "class_declaration" => {
-            if let Some(superclass) = node.child_by_field_name("superclass") {
-                if last_segment(
-                    text(superclass, source)
-                        .trim_start_matches("extends")
-                        .trim(),
-                ) == "AbstractProcessor"
-                {
-                    out.generator(GeneratorKind::AnnotationProcessorClasses, 1);
+            "marker_annotation" | "annotation" => {
+                if let Some(name) = node.child_by_field_name("name") {
+                    annotation(last_segment(text(name, source)), out);
                 }
             }
+            "class_declaration" => {
+                if let Some(superclass) = node.child_by_field_name("superclass") {
+                    if last_segment(
+                        text(superclass, source)
+                            .trim_start_matches("extends")
+                            .trim(),
+                    ) == "AbstractProcessor"
+                    {
+                        out.generator(GeneratorKind::AnnotationProcessorClasses, 1);
+                    }
+                }
+            }
+            "method_invocation" => invocation(node, source, state, out),
+            _ => {}
         }
-        "method_invocation" => invocation(node, source, state, out),
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, state, out);
-    }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, state, out);
+        }
+    })
 }
 
 fn annotation(name: &str, out: &mut InvisibleLogic) {

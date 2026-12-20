@@ -38,6 +38,8 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         ))
     } else if any(PHP_EXTENSIONS) {
         Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
+    } else if file.has_extension("dart") {
+        Some((SourceLanguage::Dart, tree_sitter_dart::LANGUAGE.into()))
     } else {
         None
     }
@@ -68,9 +70,17 @@ pub(super) fn code_lines(root: Node<'_>) -> u64 {
 /// this stops a pathological one from stalling the scan.
 const PARSE_BUDGET: Duration = Duration::from_secs(10);
 
-/// Parses `source` with `grammar`. `None` when the parser gives up (budget
+/// The file's text parsed with `grammar`, parsed once per file and grammar
+/// however many extractors ask. `None` when there is no text or the parser
+/// gives up.
+pub(crate) fn syntax_tree(file: &FileInput, grammar: &tree_sitter::Language) -> Option<Tree> {
+    file.syntax_tree(grammar, parse)
+}
+
+/// Parses `source` with `grammar`. Extractors call [`syntax_tree`], which
+/// parses a file once; only tests reach this directly. `None` when the parser gives up (budget
 /// exhausted), which the caller records as a parse failure.
-pub(crate) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
+fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
     let mut parser = Parser::new();
     parser.set_language(grammar).ok()?;
     let bytes = source.as_bytes();
@@ -87,4 +97,10 @@ pub(crate) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tre
         None,
         Some(ParseOptions::new().progress_callback(&mut over_budget)),
     )
+}
+
+/// The uncached parse, for tests that measure a string.
+#[cfg(test)]
+pub(super) fn parse_for_test(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
+    parse(grammar, source)
 }

@@ -1,0 +1,210 @@
+//! Deeply nested input, one shape per test: a generated file must be measured
+//! in time linear in its syntax tree. A classifier that asks tree-sitter for a
+//! node's parent pays the node's depth, so on these inputs it took minutes
+//! (a Dart `if` nested 16,000 deep took 48 s); linear, each takes well under a
+//! second. The numbers are checked too, so a shortcut that skips the deep
+//! part cannot pass.
+
+use std::time::{Duration, Instant};
+
+use super::csharp::CSharp;
+use super::dart::Dart;
+use super::ecma::{Dialect, Ecma};
+use super::java::Java;
+use super::measure::{measure, Syntax};
+use super::php::Php;
+
+/// Terms, nesting levels or chain links in each input.
+const N: u64 = 30_000;
+
+/// Generous for a linear walk on a loaded machine, far below the quadratic one.
+const BUDGET: Duration = Duration::from_secs(5);
+
+/// `n` copies of `line`, one per line, so no line comes near 80 columns.
+fn lines(line: &str) -> String {
+    format!("{line}\n").repeat(N as usize)
+}
+
+/// Measures `source`, which holds one function, and checks its
+/// `(cyclomatic, cognitive, max nesting)` and the time it took.
+fn assert_measured(syntax: &dyn Syntax, source: &str, expected: (u64, u64, u64)) {
+    let started = Instant::now();
+    let measured = measure(syntax, source).expect("parses");
+    let took = started.elapsed();
+    assert!(!measured.syntax_errors);
+    assert_eq!(measured.functions.len(), 1);
+    let f = &measured.functions[0];
+    assert_eq!((f.cyclomatic, f.cognitive, f.max_nesting), expected);
+    assert!(took < BUDGET, "took {took:?}");
+}
+
+/// `1 + 2 + ... + N`: the cognitive cost of `if`s nested `N` deep.
+const NESTED_IFS: u64 = N * (N + 1) / 2;
+
+const JS: Ecma = Ecma(Dialect::JavaScript);
+
+#[test]
+fn a_long_dart_boolean_chain() {
+    let source = format!("bool f(bool a) {{\nreturn a\n{};\n}}\n", lines("&& a"));
+    assert_measured(&Dart, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_dart_ifs() {
+    let source = format!("void f(bool a) {{\n{}{}}}\n", lines("if (a) {"), lines("}"));
+    assert_measured(&Dart, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn a_long_dart_else_if_chain() {
+    let source = format!(
+        "void f(bool a) {{\nif (a) {{\n}}{}}}\n",
+        lines(" else if (a) {\n}")
+    );
+    assert_measured(&Dart, &source, (N + 2, N + 1, 1));
+}
+
+#[test]
+fn deeply_nested_dart_blocks() {
+    let source = format!(
+        "void f(bool a) {{\n{}a ? 1 : 0;\n{}}}\n",
+        lines("{"),
+        lines("}")
+    );
+    assert_measured(&Dart, &source, (2, 1, 0));
+}
+
+#[test]
+fn deeply_nested_dart_closures() {
+    // Each closure nests its body one cognitive level deeper.
+    let source = format!(
+        "void f(bool a) {{\nvar g =\n{}a ? 1 : 0;\n}}\n",
+        lines("() =>")
+    );
+    assert_measured(&Dart, &source, (2, N + 1, 0));
+}
+
+#[test]
+fn deeply_nested_dart_handlers() {
+    // Every `on` handler of a `try` is a decision, and its body nests.
+    let source = format!(
+        "void f() {{\n{}{}}}\n",
+        lines("try {"),
+        lines("} on E {\n}")
+    );
+    assert_measured(&Dart, &source, (N + 1, N, N));
+}
+
+#[test]
+fn a_long_javascript_boolean_chain() {
+    let source = format!("function f(a) {{\nreturn a\n{};\n}}\n", lines("&& a"));
+    assert_measured(&JS, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_javascript_ifs() {
+    let source = format!("function f(a) {{\n{}{}}}\n", lines("if (a) {"), lines("}"));
+    assert_measured(&JS, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn deeply_nested_javascript_arrows() {
+    let source = format!(
+        "function f(a) {{\nreturn (\n{}a ? 1 : 0);\n}}\n",
+        lines("() =>")
+    );
+    assert_measured(&JS, &source, (2, N + 1, 0));
+}
+
+#[test]
+fn a_long_java_boolean_chain() {
+    let source = format!(
+        "class A {{\nboolean f(boolean a) {{\nreturn a\n{};\n}}\n}}\n",
+        lines("&& a")
+    );
+    assert_measured(&Java, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_java_ifs() {
+    let source = format!(
+        "class A {{\nvoid f(boolean a) {{\n{}{}}}\n}}\n",
+        lines("if (a) {"),
+        lines("}")
+    );
+    assert_measured(&Java, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn a_long_java_else_if_chain() {
+    let source = format!(
+        "class A {{\nvoid f(boolean a) {{\nif (a) {{\n}}{}}}\n}}\n",
+        lines(" else if (a) {\n}")
+    );
+    assert_measured(&Java, &source, (N + 2, N + 1, 1));
+}
+
+#[test]
+fn deeply_nested_csharp_ifs() {
+    let source = format!(
+        "class A {{\nvoid F(bool a) {{\n{}{}}}\n}}\n",
+        lines("if (a) {"),
+        lines("}")
+    );
+    assert_measured(&CSharp, &source, (N + 1, NESTED_IFS, N));
+}
+
+#[test]
+fn a_long_php_boolean_chain() {
+    let source = format!(
+        "<?php\nfunction f($a) {{\nreturn $a\n{};\n}}\n",
+        lines("&& $a")
+    );
+    assert_measured(&Php, &source, (N + 1, 1, 0));
+}
+
+#[test]
+fn deeply_nested_php_arrow_functions() {
+    let source = format!(
+        "<?php\nfunction f($a) {{\nreturn\n{}$a ? 1 : 0;\n}}\n",
+        lines("fn() =>")
+    );
+    assert_measured(&Php, &source, (2, N + 1, 0));
+}
+
+#[test]
+fn a_long_dart_method_chain() {
+    // Each call's receiver is the whole chain before it: reading its text
+    // to look for `this` was quadratic.
+    let source = format!("void f() {{\nvar x = a\n{};\n}}\n", lines(".m()"));
+    assert_measured(&Dart, &source, (1, 0, 0));
+}
+
+#[test]
+fn a_long_dart_cascade() {
+    // A cascade is one node with `N` children in a flat list.
+    let source = format!("void f() {{\na\n{};\n}}\n", lines("..m()"));
+    assert_measured(&Dart, &source, (1, 0, 0));
+}
+
+#[test]
+fn deeply_nested_dart_functions_keep_names_short() {
+    // Each scope's name held every enclosing name, so memory grew with the
+    // square of the depth.
+    let source = format!("{}{}", lines("void g() {"), lines("}"));
+    let started = Instant::now();
+    let measured = measure(&Dart, &source).expect("parses");
+    assert!(started.elapsed() < BUDGET);
+    assert_eq!(measured.functions.len(), N as usize);
+    let longest = measured
+        .functions
+        .iter()
+        .map(|f| f.name.len())
+        .max()
+        .unwrap();
+    assert!(longest < 200, "longest name {longest} bytes");
+    let mut names: Vec<&str> = measured.functions.iter().map(|f| f.name.as_str()).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), N as usize, "names stay unique");
+}

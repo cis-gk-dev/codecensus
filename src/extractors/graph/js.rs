@@ -70,7 +70,7 @@ use tree_sitter::Node;
 
 use super::js_config::{probe, resolve_specifier};
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 use tokei::LanguageType;
 
@@ -291,8 +291,9 @@ impl Reader<'_> {
 
     /// Every module reference in the file, in source order.
     fn imports(&mut self, root: Node<'_>) {
-        let mut stack = vec![root];
-        while let Some(node) = stack.pop() {
+        // Each node with its parent: `Node::parent` costs the node's depth.
+        let mut stack: Vec<(Node<'_>, Option<Node<'_>>)> = vec![(root, None)];
+        while let Some((node, parent)) = stack.pop() {
             match node.kind() {
                 "import_statement" | "export_statement" => {
                     let source = node.child_by_field_name("source").or_else(|| {
@@ -324,8 +325,7 @@ impl Reader<'_> {
                 "call_expression" => {
                     if let Some(reference) = self.call(node) {
                         self.import(reference.clone());
-                        let declarator = node
-                            .parent()
+                        let declarator = parent
                             .filter(|p| p.kind() == "variable_declarator")
                             .filter(|p| {
                                 p.child_by_field_name("value")
@@ -338,12 +338,16 @@ impl Reader<'_> {
                 }
                 _ => {}
             }
-            stack.extend(children(node).into_iter().rev());
+            stack.extend(children(node).into_iter().rev().map(|c| (c, Some(node))));
         }
     }
 
     /// The reference a base class or interface expression makes.
     fn base(&self, node: Node<'_>) -> Option<Reference> {
+        let node = match node.kind() {
+            "generic_type" => node.child_by_field_name("name")?,
+            _ => node,
+        };
         let (head, member) = match node.kind() {
             "identifier" | "type_identifier" => (self.named(node), None),
             "member_expression" => {
@@ -362,7 +366,6 @@ impl Reader<'_> {
                 }
                 (self.named(module), Some(self.named(name)))
             }
-            "generic_type" => return self.base(node.child_by_field_name("name")?),
             _ => return None,
         };
         if self.facts.types.contains(&head) && member.is_none() {
@@ -502,7 +505,7 @@ impl Language for Js {
 
     fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
         let language = file.language()?;
-        let tree = parse(&grammar(language), text)?;
+        let tree = syntax_tree(file, &grammar(language))?;
         let root = tree.root_node();
         let mut reader = Reader {
             source: text.as_bytes(),

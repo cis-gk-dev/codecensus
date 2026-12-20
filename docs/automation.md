@@ -44,7 +44,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.24.0",
+  "schema_version": "0.25.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -88,7 +88,7 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special or excluded. A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
+| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded or installed_dependency (a vendored file that a `.gitignore` matches, such as an installed `node_modules` package). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
 | `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |
@@ -111,10 +111,12 @@ Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
 
 A scan that exits 0 can still have skipped files: binary, minified, symlinked,
-special and excluded files are not gaps. They are counted in `coverage.skipped`.
+special, excluded and installed-dependency files are not gaps. They are counted in `coverage.skipped`.
 A file over `--max-file-size` is also counted there, and a first-party one
 that no `.gitignore` matches makes the exit code 3. Generated and vendored
-files are not gaps either. Most are read and count as `parsed` or
+files are not gaps either. A vendored file that a `.gitignore` matches, such
+as an installed `node_modules` package, is not read and is skipped as
+`installed_dependency`. The others are read and count as `parsed` or
 `counted_only`, but a binary, minified or oversized one is skipped like any
 other file, and it does not make the exit code 3. `inventory.origins` counts
 them by origin, and
@@ -157,9 +159,10 @@ score or grade. The thresholds in it are scan settings it records, such as
   writes the version to `meta.schema_version`. Check it before you rely on a
   field.
 - Read the Report as open. Ignore keys you do not know. A new minor version
-  can add a field, a section, and a key to a map keyed by a closed list, such
-  as a new language, framework or kind. Do not validate with an older schema
-  against a newer report.
+  can add a field, a section, a key to a map keyed by a closed list, such
+  as a new language, framework or kind, and a new value to an enum field,
+  such as a new build system or type kind. Do not validate with an older
+  schema against a newer report.
 - A field's meaning and unit do not change under the same name. Descriptions
   can be reworded or made more exact at a minor version.
 - The summary object follows the same rule. The fields in the table above keep

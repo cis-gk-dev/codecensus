@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use super::model::{Project, RawDep};
 use super::resolve::Projects;
-use super::{composer, dotnet, gradle, lock, npm, split_jar_name, xml};
-use crate::extract::{FileInput, PackageSystem, RegistryKind};
+use super::{composer, dotnet, gradle, lock, npm, pubspec, split_jar_name, xml};
+use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind, Spec};
 use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
 
 fn dep<'a>(project: &'a Project, name: &str) -> &'a RawDep {
@@ -665,6 +665,145 @@ fn composer_json_skips_platform_requirements_and_reads_repositories_as_kinds() {
 }
 
 #[test]
+fn pubspec_reads_the_project_and_the_sdk_constraint_and_relates_the_lock() {
+    let tree = ["pubspec.yaml", "pubspec.lock"];
+    let text = "name: app\nversion: 1.2.3+4\nenvironment:\n  sdk: \">=3.0.0 <4.0.0\"\n  flutter: \">=3.10.0\"\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.0.0\n";
+    let project = pubspec::manifest(&file_in(&tree, "pubspec.yaml", text), text).unwrap();
+    assert_eq!(project.system, BuildSystem::Pub);
+    assert_eq!(
+        (project.artifact.as_deref(), project.version.as_deref()),
+        (Some("app"), Some("1.2.3+4"))
+    );
+    assert_eq!(project.engines.len(), 1, "only the Dart SDK counts");
+    assert_eq!(project.engines[0].value, ">=3.0.0 <4.0.0");
+    assert_eq!(project.locks, [key_of(&tree, "pubspec.lock")]);
+    assert!(pubspec::manifest(&file_in(&tree, "pubspec.yaml", "x: 1\n"), "x: 1\n").is_none());
+}
+
+const PUBSPEC_DEPS: &str = r#"name: app
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.1.0
+  provider:
+    version: ">=6.0.0 <7.0.0"
+  intl: any
+  bare:
+  mirror:
+    hosted: https://pub.dev
+    version: ^2.0.0
+  internal:
+    hosted:
+      name: internal
+      url: https://pub.acme.internal
+    version: ^3.0.0
+  remote:
+    git:
+      url: https://github.com/acme/remote.git
+      ref: main
+      path: sub/dir
+  shorthand:
+    git: https://github.com/acme/shorthand.git
+  core:
+    path: ../core
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.4.0
+dependency_overrides:
+  http: 1.2.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+"#;
+
+#[test]
+fn pubspec_reads_dependencies_scopes_and_every_source() {
+    let tree = ["pubspec.yaml"];
+    let project =
+        pubspec::manifest(&file_in(&tree, "pubspec.yaml", PUBSPEC_DEPS), PUBSPEC_DEPS).unwrap();
+    assert!(project
+        .deps
+        .iter()
+        .all(|d| d.system == PackageSystem::Pub && d.group.is_none()));
+    let find = |name: &str, scope: Scope| {
+        project
+            .deps
+            .iter()
+            .find(|d| d.name == name && d.scope == scope)
+            .unwrap_or_else(|| panic!("no {name} in {scope:?}"))
+    };
+    let version = |name: &str| dep(&project, name).version.as_deref();
+
+    assert_eq!(
+        find("http", Scope::Compile).version.as_deref(),
+        Some("^1.1.0")
+    );
+    assert_eq!(version("provider"), Some(">=6.0.0 <7.0.0"));
+    assert_eq!(version("intl"), Some("any"));
+    assert_eq!(version("bare"), None, "a null constraint is any version");
+    assert_eq!(
+        version("mirror"),
+        Some("^2.0.0"),
+        "pub.dev hosted is the registry"
+    );
+    assert_eq!(
+        find("build_runner", Scope::Dev).version.as_deref(),
+        Some("^2.4.0")
+    );
+    assert_eq!(find("flutter_test", Scope::Dev).version, None);
+
+    // The SDK packages are public and carry no version.
+    assert_eq!(find("flutter", Scope::Compile).version, None);
+
+    // An override is a managed constraint, not a second dependency.
+    let pinned = find("http", Scope::Other);
+    assert_eq!(pinned.role, DependencyRole::Managed);
+    assert_eq!(pinned.version.as_deref(), Some("1.2.0"));
+    assert!(project
+        .deps
+        .iter()
+        .filter(|d| d.role == DependencyRole::Dependency)
+        .all(|d| matches!(d.scope, Scope::Compile | Scope::Dev)));
+
+    // Git, path and a hosted server that is not pub.dev are not the public
+    // package the key spells; the version carries no text of the source.
+    for (name, text) in [
+        ("remote", "git+https:"),
+        ("shorthand", "git+https:"),
+        ("internal", "git+https:"),
+        ("core", "file:"),
+    ] {
+        assert_eq!(version(name), Some(text), "{name}");
+    }
+    assert_eq!(Spec::parse(Dialect::Npm, "git+https:"), Spec::External);
+    assert_eq!(Spec::parse(Dialect::Npm, "file:"), Spec::Local);
+
+    let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            RegistryKind::PubDev,
+            RegistryKind::Custom,
+            RegistryKind::Vcs,
+            RegistryKind::Vcs,
+            RegistryKind::Local,
+        ],
+        "one repository per dependency that names a source"
+    );
+}
+
+#[test]
+fn pubspec_dependencies_end_at_the_next_top_level_key() {
+    let text = "name: app\ndependencies:\n  http: ^1.0.0\nflutter:\n  assets:\n    - a.png\nenvironment:\n  sdk: ^3.0.0\n";
+    let tree = ["pubspec.yaml"];
+    let project = pubspec::manifest(&file_in(&tree, "pubspec.yaml", text), text).unwrap();
+    assert_eq!(project.deps.len(), 1);
+    assert_eq!(project.engines.len(), 1);
+}
+
+#[test]
 fn lockfiles_are_counted_without_reading_a_name() {
     use crate::report::LockfileKind::*;
     let count = |kind, text: &str| lock::read(kind, Some(text)).packages;
@@ -695,6 +834,8 @@ fn lockfiles_are_counted_without_reading_a_name() {
     );
     let pnpm = "lockfileVersion: '6.0'\n\npackages:\n\n  /a@1.0.0:\n    resolution: {}\n  /b@2.0.0:\n    dev: true\nsnapshots:\n  x:\n";
     assert_eq!(count(Pnpm, pnpm), 2);
+    let pub_lock = "packages:\n  http:\n    dependency: \"direct main\"\n    version: \"1.0.0\"\n  meta:\n    dependency: transitive\nsdks:\n  dart: \">=3.0.0 <4.0.0\"\n";
+    assert_eq!(count(Pub, pub_lock), 2);
     assert_eq!(
         lock::read(Composer, None).packages,
         0,

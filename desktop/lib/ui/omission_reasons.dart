@@ -29,6 +29,10 @@ final Map<(OmissionKind, String), _Reason> _reasons = {
       ReasonText(l.skipSpecialLabel, l.skipSpecialExplanation),
   (OmissionKind.skipped, 'excluded'): (l) =>
       ReasonText(l.skipExcludedLabel, l.skipExcludedExplanation),
+  (OmissionKind.skipped, 'installed_dependency'): (l) => ReasonText(
+    l.skipInstalledDependencyLabel,
+    l.skipInstalledDependencyExplanation,
+  ),
   (OmissionKind.failed, 'io'): (l) =>
       ReasonText(l.failIoLabel, l.failIoExplanation),
   (OmissionKind.failed, 'parse'): (l) =>

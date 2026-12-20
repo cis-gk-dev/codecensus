@@ -13,7 +13,8 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::deeper;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic, QueryApi, WiringKind};
 
 const LANGUAGE: CodeLanguage = CodeLanguage::Csharp;
@@ -27,11 +28,15 @@ struct State {
     invokes: u64,
 }
 
-pub(super) fn read(_: &FileInput, text: &str, out: &mut InvisibleLogic) -> Result<bool, Failure> {
+pub(super) fn read(
+    file: &FileInput,
+    text: &str,
+    out: &mut InvisibleLogic,
+) -> Result<bool, Failure> {
     let grammar = tree_sitter_c_sharp::LANGUAGE.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let mut state = State::default();
-    walk(tree.root_node(), text.as_bytes(), &mut state, out);
+    walk(tree.root_node(), None, text.as_bytes(), &mut state, out);
     if state.dapper_import {
         out.query_api(LANGUAGE, QueryApi::Dapper, state.dapper_calls);
     }
@@ -45,51 +50,60 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
 
-fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
-    match node.kind() {
-        "string_literal" | "verbatim_string_literal" | "raw_string_literal" => {
-            if looks_like_sql(text(node, source)) {
-                out.literal(LANGUAGE);
+/// `parent` is passed down because `Node::parent` costs the node's depth.
+fn walk(
+    node: Node<'_>,
+    parent: Option<Node<'_>>,
+    source: &[u8],
+    state: &mut State,
+    out: &mut InvisibleLogic,
+) {
+    deeper(|| {
+        match node.kind() {
+            "string_literal" | "verbatim_string_literal" | "raw_string_literal" => {
+                if looks_like_sql(text(node, source)) {
+                    out.literal(LANGUAGE);
+                }
+                return;
             }
-            return;
-        }
-        "interpolated_string_expression" => {
-            if looks_like_sql(text(node, source)) {
-                out.literal(LANGUAGE);
+            "interpolated_string_expression" => {
+                if looks_like_sql(text(node, source)) {
+                    out.literal(LANGUAGE);
+                }
+                // The holes can hold calls; the text is not read again.
             }
-            // The holes can hold calls; the text is not read again.
-        }
-        "using_directive" => {
-            let name = text(node, source);
-            if name.contains("Dapper") {
-                state.dapper_import = true;
+            "using_directive" => {
+                let name = text(node, source);
+                if name.contains("Dapper") {
+                    state.dapper_import = true;
+                }
+                if name.contains("System.Reflection") {
+                    state.reflection_import = true;
+                }
+                return;
             }
-            if name.contains("System.Reflection") {
-                state.reflection_import = true;
-            }
-            return;
-        }
-        "invocation_expression" => invocation(node, source, state, out),
-        "object_creation_expression" => {
-            if let Some(ty) = node.child_by_field_name("type") {
-                if is_command_type(text(ty, source)) {
-                    out.query_api(LANGUAGE, QueryApi::AdoNetCommand, 1);
+            "invocation_expression" => invocation(node, source, state, out),
+            "object_creation_expression" => {
+                if let Some(ty) = node.child_by_field_name("type") {
+                    if is_command_type(text(ty, source)) {
+                        out.query_api(LANGUAGE, QueryApi::AdoNetCommand, 1);
+                    }
                 }
             }
+            "identifier" if text(node, source) == "dynamic" && is_type_position(node, parent) => {
+                out.dynamic(LANGUAGE, DynamicKind::DynamicTyping, 1);
+            }
+            _ => {}
         }
-        "identifier" if text(node, source) == "dynamic" && is_type_position(node) => {
-            out.dynamic(LANGUAGE, DynamicKind::DynamicTyping, 1);
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, Some(node), source, state, out);
         }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, state, out);
-    }
+    })
 }
 
-fn is_type_position(node: Node<'_>) -> bool {
-    let Some(parent) = node.parent() else {
+fn is_type_position(node: Node<'_>, parent: Option<Node<'_>>) -> bool {
+    let Some(parent) = parent else {
         return false;
     };
     ["type", "returns"].iter().any(|field| {

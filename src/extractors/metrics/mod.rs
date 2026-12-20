@@ -7,10 +7,10 @@
 //! scores or labels.
 //!
 //! Languages: Java (`java.rs`), C# (`csharp.rs`), JavaScript, JSX, TypeScript
-//! and TSX (`ecma.rs`) and PHP (`php.rs`). Each file documents its own
+//! TSX (`ecma.rs`), PHP (`php.rs`) and Dart (`dart.rs`). Each file documents its own
 //! counting policy. The one policy that spans them: an anonymous callback (a
 //! Java or C# lambda, a JS/TS anonymous arrow or function expression, a PHP
-//! closure or `fn` inside a function)
+//! closure or `fn` inside a function, a Dart closure inside a function)
 //! is not a function. Its body counts toward the function around it and adds
 //! one cognitive nesting level. A named function (a C# local function, a JS/TS
 //! declaration or a function bound to a name, which covers React function
@@ -18,9 +18,9 @@
 //!
 //! Why it is our own code and not the `rust-code-analysis` crate: that crate
 //! pins `tree-sitter` 0.20 and its own old copies of the Java and
-//! TypeScript grammars, has no C# or PHP grammar, and pulls in `walkdir`,
-//! `globset` and `crossbeam`. We need current grammars for C#, TypeScript and
-//! PHP in one tree-sitter version, so we reuse its published definitions
+//! TypeScript grammars, has no C#, PHP or Dart grammar, and pulls in `walkdir`,
+//! `globset` and `crossbeam`. We need current grammars for C#, TypeScript,
+//! PHP and Dart in one tree-sitter version, so we reuse its published definitions
 //! (Halstead operators and operands, McCabe cyclomatic) and write the walk
 //! against `tree-sitter` directly. No source from it is copied, so no MPL-2.0
 //! file enters the tree.
@@ -37,11 +37,13 @@ use crate::report::{
 
 mod common;
 mod csharp;
+pub(in crate::extractors) mod dart;
 mod ecma;
 mod java;
 mod measure;
 mod php;
 
+use crate::extractors::parse::syntax_tree;
 use measure::{FunctionMeasure, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
@@ -59,6 +61,7 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::TypeScript => Some(&TYPESCRIPT),
         LanguageType::Tsx => Some(&TSX),
         LanguageType::Php => Some(&php::Php),
+        LanguageType::Dart => Some(&dart::Dart),
         _ => None,
     }
 }
@@ -78,11 +81,12 @@ pub(crate) struct ParsedFile {
     pub functions: Vec<FunctionSpan>,
 }
 
-/// Parses `source` as `language`. `None` when we do not measure the language
-/// or the parser gives up.
-pub(crate) fn parse_file(language: LanguageType, source: &str) -> Option<ParsedFile> {
-    let syntax = syntax_for(language)?;
-    let tree = crate::extractors::parse::parse(&syntax.grammar(), source)?;
+/// The file's tree and functions. `None` when we do not measure the file's
+/// language, it has no text, or the parser gives up.
+pub(crate) fn parse_file(file: &FileInput) -> Option<ParsedFile> {
+    let syntax = syntax_for(file.language()?)?;
+    let source = file.text()?;
+    let tree = syntax_tree(file, &syntax.grammar())?;
     let measured = measure::measure_tree(syntax, &tree, source);
     let functions = measured
         .functions
@@ -131,7 +135,8 @@ impl Extractor for MetricsExtractor {
         let language = file.language().ok_or_else(Failure::internal)?;
         let syntax = syntax_for(language).ok_or_else(Failure::internal)?;
         let text = file.text().ok_or_else(Failure::internal)?;
-        let measured = measure::measure(syntax, text).ok_or_else(Failure::parse)?;
+        let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
+        let measured = measure::measure_tree(syntax, &tree, text);
         Ok(Parsed {
             file: file.id().cloned(),
             language: language.into(),
@@ -260,6 +265,10 @@ impl Values {
 
 #[cfg(test)]
 mod csharp_tests;
+#[cfg(test)]
+mod dart_tests;
+#[cfg(test)]
+mod deep_tests;
 #[cfg(test)]
 mod ecma_tests;
 #[cfg(test)]

@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript and PHP. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP and Dart. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -22,6 +22,7 @@ pub enum SourceLanguage {
     Javascript,
     Typescript,
     Php,
+    Dart,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
@@ -59,15 +60,17 @@ pub struct Tests {
     /// per thousand. Null when `production_lines` is zero.
     pub test_to_production_permille: Option<u64>,
     /// Test and production file and line counts, keyed by language (`java`,
-    /// `csharp`, `javascript`, `typescript`, `php`). A language with no source
+    /// `csharp`, `javascript`, `typescript`, `php`, `dart`). A language with no source
     /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
-    /// `[Theory]` also from the `using` directives. PHP is `phpunit`. `other`
+    /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
+    /// `test`, `testWidgets` and `blocTest` calls that have a string title and
+    /// a `package:test` or `package:flutter_test` import. `other`
     /// is a Java or JS test function whose file shows no framework by those
     /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
@@ -84,13 +87,13 @@ pub struct Tests {
     pub frameworks: BTreeMap<TestFramework, Tally>,
     /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
     /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
-    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`). They are
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`). They are
     /// read from imports and calls in test files, and `sinon` also from the
     /// dependencies of first-party `package.json` files, so it can count in a
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
     pub mocking: BTreeMap<MockLibrary, Tally>,
-    /// End-to-end test frameworks seen, keyed by `selenium`, `cypress` or
-    /// `playwright`. They are read from imports in test files (and `cy.` calls
+    /// End-to-end test frameworks seen, keyed by `selenium`, `cypress`,
+    /// `playwright` or `flutter_integration_test`. They are read from imports in test files (and `cy.` calls
     /// for Cypress), from the dependencies of first-party `package.json` files,
     /// and from the first-party config files `cypress.config.*`, `cypress.json`
     /// and `playwright.config.*`.
@@ -142,6 +145,12 @@ pub enum TestFramework {
     Mocha,
     /// PHPUnit imports, a base class named `*TestCase`, `#[Test]` or `@test`.
     Phpunit,
+    /// A Dart import of `package:test` (or `test_api`, `test_core`), or
+    /// `test` in a `pubspec.yaml`.
+    DartTest,
+    /// A Flutter or Dart import of `package:flutter_test`, a `testWidgets`
+    /// call, or `flutter_test` in a `pubspec.yaml`.
+    FlutterTest,
     /// A Java or JS test function in a file that shows no listed framework.
     /// Only a key of `functions`.
     Other,
@@ -191,18 +200,25 @@ pub enum MockLibrary {
     Mockery,
     /// `createMock`, `createStub` and `getMockBuilder` on a PHPUnit test case.
     PhpunitMock,
+    /// An import of `package:mocktail`, or `mocktail` in a `pubspec.yaml`. An
+    /// import of `package:mockito`, or `mockito` in a `pubspec.yaml`, is
+    /// `mockito`.
+    Mocktail,
 }
 
-/// An end-to-end test framework: Selenium, Cypress or Playwright. Recognized
-/// from imports in test files (and `cy.` calls for Cypress), first-party
-/// `package.json` dependencies, and the first-party config files
-/// `cypress.config.*`, `cypress.json` and `playwright.config.*`.
+/// An end-to-end test framework: Selenium, Cypress, Playwright or Flutter's
+/// `integration_test`. Recognized from imports in test files (and `cy.` calls
+/// for Cypress), first-party `package.json` and `pubspec.yaml` dependencies,
+/// and the first-party config files `cypress.config.*`, `cypress.json` and
+/// `playwright.config.*`. `flutter_integration_test` is a Flutter import of
+/// `package:integration_test`, or `integration_test` in a `pubspec.yaml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum E2eFramework {
     Selenium,
     Cypress,
     Playwright,
+    FlutterIntegrationTest,
 }
 
 /// The `text` section: how much of the comment and identifier text of

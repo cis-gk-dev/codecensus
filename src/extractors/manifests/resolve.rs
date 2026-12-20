@@ -264,6 +264,7 @@ impl<'a> Projects<'a> {
         let from_managed = managed.is_some();
         let dialect = match dep.system {
             PackageSystem::Npm => Some(Dialect::Npm),
+            PackageSystem::Pub => Some(Dialect::Pub),
             PackageSystem::Packagist => Some(Dialect::Composer),
             PackageSystem::Nuget => Some(Dialect::Nuget),
             _ => None,

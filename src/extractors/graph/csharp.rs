@@ -65,7 +65,7 @@
 use tree_sitter::Node;
 
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
 pub(super) struct CSharp;
@@ -339,8 +339,8 @@ impl Reader<'_> {
 }
 
 impl Language for CSharp {
-    fn facts(&self, _: &FileInput, text: &str) -> Option<Facts> {
-        let tree = parse(&tree_sitter_c_sharp::LANGUAGE.into(), text)?;
+    fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
+        let tree = syntax_tree(file, &tree_sitter_c_sharp::LANGUAGE.into())?;
         let root = tree.root_node();
         let mut reader = Reader {
             source: text.as_bytes(),

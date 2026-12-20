@@ -431,6 +431,11 @@ expression: report
       "namespaces": {},
       "source_files": 3
     },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "java": {
       "annotations": {},
       "counts": {},
@@ -1340,7 +1345,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.24.0"
+    "schema_version": "0.25.0"
   },
   "metrics": {
     "functions": [

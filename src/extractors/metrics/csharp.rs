@@ -39,7 +39,7 @@ use super::common::{
     self, boolean_operator, count_kinds, is, leaf_token, named, strip_spaces, structural, text,
     text_of_field,
 };
-use super::measure::{Effects, Entity, Syntax, Token, FIRST_NAMED_CHILD};
+use super::measure::{Context, Effects, Entity, Syntax, Token, FIRST_NAMED_CHILD};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct CSharp;
@@ -159,7 +159,7 @@ impl Syntax for CSharp {
         tree_sitter_c_sharp::LANGUAGE.into()
     }
 
-    fn entity(&self, node: Node<'_>, source: &[u8]) -> Option<Entity> {
+    fn entity<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Option<Entity> {
         Some(match node.kind() {
             "method_declaration" => function(
                 node,
@@ -201,7 +201,7 @@ impl Syntax for CSharp {
                 named(node, "name", source),
             ),
             "accessor_declaration" if node.child_by_field_name("body").is_some() => {
-                let owner = node.parent()?.parent()?;
+                let owner = at.grandparent()?;
                 accessor(owner, text_of_field(node, "name", source), source)
             }
             "property_declaration" | "indexer_declaration"
@@ -220,12 +220,12 @@ impl Syntax for CSharp {
         })
     }
 
-    fn effects(&self, node: Node<'_>, source: &[u8], function: Option<&str>) -> Effects {
+    fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
         match node.kind() {
             "if_statement" => {
                 let alternative = node.child_by_field_name("alternative");
                 let final_else = alternative.is_some_and(|a| a.kind() != "if_statement");
-                let else_if = node.parent().is_some_and(|p| {
+                let else_if = at.parent().is_some_and(|p| {
                     p.kind() == "if_statement" && is(node, p.child_by_field_name("alternative"))
                 });
                 if else_if {
@@ -271,14 +271,15 @@ impl Syntax for CSharp {
                 nests: true,
                 ..Effects::default()
             },
-            "binary_expression" => boolean_operator(node, source),
+            "binary_expression" => boolean_operator(node, source, at),
             "goto_statement" => Effects {
                 cognitive: 1,
                 ..Effects::default()
             },
             "invocation_expression" => Effects {
                 cognitive: u32::from(
-                    function.is_some_and(|f| own_call_name(node, source) == Some(f)),
+                    at.function
+                        .is_some_and(|f| own_call_name(node, source) == Some(f)),
                 ),
                 ..Effects::default()
             },

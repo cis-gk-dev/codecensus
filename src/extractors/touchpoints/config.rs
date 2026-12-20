@@ -17,7 +17,8 @@ use super::names::{
     config_key, driver_hit, is_connection_strings_section, name_hits, provider_hit, value_hits,
     Hit, Lang, Reads,
 };
-use super::{yaml, Seen};
+use super::Seen;
+use crate::extractors::yaml;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {

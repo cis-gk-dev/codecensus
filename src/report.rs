@@ -16,6 +16,7 @@ pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
 };
+pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
 pub use ecosystems_web::{
     JsCount, JsFacts, JsHook, JsIndicator, JsModule, PhpCount, PhpFacts, PhpIndicator,
     PhpRemovedApi, PhpSuperglobal,
@@ -41,6 +42,7 @@ pub use verification::{
 
 mod clones;
 mod ecosystems;
+mod ecosystems_dart;
 mod ecosystems_web;
 mod git;
 mod invisible;
@@ -64,7 +66,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.24.0";
+pub const SCHEMA_VERSION: &str = "0.25.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -338,7 +340,9 @@ pub struct Inventory {
     /// `totals`.
     pub generated: LineCounts,
     /// Vendored files with a recognized language that were read, as for
-    /// `totals`.
+    /// `totals`. A vendored file that a `.gitignore` matches, such as an
+    /// installed `node_modules` package, is not read (`installed_dependency`
+    /// in `coverage.skipped`) and is not counted here.
     pub vendored: LineCounts,
     /// All files, skipped ones included, by origin.
     pub origins: BTreeMap<Origin, u64>,
@@ -436,7 +440,9 @@ pub struct Tokens {
     pub languages: BTreeMap<LanguageKey, TokenCounts>,
     /// Generated readable text files.
     pub generated: TokenCounts,
-    /// Vendored readable text files.
+    /// Vendored readable text files. A vendored file that a `.gitignore`
+    /// matches, such as an installed `node_modules` package, is not read and
+    /// is not counted here.
     pub vendored: TokenCounts,
     /// One record per readable text file. Empty in `aggregate`.
     pub files: Vec<FileTokens>,
@@ -618,13 +624,15 @@ pub enum FunctionKind {
     /// A function that belongs to no type: a JS/TS function or bound arrow
     /// function, or a C# local function.
     Function,
-    /// A C# property, indexer or event accessor with a body, or a JS/TS
-    /// `get` or `set` method.
+    /// A C# property, indexer or event accessor with a body, a JS/TS `get`
+    /// or `set` method, or a Dart getter or setter.
     Accessor,
 }
 
 /// What kind of type declaration a record describes. `annotation` is a Java
-/// annotation type, `struct` a C# struct and `trait` a PHP trait.
+/// annotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart
+/// mixin and `extension` a Dart extension (which adds members to another
+/// type and is not a type itself).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeKind {
@@ -635,6 +643,8 @@ pub enum TypeKind {
     Annotation,
     Struct,
     Trait,
+    Mixin,
+    Extension,
 }
 
 /// Halstead base counts for one function. Volume, difficulty and effort follow

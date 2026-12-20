@@ -1231,3 +1231,65 @@ fn duplicate_names_across_two_roots_resolve_locally_in_any_root_order() {
         assert_eq!(summary["file_level"]["edges"], edges, "{language}");
     }
 }
+
+/// Generated files can nest tens of thousands of levels deep. tree-sitter's
+/// `Node::parent` costs the node's depth, so an extractor that asked it for
+/// every `require` call or `dynamic` type took time quadratic in the nesting.
+/// Both files here are wrapped well under 80 columns so the minified check
+/// keeps them.
+#[test]
+fn deeply_nested_files_scan_in_linear_time() {
+    const N: usize = 30_000;
+    let dir = tempfile::tempdir().unwrap();
+    let js = format!(
+        "function f() {{\nreturn 0 ||\n{}0{};\n}}\n",
+        "require('a') && (() =>\n".repeat(N),
+        ")\n".repeat(N)
+    );
+    fs::write(dir.path().join("a.js"), js).unwrap();
+    let cs = format!(
+        "class A {{\nvoid F() {{\n{}{}}}\n}}\n",
+        "{\ndynamic x;\n".repeat(N),
+        "}\n".repeat(N)
+    );
+    fs::write(dir.path().join("A.cs"), cs).unwrap();
+
+    let started = std::time::Instant::now();
+    let report = json(&scan_with(dir.path(), &["--no-git"]));
+    let took = started.elapsed();
+
+    assert_eq!(report["coverage"]["parsed"], 2);
+    assert_eq!(
+        report["graph"]["languages"]["JavaScript"]["edges"]["total"],
+        N
+    );
+    assert_eq!(
+        report["invisible_logic"]["dynamic_code"]["csharp"]["dynamic_typing"],
+        N
+    );
+    assert!(took < std::time::Duration::from_secs(20), "took {took:?}");
+}
+
+/// Each `!` nests the syntax tree one level, so 200k of them are far deeper
+/// than a default 2 MiB scan thread can walk by recursion. Without the
+/// extractors' stack growth this aborted the whole scan with a stack
+/// overflow. Lines are 80 columns so the minified check keeps both files.
+#[test]
+fn a_deep_not_chain_scans_with_default_stacks() {
+    let nots = format!("{}\n", "!".repeat(79)).repeat(200_000 / 79);
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("A.java"),
+        format!("class A {{\nboolean f(boolean a) {{\nreturn\n{nots}a;\n}}\n}}\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("a.js"),
+        format!("function f(a) {{\nreturn (\n{nots}a);\n}}\n"),
+    )
+    .unwrap();
+
+    let report = json(&scan_with(dir.path(), &["--no-git"]));
+
+    assert_eq!(report["coverage"]["parsed"], 2);
+}

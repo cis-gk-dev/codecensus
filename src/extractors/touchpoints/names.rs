@@ -29,6 +29,7 @@ pub(super) enum Lang {
     Csharp,
     Js,
     Php,
+    Dart,
 }
 
 /// Module and package rows, lowercase. A row matches a name that equals it or
@@ -270,6 +271,39 @@ const JS_MODULES: &[(&str, Hit)] = &[
     ("request-promise", Hit::Http(H::OtherJs)),
 ];
 
+/// Dart package names matched whole: the packages whose names carry no
+/// boundary to a shorter row.
+const DART_PACKAGES: &[(&str, Hit)] = &[
+    ("sqflite", Hit::Db(D::Sqlite)),
+    ("sqflite_common_ffi", Hit::Db(D::Sqlite)),
+    ("sqflite_sqlcipher", Hit::Db(D::Sqlite)),
+    ("sqlite3_flutter_libs", Hit::Db(D::Sqlite)),
+    ("drift", Hit::Db(D::Sqlite)),
+    ("floor", Hit::Db(D::Sqlite)),
+    ("mongo_dart", Hit::Db(D::Mongodb)),
+    ("mysql1", Hit::Db(D::Mysql)),
+    ("dart_amqp", Hit::Queue(Q::Rabbitmq)),
+    ("http", Hit::Http(H::DartHttp)),
+    ("dio", Hit::Http(H::DartHttp)),
+    ("chopper", Hit::Http(H::DartHttp)),
+    ("mailer", Hit::Proto(P::Smtp)),
+    ("enough_mail", Hit::Proto(P::Smtp)),
+    ("ftpconnect", Hit::Proto(P::Ftp)),
+    ("dartssh2", Hit::Proto(P::Sftp)),
+    ("firebase_core", Hit::Cloud(C::Gcp)),
+    ("firebase_auth", Hit::Cloud(C::Gcp)),
+    ("firebase_database", Hit::Cloud(C::Gcp)),
+    ("firebase_storage", Hit::Cloud(C::Gcp)),
+    ("firebase_messaging", Hit::Cloud(C::Gcp)),
+    ("firebase_analytics", Hit::Cloud(C::Gcp)),
+    ("firebase_crashlytics", Hit::Cloud(C::Gcp)),
+    ("firebase_remote_config", Hit::Cloud(C::Gcp)),
+    ("cloud_firestore", Hit::Cloud(C::Gcp)),
+    ("cloud_functions", Hit::Cloud(C::Gcp)),
+    ("amplify_flutter", Hit::Cloud(C::Aws)),
+    ("amplify_auth_cognito", Hit::Cloud(C::Aws)),
+];
+
 fn boundary(c: char) -> bool {
     matches!(c, '.' | '/' | '-' | ':' | '_')
 }
@@ -294,6 +328,15 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
     if lang == Lang::Js {
         for (row, hit) in JS_MODULES {
             if lower == *row && !hits.contains(hit) {
+                hits.push(*hit);
+            }
+        }
+    }
+    if lang == Lang::Dart {
+        // A `package:` uri names `pkg/path.dart`; the package is the whole row.
+        let package = lower.split('/').next().unwrap_or(lower);
+        for (row, hit) in DART_PACKAGES {
+            if package == *row && !hits.contains(hit) {
                 hits.push(*hit);
             }
         }
@@ -357,11 +400,16 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
             "PHPMailer" => Hit::Proto(P::Smtp),
             _ => return None,
         },
+        Lang::Dart => match name {
+            "HttpClient" | "Dio" => Hit::Http(H::DartHttp),
+            _ => return None,
+        },
     };
     Some(hit)
 }
 
-/// The hit for a call of a global function (JS and PHP), by exact lowercase
+/// The hit for a call of a global function (JS and PHP) or a constructor call
+/// (Dart), by exact lowercase
 /// name. A function the file declares itself is the caller's to skip.
 pub(super) fn function_hits(lang: Lang, name: &str) -> Option<Hit> {
     let hit = match (lang, name) {
@@ -371,6 +419,7 @@ pub(super) fn function_hits(lang: Lang, name: &str) -> Option<Hit> {
         (Lang::Php, "ftp_connect" | "ftp_ssl_connect") => Hit::Proto(P::Ftp),
         (Lang::Php, "ssh2_connect" | "ssh2_sftp") => Hit::Proto(P::Sftp),
         (Lang::Php, "ldap_connect") => Hit::Proto(P::Ldap),
+        (Lang::Dart, "File" | "Directory" | "RandomAccessFile") => Hit::FileIo,
         (Lang::Php, "mysql_connect" | "mysql_pconnect" | "mysqli_connect" | "mysqli_init") => {
             Hit::Db(D::Mysql)
         }

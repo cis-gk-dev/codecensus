@@ -3,7 +3,7 @@
 //!
 //! The syntax tree tells a comment from a string and an identifier from a
 //! keyword, so a `//` inside a string is not a comment and a Japanese string
-//! literal is neither. Java, C#, JavaScript, TypeScript and PHP are read. The
+//! literal is neither. Java, C#, JavaScript, TypeScript, PHP and Dart are read. The
 //! engine has already decoded Shift-JIS and EUC-JP files to UTF-8, so the text
 //! seen here does not depend on the file's encoding.
 //!
@@ -12,7 +12,7 @@
 
 use tree_sitter::Node;
 
-use super::parse::{parse, source_language};
+use super::parse::{source_language, syntax_tree};
 use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{permille, Sections, SourceLanguage, TextCounts, TextShares};
 
@@ -67,6 +67,7 @@ fn is_identifier(language: SourceLanguage, kind: &str) -> bool {
                 | "type_identifier"
         ),
         SourceLanguage::Php => kind == "name",
+        SourceLanguage::Dart => matches!(kind, "identifier" | "type_identifier"),
     }
 }
 
@@ -122,7 +123,7 @@ impl Extractor for TextExtractor {
     fn extract(&self, file: &FileInput) -> Result<Read, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
         let (language, grammar) = source_language(file).ok_or_else(Failure::internal)?;
-        let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+        let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
         let root = tree.root_node();
         Ok(Read {
             language,

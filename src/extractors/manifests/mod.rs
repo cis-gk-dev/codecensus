@@ -6,7 +6,7 @@
 //! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
 //! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
 //! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
-//! (`composer.json`), lockfiles (counted) and committed jars and DLLs. It
+//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), lockfiles (counted) and committed jars and DLLs. It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
 //! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
 //! `report::manifests` types document the output.
@@ -44,6 +44,7 @@ pub(in crate::extractors) mod gradle;
 mod lock;
 mod model;
 mod npm;
+mod pubspec;
 mod resolve;
 pub(in crate::extractors) mod xml;
 
@@ -88,6 +89,7 @@ const MANIFEST_NAMES: &[&str] = &[
     "ivysettings.xml",
     "package.json",
     "composer.json",
+    "pubspec.yaml",
     "packages.config",
     "Directory.Build.props",
     "Directory.Packages.props",
@@ -127,6 +129,7 @@ fn package_system(system: BuildSystem) -> Option<PackageSystem> {
         | BuildSystem::PackagesConfig => Some(PackageSystem::Nuget),
         BuildSystem::Npm => Some(PackageSystem::Npm),
         BuildSystem::Composer => Some(PackageSystem::Packagist),
+        BuildSystem::Pub => Some(PackageSystem::Pub),
         BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
     }
 }
@@ -199,6 +202,8 @@ impl Extractor for ManifestsExtractor {
                 parsed(Some(
                     composer::manifest(file, text).ok_or_else(Failure::parse)?,
                 ))
+            } else if name_is("pubspec.yaml") {
+                parsed(pubspec::manifest(file, text))
             } else if npm::is_config(file) {
                 Body::Links(npm::config(file, text))
             } else if name_is("pnpm-workspace.yaml") {
@@ -296,11 +301,15 @@ impl<'a> Builder<'a> {
                             .map(|a| (PackageSystem::Nuget, a.to_ascii_lowercase())),
                     );
                 }
-                Some(system @ (PackageSystem::Npm | PackageSystem::Packagist)) => {
-                    // The full name: `@scope/name` or `vendor/name`.
+                Some(
+                    system @ (PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub),
+                ) => {
+                    // The full name: `@scope/name`, `vendor/name` or a pub name.
                     let full = match (&project.group, &project.artifact) {
                         (Some(group), Some(name)) => Some(format!("{group}/{name}")),
-                        (None, Some(name)) if system == PackageSystem::Npm => Some(name.clone()),
+                        (None, Some(name)) if system != PackageSystem::Packagist => {
+                            Some(name.clone())
+                        }
                         _ => None,
                     };
                     own.extend(full.map(|f| (system, f)));
@@ -347,7 +356,7 @@ impl<'a> Builder<'a> {
                                 .is_some_and(|rest| rest.starts_with('.')))
                 })
             }
-            PackageSystem::Npm | PackageSystem::Packagist => match group {
+            PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub => match group {
                 Some(group) => has(&format!("{group}/{name}")),
                 None => has(name),
             },
@@ -368,10 +377,10 @@ impl<'a> Builder<'a> {
         let group = dep.group.as_deref().map(resolve);
         let name = resolve(&dep.name);
         let declared = self.declared_in_scan(dep.system, group.as_deref(), &name);
-        // An npm alias, git, file or tarball source is not the public package
-        // its key spells.
+        // An npm alias, git, file or tarball source, and a pub git, path or
+        // custom-hosted source, is not the public package its key spells.
         if !declared
-            && dep.system == PackageSystem::Npm
+            && matches!(dep.system, PackageSystem::Npm | PackageSystem::Pub)
             && matches!(
                 dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),
                 Some(Spec::External | Spec::Local)

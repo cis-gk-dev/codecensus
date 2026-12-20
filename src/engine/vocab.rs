@@ -65,6 +65,10 @@ pub enum SkipReason {
     Special,
     /// Left out by `--include` / `--exclude`. Not read at all.
     Excluded,
+    /// A vendored file that a `.gitignore` matches, such as an installed
+    /// `node_modules` package: not part of the repository. Listed and sized,
+    /// not read at all.
+    InstalledDependency,
 }
 
 /// Type of error that made a file fail. Messages are never recorded: they can

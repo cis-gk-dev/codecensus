@@ -52,6 +52,9 @@ pub enum PackageSystem {
     Npm,
     /// A Packagist package, `vendor/name`: the vendor is the namespace.
     Packagist,
+    /// A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no
+    /// namespace.
+    Pub,
 }
 
 impl PackageSystem {
@@ -62,6 +65,7 @@ impl PackageSystem {
             Self::Nuget => "nuget",
             Self::Npm => "npm",
             Self::Packagist => "packagist",
+            Self::Pub => "pub",
         }
     }
 }
@@ -265,6 +269,13 @@ fn catalog_entry(
             Some((None, catalog_pkg::PACKAGIST[at]))
         }
         (PackageSystem::Packagist, None) => None,
+        (PackageSystem::Pub, None) => {
+            let at = catalog_pkg::PUB
+                .binary_search_by(|row| (*row).cmp(name))
+                .ok()?;
+            Some((None, catalog_pkg::PUB[at]))
+        }
+        (PackageSystem::Pub, Some(_)) => None,
     }
 }
 
@@ -416,6 +427,8 @@ pub enum RegistryKind {
     GithubPackages,
     /// packagist.org.
     Packagist,
+    /// pub.dev, and the mirrors of it.
+    PubDev,
     /// A composer repository of type `vcs`, `git`, `github`, `svn` and the
     /// like: a dependency fetched from a source repository, not a registry.
     Vcs,
@@ -454,6 +467,9 @@ const PUBLIC_REGISTRY_HOSTS: &[(&str, RegistryKind)] = &[
     ("nuget.pkg.github.com", RegistryKind::GithubPackages),
     ("packagist.org", RegistryKind::Packagist),
     ("repo.packagist.org", RegistryKind::Packagist),
+    ("pub.dev", RegistryKind::PubDev),
+    ("pub.dartlang.org", RegistryKind::PubDev),
+    ("pub.flutter-io.cn", RegistryKind::PubDev),
 ];
 
 impl RegistryKind {
@@ -683,6 +699,17 @@ mod tests {
             strictly_sorted_by(catalog_pkg::PACKAGIST, |a: &str, b: &str| a.cmp(b)),
             "PACKAGIST"
         );
+        assert!(
+            strictly_sorted_by(catalog_pkg::PUB, |a: &str, b: &str| a.cmp(b)),
+            "PUB"
+        );
+        assert!(catalog_pkg::PUB.len() >= 100);
+        assert!(
+            catalog_pkg::PUB.iter().all(|n| !n.is_empty()
+                && n.bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')),
+            "pub names are lower case [a-z0-9_]"
+        );
         assert!(catalog_pkg::NUGET.len() >= 1500);
         assert!(catalog_pkg::NPM.len() >= 2500);
         assert!(catalog_pkg::PACKAGIST.len() >= 1000);
@@ -735,6 +762,14 @@ mod tests {
         assert!(packagist(Some("laravel"), "zebra-internal").is_none());
         assert!(packagist(Some("zebra"), "framework").is_none());
         assert!(packagist(None, "framework").is_none());
+
+        let pubdev = |ns: Option<&str>, name: &str| catalog_entry(PackageSystem::Pub, ns, name);
+        assert!(pubdev(None, "flutter_riverpod").is_some());
+        assert!(pubdev(None, "http").is_some());
+        assert!(pubdev(None, "http_zebra").is_none());
+        assert!(pubdev(None, "core").is_none());
+        assert!(pubdev(None, "Http").is_none(), "pub names are exact");
+        assert!(pubdev(Some("acme"), "http").is_none());
     }
 
     #[test]
@@ -751,12 +786,21 @@ mod tests {
             ),
             ("https://repo.packagist.org", Packagist),
             ("https://packagist.org.evil.example/", Custom),
+            ("https://pub.dev", PubDev),
+            ("https://pub.dartlang.org/", PubDev),
+            ("https://pub.dev.evil.example", Custom),
+            ("https://pub.acme.internal", Custom),
             ("https://pkgs.acme.internal/nuget/v3/index.json", Custom),
         ];
         for (url, kind) in cases {
             assert_eq!(RegistryKind::from_url(url), kind, "{url}");
         }
         assert!(GithubPackages.is_custom() && Vcs.is_custom() && Custom.is_custom());
-        assert!(!Nuget.is_custom() && !Npmjs.is_custom() && !Packagist.is_custom());
+        assert!(
+            !Nuget.is_custom()
+                && !Npmjs.is_custom()
+                && !Packagist.is_custom()
+                && !PubDev.is_custom()
+        );
     }
 }

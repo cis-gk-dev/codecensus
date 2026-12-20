@@ -52,7 +52,8 @@
 use tree_sitter::Node;
 
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::parse::parse;
+use crate::extractors::deeper;
+use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
 pub(super) struct Php;
@@ -335,29 +336,31 @@ impl Reader<'_> {
 
     /// Declarations and `use`s directly under `container`.
     fn visit(&mut self, container: Node<'_>) {
-        for node in children(container) {
-            match node.kind() {
-                "namespace_definition" => {
-                    if self.facts.unit.is_empty() {
-                        if let Some(name) = node.child_by_field_name("name") {
-                            self.facts.unit = compact(name, self.source);
+        deeper(|| {
+            for node in children(container) {
+                match node.kind() {
+                    "namespace_definition" => {
+                        if self.facts.unit.is_empty() {
+                            if let Some(name) = node.child_by_field_name("name") {
+                                self.facts.unit = compact(name, self.source);
+                            }
+                        }
+                        if let Some(body) = node.child_by_field_name("body") {
+                            self.visit(body);
                         }
                     }
-                    if let Some(body) = node.child_by_field_name("body") {
-                        self.visit(body);
-                    }
+                    "namespace_use_declaration" => self.use_declaration(node),
+                    kind if is_type_declaration(kind) => self.declare(node),
+                    _ => {}
                 }
-                "namespace_use_declaration" => self.use_declaration(node),
-                kind if is_type_declaration(kind) => self.declare(node),
-                _ => {}
             }
-        }
+        })
     }
 }
 
 impl Language for Php {
     fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
-        let tree = parse(&tree_sitter_php::LANGUAGE_PHP.into(), text)?;
+        let tree = syntax_tree(file, &tree_sitter_php::LANGUAGE_PHP.into())?;
         let root = tree.root_node();
         let mut reader = Reader {
             source: text.as_bytes(),

@@ -46,6 +46,7 @@ use crate::report::{
 };
 
 mod csharp;
+mod dart;
 mod java;
 mod js;
 mod js_config;
@@ -89,6 +90,9 @@ pub(super) enum Reference {
     /// A type named in a position that injects it (a constructor parameter).
     /// Counts only when it names an interface the scan declares.
     Injected(String),
+    /// A Dart `import`, `export`, `part` or `part of` directive and the names
+    /// it brings into scope.
+    Directive(Box<dart::Directive>),
 }
 
 /// One reference from a file, or from a type in it, to a name.
@@ -163,6 +167,7 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
         | LanguageType::TypeScript
         | LanguageType::Tsx => Some(&js::Js),
         LanguageType::Php => Some(&php::Php),
+        LanguageType::Dart => Some(&dart::Dart),
         _ => None,
     }
 }
@@ -181,6 +186,7 @@ fn graph_language(language: LanguageType) -> LanguageType {
 pub enum Part {
     Source(FileGraph),
     Config(js_config::PathConfig),
+    Pubspec(dart::Pubspec),
 }
 
 /// What one file contributes.
@@ -212,10 +218,16 @@ pub(super) struct Index<'a> {
     configs: &'a HashMap<FileKey, js_config::PathConfig>,
     /// Workspace packages by name, best first.
     packages: HashMap<&'a str, Vec<&'a js_config::PathConfig>>,
+    /// Dart packages by name, best first.
+    pubspecs: HashMap<&'a str, Vec<&'a dart::Pubspec>>,
 }
 
 impl<'a> Index<'a> {
-    fn new(files: &'a [FileGraph], configs: &'a HashMap<FileKey, js_config::PathConfig>) -> Self {
+    fn new(
+        files: &'a [FileGraph],
+        configs: &'a HashMap<FileKey, js_config::PathConfig>,
+        pubspecs: &'a HashMap<FileKey, dart::Pubspec>,
+    ) -> Self {
         let mut types: HashMap<(&str, &str), Vec<(usize, usize)>> = HashMap::new();
         let mut units = HashSet::new();
         let mut by_key = HashMap::new();
@@ -244,6 +256,15 @@ impl<'a> Index<'a> {
         for found in packages.values_mut() {
             found.sort_by_key(|c| c.rank());
         }
+        let mut by_name: HashMap<&str, Vec<&dart::Pubspec>> = HashMap::new();
+        for pubspec in pubspecs.values() {
+            if let Some(name) = pubspec.name() {
+                by_name.entry(name).or_default().push(pubspec);
+            }
+        }
+        for found in by_name.values_mut() {
+            found.sort_by_key(|p| p.rank());
+        }
         for declarations in types.values_mut() {
             declarations.sort_by_key(|&(f, t)| (files[f].order, files[f].root, f, t));
         }
@@ -255,7 +276,19 @@ impl<'a> Index<'a> {
             globals,
             configs,
             packages,
+            pubspecs: by_name,
         }
+    }
+
+    /// The Dart package called `name`, as file `from` sees it: the one in its
+    /// own root, else the first by path within its root and root index.
+    pub(super) fn pubspec(&self, from: usize, name: &str) -> Option<&'a dart::Pubspec> {
+        let all = self.pubspecs.get(name)?;
+        let root = self.files[from].root;
+        all.iter()
+            .find(|p| p.root() == root)
+            .or_else(|| all.first())
+            .copied()
     }
 
     /// The file the engine's `key` names, when it is a file of this language.
@@ -357,12 +390,17 @@ impl Extractor for GraphExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (file.language().and_then(language_for).is_some() || js_config::is_config(file))
+            && (file.language().and_then(language_for).is_some()
+                || js_config::is_config(file)
+                || dart::is_pubspec(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Part, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
         let Some(language) = file.language().filter(|l| language_for(*l).is_some()) else {
+            if dart::is_pubspec(file) {
+                return Ok(Part::Pubspec(dart::Pubspec::read(file, text)));
+            }
             return Ok(Part::Config(js_config::PathConfig::read(file, text)));
         };
         let reader = language_for(language).ok_or_else(Failure::internal)?;
@@ -390,6 +428,7 @@ impl Extractor for GraphExtractor {
     fn finish(&self, partials: Vec<Part>, scan: &Scan, report: &mut Sections) {
         let mut by_language: BTreeMap<LanguageKey, Vec<FileGraph>> = BTreeMap::new();
         let mut configs = HashMap::new();
+        let mut pubspecs = HashMap::new();
         for partial in partials {
             match partial {
                 Part::Source(file) => by_language
@@ -399,11 +438,14 @@ impl Extractor for GraphExtractor {
                 Part::Config(config) => {
                     configs.insert(config.key(), config);
                 }
+                Part::Pubspec(pubspec) => {
+                    pubspecs.insert(pubspec.key(), pubspec);
+                }
             }
         }
         for (key, files) in by_language {
             let reader = language_for(files[0].language).expect("partials are of read languages");
-            let built = Built::new(reader, key, &files, &configs, scan);
+            let built = Built::new(reader, key, &files, (&configs, &pubspecs), scan);
             report.graph.languages.insert(key, built.summary);
             report.graph.nodes.extend(built.nodes);
             report.graph.edges.extend(built.edges);
@@ -423,10 +465,13 @@ impl Built {
         reader: &dyn Language,
         language: LanguageKey,
         files: &[FileGraph],
-        configs: &HashMap<FileKey, js_config::PathConfig>,
+        (configs, pubspecs): (
+            &HashMap<FileKey, js_config::PathConfig>,
+            &HashMap<FileKey, dart::Pubspec>,
+        ),
         scan: &Scan,
     ) -> Self {
-        let index = Index::new(files, configs);
+        let index = Index::new(files, configs, pubspecs);
         let has_units = reader.declares_units();
         let unit_id =
             |kind, unit: &str| scan.entity_id(kind, &format!("{}:{unit}", language.name()));

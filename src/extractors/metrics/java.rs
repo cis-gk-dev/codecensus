@@ -27,7 +27,7 @@ use super::common::{
     self, boolean_operator, count_kinds, is, leaf_token, named, strip_spaces, structural, text,
     text_of_field,
 };
-use super::measure::{Effects, Entity, Syntax, Token};
+use super::measure::{Context, Effects, Entity, Syntax, Token};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct Java;
@@ -116,7 +116,7 @@ impl Syntax for Java {
         tree_sitter_java::LANGUAGE.into()
     }
 
-    fn entity(&self, node: Node<'_>, source: &[u8]) -> Option<Entity> {
+    fn entity<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Option<Entity> {
         Some(match node.kind() {
             "method_declaration" => function(node, source, FunctionKind::Method),
             "constructor_declaration" => function(node, source, FunctionKind::Constructor),
@@ -132,7 +132,7 @@ impl Syntax for Java {
             "record_declaration" => type_entity(node, source, TypeKind::Record),
             "annotation_type_declaration" => type_entity(node, source, TypeKind::Annotation),
             "class_body"
-                if node.parent().is_some_and(|p| {
+                if at.parent().is_some_and(|p| {
                     matches!(p.kind(), "object_creation_expression" | "enum_constant")
                 }) =>
             {
@@ -142,12 +142,12 @@ impl Syntax for Java {
         })
     }
 
-    fn effects(&self, node: Node<'_>, source: &[u8], function: Option<&str>) -> Effects {
+    fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
         match node.kind() {
             "if_statement" => {
                 let alternative = node.child_by_field_name("alternative");
                 let final_else = alternative.is_some_and(|a| a.kind() != "if_statement");
-                let else_if = node.parent().is_some_and(|p| {
+                let else_if = at.parent().is_some_and(|p| {
                     p.kind() == "if_statement" && is(node, p.child_by_field_name("alternative"))
                 });
                 if else_if {
@@ -185,13 +185,13 @@ impl Syntax for Java {
                 nests: true,
                 ..Effects::default()
             },
-            "binary_expression" => boolean_operator(node, source),
+            "binary_expression" => boolean_operator(node, source, at),
             "break_statement" | "continue_statement" => Effects {
                 cognitive: u32::from(node.named_child_count() > 0),
                 ..Effects::default()
             },
             "method_invocation" => {
-                let own_call = function.is_some_and(|f| {
+                let own_call = at.function.is_some_and(|f| {
                     text_of_field(node, "name", source) == f
                         && node
                             .child_by_field_name("object")

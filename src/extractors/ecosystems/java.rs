@@ -5,7 +5,8 @@ use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::deeper;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{JavaAnnotation, JavaCount, JavaIndicator, JavaNamespace};
 
 pub(super) type Found = super::Found<JavaIndicator, JavaAnnotation, JavaNamespace, JavaCount>;
@@ -26,7 +27,7 @@ fn is_source(file: &FileInput) -> bool {
 pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
     let mut found = Found::new(is_source(file));
     if is_source(file) {
-        read_source(text, &mut found)?;
+        read_source(file, text, &mut found)?;
     } else if file.has_extension("xml") {
         read_xml(file, text, &mut found);
     } else if file.has_extension("xhtml") {
@@ -49,34 +50,36 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
     Ok(found)
 }
 
-fn read_source(text: &str, found: &mut Found) -> Result<(), Failure> {
+fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Failure> {
     let grammar = tree_sitter_java::LANGUAGE.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     found.syntax_errors = tree.root_node().has_error();
     walk(tree.root_node(), text.as_bytes(), found);
     Ok(())
 }
 
 fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    match node.kind() {
-        "import_declaration" => {
-            if let Some(path) = import_path(node, source) {
-                import(&path, found);
+    deeper(|| {
+        match node.kind() {
+            "import_declaration" => {
+                if let Some(path) = import_path(node, source) {
+                    import(&path, found);
+                }
+                return;
             }
-            return;
-        }
-        "marker_annotation" | "annotation" => {
-            if let Some(name) = node.child_by_field_name("name") {
-                let name = name.utf8_text(source).unwrap_or("");
-                found.annotate(annotation(name.rsplit('.').next().unwrap_or(name).trim()));
+            "marker_annotation" | "annotation" => {
+                if let Some(name) = node.child_by_field_name("name") {
+                    let name = name.utf8_text(source).unwrap_or("");
+                    found.annotate(annotation(name.rsplit('.').next().unwrap_or(name).trim()));
+                }
             }
+            _ => {}
         }
-        _ => {}
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) {
-        walk(child, source, found);
-    }
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            walk(child, source, found);
+        }
+    })
 }
 
 /// `a.b.C` from `import static a.b.C.*;`, whitespace and `static` removed.

@@ -96,16 +96,18 @@ fn class(class: Node<'_>, source: &str, found: &mut Found) {
         return;
     };
     let mut members = body.walk();
-    for method in body
-        .children(&mut members)
-        .filter(|c| c.kind() == "method_declaration")
-    {
+    let mut previous = None;
+    for method in body.children(&mut members) {
+        let before = previous.replace(method);
+        if method.kind() != "method_declaration" {
+            continue;
+        }
         let named_test = method
             .child_by_field_name("name")
             .is_some_and(|n| text(n, source).starts_with("test"));
         if (is_test_class && named_test)
             || has_test_attribute(method, source)
-            || has_test_tag(method, source)
+            || has_test_tag(before, source)
         {
             found.function(TestFramework::Phpunit);
         }
@@ -142,9 +144,10 @@ fn visit_attributes<'t>(method: Node<'t>, mut f: impl FnMut(Node<'t>)) {
     }
 }
 
-/// A doc comment right before the method with an `@test` tag.
-fn has_test_tag(method: Node<'_>, source: &str) -> bool {
-    let Some(previous) = method.prev_sibling().filter(|p| p.kind() == "comment") else {
+/// `previous`, the node right before a method, is a doc comment with an
+/// `@test` tag.
+fn has_test_tag(previous: Option<Node<'_>>, source: &str) -> bool {
+    let Some(previous) = previous.filter(|p| p.kind() == "comment") else {
         return false;
     };
     let comment = text(previous, source);

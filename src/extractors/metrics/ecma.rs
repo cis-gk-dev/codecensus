@@ -52,7 +52,7 @@
 use tree_sitter::Node;
 
 use super::common::{self, boolean_operator, is, leaf_token, structural, text, text_of_field};
-use super::measure::{Effects, Entity, Syntax, Token};
+use super::measure::{Context, Effects, Entity, Syntax, Token};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) enum Dialect {
@@ -76,16 +76,6 @@ const TRANSPARENT: &[&str] = &[
     "as_expression",
     "satisfies_expression",
     "non_null_expression",
-];
-
-/// Ancestors that make an anonymous function a callback.
-const FUNCTION_LIKE: &[&str] = &[
-    "function_declaration",
-    "generator_function_declaration",
-    "method_definition",
-    "arrow_function",
-    "function_expression",
-    "generator_function",
 ];
 
 fn parameter_count(node: Node<'_>) -> u64 {
@@ -120,13 +110,12 @@ fn unquoted(s: &str) -> &str {
 
 /// The name a function value is bound to, if its parent gives it one, and
 /// what the function is: a method when the binding is a class field.
-fn bound_name<'a>(node: Node<'_>, source: &'a [u8]) -> Option<(&'a str, FunctionKind)> {
-    let mut child = node;
-    let mut parent = node.parent()?;
-    while TRANSPARENT.contains(&parent.kind()) {
-        child = parent;
-        parent = parent.parent()?;
-    }
+fn bound_name<'a, 't>(
+    node: Node<'t>,
+    source: &'a [u8],
+    at: &Context<'_, 't>,
+) -> Option<(&'a str, FunctionKind)> {
+    let (child, parent) = at.unwrapped_parent(node, TRANSPARENT)?;
     let value = |field: &str| is(child, parent.child_by_field_name(field));
     let function = |name| (name, FunctionKind::Function);
     let method = |name| (name, FunctionKind::Method);
@@ -155,23 +144,12 @@ fn bound_name<'a>(node: Node<'_>, source: &'a [u8]) -> Option<(&'a str, Function
     }
 }
 
-fn inside_a_function(node: Node<'_>) -> bool {
-    let mut ancestor = node.parent();
-    while let Some(a) = ancestor {
-        if FUNCTION_LIKE.contains(&a.kind()) {
-            return true;
-        }
-        ancestor = a.parent();
-    }
-    false
-}
-
 fn is_function_value(node: Node<'_>) -> bool {
     node.child_by_field_name("value")
         .is_some_and(|v| FUNCTION_VALUES.contains(&v.kind()))
 }
 
-fn method(node: Node<'_>, source: &[u8]) -> Entity {
+fn method(node: Node<'_>, source: &[u8], parent: Option<Node<'_>>) -> Entity {
     let name = text_of_field(node, "name", source);
     let mut cursor = node.walk();
     let accessor = node
@@ -186,7 +164,7 @@ fn method(node: Node<'_>, source: &[u8]) -> Entity {
             format!("{name}.{which}"),
         ),
         None => {
-            let in_class = node.parent().is_some_and(|p| p.kind() == "class_body");
+            let in_class = parent.is_some_and(|p| p.kind() == "class_body");
             let kind = if in_class && name == "constructor" {
                 FunctionKind::Constructor
             } else {
@@ -275,7 +253,7 @@ impl Syntax for Ecma {
         }
     }
 
-    fn entity(&self, node: Node<'_>, source: &[u8]) -> Option<Entity> {
+    fn entity<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Option<Entity> {
         Some(match node.kind() {
             "function_declaration" | "generator_function_declaration" => {
                 let name = match text_of_field(node, "name", source) {
@@ -284,17 +262,17 @@ impl Syntax for Ecma {
                 };
                 function(node, FunctionKind::Function, name, name.to_string())
             }
-            "method_definition" => method(node, source),
+            "method_definition" => method(node, source, at.parent()),
             kind if FUNCTION_VALUES.contains(&kind) => {
                 let own = text_of_field(node, "name", source);
                 let name = if own.is_empty() {
-                    bound_name(node, source)
+                    bound_name(node, source, at)
                 } else {
                     Some((own, FunctionKind::Function))
                 };
                 match name {
                     Some((name, kind)) => function(node, kind, name, name.to_string()),
-                    None if inside_a_function(node) => return None,
+                    None if at.in_function => return None,
                     None => function(
                         node,
                         FunctionKind::Function,
@@ -313,14 +291,14 @@ impl Syntax for Ecma {
         })
     }
 
-    fn effects(&self, node: Node<'_>, source: &[u8], function: Option<&str>) -> Effects {
+    fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
         match node.kind() {
             "if_statement" => {
                 let alternative = node
                     .child_by_field_name("alternative")
                     .and_then(|a| a.named_child(0));
                 let final_else = alternative.is_some_and(|a| a.kind() != "if_statement");
-                let else_if = node.parent().is_some_and(|p| p.kind() == "else_clause");
+                let else_if = at.parent().is_some_and(|p| p.kind() == "else_clause");
                 if else_if {
                     Effects {
                         cyclomatic: 1,
@@ -354,14 +332,15 @@ impl Syntax for Ecma {
                 nests: true,
                 ..Effects::default()
             },
-            "binary_expression" => boolean_operator(node, source),
+            "binary_expression" => boolean_operator(node, source, at),
             "break_statement" | "continue_statement" => Effects {
                 cognitive: u32::from(node.child_by_field_name("label").is_some()),
                 ..Effects::default()
             },
             "call_expression" => Effects {
                 cognitive: u32::from(
-                    function.is_some_and(|f| own_call_name(node, source) == Some(f)),
+                    at.function
+                        .is_some_and(|f| own_call_name(node, source) == Some(f)),
                 ),
                 ..Effects::default()
             },

@@ -1,18 +1,20 @@
 //! Public coordinates a manifest declares, sorted by the same tables as
 //! imports. Only the closed kinds of `names` come out; a package name that no
-//! row matches is dropped. Cloud SDKs, drivers and client libraries a build
+//! row matches is dropped. A `pubspec.yaml` is read for its package names. Cloud SDKs, drivers and client libraries a build
 //! file declares show here even when no source imports them.
 
 use serde_json::Value;
 
 use crate::extract::FileInput;
 use crate::extractors::manifests::xml;
+use crate::extractors::yaml;
 
 use super::names::{name_hits, Lang};
 use super::Seen;
 
 pub(super) fn wants(file: &FileInput) -> bool {
     file.has_name("package.json")
+        || file.has_name("pubspec.yaml")
         || file.has_name("composer.json")
         || file.has_name("pom.xml")
         || file.has_name("packages.config")
@@ -36,6 +38,8 @@ pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
         )
     } else if file.has_name("composer.json") {
         (Lang::Php, json_keys(text, &["require", "require-dev"]))
+    } else if file.has_name("pubspec.yaml") {
+        (Lang::Dart, pubspec_names(text))
     } else if file.has_name("pom.xml") {
         (Lang::Java, xml_names(text))
     } else {
@@ -46,6 +50,22 @@ pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
             seen.import_of(hit);
         }
     }
+}
+
+/// The package names under `dependencies` and `dev_dependencies`.
+fn pubspec_names(text: &str) -> Vec<String> {
+    yaml::entries(text)
+        .into_iter()
+        .filter(|entry| {
+            entry.depth() == 1
+                && !entry.key.is_empty()
+                && matches!(
+                    entry.parents[0].as_str(),
+                    "dependencies" | "dev_dependencies"
+                )
+        })
+        .map(|entry| entry.key)
+        .collect()
 }
 
 fn json_keys(text: &str, sections: &[&str]) -> Vec<String> {

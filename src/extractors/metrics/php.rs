@@ -47,8 +47,10 @@
 
 use tree_sitter::Node;
 
-use super::common::{self, count_kinds, is, leaf_token, structural, text, text_of_field};
-use super::measure::{Effects, Entity, Syntax, Token, FIRST_NAMED_CHILD};
+use super::common::{
+    self, count_kinds, is, leaf_token, parent_skipping_parentheses, structural, text, text_of_field,
+};
+use super::measure::{Context, Effects, Entity, Syntax, Token, FIRST_NAMED_CHILD};
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct Php;
@@ -57,14 +59,6 @@ const PARAMETERS: &[&str] = &[
     "simple_parameter",
     "property_promotion_parameter",
     "variadic_parameter",
-];
-
-/// Ancestors that make an anonymous function a callback.
-const FUNCTION_LIKE: &[&str] = &[
-    "function_definition",
-    "method_declaration",
-    "anonymous_function",
-    "arrow_function",
 ];
 
 fn parameter_count(node: Node<'_>) -> u64 {
@@ -85,31 +79,18 @@ fn is_anonymous_function(kind: &str) -> bool {
     matches!(kind, "anonymous_function" | "arrow_function")
 }
 
-fn inside_a_function(node: Node<'_>) -> bool {
-    let mut ancestor = node.parent();
-    while let Some(a) = ancestor {
-        if FUNCTION_LIKE.contains(&a.kind()) {
-            return true;
-        }
-        ancestor = a.parent();
-    }
-    false
-}
-
 /// `__construct`, or in a class a method named like it (PHP 4 and 5).
-fn is_constructor(method: Node<'_>, source: &[u8]) -> bool {
+/// `owner` is the declaration whose body holds the method.
+fn is_constructor(method: Node<'_>, owner: Option<Node<'_>>, source: &[u8]) -> bool {
     let name = text_of_field(method, "name", source);
-    let class = method
-        .parent()
-        .and_then(|body| body.parent())
-        .filter(|owner| owner.kind() == "class_declaration");
+    let class = owner.filter(|owner| owner.kind() == "class_declaration");
     name.eq_ignore_ascii_case("__construct")
         || class.is_some_and(|c| text_of_field(c, "name", source).eq_ignore_ascii_case(name))
 }
 
-fn method(node: Node<'_>, source: &[u8]) -> Entity {
+fn method(node: Node<'_>, owner: Option<Node<'_>>, source: &[u8]) -> Entity {
     let name = text_of_field(node, "name", source);
-    let kind = if is_constructor(node, source) {
+    let kind = if is_constructor(node, owner, source) {
         FunctionKind::Constructor
     } else {
         FunctionKind::Method
@@ -124,7 +105,7 @@ fn type_entity(node: Node<'_>, source: &[u8], kind: TypeKind) -> Entity {
         for member in body.children(&mut cursor) {
             match member.kind() {
                 "method_declaration" => {
-                    if is_constructor(member, source) {
+                    if is_constructor(member, Some(node), source) {
                         fields += promoted_properties(member);
                     } else {
                         methods += 1;
@@ -166,15 +147,11 @@ fn logical(operator: &str) -> Option<&'static str> {
 
 /// One cyclomatic point for each boolean operator, and one cognitive point for
 /// each run of the same one.
-fn boolean_operator(node: Node<'_>, source: &[u8]) -> Effects {
+fn boolean_operator<'t>(node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
     let Some(operator) = logical(text_of_field(node, "operator", source)) else {
         return Effects::default();
     };
-    let mut parent = node.parent();
-    while let Some(p) = parent.filter(|p| p.kind() == "parenthesized_expression") {
-        parent = p.parent();
-    }
-    let continues_run = parent.is_some_and(|p| {
+    let continues_run = parent_skipping_parentheses(node, at).is_some_and(|p| {
         p.kind() == "binary_expression"
             && logical(text_of_field(p, "operator", source)) == Some(operator)
     });
@@ -233,15 +210,15 @@ impl Syntax for Php {
         tree_sitter_php::LANGUAGE_PHP.into()
     }
 
-    fn entity(&self, node: Node<'_>, source: &[u8]) -> Option<Entity> {
+    fn entity<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Option<Entity> {
         Some(match node.kind() {
             "function_definition" => function(
                 node,
                 FunctionKind::Function,
                 text_of_field(node, "name", source),
             ),
-            "method_declaration" => method(node, source),
-            kind if is_anonymous_function(kind) && !inside_a_function(node) => {
+            "method_declaration" => method(node, at.grandparent(), source),
+            kind if is_anonymous_function(kind) && !at.in_function => {
                 function(node, FunctionKind::Function, "<anonymous>")
             }
             "class_declaration" => type_entity(node, source, TypeKind::Class),
@@ -253,10 +230,10 @@ impl Syntax for Php {
         })
     }
 
-    fn effects(&self, node: Node<'_>, source: &[u8], function: Option<&str>) -> Effects {
+    fn effects<'t>(&self, node: Node<'t>, source: &[u8], at: &Context<'_, 't>) -> Effects {
         match node.kind() {
             "if_statement" => {
-                let else_if = node.parent().is_some_and(|p| {
+                let else_if = at.parent().is_some_and(|p| {
                     p.kind() == "else_clause" && is(node, p.child_by_field_name("body"))
                 });
                 if else_if {
@@ -303,7 +280,7 @@ impl Syntax for Php {
                 nests: true,
                 ..Effects::default()
             },
-            "binary_expression" => boolean_operator(node, source),
+            "binary_expression" => boolean_operator(node, source, at),
             "goto_statement" => Effects {
                 cognitive: 1,
                 ..Effects::default()
@@ -312,7 +289,7 @@ impl Syntax for Php {
             | "member_call_expression"
             | "nullsafe_member_call_expression"
             | "scoped_call_expression" => Effects {
-                cognitive: u32::from(function.is_some_and(|f| calls_itself(node, f, source))),
+                cognitive: u32::from(at.function.is_some_and(|f| calls_itself(node, f, source))),
                 ..Effects::default()
             },
             _ => Effects::default(),

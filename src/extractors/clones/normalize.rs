@@ -133,11 +133,21 @@ pub(super) fn normalize(tree: &Tree) -> Vec<Token> {
 #[cfg(test)]
 mod tests {
     use super::normalize;
+    use crate::extract::FileInput;
     use crate::extractors::metrics::parse_file;
     use tokei::LanguageType;
 
     fn classes(language: LanguageType, source: &str) -> Vec<u64> {
-        let parsed = parse_file(language, source).expect("parses");
+        let path = match language {
+            LanguageType::CSharp => "A.cs",
+            LanguageType::Dart => "a.dart",
+            LanguageType::Java => "A.java",
+            LanguageType::JavaScript => "a.js",
+            LanguageType::Php => "a.php",
+            LanguageType::TypeScript => "a.ts",
+            other => panic!("no test path for {other:?}"),
+        };
+        let parsed = parse_file(&FileInput::for_test(path, source)).expect("parses");
         normalize(&parsed.tree).iter().map(|t| t.class).collect()
     }
 
@@ -196,6 +206,8 @@ mod tests {
         assert_eq!(plain, interpolated);
         let template = classes(LanguageType::JavaScript, "f(`a ${b} c`);");
         assert_eq!(template, classes(LanguageType::JavaScript, "f('a');"));
+        let dart = classes(LanguageType::Dart, "void f() { g('a $b ${c + 1}'); }");
+        assert_eq!(dart, classes(LanguageType::Dart, "void f() { g('a'); }"));
     }
 
     #[test]
@@ -215,6 +227,11 @@ mod tests {
                 LanguageType::Php,
                 "<?php function f() { return 1; }",
                 "<?php\n// c\n# d\nfunction f() { /** doc */ return 1; }",
+            ),
+            (
+                LanguageType::Dart,
+                "int f() { return g(1); }",
+                "/// Docs.\nint f() {\n  // why\n  return g( 1 ); /* x */\n}",
             ),
         ] {
             assert_eq!(classes(language, bare), classes(language, noisy));

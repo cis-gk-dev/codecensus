@@ -101,6 +101,7 @@ fn pool(language: LanguageType) -> u8 {
         LanguageType::JavaScript | LanguageType::Jsx => 3,
         LanguageType::TypeScript | LanguageType::Tsx => 4,
         LanguageType::Php => 5,
+        LanguageType::Dart => 6,
         _ => 0,
     }
 }
@@ -124,6 +125,49 @@ pub struct Fingerprinted {
     functions: Vec<Option<Ident>>,
 }
 
+/// For each byte, the index of the smallest span `[start, end)` that holds
+/// it (the lowest index on a tie), or `NO_FUNCTION`. Spans come from one
+/// syntax tree, so any two are nested or disjoint: a sweep in byte order with
+/// a stack of open spans finds each answer without testing every span, which
+/// was quadratic on a file with many functions.
+fn innermost(spans: &[(usize, usize)], bytes: &[usize]) -> Vec<u32> {
+    let mut opening: Vec<usize> = (0..spans.len()).collect();
+    // Outer before inner; among equal spans the lowest index ends on top.
+    opening.sort_by_key(|&i| {
+        (
+            spans[i].0,
+            std::cmp::Reverse(spans[i].1),
+            std::cmp::Reverse(i),
+        )
+    });
+    let mut order: Vec<usize> = (0..bytes.len()).collect();
+    order.sort_by_key(|&i| bytes[i]);
+    let mut answer = vec![NO_FUNCTION; bytes.len()];
+    let mut open: Vec<usize> = Vec::new();
+    let mut next = 0;
+    for i in order {
+        let byte = bytes[i];
+        while next < opening.len() && spans[opening[next]].0 <= byte {
+            let span = opening[next];
+            while open
+                .last()
+                .is_some_and(|&top| spans[top].1 <= spans[span].0)
+            {
+                open.pop();
+            }
+            open.push(span);
+            next += 1;
+        }
+        while open.last().is_some_and(|&top| spans[top].1 <= byte) {
+            open.pop();
+        }
+        if let Some(&top) = open.last() {
+            answer[i] = top as u32;
+        }
+    }
+    answer
+}
+
 impl Extractor for ClonesExtractor {
     type Partial = Fingerprinted;
 
@@ -143,30 +187,29 @@ impl Extractor for ClonesExtractor {
 
     fn extract(&self, file: &FileInput) -> Result<Fingerprinted, Failure> {
         let language = file.language().ok_or_else(Failure::internal)?;
-        let text = file.text().ok_or_else(Failure::internal)?;
-        let parsed = parse_file(language, text).ok_or_else(Failure::parse)?;
+        let parsed = parse_file(file).ok_or_else(Failure::parse)?;
         let tokens = normalize::normalize(&parsed.tree);
         let pool = pool(language);
         let classes: Vec<u64> = tokens.iter().map(|t| t.class).collect();
         let hashes = winnow::window_hashes(&classes, self.window, u64::from(pool));
         let picks = winnow::winnow(&hashes, self.winnow);
 
+        let spans: Vec<(usize, usize)> = parsed
+            .functions
+            .iter()
+            .map(|f| (f.start_byte, f.end_byte))
+            .collect();
+        let bytes: Vec<usize> = picks
+            .iter()
+            .map(|&(_, start)| tokens[start as usize].byte)
+            .collect();
         let selected = picks
             .into_iter()
-            .map(|(hash, start)| {
-                let byte = tokens[start as usize].byte;
-                let function = parsed
-                    .functions
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, f)| f.start_byte <= byte && byte < f.end_byte)
-                    .min_by_key(|(_, f)| f.end_byte - f.start_byte)
-                    .map_or(NO_FUNCTION, |(i, _)| i as u32);
-                Selected {
-                    hash,
-                    start,
-                    function,
-                }
+            .zip(innermost(&spans, &bytes))
+            .map(|((hash, start), function)| Selected {
+                hash,
+                start,
+                function,
             })
             .collect();
         Ok(Fingerprinted {
@@ -229,17 +272,18 @@ impl Extractor for ClonesExtractor {
                     *m |= DUPLICATED | if cross { CROSS_FILE } else { 0 };
                 }
             }
+            // Count copies per (file, function) by sorting, not by searching
+            // the list: a fingerprint in thousands of files would be quadratic.
+            let mut places: Vec<(u32, u32)> =
+                occurrences.iter().map(|&(file, _, f)| (file, f)).collect();
+            places.sort_unstable();
             let mut locations: Locations = Vec::new();
-            for &(file, _, function) in occurrences {
-                match locations
-                    .iter_mut()
-                    .find(|l| l.0 == file && l.1 == function)
-                {
-                    Some(l) => l.2 += 1,
-                    None => locations.push((file, function, 1)),
+            for (file, function) in places {
+                match locations.last_mut() {
+                    Some(l) if l.0 == file && l.1 == function => l.2 += 1,
+                    _ => locations.push((file, function, 1)),
                 }
             }
-            locations.sort_unstable();
             let group = groups.entry(locations).or_insert((0, *key));
             group.0 += 1;
             group.1 = group.1.min(*key);
@@ -304,5 +348,50 @@ impl Extractor for ClonesExtractor {
                     .collect(),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod innermost_tests {
+    use super::{innermost, NO_FUNCTION};
+
+    fn brute(spans: &[(usize, usize)], byte: usize) -> u32 {
+        spans
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.0 <= byte && byte < s.1)
+            .min_by_key(|(_, s)| s.1 - s.0)
+            .map_or(NO_FUNCTION, |(i, _)| i as u32)
+    }
+
+    #[test]
+    fn matches_the_smallest_holding_span() {
+        // Nested, disjoint, touching and equal spans, in tree order.
+        let spans = [
+            (0, 100),
+            (10, 50),
+            (12, 20),
+            (20, 30),
+            (60, 90),
+            (60, 90),
+            (95, 99),
+        ];
+        let bytes: Vec<usize> = (0..110).rev().collect();
+        let got = innermost(&spans, &bytes);
+        for (i, &byte) in bytes.iter().enumerate() {
+            assert_eq!(got[i], brute(&spans, byte), "byte {byte}");
+        }
+    }
+
+    #[test]
+    fn many_nested_spans_are_fast() {
+        let n = 200_000;
+        let spans: Vec<(usize, usize)> = (0..n).map(|i| (i, 2 * n - i)).collect();
+        let bytes: Vec<usize> = (0..2 * n).step_by(7).collect();
+        let started = std::time::Instant::now();
+        let got = innermost(&spans, &bytes);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert_eq!(got[0], 0);
+        assert_eq!(got[bytes.len() - 1], brute(&spans, bytes[bytes.len() - 1]));
     }
 }
