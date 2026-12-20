@@ -171,7 +171,9 @@ fn import(uri: &str, found: &mut Found) {
 fn superclass_name<'t>(class: Node<'t>, source: &'t [u8]) -> Option<&'t str> {
     let superclass = class.child_by_field_name("superclass")?;
     let mut cursor = superclass.walk();
-    let ty = superclass.children(&mut cursor).find(|c| c.kind() == "type")?;
+    let ty = superclass
+        .children(&mut cursor)
+        .find(|c| c.kind() == "type")?;
     let mut inner = ty.walk();
     let name = ty
         .children(&mut inner)
@@ -197,7 +199,9 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                 _ => {}
             }
         }
-        "mixin_declaration" | "enum_declaration" | "extension_declaration"
+        "mixin_declaration"
+        | "enum_declaration"
+        | "extension_declaration"
         | "extension_type_declaration" => found.count(DartCount::Types, 1),
         "await_expression" => found.count(DartCount::Awaits, 1),
         "type_identifier" if text(node, source) == "dynamic" => {

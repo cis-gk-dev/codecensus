@@ -142,9 +142,11 @@ impl Extractor for EcosystemsExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (java::wants(file) || csharp::wants(file) || js::wants(file)
-                    || php::wants(file)
-                    || dart::wants(file))
+            && (java::wants(file)
+                || csharp::wants(file)
+                || js::wants(file)
+                || php::wants(file)
+                || dart::wants(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {

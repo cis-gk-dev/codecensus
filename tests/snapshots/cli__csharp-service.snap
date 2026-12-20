@@ -173,6 +173,11 @@ expression: report
       },
       "source_files": 5
     },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "java": {
       "annotations": {},
       "counts": {},

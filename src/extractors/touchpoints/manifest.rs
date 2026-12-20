@@ -59,7 +59,10 @@ fn pubspec_names(text: &str) -> Vec<String> {
         .filter(|entry| {
             entry.depth() == 1
                 && !entry.key.is_empty()
-                && matches!(entry.parents[0].as_str(), "dependencies" | "dev_dependencies")
+                && matches!(
+                    entry.parents[0].as_str(),
+                    "dependencies" | "dev_dependencies"
+                )
         })
         .map(|entry| entry.key)
         .collect()
