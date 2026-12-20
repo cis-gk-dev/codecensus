@@ -37,6 +37,7 @@ void main() {
       'symlink',
       'special',
       'excluded',
+      'installed_dependency',
     });
     expect(failure, {'io', 'parse', 'internal'});
     expect(knownReasons, {

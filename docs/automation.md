@@ -44,7 +44,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.24.0",
+  "schema_version": "0.25.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -88,7 +88,7 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special or excluded. A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
+| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded or installed_dependency (a vendored file that a `.gitignore` matches, such as an installed `node_modules` package). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
 | `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |
@@ -111,7 +111,7 @@ Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
 
 A scan that exits 0 can still have skipped files: binary, minified, symlinked,
-special and excluded files are not gaps. They are counted in `coverage.skipped`.
+special, excluded and installed-dependency files are not gaps. They are counted in `coverage.skipped`.
 A file over `--max-file-size` is also counted there, and a first-party one
 that no `.gitignore` matches makes the exit code 3. Generated and vendored
 files are not gaps either. Most are read and count as `parsed` or

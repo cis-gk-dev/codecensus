@@ -9078,6 +9078,11 @@
           "const": "excluded",
           "description": "Left out by `--include` / `--exclude`. Not read at all.",
           "type": "string"
+        },
+        {
+          "const": "installed_dependency",
+          "description": "A vendored file that a `.gitignore` matches, such as an installed\n`node_modules` package: not part of the repository. Listed and sized,\nnot read at all.",
+          "type": "string"
         }
       ]
     },
@@ -11020,7 +11025,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.24.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.25.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

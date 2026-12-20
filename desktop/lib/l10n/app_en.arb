@@ -113,6 +113,8 @@
   "skipSpecialExplanation": "Items that are not regular files, such as sockets and devices.",
   "skipExcludedLabel": "Excluded by settings",
   "skipExcludedExplanation": "The content was not read because the file was excluded by the specified conditions.",
+  "skipInstalledDependencyLabel": "Installed dependency",
+  "skipInstalledDependencyExplanation": "The content was not read because the file is a third-party package that .gitignore excludes, such as node_modules.",
   "failIoLabel": "Failed to read",
   "failIoExplanation": "The file or folder could not be read.",
   "failParseLabel": "Failed to parse",
