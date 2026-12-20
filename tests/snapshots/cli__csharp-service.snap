@@ -645,17 +645,11 @@ expression: report
     },
     "gitignored_files": 0,
     "kinds": {
-      "markup": {
-        "blanks": 2,
-        "code": 13,
-        "comments": 0,
-        "files": 2
-      },
       "programming": {
-        "blanks": 24,
-        "code": 154,
+        "blanks": 26,
+        "code": 167,
         "comments": 0,
-        "files": 6
+        "files": 8
       }
     },
     "languages": {

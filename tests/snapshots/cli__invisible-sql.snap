@@ -256,7 +256,7 @@ expression: report
     },
     "gitignored_files": 0,
     "kinds": {
-      "data": {
+      "programming": {
         "blanks": 11,
         "code": 94,
         "comments": 8,

@@ -602,17 +602,11 @@ expression: report
         "comments": 0,
         "files": 1
       },
-      "markup": {
-        "blanks": 0,
-        "code": 2,
-        "comments": 0,
-        "files": 1
-      },
       "programming": {
         "blanks": 7,
-        "code": 34,
+        "code": 36,
         "comments": 0,
-        "files": 3
+        "files": 4
       }
     },
     "languages": {

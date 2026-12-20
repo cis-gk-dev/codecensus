@@ -107,3 +107,28 @@ fn schema_keeps_kinds_a_closed_map() {
     keys.sort_unstable();
     assert_eq!(keys, ["data", "markup", "programming", "prose"]);
 }
+
+/// Stored procedures and triggers are maintained logic: SQL counts as
+/// programming lines, not data.
+#[test]
+fn sql_counts_as_programming() {
+    let tree = tempfile::tempdir().unwrap();
+    std::fs::write(
+        tree.path().join("proc.sql"),
+        "CREATE PROCEDURE p()\nBEGIN\n  UPDATE t SET a = 1;\nEND;\n",
+    )
+    .unwrap();
+    let out = tempfile::tempdir().unwrap();
+    assert_cmd::Command::cargo_bin("codecensus")
+        .unwrap()
+        .args(["scan", "--no-git", "--out"])
+        .arg(out.path())
+        .arg(tree.path())
+        .assert()
+        .success();
+    let report: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(out.path().join("codecensus-report.json")).unwrap())
+            .unwrap();
+    assert_eq!(report["inventory"]["kinds"]["programming"]["code"], 4);
+    assert!(report["inventory"]["kinds"].get("data").is_none());
+}

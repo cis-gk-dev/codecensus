@@ -506,17 +506,11 @@ expression: report
     },
     "gitignored_files": 0,
     "kinds": {
-      "markup": {
-        "blanks": 0,
-        "code": 8,
-        "comments": 0,
-        "files": 1
-      },
       "programming": {
         "blanks": 27,
-        "code": 114,
+        "code": 122,
         "comments": 0,
-        "files": 4
+        "files": 5
       }
     },
     "languages": {

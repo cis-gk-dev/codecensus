@@ -1458,15 +1458,15 @@ expression: report
       },
       "markup": {
         "blanks": 0,
-        "code": 16,
-        "comments": 1,
-        "files": 6
+        "code": 6,
+        "comments": 0,
+        "files": 4
       },
       "programming": {
         "blanks": 10,
-        "code": 97,
-        "comments": 4,
-        "files": 6
+        "code": 107,
+        "comments": 5,
+        "files": 8
       }
     },
     "languages": {

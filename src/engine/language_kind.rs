@@ -15,8 +15,12 @@
 //!   generators, shaders and bootstrap languages (`Hex0` to `Hex2`) are
 //!   `programming`.
 //! - `Po` (Linguist: Gettext Catalog) and `Djot` are `prose`.
-//! - SQL and GraphQL are `data`, as Linguist has them, so SQL lines do not
-//!   count as programming lines.
+//! - SQL is `programming` (Linguist: `data` for plain SQL, `programming` for
+//!   PL/SQL, T-SQL and PL/pgSQL). tokei has one SQL type, and stored
+//!   procedures, functions and triggers are logic someone maintains, so a
+//!   schema dump counts too. GraphQL stays `data`.
+//! - Razor (`.cshtml`, `.razor`) and Blade views are `programming`, as
+//!   ASP.NET pages (`.aspx`) are: they hold C# or PHP code.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -287,7 +291,7 @@ static TABLE: &[(LanguageType, LanguageKind)] = &[
     (LanguageType::Zsh, LanguageKind::Programming),
     (LanguageType::Astro, LanguageKind::Markup),
     (LanguageType::AvaloniaXaml, LanguageKind::Markup),
-    (LanguageType::Blade, LanguageKind::Markup),
+    (LanguageType::Blade, LanguageKind::Programming),
     (LanguageType::Cassius, LanguageKind::Markup),
     (LanguageType::Css, LanguageKind::Markup),
     (LanguageType::D2, LanguageKind::Markup),
@@ -308,7 +312,7 @@ static TABLE: &[(LanguageType, LanguageKind)] = &[
     (LanguageType::Mustache, LanguageKind::Markup),
     (LanguageType::PostCss, LanguageKind::Markup),
     (LanguageType::Pug, LanguageKind::Markup),
-    (LanguageType::Razor, LanguageKind::Markup),
+    (LanguageType::Razor, LanguageKind::Programming),
     (LanguageType::RubyHtml, LanguageKind::Markup),
     (LanguageType::SRecode, LanguageKind::Markup),
     (LanguageType::Sass, LanguageKind::Markup),
@@ -351,7 +355,7 @@ static TABLE: &[(LanguageType, LanguageKind)] = &[
     (LanguageType::Protobuf, LanguageKind::Data),
     (LanguageType::RON, LanguageKind::Data),
     (LanguageType::RPMSpecfile, LanguageKind::Data),
-    (LanguageType::Sql, LanguageKind::Data),
+    (LanguageType::Sql, LanguageKind::Programming),
     (LanguageType::Toml, LanguageKind::Data),
     (LanguageType::UnrealPlugin, LanguageKind::Data),
     (LanguageType::UnrealProject, LanguageKind::Data),
