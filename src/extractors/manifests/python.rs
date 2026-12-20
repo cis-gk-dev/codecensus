@@ -160,12 +160,12 @@ fn requirement(raw: &str) -> Option<(String, Option<String>)> {
         rest = rest.split_once(']')?.1.trim_start();
     }
     let version = if let Some(url) = rest.strip_prefix('@') {
-        Some(if url.trim_start().starts_with("file:") {
+        let marker = if url.trim_start().starts_with("file:") {
             LOCAL
         } else {
             EXTERNAL
-        })
-        .map(str::to_string)
+        };
+        Some(marker.to_string())
     } else {
         let spec = rest
             .trim_start_matches('(')

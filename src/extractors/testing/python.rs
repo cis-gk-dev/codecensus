@@ -98,9 +98,10 @@ fn is_module(name: &str, module: &str) -> bool {
 fn module_evidence(name: &str, names: &[&str], found: &mut Found) {
     if is_module(name, "pytest") {
         found.framework(TestFramework::Pytest, 1);
-    } else if is_module(name, "unittest.mock") || is_module(name, "mock") {
-        found.mock(MockLibrary::UnittestMock, 1);
-    } else if name == "unittest" && !names.is_empty() && names.iter().all(|n| *n == "mock") {
+    } else if is_module(name, "unittest.mock")
+        || is_module(name, "mock")
+        || (name == "unittest" && !names.is_empty() && names.iter().all(|n| *n == "mock"))
+    {
         found.mock(MockLibrary::UnittestMock, 1);
     } else if is_module(name, "unittest") {
         found.framework(TestFramework::Unittest, 1);

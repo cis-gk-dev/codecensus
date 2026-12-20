@@ -283,7 +283,7 @@ impl Reader<'_> {
         }
     }
 
-    fn from_import(&mut self, node: Node<'_>) {
+    fn import_from(&mut self, node: Node<'_>) {
         let Some(module) = node.child_by_field_name("module_name") else {
             return;
         };
@@ -409,7 +409,7 @@ impl Language for Python {
             let (mut inner, mut inside) = (class, in_function);
             match node.kind() {
                 "import_statement" => reader.import(node),
-                "import_from_statement" => reader.from_import(node),
+                "import_from_statement" => reader.import_from(node),
                 "class_definition" if !in_function => {
                     inner = Some(reader.declare(node, class));
                 }
