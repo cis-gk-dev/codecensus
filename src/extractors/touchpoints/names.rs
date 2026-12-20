@@ -31,6 +31,8 @@ pub(super) enum Lang {
     Php,
     Dart,
     Kotlin,
+    Rust,
+    Python,
 }
 
 /// Module and package rows, lowercase. A row matches a name that equals it or
@@ -126,6 +128,9 @@ const PREFIXES: &[(&str, Hit)] = &[
         Hit::Queue(Q::AzureServiceBus),
     ),
     ("azure.messaging.servicebus", Hit::Queue(Q::AzureServiceBus)),
+    ("azure_messaging_servicebus", Hit::Queue(Q::AzureServiceBus)),
+    ("aws_sdk_sqs", Hit::Queue(Q::Sqs)),
+    ("google_cloud_pubsub", Hit::Queue(Q::GooglePubsub)),
     ("microsoft.azure.servicebus", Hit::Queue(Q::AzureServiceBus)),
     ("microsoft.servicebus", Hit::Queue(Q::AzureServiceBus)),
     ("@azure/service-bus", Hit::Queue(Q::AzureServiceBus)),
@@ -257,6 +262,8 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("com.azure", Hit::Cloud(C::Azure)),
     ("com.microsoft.azure", Hit::Cloud(C::Azure)),
     ("google.cloud", Hit::Cloud(C::Gcp)),
+    ("google_cloud", Hit::Cloud(C::Gcp)),
+    ("rusoto", Hit::Cloud(C::Aws)),
     ("google/cloud", Hit::Cloud(C::Gcp)),
     ("@google-cloud", Hit::Cloud(C::Gcp)),
     ("com.google.cloud", Hit::Cloud(C::Gcp)),
@@ -314,6 +321,102 @@ const DART_PACKAGES: &[(&str, Hit)] = &[
     ("amplify_auth_cognito", Hit::Cloud(C::Aws)),
 ];
 
+/// Rust crate names matched whole, with `-` read as `_`, plus the standard
+/// and async file system modules. Several crates (`redis`, `mongodb`,
+/// `postgres`, `mysql_async`, `rdkafka`, `aws_*`, `azure_*`) are rows of
+/// [`PREFIXES`] already.
+const RUST_CRATES: &[(&str, Hit)] = &[
+    ("reqwest", Hit::Http(H::RustHttp)),
+    ("reqwest_middleware", Hit::Http(H::RustHttp)),
+    ("hyper", Hit::Http(H::RustHttp)),
+    ("hyper_util", Hit::Http(H::RustHttp)),
+    ("ureq", Hit::Http(H::RustHttp)),
+    ("surf", Hit::Http(H::RustHttp)),
+    ("isahc", Hit::Http(H::RustHttp)),
+    ("attohttpc", Hit::Http(H::RustHttp)),
+    ("sqlx", Hit::Db(D::Other)),
+    ("diesel", Hit::Db(D::Other)),
+    ("diesel_async", Hit::Db(D::Other)),
+    ("sea_orm", Hit::Db(D::Other)),
+    ("rbatis", Hit::Db(D::Other)),
+    ("rusqlite", Hit::Db(D::Sqlite)),
+    ("libsqlite3_sys", Hit::Db(D::Sqlite)),
+    ("tokio_postgres", Hit::Db(D::Postgresql)),
+    ("deadpool_postgres", Hit::Db(D::Postgresql)),
+    ("bb8_postgres", Hit::Db(D::Postgresql)),
+    ("deadpool_redis", Hit::Db(D::Redis)),
+    ("bb8_redis", Hit::Db(D::Redis)),
+    ("tiberius", Hit::Db(D::SqlServer)),
+    ("scylla", Hit::Db(D::Cassandra)),
+    ("aws_sdk_dynamodb", Hit::Db(D::Other)),
+    ("lapin", Hit::Queue(Q::Rabbitmq)),
+    ("amiquip", Hit::Queue(Q::Rabbitmq)),
+    ("kafka", Hit::Queue(Q::Kafka)),
+    ("lettre", Hit::Proto(P::Smtp)),
+    ("ldap3", Hit::Proto(P::Ldap)),
+    ("suppaftp", Hit::Proto(P::Ftp)),
+    ("russh_sftp", Hit::Proto(P::Sftp)),
+    ("ssh2", Hit::Proto(P::Sftp)),
+    ("std::fs", Hit::FileIo),
+    ("tokio::fs", Hit::FileIo),
+    ("async_std::fs", Hit::FileIo),
+];
+
+/// Python module names, matched whole or as the start of a dotted name
+/// (`urllib.request.urlopen` is `urllib.request`), lowercase. Python imports
+/// name modules, not distributions, so these are import names: `psycopg2`,
+/// not `psycopg2-binary`.
+const PYTHON_MODULES: &[(&str, Hit)] = &[
+    ("psycopg", Hit::Db(D::Postgresql)),
+    ("psycopg2", Hit::Db(D::Postgresql)),
+    ("psycopg_pool", Hit::Db(D::Postgresql)),
+    ("asyncpg", Hit::Db(D::Postgresql)),
+    ("aiopg", Hit::Db(D::Postgresql)),
+    ("pg8000", Hit::Db(D::Postgresql)),
+    ("pymysql", Hit::Db(D::Mysql)),
+    ("mysqldb", Hit::Db(D::Mysql)),
+    ("aiomysql", Hit::Db(D::Mysql)),
+    ("pymssql", Hit::Db(D::SqlServer)),
+    ("pyodbc", Hit::Db(D::Odbc)),
+    ("cx_oracle", Hit::Db(D::Oracle)),
+    ("aiosqlite", Hit::Db(D::Sqlite)),
+    ("pymongo", Hit::Db(D::Mongodb)),
+    ("motor", Hit::Db(D::Mongodb)),
+    ("mongoengine", Hit::Db(D::Mongodb)),
+    ("beanie", Hit::Db(D::Mongodb)),
+    ("aioredis", Hit::Db(D::Redis)),
+    ("cassandra", Hit::Db(D::Cassandra)),
+    ("pika", Hit::Queue(Q::Rabbitmq)),
+    ("aio_pika", Hit::Queue(Q::Rabbitmq)),
+    ("kafka", Hit::Queue(Q::Kafka)),
+    ("aiokafka", Hit::Queue(Q::Kafka)),
+    ("confluent_kafka", Hit::Queue(Q::Kafka)),
+    ("azure.servicebus", Hit::Queue(Q::AzureServiceBus)),
+    ("requests", Hit::Http(H::PythonHttp)),
+    ("httpx", Hit::Http(H::PythonHttp)),
+    ("aiohttp", Hit::Http(H::PythonHttp)),
+    ("urllib3", Hit::Http(H::PythonHttp)),
+    ("urllib.request", Hit::Http(H::PythonHttp)),
+    ("http.client", Hit::Http(H::PythonHttp)),
+    ("pycurl", Hit::Http(H::PythonHttp)),
+    ("zeep", Hit::Web(W::SoapApi)),
+    ("suds", Hit::Web(W::SoapApi)),
+    ("smtplib", Hit::Proto(P::Smtp)),
+    ("aiosmtplib", Hit::Proto(P::Smtp)),
+    ("ftplib", Hit::Proto(P::Ftp)),
+    ("paramiko", Hit::Proto(P::Sftp)),
+    ("pysftp", Hit::Proto(P::Sftp)),
+    ("asyncssh", Hit::Proto(P::Sftp)),
+    ("ldap3", Hit::Proto(P::Ldap)),
+    ("ldap", Hit::Proto(P::Ldap)),
+    ("boto3", Hit::Cloud(C::Aws)),
+    ("botocore", Hit::Cloud(C::Aws)),
+    ("aiobotocore", Hit::Cloud(C::Aws)),
+    ("firebase_admin", Hit::Cloud(C::Gcp)),
+    ("shutil", Hit::FileIo),
+    ("pathlib", Hit::FileIo),
+];
+
 fn boundary(c: char) -> bool {
     matches!(c, '.' | '/' | '-' | ':' | '_')
 }
@@ -338,6 +441,25 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
     if lang == Lang::Js {
         for (row, hit) in JS_MODULES {
             if lower == *row && !hits.contains(hit) {
+                hits.push(*hit);
+            }
+        }
+    }
+    if lang == Lang::Rust {
+        let crate_name = lower.replace('-', "_");
+        for (row, hit) in RUST_CRATES {
+            if crate_name == *row && !hits.contains(hit) {
+                hits.push(*hit);
+            }
+        }
+    }
+    if lang == Lang::Python {
+        for (row, hit) in PYTHON_MODULES {
+            let matched = lower == *row
+                || lower
+                    .strip_prefix(row)
+                    .is_some_and(|rest| rest.starts_with('.'));
+            if matched && !hits.contains(hit) {
                 hits.push(*hit);
             }
         }
@@ -414,6 +536,8 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
             "HttpClient" | "Dio" => Hit::Http(H::DartHttp),
             _ => return None,
         },
+        Lang::Rust => return None,
+        Lang::Python => return None,
     };
     Some(hit)
 }
@@ -431,6 +555,7 @@ pub(super) fn function_hits(lang: Lang, name: &str) -> Option<Hit> {
         (Lang::Php, "ldap_connect") => Hit::Proto(P::Ldap),
         (Lang::Dart, "File" | "Directory" | "RandomAccessFile") => Hit::FileIo,
         (Lang::Kotlin, "File") => Hit::FileIo,
+        (Lang::Python, "open") => Hit::FileIo,
         (Lang::Php, "mysql_connect" | "mysql_pconnect" | "mysqli_connect" | "mysqli_init") => {
             Hit::Db(D::Mysql)
         }

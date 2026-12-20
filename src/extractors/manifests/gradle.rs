@@ -303,6 +303,7 @@ impl Reader {
         {
             if w == "kotlin" {
                 self.project.deps.push(RawDep {
+                    features: 0,
                     system: PackageSystem::Maven,
                     role,
                     scope,
@@ -318,6 +319,7 @@ impl Reader {
         }
         if let Some(name) = named(rest, "name") {
             self.project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role,
                 scope,
@@ -340,6 +342,7 @@ impl Reader {
                 .map(|v| v.split('@').next().unwrap_or(v).to_string())
                 .filter(|v| !v.is_empty());
             self.project.deps.push(RawDep {
+                features: 0,
                 system: PackageSystem::Maven,
                 role,
                 scope,
@@ -387,6 +390,7 @@ impl Reader {
             }
         }
         self.project.deps.push(RawDep {
+            features: 0,
             system: PackageSystem::GradlePlugin,
             role: DependencyRole::Plugin,
             scope: Scope::Other,
@@ -483,6 +487,7 @@ impl Reader {
             if let Some(name) = named(tokens, "plugin") {
                 self.applied.insert(name.to_string());
                 self.project.deps.push(RawDep {
+                    features: 0,
                     system: PackageSystem::GradlePlugin,
                     role: DependencyRole::Plugin,
                     scope: Scope::Other,

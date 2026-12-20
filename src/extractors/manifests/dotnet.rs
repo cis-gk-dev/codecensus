@@ -114,6 +114,7 @@ fn package_dep(node: Node<'_, '_>, role: DependencyRole, scope: Scope) -> Option
         .map(str::to_string)?;
     let version = attr_or_child(node, "VersionOverride").or_else(|| attr_or_child(node, "Version"));
     Some(RawDep {
+        features: 0,
         system: PackageSystem::Nuget,
         role,
         scope,
@@ -265,6 +266,7 @@ pub(super) fn packages_config(text: &str) -> Option<Project> {
         let dev =
             attr(node, "developmentDependency").is_some_and(|v| v.eq_ignore_ascii_case("true"));
         project.deps.push(RawDep {
+            features: 0,
             system: PackageSystem::Nuget,
             role: DependencyRole::Dependency,
             scope: if dev { Scope::Dev } else { Scope::Compile },

@@ -54,6 +54,15 @@ pub(super) enum Entity {
         methods: u64,
         fields: u64,
     },
+    /// A named scope that is no type and gets no record: a Rust module, or an
+    /// `impl` block. Its functions are named under `name`, which may equal
+    /// the name of another scope. With a `target`, its `methods` are added to
+    /// the type of that name in the same scope, if the file declares one.
+    Scope {
+        name: String,
+        target: Option<String>,
+        methods: u64,
+    },
     /// A class body with no name (anonymous class, enum constant body). Gets
     /// no type record; its methods are functions of their own.
     Anonymous,
@@ -87,6 +96,10 @@ pub(super) const FIRST_NAMED_CHILD: &str = "<first named child>";
 pub(super) enum Token {
     /// Not a token: keep walking into the children.
     None,
+    /// Not a token, and nothing below it is one either: the children are not
+    /// walked. For a node whose leaves look like operators outside it (the
+    /// `/` of a Rust doc comment marker).
+    Skip,
     /// A leaf operator or keyword. Identified by its node kind.
     Operator,
     /// An operand, identified by its text. The children are not walked.
@@ -164,6 +177,13 @@ pub(super) struct TypeMeasure {
     pub length_lines: u64,
     pub methods: u64,
     pub fields: u64,
+}
+
+/// What [`Walk`] remembers to attach an [`Entity::Scope`] to its type once the
+/// whole file is seen: an impl may come before its type.
+struct TypeKey {
+    scope: usize,
+    simple_name: String,
 }
 
 pub(super) struct Measured {
@@ -248,8 +268,11 @@ pub(super) fn measure_tree(
         anonymous: HashMap::new(),
         open: Vec::new(),
         types: Vec::new(),
+        type_keys: Vec::new(),
+        impls: Vec::new(),
     };
     walk.run(root);
+    walk.attach_impls();
     Measured {
         functions: walk.open.into_iter().map(finish).collect(),
         types: walk.types,
@@ -274,6 +297,10 @@ struct Walk<'s> {
     anonymous: HashMap<usize, u32>,
     open: Vec<Open<'s>>,
     types: Vec<TypeMeasure>,
+    /// Parallel to `types`.
+    type_keys: Vec<TypeKey>,
+    /// `(scope, target type, methods)` of each [`Entity::Scope`].
+    impls: Vec<(usize, String, u64)>,
 }
 
 fn lines(node: Node<'_>) -> u64 {
@@ -304,8 +331,30 @@ impl<'s> Walk<'s> {
         }
     }
 
-    /// A scope under `parent` named `name`, made unique within the file.
-    fn enter(&mut self, parent: usize, name: &str) -> usize {
+    /// Adds each impl's methods to the type of the same name in its scope.
+    fn attach_impls(&mut self) {
+        if self.impls.is_empty() {
+            return;
+        }
+        let mut by_key: HashMap<(usize, &str), Vec<usize>> = HashMap::new();
+        for (index, key) in self.type_keys.iter().enumerate() {
+            by_key
+                .entry((key.scope, key.simple_name.as_str()))
+                .or_default()
+                .push(index);
+        }
+        for (scope, target, methods) in &self.impls {
+            for &index in by_key.get(&(*scope, target.as_str())).into_iter().flatten() {
+                self.types[index].methods += methods;
+            }
+        }
+    }
+
+    /// A scope under `parent` named `name`. With `unique` the name is made
+    /// unique within the file; without it, scopes may share a name (a Rust
+    /// type and the `impl` blocks of that type), and the functions inside
+    /// are made unique on their own.
+    fn enter(&mut self, parent: usize, name: &str, unique: bool) -> usize {
         let depth = self.scopes[parent].depth + 1;
         let base = if depth > MAX_NAMED_DEPTH {
             self.scopes[parent].anchor
@@ -317,10 +366,12 @@ impl<'s> Walk<'s> {
         } else {
             format!("{}.{}", self.scopes[base].qualified, name)
         };
-        let used = self.names.entry(qualified.clone()).or_insert(0);
-        *used += 1;
-        if *used > 1 {
-            qualified = format!("{qualified}#{used}");
+        if unique {
+            let used = self.names.entry(qualified.clone()).or_insert(0);
+            *used += 1;
+            if *used > 1 {
+                qualified = format!("{qualified}#{used}");
+            }
         }
         let index = self.scopes.len();
         let anchor = if depth > MAX_NAMED_DEPTH {
@@ -363,7 +414,7 @@ impl<'s> Walk<'s> {
                 signature,
                 parameters,
             }) => {
-                let scope = self.enter(frame.scope, &signature);
+                let scope = self.enter(frame.scope, &signature, true);
                 self.open.push(Open {
                     measure: FunctionMeasure {
                         name: self.scopes[scope].qualified.clone(),
@@ -388,7 +439,11 @@ impl<'s> Walk<'s> {
                 methods,
                 fields,
             }) => {
-                let scope = self.enter(frame.scope, &name);
+                let scope = self.enter(frame.scope, &name, true);
+                self.type_keys.push(TypeKey {
+                    scope: frame.scope,
+                    simple_name: name,
+                });
                 self.types.push(TypeMeasure {
                     name: self.scopes[scope].qualified.clone(),
                     kind,
@@ -398,11 +453,22 @@ impl<'s> Walk<'s> {
                 });
                 children(stack, None, frame.in_function, scope);
             }
+            Some(Entity::Scope {
+                name,
+                target,
+                methods,
+            }) => {
+                if let Some(target) = target {
+                    self.impls.push((frame.scope, target, methods));
+                }
+                let scope = self.enter(frame.scope, &name, false);
+                children(stack, None, frame.in_function, scope);
+            }
             Some(Entity::Anonymous) => {
                 let n = self.anonymous.entry(frame.scope).or_insert(0);
                 *n += 1;
                 let name = format!("<anonymous{n}>");
-                let scope = self.enter(frame.scope, &name);
+                let scope = self.enter(frame.scope, &name, true);
                 children(stack, None, frame.in_function, scope);
             }
             None => {
@@ -426,6 +492,7 @@ impl<'s> Walk<'s> {
                     m.max_nesting = m.max_nesting.max(u64::from(depth));
                     match self.syntax.token(node) {
                         Token::None => {}
+                        Token::Skip => return,
                         Token::Operator => {
                             m.halstead.total_operators += 1;
                             open.operators.insert(node.kind_id());

@@ -6,7 +6,9 @@
 //! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
 //! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
 //! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
-//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), lockfiles (counted) and committed jars and DLLs. It
+//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), Rust (`Cargo.toml`),
+//! Python (`pyproject.toml`, `requirements*.txt`, `setup.cfg`, `Pipfile`),
+//! lockfiles (counted) and committed jars and DLLs. It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
 //! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
 //! `report::manifests` types document the output.
@@ -38,6 +40,7 @@ use crate::report::{
     Manifest, ModuleStats, Origin, Platform, Registry, RuntimeKind, RuntimeTarget, Sections,
 };
 
+pub(in crate::extractors) mod cargo;
 mod composer;
 mod dotnet;
 pub(in crate::extractors) mod gradle;
@@ -45,6 +48,7 @@ mod lock;
 mod model;
 mod npm;
 mod pubspec;
+pub(in crate::extractors) mod python;
 mod resolve;
 pub(in crate::extractors) mod xml;
 
@@ -90,6 +94,7 @@ const MANIFEST_NAMES: &[&str] = &[
     "package.json",
     "composer.json",
     "pubspec.yaml",
+    "Cargo.toml",
     "packages.config",
     "Directory.Build.props",
     "Directory.Packages.props",
@@ -97,6 +102,11 @@ const MANIFEST_NAMES: &[&str] = &[
     ".yarnrc.yml",
     "pnpm-workspace.yaml",
 ];
+
+/// A crate name as crates.io compares it: lower case, `-` and `_` the same.
+fn crate_key(name: &str) -> String {
+    name.to_ascii_lowercase().replace('_', "-")
+}
 
 /// Directories whose assemblies are tool output or caches.
 const DLL_SKIP_DIRS: &[&str] = &["obj", ".vs", "node_modules", "target", ".git"];
@@ -113,6 +123,7 @@ fn is_manifest(file: &FileInput) -> bool {
         || dotnet::is_project_file(file)
         || dotnet::is_solution_file(file)
         || dotnet::is_nuget_config(file)
+        || python::is_manifest(file)
 }
 
 /// The package system a build system declares its dependencies in.
@@ -130,6 +141,11 @@ fn package_system(system: BuildSystem) -> Option<PackageSystem> {
         BuildSystem::Npm => Some(PackageSystem::Npm),
         BuildSystem::Composer => Some(PackageSystem::Packagist),
         BuildSystem::Pub => Some(PackageSystem::Pub),
+        BuildSystem::Cargo => Some(PackageSystem::Cargo),
+        BuildSystem::Pyproject
+        | BuildSystem::Requirements
+        | BuildSystem::SetupCfg
+        | BuildSystem::Pipenv => Some(PackageSystem::Pypi),
         BuildSystem::DotnetSolution | BuildSystem::NugetConfig | BuildSystem::NpmConfig => None,
     }
 }
@@ -204,6 +220,10 @@ impl Extractor for ManifestsExtractor {
                 ))
             } else if name_is("pubspec.yaml") {
                 parsed(pubspec::manifest(file, text))
+            } else if name_is("Cargo.toml") {
+                parsed(cargo::manifest(file, text))
+            } else if python::is_manifest(file) {
+                parsed(python::manifest(file, text))
             } else if npm::is_config(file) {
                 Body::Links(npm::config(file, text))
             } else if name_is("pnpm-workspace.yaml") {
@@ -302,7 +322,10 @@ impl<'a> Builder<'a> {
                     );
                 }
                 Some(
-                    system @ (PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub),
+                    system @ (PackageSystem::Npm
+                    | PackageSystem::Packagist
+                    | PackageSystem::Pub
+                    | PackageSystem::Pypi),
                 ) => {
                     // The full name: `@scope/name`, `vendor/name` or a pub name.
                     let full = match (&project.group, &project.artifact) {
@@ -313,6 +336,14 @@ impl<'a> Builder<'a> {
                         _ => None,
                     };
                     own.extend(full.map(|f| (system, f)));
+                }
+                Some(PackageSystem::Cargo) => {
+                    own.extend(
+                        project
+                            .artifact
+                            .as_ref()
+                            .map(|a| (PackageSystem::Cargo, crate_key(a))),
+                    );
                 }
                 _ => {}
             }
@@ -356,10 +387,14 @@ impl<'a> Builder<'a> {
                                 .is_some_and(|rest| rest.starts_with('.')))
                 })
             }
-            PackageSystem::Npm | PackageSystem::Packagist | PackageSystem::Pub => match group {
+            PackageSystem::Npm
+            | PackageSystem::Packagist
+            | PackageSystem::Pub
+            | PackageSystem::Pypi => match group {
                 Some(group) => has(&format!("{group}/{name}")),
                 None => has(name),
             },
+            PackageSystem::Cargo => has(&crate_key(name)),
             PackageSystem::GradlePlugin => false,
         }
     }
@@ -377,10 +412,17 @@ impl<'a> Builder<'a> {
         let group = dep.group.as_deref().map(resolve);
         let name = resolve(&dep.name);
         let declared = self.declared_in_scan(dep.system, group.as_deref(), &name);
-        // An npm alias, git, file or tarball source, and a pub git, path or
-        // custom-hosted source, is not the public package its key spells.
+        // An npm alias, git, file or tarball source, a pub git, path or
+        // custom-hosted source, and a Cargo git, path or custom registry, is
+        // not the public package its key spells.
         if !declared
-            && matches!(dep.system, PackageSystem::Npm | PackageSystem::Pub)
+            && matches!(
+                dep.system,
+                PackageSystem::Npm
+                    | PackageSystem::Pub
+                    | PackageSystem::Cargo
+                    | PackageSystem::Pypi
+            )
             && matches!(
                 dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),
                 Some(Spec::External | Spec::Local)
@@ -447,6 +489,7 @@ impl<'a> Builder<'a> {
                     scope: dep.scope,
                     coordinate,
                     version,
+                    features: dep.features,
                 });
             }
             for repo in &project.repos {
@@ -469,6 +512,17 @@ impl<'a> Builder<'a> {
                         manifest.clone(),
                         platform,
                         runtime.kind,
+                        version,
+                    );
+                }
+            }
+            for edition in &project.editions {
+                if let Some(version) = Version::parse(edition) {
+                    add_runtime(
+                        report.runtimes,
+                        manifest.clone(),
+                        Platform::Rust,
+                        RuntimeKind::Source,
                         version,
                     );
                 }

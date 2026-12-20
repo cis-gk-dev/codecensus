@@ -94,6 +94,7 @@ impl Declared {
             (self.constraint_or_none(), None)
         };
         let dep = RawDep {
+            features: 0,
             system: PackageSystem::Pub,
             role,
             scope,

@@ -431,3 +431,110 @@ fn gradle_settings_and_convention_scripts_are_not_kotlin_source() {
         assert!(!f.source, "{name}");
     }
 }
+
+#[test]
+fn rust_crates_by_use_path_and_cargo_toml_and_counts() {
+    use super::rust;
+    use crate::report::{RustCount as RC, RustIndicator as RI};
+    let f = rust::read_for_test(
+        "src/main.rs",
+        "use tokio::sync::Mutex;\nuse serde::{Deserialize, Serialize};\nuse clap::Parser;\nuse acme_internal::secret;\n\
+         use bevy_ecs::prelude::*;\nuse wasm_bindgen::prelude::*;\n\
+         #[derive(Serialize)] struct A;\nenum B {}\ntrait C {}\nunion D { a: u8 }\n\
+         #[tokio::main]\nasync fn main() {\n    let x = Some(1).unwrap();\n    let y = r.expect(\"msg\");\n\
+         let z = unsafe { *p };\n    f().await;\n    axum::Router::new();\n    println!(\"{}\", q.unwrap());\n}\n\
+         unsafe fn raw() {}\nunsafe impl Send for A {}\nunsafe trait T {}\n// use rocket::get;\n",
+    );
+    assert!(f.source);
+    assert_eq!(f.indicators[&RI::Tokio], 2, "a use and an attribute path");
+    assert_eq!(f.indicators[&RI::Serde], 2);
+    assert_eq!(f.indicators[&RI::Clap], 1);
+    assert_eq!(f.indicators[&RI::Bevy], 1);
+    assert_eq!(f.indicators[&RI::WasmBindgen], 1);
+    assert_eq!(f.indicators[&RI::Axum], 1);
+    assert_eq!(
+        f.indicators.len(),
+        6,
+        "an unlisted crate and a comment name nothing"
+    );
+    assert_eq!(f.counts[&RC::UnsafeBlocks], 1);
+    assert_eq!(f.counts[&RC::UnsafeItems], 3);
+    assert_eq!(f.counts[&RC::Unwraps], 1, "not inside a macro invocation");
+    assert_eq!(f.counts[&RC::Expects], 1);
+    assert_eq!(f.counts[&RC::AsyncFunctions], 1);
+    assert_eq!(f.counts[&RC::Awaits], 1);
+    assert_eq!(f.counts[&RC::Types], 5);
+
+    let manifest = rust::read_for_test(
+        "Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nactix-web = \"4\"\ntauri = { version = \"1\", features = [\"x\"] }\nacme-private = \"1\"\n\
+         [dev-dependencies]\nrocket = \"0.5\"\n[workspace.dependencies]\nwarp = \"0.3\"\nweb-sys = \"0.3\"\n",
+    );
+    assert!(!manifest.source);
+    for indicator in [
+        RI::ActixWeb,
+        RI::Tauri,
+        RI::Rocket,
+        RI::Warp,
+        RI::WasmBindgen,
+    ] {
+        assert_eq!(manifest.indicators[&indicator], 1);
+    }
+    assert_eq!(manifest.indicators.len(), 5);
+}
+
+#[test]
+fn python_imports_pick_libraries_and_count_constructs() {
+    use super::python;
+    use crate::report::{PythonCount as PC, PythonIndicator as PI};
+    let f = python::read_for_test(
+        "app/views.py",
+        "from __future__ import annotations\nimport django.db.models as m\nfrom flask import Flask\n\
+         import numpy as np, pandas\nfrom . import sibling\nfrom acme_internal import secret\nfrom os import *\n\
+         # import celery\nS = 'import fastapi'\n\
+         @app.route('/')\nasync def a():\n    await b()\n    eval('1')\n\
+         class C: pass  # type: ignore\n",
+    );
+    assert!(f.source && !f.syntax_errors);
+    for indicator in [PI::Django, PI::Flask, PI::Numpy, PI::Pandas] {
+        assert_eq!(f.indicators[&indicator], 1, "{indicator:?}");
+    }
+    assert_eq!(f.indicators.len(), 4);
+    assert_eq!(f.counts[&PC::Types], 1);
+    assert_eq!(f.counts[&PC::AsyncFunctions], 1);
+    assert_eq!(f.counts[&PC::Awaits], 1);
+    assert_eq!(f.counts[&PC::Decorators], 1);
+    assert_eq!(f.counts[&PC::WildcardImports], 1);
+    assert_eq!(f.counts[&PC::FutureImports], 1);
+    assert_eq!(f.counts[&PC::DynamicEvals], 1);
+    assert_eq!(f.counts[&PC::TypeIgnoreComments], 1);
+}
+
+#[test]
+fn python_two_statements_are_counted() {
+    use super::python;
+    use crate::report::PythonCount as PC;
+    let f = python::read_for_test("old.py", "import six\nprint 'hi'\nexec 'x'\n");
+    assert_eq!(f.counts[&PC::Python2Statements], 2);
+    assert_eq!(f.indicators.len(), 1);
+}
+
+#[test]
+fn python_manifests_pick_libraries_by_distribution_name() {
+    use super::python;
+    use crate::report::PythonIndicator as PI;
+    let f = python::read_for_test(
+        "requirements.txt",
+        "Django>=4\nscikit-learn==1.4\napache_airflow\ninternal-thing\n",
+    );
+    assert!(!f.source);
+    assert!(f.indicators.contains_key(&PI::Django));
+    assert!(f.indicators.contains_key(&PI::ScikitLearn));
+    assert!(f.indicators.contains_key(&PI::Airflow));
+    assert_eq!(f.indicators.len(), 3);
+    let g = python::read_for_test(
+        "pyproject.toml",
+        "[project]\nname='x'\ndependencies=['fastapi','Celery']\n",
+    );
+    assert!(g.indicators.contains_key(&PI::Fastapi) && g.indicators.contains_key(&PI::Celery));
+}

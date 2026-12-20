@@ -186,6 +186,16 @@ expression: report
       "superglobals": {
         "globals": 1
       }
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
     }
   },
   "git": {
@@ -527,7 +537,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.26.0"
+    "schema_version": "0.29.0"
   },
   "metrics": {
     "functions": [

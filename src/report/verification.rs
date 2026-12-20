@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript, PHP, Dart and Kotlin. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP, Dart, Rust, Python and Kotlin. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -24,6 +24,8 @@ pub enum SourceLanguage {
     Php,
     Dart,
     Kotlin,
+    Rust,
+    Python,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test
@@ -47,8 +49,9 @@ pub struct Tests {
     /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
     /// extends `*TestCase` or `*Test`, or any method with `#[Test]` or an
     /// `@test` doc tag), and JS `it` and `test` calls with a string title and
-    /// a second argument (a title-only `it('todo')` is not counted). The sum of
-    /// `functions`.
+    /// a second argument (a title-only `it('todo')` is not counted), and Rust
+    /// functions with `#[test]` or a runtime's `::test` attribute (`#[tokio::test]`,
+    /// `#[rstest]`). The sum of `functions`.
     pub test_functions: u64,
     /// Count of assertion calls in test files. The sum of `assertions`.
     pub assertions_total: u64,
@@ -61,19 +64,23 @@ pub struct Tests {
     /// per thousand. Null when `production_lines` is zero.
     pub test_to_production_permille: Option<u64>,
     /// Test and production file and line counts, keyed by language (`java`,
-    /// `csharp`, `javascript`, `typescript`, `php`, `dart`, `kotlin`). A language with no source
+    /// `csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`, `python`, `kotlin`). A language with no source
     /// files is absent.
     pub languages: BTreeMap<SourceLanguage, LanguageTests>,
     /// Count of test functions, keyed by the framework (`junit4`, `junit5`,
     /// `testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,
-    /// `phpunit`, `dart_test`, `flutter_test`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that
+    /// `phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that
     /// only one JUnit version has. JS reads it from the imports and from `jest.`
     /// and `vi.` calls. C# reads it from the test attribute, and for
     /// `[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads
     /// `test`, `testWidgets` and `blocTest` calls that have a string title and
-    /// a `package:test` or `package:flutter_test` import. Kotlin reads JUnit
-    /// annotations like Java, and `kotest` and `spek` spec calls (`test`, `it`,
-    /// `should` and a string-titled `"name" { }`) from the import. `other`
+    /// a `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is
+    /// `rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a
+    /// `#[cfg(test)]` module is test lines of a production file. Python reads `def test*`
+    /// functions, as `pytest` or, in a class with a `*TestCase` base, `unittest`.
+    /// Kotlin reads JUnit annotations like Java, and `kotest` and `spek` spec
+    /// calls (`test`, `it`, `should` and a string-titled `"name" { }`) from the
+    /// import. `other`
     /// is a Java or JS test function whose file shows no framework by those
     /// rules. See `src/extractors/testing/`.
     pub functions: BTreeMap<TestFramework, u64>,
@@ -90,7 +97,7 @@ pub struct Tests {
     pub frameworks: BTreeMap<TestFramework, Tally>,
     /// Mocking libraries seen, keyed by library (`mockito`, `easymock`,
     /// `powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,
-    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockk`). They are
+    /// `vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`, `unittest_mock`, `pytest_mock`, `mockk`). They are
     /// read from imports and calls in test files, and `sinon` also from the
     /// dependencies of first-party `package.json` files, so it can count in a
     /// repository with no test that uses it. Each value counts files and pieces of evidence.
@@ -162,6 +169,26 @@ pub enum TestFramework {
     Kotest,
     /// A Kotlin import of `org.spekframework`.
     Spek,
+    /// A Rust `#[test]` function, or one with another test attribute that
+    /// has no key of its own (`#[test_case]`, `#[wasm_bindgen_test]`, a path
+    /// ending in `::test` such as `#[sqlx::test]`).
+    RustTest,
+    /// A Rust `#[tokio::test]` function, or `tokio` test utilities in a
+    /// `Cargo.toml`.
+    TokioTest,
+    /// A Rust `#[rstest]` function, a `use rstest`, or `rstest` in a
+    /// `Cargo.toml`.
+    Rstest,
+    /// Snapshot testing with `insta`: a `use insta`, an `insta::` path or
+    /// `insta` in a `Cargo.toml`. A key of `frameworks` only, since a
+    /// snapshot is checked inside an ordinary test function.
+    Insta,
+    /// An import of `pytest`, a module `test*` function or a `test*` method of
+    /// a class that is not a `unittest` case, or `pytest` in a manifest.
+    Pytest,
+    /// An import of `unittest`, or a `test*` method of a class whose base is
+    /// named `*TestCase`.
+    Unittest,
     /// A Java or JS test function in a file that shows no listed framework.
     /// Only a key of `functions`.
     Other,
@@ -217,6 +244,15 @@ pub enum MockLibrary {
     Mocktail,
     /// An import of `io.mockk`.
     Mockk,
+    /// A Rust `use mockall`, `#[automock]` or `mock!`, or `mockall` in a
+    /// `Cargo.toml`. The Rust `mockito` crate is `mockito`.
+    Mockall,
+    /// An import of `unittest.mock` or of the `mock` backport, or `mock` in a
+    /// manifest.
+    UnittestMock,
+    /// An import of `pytest_mock`, a `mocker` parameter, or `pytest-mock` in a
+    /// manifest.
+    PytestMock,
 }
 
 /// An end-to-end test framework: Selenium, Cypress, Playwright or Flutter's

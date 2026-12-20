@@ -9,7 +9,11 @@
 //! markers, build tools, module systems, `any`. PHP: frameworks, removed APIs,
 //! superglobals, procedural against OO, `eval`, dynamic includes. Dart and
 //! Flutter: Flutter and its state, routing and persistence packages, platform
-//! folders, widget classes, `dynamic` and `await`. Kotlin: Android, Compose, Ktor,
+//! folders, widget classes, `dynamic` and `await`. Rust: tokio, actix-web, axum,
+//! Rocket, warp, serde, clap, Tauri, Bevy and wasm-bindgen by `use` path and
+//! `Cargo.toml` dependency, and counts of `unsafe`, `unwrap` and `expect`.
+//! Python: web, data, task and tooling libraries by import and by manifest,
+//! `async`, decorators, Python 2 statements. Kotlin: Android, Compose, Ktor,
 //! Spring, coroutines, Multiplatform, `data` and `sealed` classes, `suspend`.
 //! The `report::ecosystems` types document the output.
 //!
@@ -41,6 +45,8 @@ mod js;
 mod kotlin;
 mod markup;
 mod php;
+mod python;
+mod rust;
 
 pub struct EcosystemsExtractor;
 
@@ -133,6 +139,8 @@ pub struct Partial {
     php: Option<php::Found>,
     dart: Option<dart::Found>,
     kotlin: Option<kotlin::Found>,
+    rust: Option<rust::Found>,
+    python: Option<python::Found>,
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -150,6 +158,8 @@ impl Extractor for EcosystemsExtractor {
                 || js::wants(file)
                 || php::wants(file)
                 || dart::wants(file)
+                || rust::wants(file)
+                || python::wants(file)
                 || kotlin::wants(file))
     }
 
@@ -180,6 +190,16 @@ impl Extractor for EcosystemsExtractor {
         } else {
             None
         };
+        let rust = if rust::wants(file) {
+            Some(rust::read(file, text)?)
+        } else {
+            None
+        };
+        let python = if python::wants(file) {
+            Some(python::read(file, text)?)
+        } else {
+            None
+        };
         let kotlin = if kotlin::wants(file) {
             Some(kotlin::read(file, text)?)
         } else {
@@ -192,6 +212,8 @@ impl Extractor for EcosystemsExtractor {
             php,
             dart,
             kotlin,
+            rust,
+            python,
         })
     }
 
@@ -202,6 +224,8 @@ impl Extractor for EcosystemsExtractor {
             || partial.php.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.dart.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.kotlin.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.rust.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.python.as_ref().is_some_and(|f| f.syntax_errors)
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
@@ -237,6 +261,12 @@ impl Extractor for EcosystemsExtractor {
             }
             if let Some(found) = partial.dart.filter(|f| !f.is_empty()) {
                 dart::fold(found, &mut section.dart);
+            }
+            if let Some(found) = partial.rust.filter(|f| !f.is_empty()) {
+                rust::fold(found, &mut section.rust);
+            }
+            if let Some(found) = partial.python.filter(|f| !f.is_empty()) {
+                python::fold(found, &mut section.python);
             }
             if let Some(found) = partial.kotlin.filter(|f| !f.is_empty()) {
                 kotlin::fold(found, &mut section.kotlin);

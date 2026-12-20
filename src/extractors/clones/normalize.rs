@@ -67,7 +67,7 @@ fn literal(kind: &str) -> Option<Literal> {
     ) {
         return Some(Literal::Bool);
     }
-    if matches!(kind, "null" | "null_literal" | "nil") {
+    if matches!(kind, "null" | "null_literal" | "nil" | "none") {
         return Some(Literal::Null);
     }
     const STRINGS: &[&str] = &["string", "char", "text_block", "heredoc", "nowdoc", "regex"];
@@ -145,6 +145,8 @@ mod tests {
             LanguageType::Java => "A.java",
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",
+            LanguageType::Rust => "a.rs",
+            LanguageType::Python => "a.py",
             LanguageType::TypeScript => "a.ts",
             other => panic!("no test path for {other:?}"),
         };
@@ -212,6 +214,37 @@ mod tests {
     }
 
     #[test]
+    fn rust_identifiers_and_literals_normalize_and_strings_stay_whole() {
+        let a = classes(
+            LanguageType::Rust,
+            "fn f(x: &str) -> u8 { g(\"a\", 'c', 1, 2.5, true); x.len() as u8 }",
+        );
+        let b = classes(
+            LanguageType::Rust,
+            "fn h(y: &str) -> u8 { k(\"b\\n\", 'd', 7, 9.5, false); y.size() as u8 }",
+        );
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn python_literals_and_comments_are_normalized() {
+        let a = classes(
+            LanguageType::Python,
+            "def f():\n    return g('a', 1, None, True)  # one\n",
+        );
+        let b = classes(
+            LanguageType::Python,
+            "def f():\n    return g(\"b\", 2.5, None, False)\n",
+        );
+        assert_eq!(a, b);
+        let c = classes(
+            LanguageType::Python,
+            "def f():\n    return g('a', 1, 1, True)\n",
+        );
+        assert_ne!(a, c);
+    }
+
+    #[test]
     fn comments_and_whitespace_are_dropped() {
         for (language, bare, noisy) in [
             (
@@ -233,6 +266,11 @@ mod tests {
                 LanguageType::Dart,
                 "int f() { return g(1); }",
                 "/// Docs.\nint f() {\n  // why\n  return g( 1 ); /* x */\n}",
+            ),
+            (
+                LanguageType::Rust,
+                "fn f() -> u8 { g(1) }",
+                "/// Docs.\nfn f() -> u8 {\n  // why\n  g( 1 ) /* x */\n}",
             ),
         ] {
             assert_eq!(classes(language, bare), classes(language, noisy));

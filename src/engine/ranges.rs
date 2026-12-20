@@ -36,6 +36,17 @@ pub enum Dialect {
     /// major and minor (`^0.0.3` is below `0.1`, not `0.0.4`), as pub_semver
     /// does.
     Pub,
+    /// Cargo's requirements: comparators joined by `,`, and a bare version is
+    /// a caret requirement (`1.2` is `^1.2`), unlike npm where it is exact.
+    /// `=1.2.3` is exact, `^` and `~` read as npm's.
+    Cargo,
+    /// Python: PEP 440 specifiers (`>=1.0,<2`, `~=1.4`, `==1.2.*`, `!=1.3`),
+    /// Poetry constraints (`^1.2`, `~1.2`, `*`) and bare versions, which Poetry
+    /// and Pipenv read as exact. Read as npm's grammar after a rewrite: `,` is
+    /// AND, `~=` is the compatible release, `==x.*` is a series, `!=` bounds
+    /// nothing, and a pre-release, post-release or dev tail (`rc1`, `.post2`,
+    /// `.dev0`) is dropped from the number it follows.
+    Python,
 }
 
 /// The lowest and highest versions a constraint names. `max` is exclusive
@@ -261,8 +272,6 @@ fn comparators(set: &str) -> Vec<(String, String)> {
             pending = op;
         } else {
             pending.clear();
-            // `=` alone means exact, which an empty operator already is.
-            let op = if op == "=" { String::new() } else { op };
             out.push((op, rest.to_string()));
         }
     }
@@ -292,6 +301,12 @@ fn alternative(dialect: Dialect, raw: &str) -> Option<Interval> {
     }
     for (op, version) in comparators(raw) {
         let partial = Partial::parse(&version)?;
+        // A bare version is a caret requirement in Cargo, exact elsewhere.
+        let op = if dialect == Dialect::Cargo && op.is_empty() && !partial.wild {
+            "^".to_string()
+        } else {
+            op
+        };
         apply(dialect, &mut interval, &op, &partial)?;
     }
     Some(interval)
@@ -409,6 +424,114 @@ fn nuget(raw: &str) -> Spec {
     Version::parse(raw).map_or(Spec::Unreadable, Spec::Exact)
 }
 
+/// What a Python specifier is, before it is a range.
+enum Rewritten {
+    Local,
+    External,
+    /// Npm grammar.
+    Text(String),
+}
+
+/// `1.4.5rc1` is `1.4.5`, `2.0.post1` is `2.0`; `1.*` keeps its wildcard. An
+/// epoch (`1!2.0`) or any other text is `None`.
+fn python_version(raw: &str) -> Option<String> {
+    let raw = raw.trim().trim_start_matches(['v', 'V']);
+    let (core, wild) = match raw.strip_suffix(".*") {
+        Some(core) => (core, true),
+        None => (raw, false),
+    };
+    let end = core
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(core.len());
+    let tail = &core[end..];
+    if tail.contains('!') {
+        return None;
+    }
+    let number = core[..end].trim_end_matches('.');
+    if number.is_empty() || number.starts_with('.') || number.contains("..") {
+        return None;
+    }
+    Some(if wild {
+        format!("{number}.x")
+    } else {
+        number.to_string()
+    })
+}
+
+/// The comparators of a Python specifier as `(operator, version)`: an
+/// operator may be written apart from its version, and `,` or a space joins
+/// comparators.
+fn python_comparators(raw: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut pending = String::new();
+    for token in raw.split(|c: char| c.is_whitespace() || c == ',') {
+        if token.is_empty() {
+            continue;
+        }
+        let split = token
+            .find(|c: char| !matches!(c, '<' | '>' | '=' | '!' | '^' | '~'))
+            .unwrap_or(token.len());
+        let (op, rest) = token.split_at(split);
+        let op = format!("{pending}{op}");
+        if rest.is_empty() {
+            pending = op;
+        } else {
+            pending.clear();
+            out.push((op, rest.to_string()));
+        }
+    }
+    out
+}
+
+fn python(raw: &str) -> Option<Rewritten> {
+    let raw = raw.split(';').next().unwrap_or("").trim();
+    let raw = raw.trim_start_matches('(').trim_end_matches(')').trim();
+    if raw.starts_with("file:") || raw.starts_with(['.', '/']) {
+        return Some(Rewritten::Local);
+    }
+    if raw.contains("://") || raw.starts_with("git+") || raw.starts_with('@') {
+        return Some(Rewritten::External);
+    }
+    let mut clauses: Vec<String> = Vec::new();
+    for (op, version) in python_comparators(raw) {
+        if version == "*" {
+            continue;
+        }
+        let number = python_version(&version)?;
+        match op.as_str() {
+            "!=" => {}
+            "~=" => {
+                let nums: Vec<u64> = number
+                    .split('.')
+                    .map(|n| n.parse().ok())
+                    .collect::<Option<_>>()?;
+                let (_, prefix) = nums.split_last()?;
+                let (upper_last, upper_prefix) = prefix.split_last()?;
+                let mut upper = upper_prefix.to_vec();
+                upper.push(upper_last.checked_add(1)?);
+                clauses.push(format!(">={number} <{}", text(&upper)));
+            }
+            // PEP 440 pads with zeros (`==1.0` is 1.0.0), where npm reads a
+            // short version as a range.
+            "==" | "===" | "=" | "" if !number.contains(['x', '*']) => {
+                let parts = number.split('.').count();
+                clauses.push(format!(
+                    "{number}{}",
+                    ".0".repeat(3usize.saturating_sub(parts))
+                ));
+            }
+            "==" | "===" | "=" | "" => clauses.push(number),
+            "^" | "~" | ">=" | ">" | "<=" | "<" | "~>" => clauses.push(format!("{op}{number}")),
+            _ => return None,
+        }
+    }
+    Some(Rewritten::Text(if clauses.is_empty() {
+        "*".to_string()
+    } else {
+        clauses.join(" ")
+    }))
+}
+
 impl Spec {
     /// Reads a version constraint. The text is never kept.
     pub fn parse(dialect: Dialect, raw: &str) -> Self {
@@ -416,10 +539,18 @@ impl Spec {
         if raw.is_empty() || raw.len() > 256 {
             return Self::Unreadable;
         }
+        if dialect == Dialect::Python {
+            return match python(raw) {
+                Some(Rewritten::Local) => Self::Local,
+                Some(Rewritten::External) => Self::External,
+                Some(Rewritten::Text(text)) => Self::parse(Dialect::Npm, &text),
+                None => Self::Unreadable,
+            };
+        }
         if dialect == Dialect::Nuget {
             return nuget(raw);
         }
-        if matches!(dialect, Dialect::Npm | Dialect::Pub) {
+        if matches!(dialect, Dialect::Npm | Dialect::Pub | Dialect::Cargo) {
             if is_local_npm(raw) {
                 return Self::Local;
             }
@@ -453,8 +584,12 @@ impl Spec {
             raw
         };
         // `1.2.3-beta.1`: one version, if its tag is in the closed grammar.
+        // A bare Cargo version is a caret requirement even with a tag, so
+        // only `=1.2.3-beta.1` is one version there.
         let bare = raw.trim_start_matches(['v', 'V', '=']);
-        if bare.starts_with(|c: char| c.is_ascii_digit())
+        let cargo_caret = dialect == Dialect::Cargo && !raw.starts_with('=');
+        if !cargo_caret
+            && bare.starts_with(|c: char| c.is_ascii_digit())
             && bare.contains(['-', '+'])
             && bare
                 .bytes()
@@ -567,7 +702,46 @@ mod tests {
         assert_eq!(range(Dialect::Pub, "^1.2.3"), some("1.2.3", "2"));
         assert_eq!(range(Dialect::Pub, "^0.2.3"), some("0.2.3", "0.3"));
         assert_eq!(range(Dialect::Pub, "^0.0.3"), some("0.0.3", "0.1"));
+        assert_eq!(range(Dialect::Cargo, "1.2.3"), some("1.2.3", "2"));
+        assert_eq!(range(Dialect::Cargo, "1.2"), some("1.2", "2"));
+        assert_eq!(range(Dialect::Cargo, "0.2.3"), some("0.2.3", "0.3"));
+        assert_eq!(range(Dialect::Cargo, "0.0.3"), some("0.0.3", "0.0.4"));
+        assert_eq!(range(Dialect::Cargo, "~1.2.3"), some("1.2.3", "1.3"));
+        assert_eq!(range(Dialect::Cargo, ">=1.2, <1.5"), some("1.2", "1.5"));
+        assert_eq!(range(Dialect::Cargo, "1.*"), some("1", "2"));
+        assert_eq!(
+            Spec::parse(Dialect::Cargo, "=1.2.3"),
+            Spec::Exact(Version::parse("1.2.3").unwrap())
+        );
+        assert_eq!(
+            Spec::parse(Dialect::Cargo, "=1.0.0-beta.1"),
+            Spec::Exact(Version::parse("1.0.0-beta.1").unwrap())
+        );
+        assert_eq!(range(Dialect::Cargo, "1.0.0-beta.1"), some("1.0.0", "2"));
+        assert_eq!(Spec::parse(Dialect::Cargo, "file:"), Spec::Local);
+        assert_eq!(Spec::parse(Dialect::Cargo, "git+https:"), Spec::External);
         assert_eq!(range(Npm, "~1.2.3"), some("1.2.3", "1.3"));
+        use Dialect::Python as Py;
+        assert_eq!(range(Py, ">=1.0,<2"), range(Npm, ">=1.0 <2"));
+        assert_eq!(range(Py, "~=1.4.5"), some("1.4.5", "1.5"));
+        assert_eq!(range(Py, "~=1.4"), some("1.4", "2"));
+        assert_eq!(range(Py, "==1.2.*"), some("1.2", "1.3"));
+        assert_eq!(Spec::parse(Py, "==1.2.3"), Spec::Exact(v("1.2.3")));
+        assert_eq!(Spec::parse(Py, "1.2.3"), Spec::Exact(v("1.2.3")));
+        assert_eq!(Spec::parse(Py, "==1.0"), Spec::Exact(v("1.0.0")));
+        assert_eq!(Spec::parse(Py, "=== 2"), Spec::Exact(v("2.0.0")));
+        assert_eq!(Spec::parse(Py, "== 2.0.0rc1"), Spec::Exact(v("2.0.0")));
+        assert_eq!(range(Py, ">=3.8, !=3.9.1, <4.0.post1"), some("3.8", "4.0"));
+        assert_eq!(range(Py, "^3.8"), some("3.8", "4"));
+        assert_eq!(range(Py, "*"), (None, None, false));
+        assert_eq!(Spec::parse(Py, "~=1"), Spec::Unreadable);
+        assert_eq!(Spec::parse(Py, "1!2.0"), Spec::Unreadable);
+        assert_eq!(Spec::parse(Py, "file:../x"), Spec::Local);
+        assert_eq!(Spec::parse(Py, "git+https:"), Spec::External);
+        assert_eq!(
+            range(Py, ">=1.0 ; python_version < '3.9'"),
+            (Some("1.0".into()), None, false)
+        );
         assert_eq!(range(Npm, "~1.2"), some("1.2", "1.3"));
         assert_eq!(range(Npm, "~1"), some("1", "2"));
         assert_eq!(range(Npm, ">=18"), (Some("18".into()), None, false));

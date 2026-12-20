@@ -187,6 +187,31 @@
           "const": "pub",
           "description": "A Dart or Flutter `pubspec.yaml`.",
           "type": "string"
+        },
+        {
+          "const": "cargo",
+          "description": "A Rust `Cargo.toml`: a package, or the root of a workspace.",
+          "type": "string"
+        },
+        {
+          "const": "pyproject",
+          "description": "A Python `pyproject.toml`: PEP 621 `[project]`, `[dependency-groups]`,\nPoetry, uv and the build backend's `[build-system]`.",
+          "type": "string"
+        },
+        {
+          "const": "requirements",
+          "description": "A Python `requirements*.txt`, or a `.txt` file in a `requirements`\ndirectory.",
+          "type": "string"
+        },
+        {
+          "const": "setup_cfg",
+          "description": "A Python `setup.cfg`.",
+          "type": "string"
+        },
+        {
+          "const": "pipenv",
+          "description": "A Pipenv `Pipfile`.",
+          "type": "string"
         }
       ]
     },
@@ -2431,6 +2456,12 @@
           "$ref": "#/$defs/Coordinate",
           "description": "The package the declaration names. Named in clear only for a public\ncoordinate or in `plain`; otherwise an identifier."
         },
+        "features": {
+          "description": "How many Cargo `features` the declaration enables, by count: the names\nare not kept. Absent for 0 and for every other build system.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "manifest": {
           "anyOf": [
             {
@@ -2673,6 +2704,14 @@
         "php": {
           "$ref": "#/$defs/PhpFacts",
           "description": "Frameworks, removed APIs and language features found in PHP files."
+        },
+        "python": {
+          "$ref": "#/$defs/PythonFacts",
+          "description": "Frameworks, libraries and legacy constructs found in Python files and\nmanifests. See `src/extractors/ecosystems/python.rs`."
+        },
+        "rust": {
+          "$ref": "#/$defs/RustFacts",
+          "description": "Frameworks, libraries and `unsafe`, `unwrap` and `expect` counts found\nin Rust files and `Cargo.toml`. See `src/extractors/ecosystems/rust.rs`."
         }
       },
       "required": [
@@ -2681,7 +2720,9 @@
         "js",
         "php",
         "dart",
-        "kotlin"
+        "kotlin",
+        "rust",
+        "python"
       ],
       "type": "object"
     },
@@ -7287,6 +7328,26 @@
           "const": "pub",
           "description": "`pubspec.lock`.",
           "type": "string"
+        },
+        {
+          "const": "cargo",
+          "description": "`Cargo.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "poetry",
+          "description": "`poetry.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "uv",
+          "description": "uv's `uv.lock`.",
+          "type": "string"
+        },
+        {
+          "const": "pipenv",
+          "description": "`Pipfile.lock`.",
+          "type": "string"
         }
       ]
     },
@@ -8602,6 +8663,16 @@
           "const": "pub",
           "description": "A pub.dev package (`flutter_riverpod`): lower case `[a-z0-9_]`, no\nnamespace.",
           "type": "string"
+        },
+        {
+          "const": "cargo",
+          "description": "A crates.io crate (`serde_json`): lower case `[a-z0-9_-]`, no namespace.\n`-` and `_` spell the same crate.",
+          "type": "string"
+        },
+        {
+          "const": "pypi",
+          "description": "A PyPI project (`django-cors-headers`), compared in the normal form of\nPEP 503: lower case, every run of `-`, `_` and `.` one `-`. No\nnamespace.",
+          "type": "string"
         }
       ]
     },
@@ -8695,6 +8766,16 @@
           "const": "android",
           "description": "Android: the `minSdk` and `targetSdk` of a Gradle build.",
           "type": "string"
+        },
+        {
+          "const": "rust",
+          "description": "Rust: the `edition` and `rust-version` of a `Cargo.toml`.",
+          "type": "string"
+        },
+        {
+          "const": "python",
+          "description": "Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the\nPoetry `python` dependency and a Pipfile `[requires]` section.",
+          "type": "string"
         }
       ]
     },
@@ -8785,6 +8866,39 @@
     "PublicName": {
       "description": "A public coordinate part (group or artifact name), or any name in plain privacy.",
       "type": "string"
+    },
+    "PythonFacts": {
+      "description": "Python facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and legacy constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.py`, `.pyw` and `.pyi` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
     },
     "Registry": {
       "description": "One repository declaration: a place packages are fetched from or, for an\nnpm `publishConfig.registry`, published to.",
@@ -8886,6 +9000,16 @@
         {
           "const": "pub_dev",
           "description": "pub.dev, and the mirrors of it.",
+          "type": "string"
+        },
+        {
+          "const": "crates_io",
+          "description": "crates.io and its index.",
+          "type": "string"
+        },
+        {
+          "const": "pypi",
+          "description": "pypi.org and files.pythonhosted.org.",
           "type": "string"
         },
         {
@@ -9081,12 +9205,45 @@
       ],
       "type": "object"
     },
+    "RustFacts": {
+      "description": "Rust facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of declarations and constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks and libraries found. Key is the indicator; value is the\nfiles that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.rs` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "Scope": {
       "description": "The scope or configuration a dependency is declared in. Maven reads the\n`scope` element of a dependency and of a `dependencyManagement` entry, and\nIvy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).\nA Maven dependency or `dependencyManagement` entry with no scope, or an Ivy\n`conf` of `default` or `master` or none, is `compile`. See\n`src/extractors/manifests/`.",
       "oneOf": [
         {
           "const": "compile",
-          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, pub\n`dependencies`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
+          "description": "The Maven `compile` scope (also the default, for a dependency and for a\n`dependencyManagement` entry), Gradle `compile`, `api` and\n`implementation`, npm `dependencies`, composer `require`, pub\n`dependencies`, Python `dependencies` of a `[project]`, a Poetry\n`dependencies` table, `install_requires`, a plain `requirements.txt`\nand a Pipfile `[packages]`, a .NET package\nreference outside a test project and without `PrivateAssets=\"all\"`, and\nan Ivy `compile`, `default` or `master` conf.",
           "type": "string"
         },
         {
@@ -9121,7 +9278,7 @@
         },
         {
           "const": "dev",
-          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
+          "description": "`devDependencies` (npm), `require-dev` (composer),\n`dev_dependencies` (pub), `dev-dependencies` (Cargo), a\n`[dependency-groups]` or Poetry group of development tools (Python),\n`requirements-dev.txt`, a Pipfile `[dev-packages]`, a development\ndependency (`packages.config`), and a .NET package reference with\n`PrivateAssets=\"all\"`.",
           "type": "string"
         },
         {
@@ -9131,12 +9288,12 @@
         },
         {
           "const": "optional",
-          "description": "`optionalDependencies`.",
+          "description": "`optionalDependencies`, a Cargo dependency with `optional = true`, and\nthe Python extras of `[project.optional-dependencies]`,\n`extras_require` and a Poetry dependency marked `optional`.",
           "type": "string"
         },
         {
           "const": "other",
-          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management) and pub\n`dependency_overrides`. A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.",
+          "description": "A Maven scope, Gradle configuration or Ivy conf not listed above, and\ndeclarations that carry no scope: build plugins (Maven and Gradle),\nMaven parents, dependencies of a Gradle `buildscript`, and .NET\n`PackageVersion` entries (central package management) and pub\n`dependency_overrides`. A Maven\n`dependencyManagement` entry without a scope is `compile`, not `other`.\nCargo `build-dependencies` and `[workspace.dependencies]` entries are\n`other` too.",
           "type": "string"
         }
       ]
@@ -9434,12 +9591,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Kotlin reads JUnit\nannotations like Java, and `kotest` and `spek` spec calls (`test`, `it`,\n`should` and a string-titled `\"name\" { }`) from the import. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
+          "description": "Count of test functions, keyed by the framework (`junit4`, `junit5`,\n`testng`, `xunit`, `nunit`, `mstest`, `jest`, `vitest`, `mocha`,\n`phpunit`, `dart_test`, `flutter_test`, `rust_test`, `tokio_test`, `rstest`, `pytest`, `unittest`, `kotlin_test`, `kotest`, `spek`). Java reads it from the imports, or from an annotation that\nonly one JUnit version has. JS reads it from the imports and from `jest.`\nand `vi.` calls. C# reads it from the test attribute, and for\n`[Theory]` also from the `using` directives. PHP is `phpunit`. Dart reads\n`test`, `testWidgets` and `blocTest` calls that have a string title and\na `package:test` or `package:flutter_test` import. Rust reads the test attribute: `#[test]` is\n`rust_test`, `#[tokio::test]` `tokio_test` and `#[rstest]` `rstest`; a\n`#[cfg(test)]` module is test lines of a production file. Python reads `def test*`\nfunctions, as `pytest` or, in a class with a `*TestCase` base, `unittest`.\nKotlin reads JUnit annotations like Java, and `kotest` and `spek` spec\ncalls (`test`, `it`, `should` and a string-titled `\"name\" { }`) from the\nimport. `other`\nis a Java or JS test function whose file shows no framework by those\nrules. See `src/extractors/testing/`.",
           "type": "object"
         },
         "languages": {
           "additionalProperties": false,
-          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`, `kotlin`). A language with no source\nfiles is absent.",
+          "description": "Test and production file and line counts, keyed by language (`java`,\n`csharp`, `javascript`, `typescript`, `php`, `dart`, `rust`, `python`, `kotlin`). A language with no source\nfiles is absent.",
           "properties": {
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
@@ -9459,6 +9616,12 @@
             "php": {
               "$ref": "#/$defs/LanguageTests"
             },
+            "python": {
+              "$ref": "#/$defs/LanguageTests"
+            },
+            "rust": {
+              "$ref": "#/$defs/LanguageTests"
+            },
             "typescript": {
               "$ref": "#/$defs/LanguageTests"
             }
@@ -9469,7 +9632,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockk`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
+          "description": "Mocking libraries seen, keyed by library (`mockito`, `easymock`,\n`powermock`, `moq`, `nsubstitute`, `fakeiteasy`, `jest_mock`,\n`vitest_mock`, `sinon`, `prophecy`, `mockery`, `phpunit_mock`, `mocktail`, `mockall`, `unittest_mock`, `pytest_mock`, `mockk`). They are\nread from imports and calls in test files, and `sinon` also from the\ndependencies of first-party `package.json` files, so it can count in a\nrepository with no test that uses it. Each value counts files and pieces of evidence.",
           "type": "object"
         },
         "production_lines": {
@@ -9485,7 +9648,7 @@
           "type": "integer"
         },
         "test_functions": {
-          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a string title and\na second argument (a title-only `it('todo')` is not counted). The sum of\n`functions`.",
+          "description": "Count of test functions in test files: methods with a test attribute\nor annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,\nMSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that\nextends `*TestCase` or `*Test`, or any method with `#[Test]` or an\n`@test` doc tag), and JS `it` and `test` calls with a string title and\na second argument (a title-only `it('todo')` is not counted), and Rust\nfunctions with `#[test]` or a runtime's `::test` attribute (`#[tokio::test]`,\n`#[rstest]`). The sum of `functions`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -9544,6 +9707,12 @@
               "$ref": "#/$defs/TextCounts"
             },
             "php": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "python": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "rust": {
               "$ref": "#/$defs/TextCounts"
             },
             "typescript": {
@@ -11194,7 +11363,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.26.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.29.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

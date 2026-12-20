@@ -59,6 +59,18 @@ pub enum BuildSystem {
     Composer,
     /// A Dart or Flutter `pubspec.yaml`.
     Pub,
+    /// A Rust `Cargo.toml`: a package, or the root of a workspace.
+    Cargo,
+    /// A Python `pyproject.toml`: PEP 621 `[project]`, `[dependency-groups]`,
+    /// Poetry, uv and the build backend's `[build-system]`.
+    Pyproject,
+    /// A Python `requirements*.txt`, or a `.txt` file in a `requirements`
+    /// directory.
+    Requirements,
+    /// A Python `setup.cfg`.
+    SetupCfg,
+    /// A Pipenv `Pipfile`.
+    Pipenv,
 }
 
 /// A language platform a runtime target is for.
@@ -80,6 +92,11 @@ pub enum Platform {
     Kotlin,
     /// Android: the `minSdk` and `targetSdk` of a Gradle build.
     Android,
+    /// Rust: the `edition` and `rust-version` of a `Cargo.toml`.
+    Rust,
+    /// Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the
+    /// Poetry `python` dependency and a Pipfile `[requires]` section.
+    Python,
 }
 
 /// What a runtime target version says: a source level, a target level, a
@@ -158,7 +175,9 @@ pub enum Scope {
     /// The Maven `compile` scope (also the default, for a dependency and for a
     /// `dependencyManagement` entry), Gradle `compile`, `api` and
     /// `implementation`, npm `dependencies`, composer `require`, pub
-    /// `dependencies`, a .NET package
+    /// `dependencies`, Python `dependencies` of a `[project]`, a Poetry
+    /// `dependencies` table, `install_requires`, a plain `requirements.txt`
+    /// and a Pipfile `[packages]`, a .NET package
     /// reference outside a test project and without `PrivateAssets="all"`, and
     /// an Ivy `compile`, `default` or `master` conf.
     Compile,
@@ -180,13 +199,17 @@ pub enum Scope {
     /// A Gradle annotation processor configuration.
     AnnotationProcessor,
     /// `devDependencies` (npm), `require-dev` (composer),
-    /// `dev_dependencies` (pub), a development
+    /// `dev_dependencies` (pub), `dev-dependencies` (Cargo), a
+    /// `[dependency-groups]` or Poetry group of development tools (Python),
+    /// `requirements-dev.txt`, a Pipfile `[dev-packages]`, a development
     /// dependency (`packages.config`), and a .NET package reference with
     /// `PrivateAssets="all"`.
     Dev,
     /// `peerDependencies`.
     Peer,
-    /// `optionalDependencies`.
+    /// `optionalDependencies`, a Cargo dependency with `optional = true`, and
+    /// the Python extras of `[project.optional-dependencies]`,
+    /// `extras_require` and a Poetry dependency marked `optional`.
     Optional,
     /// A Maven scope, Gradle configuration or Ivy conf not listed above, and
     /// declarations that carry no scope: build plugins (Maven and Gradle),
@@ -194,6 +217,8 @@ pub enum Scope {
     /// `PackageVersion` entries (central package management) and pub
     /// `dependency_overrides`. A Maven
     /// `dependencyManagement` entry without a scope is `compile`, not `other`.
+    /// Cargo `build-dependencies` and `[workspace.dependencies]` entries are
+    /// `other` too.
     Other,
 }
 
@@ -349,6 +374,14 @@ pub enum LockfileKind {
     Composer,
     /// `pubspec.lock`.
     Pub,
+    /// `Cargo.lock`.
+    Cargo,
+    /// `poetry.lock`.
+    Poetry,
+    /// uv's `uv.lock`.
+    Uv,
+    /// `Pipfile.lock`.
+    Pipenv,
 }
 
 /// A lockfile beside a manifest.
@@ -425,6 +458,15 @@ pub struct Dependency {
     pub coordinate: Coordinate,
     /// The version it states.
     pub version: DeclaredVersion,
+    /// How many Cargo `features` the declaration enables, by count: the names
+    /// are not kept. Absent for 0 and for every other build system.
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(default)]
+    pub features: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// One repository declaration: a place packages are fetched from or, for an

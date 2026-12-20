@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use super::{
-    csharp, dart, java, js, js_config, kotlin, php, FileGraph, Index, Language, Resolution, Target,
+    csharp, dart, java, js, js_config, kotlin, php, python, rust, FileGraph, Index, Language,
+    Resolution, Target,
 };
 use crate::extract::{FileInput, PathOrder};
 use crate::report::EdgeKind;
@@ -39,11 +40,15 @@ fn resolve_in(
     let mut files = Vec::new();
     let mut configs = HashMap::new();
     let mut pubspecs = HashMap::new();
+    let mut cargos = HashMap::new();
     for (path, source) in sources {
         let input = FileInput::for_test_in(&tree, path, source);
         if dart::is_pubspec(&input) {
             let pubspec = dart::Pubspec::read(&input, source);
             pubspecs.insert(pubspec.key(), pubspec);
+        } else if rust::is_cargo(&input) {
+            let cargo = rust::CargoToml::read(&input, source);
+            cargos.insert(cargo.key(), cargo);
         } else if js_config::is_config(&input) {
             let config = js_config::PathConfig::read(&input, source);
             configs.insert(config.key(), config);
@@ -51,7 +56,7 @@ fn resolve_in(
             files.push(graph_file(reader, &tree, path, source, 0));
         }
     }
-    let index = Index::new(&files, &configs, &pubspecs);
+    let index = Index::new(&files, &configs, &pubspecs, &cargos);
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -398,7 +403,8 @@ fn in_roots(
         .collect();
     let configs = HashMap::new();
     let pubspecs = HashMap::new();
-    let index = Index::new(&graph, &configs, &pubspecs);
+    let cargos = HashMap::new();
+    let index = Index::new(&graph, &configs, &pubspecs, &cargos);
     let mut out = Vec::new();
     for (f, file) in graph.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -798,8 +804,8 @@ fn jvm_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
         .iter()
         .map(|(path, source)| graph_file(reader(path), &tree, path, source, 0))
         .collect();
-    let (configs, pubspecs) = (HashMap::new(), HashMap::new());
-    let index = Index::new(&files, &configs, &pubspecs);
+    let (configs, pubspecs, cargos) = (HashMap::new(), HashMap::new(), HashMap::new());
+    let index = Index::new(&files, &configs, &pubspecs, &cargos);
     let mut out = Vec::new();
     for (f, file) in files.iter().enumerate() {
         for usage in &file.facts.uses {
@@ -1092,4 +1098,274 @@ fn dart_part_files_share_the_library_scope() {
         [(Extends, &ty(2, 0)), (Implements, &ty(0, 1))]
     );
     assert_eq!(not_imports(&edges, 0), [(Extends, &ty(2, 0))]);
+}
+
+// ---------------------------------------------------------------- Rust
+
+fn rust_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&rust::Rust, sources)
+}
+
+fn rust_of(edges: &[(usize, EdgeKind, Resolution)], file: usize) -> Vec<Resolution> {
+    edges
+        .iter()
+        .filter(|e| e.0 == file)
+        .map(|e| e.2.clone())
+        .collect()
+}
+
+#[test]
+fn rust_mod_declarations_find_their_files_and_the_missing_are_unresolved() {
+    let edges = rust_files(&[
+        (
+            "src/lib.rs",
+            "mod a;\nmod gone;\n#[path = \"other/x.rs\"]\nmod b;\nmod inline { mod deep; }\n",
+        ),
+        ("src/a.rs", "mod child;\n"),
+        ("src/a/child.rs", ""),
+        ("src/other/x.rs", ""),
+        ("src/inline/deep.rs", ""),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 0),
+        [file(1), Resolution::Unresolved, file(3), file(4)]
+    );
+    assert_eq!(rust_of(&edges, 1), [file(2)]);
+}
+
+#[test]
+fn rust_paths_resolve_through_the_module_tree() {
+    let edges = rust_files(&[
+        ("src/lib.rs", "mod a;\nmod b;\npub struct Root;\n"),
+        (
+            "src/a.rs",
+            "use crate::b::Thing;\nuse crate::Root;\nuse super::b;\nuse self::inner::X;\nuse crate::b::missing::Y;\nuse crate::nowhere::Z;\nmod inner { pub struct X; }\n",
+        ),
+        ("src/b.rs", "pub struct Thing;\n"),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 1),
+        [
+            file(2),
+            file(0),
+            file(2),
+            file(1),
+            Resolution::Unresolved,
+            Resolution::Unresolved,
+        ]
+    );
+}
+
+#[test]
+fn rust_use_trees_give_one_edge_per_name_and_globs_name_the_module() {
+    let edges = rust_files(&[
+        ("src/lib.rs", "mod a;\nmod b;\n"),
+        (
+            "src/a.rs",
+            "use crate::b::{self, B, c::D as E};\nuse std::{fmt, io::Read};\nuse crate::b::*;\n",
+        ),
+        ("src/b.rs", "pub struct B;\nmod c;\n"),
+        ("src/b/c.rs", "pub struct D;\n"),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 1),
+        [
+            file(2),
+            file(2),
+            file(3),
+            external("std"),
+            external("std"),
+            file(2)
+        ]
+    );
+}
+
+#[test]
+fn rust_super_and_self_work_in_inline_modules_and_nested_files() {
+    let edges = rust_files(&[
+        (
+            "src/main.rs",
+            "mod util;\nfn run() {}\n#[cfg(test)]\nmod tests { use super::*; use super::util::helper; }\n",
+        ),
+        ("src/util.rs", "mod deep;\npub fn helper() {}\n"),
+        (
+            "src/util/deep.rs",
+            "use super::helper;\nuse super::super::run;\nuse super::super::super::nope;\n",
+        ),
+    ]);
+    assert_eq!(rust_of(&edges, 0), [file(1), file(0), file(1)]);
+    assert_eq!(
+        rust_of(&edges, 2),
+        [file(1), file(0), Resolution::Unresolved]
+    );
+}
+
+#[test]
+fn rust_crates_are_internal_in_a_workspace_and_external_otherwise() {
+    let edges = rust_files(&[
+        ("Cargo.toml", "[workspace]\nmembers = [\"core\", \"app\"]\n"),
+        ("core/Cargo.toml", "[package]\nname = \"my-core\"\n"),
+        ("core/src/lib.rs", "pub mod net;\n"),
+        ("core/src/net.rs", "pub struct Client;\n"),
+        ("app/Cargo.toml", "[package]\nname = \"app\"\n"),
+        (
+            "app/src/main.rs",
+            "use my_core::net::Client;\nuse my_core::Top;\nuse serde::Serialize;\nuse ::tokio::spawn;\nuse app::thing;\nextern crate rand;\nuse std::fmt;\nuse core::mem;\n",
+        ),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 2),
+        [
+            file(1),
+            Resolution::Unresolved,
+            external("serde"),
+            external("tokio"),
+            external("app"),
+            external("rand"),
+            external("std"),
+            external("core"),
+        ]
+    );
+}
+
+#[test]
+fn rust_names_bound_in_the_module_shadow_crates_and_follow_their_use() {
+    let edges = rust_files(&[
+        ("src/lib.rs", "mod shapes;\nmod prelude;\n"),
+        ("src/shapes.rs", "pub enum Kind { A }\n"),
+        (
+            "src/prelude.rs",
+            "pub use crate::shapes::*;\nuse crate::shapes::Kind;\nuse Kind::A;\nuse crate::prelude::Anything;\n",
+        ),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 2),
+        [file(1), file(1), file(1), file(2)],
+        "a glob re-export holds the names it cannot list"
+    );
+}
+
+#[test]
+fn rust_files_no_root_reaches_have_no_crate_paths_but_still_name_crates() {
+    let edges = rust_files(&[
+        ("loose.rs", "use crate::a::B;\nuse serde::X;\n"),
+        ("src/lib.rs", ""),
+    ]);
+    assert_eq!(
+        rust_of(&edges, 0),
+        [Resolution::Unresolved, external("serde")]
+    );
+}
+
+#[test]
+fn rust_deep_nesting_does_not_overflow_the_stack() {
+    let depth = 4000;
+    let modules = format!("{}use a::b;{}", "mod m {".repeat(depth), "}".repeat(depth));
+    let lists = format!("use {}a{};", "a::{".repeat(depth), "}".repeat(depth));
+    let paths = format!("use {}x;", "a::".repeat(depth));
+    for source in [modules, lists, paths] {
+        let _ = rust::Rust.facts(&FileInput::for_test("a.rs", &source), &source);
+    }
+}
+fn python_files(sources: &[(&str, &str)]) -> Vec<(usize, EdgeKind, Resolution)> {
+    resolve_in(&python::Python, sources)
+}
+
+#[test]
+fn python_reads_the_package_and_the_classes_a_file_declares() {
+    let source = "class A(Base, metaclass=M):\n    class Inner:\n        pass\n\ndef f():\n    class Local:\n        pass\n\nif True:\n    class A:\n        pass\nclass B(Generic[T], mod.Base):\n    pass\n";
+    let input = FileInput::for_test_in(
+        &[
+            "src/app/__init__.py",
+            "src/app/db/__init__.py",
+            "src/app/db/models.py",
+        ],
+        "src/app/db/models.py",
+        source,
+    );
+    let facts = python::Python.facts(&input, source).unwrap();
+    assert_eq!(facts.unit, "app.db");
+    assert_eq!(facts.types, ["A", "A.Inner", "A#2", "B"]);
+    assert!(!facts.syntax_errors);
+    let outside = FileInput::for_test_in(&["scripts/run.py"], "scripts/run.py", "x = 1\n");
+    assert_eq!(
+        python::Python.facts(&outside, "x = 1\n").unwrap().unit,
+        "scripts"
+    );
+}
+
+#[test]
+fn python_imports_resolve_absolute_relative_and_src_layout() {
+    let edges = python_files(&[
+        (
+            "src/app/main.py",
+            "import os\nimport requests.auth\nimport app.util\nimport app.gone\nfrom app import util, other\nfrom . import util as u\nfrom .util import helper\nfrom ..outside import x\nfrom __future__ import annotations\nfrom app.util import *\nimport app.sub.deep as d\n",
+        ),
+        ("src/app/__init__.py", ""),
+        ("src/app/util.py", "def helper(): pass\n"),
+        ("src/app/sub/__init__.py", ""),
+        ("src/app/sub/deep.py", ""),
+        ("tests/test_main.py", "import app.util\nfrom app.sub import deep\nimport util\n"),
+    ]);
+    let of = |f: usize| -> Vec<Resolution> {
+        edges
+            .iter()
+            .filter(|(file, ..)| *file == f)
+            .map(|(.., r)| r.clone())
+            .collect()
+    };
+    assert_eq!(
+        of(0),
+        [
+            external("os"),
+            external("requests"),
+            file(2),
+            Resolution::Unresolved,
+            file(2),
+            file(1),
+            file(2),
+            file(1),
+            file(2),
+            Resolution::Unresolved,
+            file(2),
+            file(4),
+        ]
+    );
+    assert_eq!(of(5), [file(2), file(4), file(3), external("util")]);
+}
+
+#[test]
+fn python_bases_resolve_through_the_names_imports_bind() {
+    let edges = python_files(&[
+        (
+            "app/__init__.py",
+            "",
+        ),
+        (
+            "app/base.py",
+            "class Base: pass\nclass Mixin: pass\n",
+        ),
+        (
+            "app/models.py",
+            "import app.base as b\nfrom app.base import Base, Mixin as M\nfrom django.db import models\nfrom app import base\n\nclass A(Base, M): pass\nclass B(b.Base, base.Mixin): pass\nclass C(models.Model, A, object): pass\nclass D(Missing): pass\n",
+        ),
+    ]);
+    let extends: Vec<Resolution> = edges
+        .iter()
+        .filter(|(_, kind, _)| *kind == Extends)
+        .map(|(.., r)| r.clone())
+        .collect();
+    assert_eq!(
+        extends,
+        [
+            ty(1, 0),
+            ty(1, 1),
+            ty(1, 0),
+            ty(1, 1),
+            external("django"),
+            ty(2, 0),
+            external("builtins"),
+            Resolution::Unresolved,
+        ]
+    );
 }
