@@ -7,7 +7,9 @@
 //! config, `Global.asax`, Entity Framework 6 and Core, `async` and `await`.
 //! JS/TS: React components and hooks, state libraries, jQuery and legacy
 //! markers, build tools, module systems, `any`. PHP: frameworks, removed APIs,
-//! superglobals, procedural against OO, `eval`, dynamic includes.
+//! superglobals, procedural against OO, `eval`, dynamic includes. Dart and
+//! Flutter: Flutter and its state, routing and persistence packages, platform
+//! folders, widget classes, `dynamic` and `await`.
 //! The `report::ecosystems` types document the output.
 //!
 //! Facts, not verdicts, and no text from the tree. Every key is a variant of a
@@ -32,6 +34,7 @@ use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{Origin, Sections, Tally};
 
 mod csharp;
+mod dart;
 mod java;
 mod js;
 mod markup;
@@ -126,6 +129,7 @@ pub struct Partial {
     csharp: Option<csharp::Found>,
     js: Option<js::Found>,
     php: Option<php::Found>,
+    dart: Option<dart::Found>,
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -138,7 +142,9 @@ impl Extractor for EcosystemsExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (java::wants(file) || csharp::wants(file) || js::wants(file) || php::wants(file))
+            && (java::wants(file) || csharp::wants(file) || js::wants(file)
+                    || php::wants(file)
+                    || dart::wants(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {
@@ -163,11 +169,17 @@ impl Extractor for EcosystemsExtractor {
         } else {
             None
         };
+        let dart = if dart::wants(file) {
+            Some(dart::read(file, text)?)
+        } else {
+            None
+        };
         Ok(Partial {
             java,
             csharp,
             js,
             php,
+            dart,
         })
     }
 
@@ -176,6 +188,7 @@ impl Extractor for EcosystemsExtractor {
             || partial.csharp.as_ref().is_some_and(|f| f.syntax_errors)
             || partial.js.as_ref().is_some_and(js::Found::syntax_errors)
             || partial.php.as_ref().is_some_and(|f| f.syntax_errors)
+            || partial.dart.as_ref().is_some_and(|f| f.syntax_errors)
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
@@ -208,6 +221,9 @@ impl Extractor for EcosystemsExtractor {
             }
             if let Some(found) = partial.php.filter(|f| !f.is_empty()) {
                 php::fold(found, &mut section.php);
+            }
+            if let Some(found) = partial.dart.filter(|f| !f.is_empty()) {
+                dart::fold(found, &mut section.dart);
             }
         }
     }

@@ -2292,6 +2292,39 @@
       ],
       "type": "object"
     },
+    "DartFacts": {
+      "description": "Dart and Flutter facts. Every map key comes from a fixed vocabulary.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts of widgets, declarations and other constructs.",
+          "type": "object"
+        },
+        "indicators": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Tally"
+          },
+          "description": "Frameworks, libraries and platform folders found. Key is the\nindicator; value is the files that show it and the evidence count.",
+          "type": "object"
+        },
+        "source_files": {
+          "description": "First-party `.dart` files read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_files",
+        "indicators",
+        "counts"
+      ],
+      "type": "object"
+    },
     "DeclaredVersion": {
       "description": "The version a declaration states.",
       "properties": {
@@ -2621,6 +2654,10 @@
           "$ref": "#/$defs/CsharpFacts",
           "description": "Frameworks, descriptors and API families found in C# and .NET files."
         },
+        "dart": {
+          "$ref": "#/$defs/DartFacts",
+          "description": "Frameworks, libraries, platform folders and widget classes found in\nDart and Flutter files. See `src/extractors/ecosystems/dart.rs`."
+        },
         "java": {
           "$ref": "#/$defs/JavaFacts",
           "description": "Frameworks, descriptors and API families found in Java source, JSP and\nFacelets pages, and XML config files."
@@ -2638,7 +2675,8 @@
         "java",
         "csharp",
         "js",
-        "php"
+        "php",
+        "dart"
       ],
       "type": "object"
     },

@@ -26,6 +26,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use super::ecosystems_dart::DartFacts;
 use super::ecosystems_web::{JsFacts, PhpFacts};
 
 /// How often a framework or product shows up.
@@ -60,6 +61,9 @@ pub struct Ecosystems {
     pub js: JsFacts,
     /// Frameworks, removed APIs and language features found in PHP files.
     pub php: PhpFacts,
+    /// Frameworks, libraries, platform folders and widget classes found in
+    /// Dart and Flutter files. See `src/extractors/ecosystems/dart.rs`.
+    pub dart: DartFacts,
 }
 
 /// Java facts. Every map key comes from a fixed vocabulary.
