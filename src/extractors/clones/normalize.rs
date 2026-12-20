@@ -67,7 +67,7 @@ fn literal(kind: &str) -> Option<Literal> {
     ) {
         return Some(Literal::Bool);
     }
-    if matches!(kind, "null" | "null_literal" | "nil" | "none" | "none") {
+    if matches!(kind, "null" | "null_literal" | "nil" | "none") {
         return Some(Literal::Null);
     }
     const STRINGS: &[&str] = &["string", "char", "text_block", "heredoc", "nowdoc", "regex"];
@@ -144,7 +144,6 @@ mod tests {
             LanguageType::Java => "A.java",
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",
-            LanguageType::Python => "a.py",
             LanguageType::Python => "a.py",
             LanguageType::TypeScript => "a.ts",
             other => panic!("no test path for {other:?}"),

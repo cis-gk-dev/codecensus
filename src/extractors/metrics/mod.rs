@@ -43,7 +43,7 @@ mod ecma;
 mod java;
 mod measure;
 mod php;
-mod python;
+pub(in crate::extractors) mod python;
 
 use crate::extractors::parse::syntax_tree;
 use measure::{FunctionMeasure, Syntax, TypeMeasure};

@@ -287,8 +287,6 @@ fn is_declaring_file(file: &FileInput) -> bool {
         || name == "pubspec.yaml"
         || name == "pytest.ini"
         || is_python_manifest(&name)
-        || name == "pytest.ini"
-        || is_python_manifest(&name)
         || name == "cypress.json"
         || name.starts_with("cypress.config.")
         || name.starts_with("playwright.config.")
