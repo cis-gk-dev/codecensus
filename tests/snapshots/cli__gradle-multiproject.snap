@@ -20,6 +20,13 @@ expression: report
         "cross_file_tokens": 0,
         "duplicated_tokens": 0,
         "files": 1,
+        "id": "f7a558d12e63dcaf",
+        "tokens": 118
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
         "id": "6bbb78328282811e",
         "tokens": 47
       },
@@ -37,6 +44,12 @@ expression: report
         "duplicated_tokens": 0,
         "files": 2,
         "tokens": 75
+      },
+      "Kotlin": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 118
       }
     },
     "parameters": {
@@ -46,8 +59,8 @@ expression: report
     "totals": {
       "cross_file_tokens": 0,
       "duplicated_tokens": 0,
-      "files": 2,
-      "tokens": 75
+      "files": 3,
+      "tokens": 193
     }
   },
   "coverage": {
@@ -609,6 +622,11 @@ expression: report
       "react_majors": {},
       "source_files": 0
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},
@@ -646,6 +664,12 @@ expression: report
         "kind": "import",
         "status": "internal",
         "to": "700a8ed13a564400"
+      },
+      {
+        "from": "f7a558d12e63dcaf",
+        "kind": "import",
+        "status": "external",
+        "to": "10244617f1de0e49"
       }
     ],
     "languages": {
@@ -743,6 +767,101 @@ expression: report
             "sum": 1
           }
         }
+      },
+      "Kotlin": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 1,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 1
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "external": 1,
+          "file": 1,
+          "package": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
       }
     },
     "nodes": [
@@ -780,6 +899,24 @@ expression: report
         "id": "95ce6ba7a7d152a0",
         "kind": "package",
         "language": "Java",
+        "parent": null
+      },
+      {
+        "id": "f7a558d12e63dcaf",
+        "kind": "file",
+        "language": "Kotlin",
+        "parent": "494410ac9c31d127"
+      },
+      {
+        "id": "494410ac9c31d127",
+        "kind": "package",
+        "language": "Kotlin",
+        "parent": null
+      },
+      {
+        "id": "10244617f1de0e49",
+        "kind": "external",
+        "language": "Kotlin",
         "parent": null
       }
     ]
@@ -968,6 +1105,86 @@ expression: report
       {
         "cognitive": 0,
         "cyclomatic": 1,
+        "file": "f7a558d12e63dcaf",
+        "halstead": {
+          "distinct_operands": 10,
+          "distinct_operators": 2,
+          "total_operands": 13,
+          "total_operators": 4
+        },
+        "id": "12897946421f4eff",
+        "kind": "function",
+        "length_lines": 6,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f7a558d12e63dcaf",
+        "halstead": {
+          "distinct_operands": 6,
+          "distinct_operators": 3,
+          "total_operands": 6,
+          "total_operators": 6
+        },
+        "id": "336e137eb2dca306",
+        "kind": "function",
+        "length_lines": 5,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f7a558d12e63dcaf",
+        "halstead": {
+          "distinct_operands": 4,
+          "distinct_operators": 3,
+          "total_operands": 4,
+          "total_operators": 4
+        },
+        "id": "ffe411c7efc1ba3b",
+        "kind": "function",
+        "length_lines": 3,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f7a558d12e63dcaf",
+        "halstead": {
+          "distinct_operands": 3,
+          "distinct_operators": 2,
+          "total_operands": 3,
+          "total_operators": 3
+        },
+        "id": "984fb38c1fd4bd78",
+        "kind": "function",
+        "length_lines": 4,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
+        "file": "f7a558d12e63dcaf",
+        "halstead": {
+          "distinct_operands": 14,
+          "distinct_operators": 2,
+          "total_operands": 18,
+          "total_operators": 11
+        },
+        "id": "3a207d6c7c8032a1",
+        "kind": "function",
+        "length_lines": 10,
+        "max_nesting": 0,
+        "parameters": 0
+      },
+      {
+        "cognitive": 0,
+        "cyclomatic": 1,
         "file": "6bbb78328282811e",
         "halstead": {
           "distinct_operands": 10,
@@ -1117,6 +1334,125 @@ expression: report
             "sum": 2
           }
         }
+      },
+      "Kotlin": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 5,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 5,
+          "cyclomatic": {
+            "count": 5,
+            "max": 1,
+            "min": 1,
+            "p50": 1,
+            "p90": 1,
+            "p99": 1,
+            "sum": 5
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 5,
+              "max": 14,
+              "min": 3,
+              "p50": 6,
+              "p90": 14,
+              "p99": 14,
+              "sum": 37
+            },
+            "distinct_operators": {
+              "count": 5,
+              "max": 3,
+              "min": 2,
+              "p50": 2,
+              "p90": 3,
+              "p99": 3,
+              "sum": 12
+            },
+            "total_operands": {
+              "count": 5,
+              "max": 18,
+              "min": 3,
+              "p50": 6,
+              "p90": 18,
+              "p99": 18,
+              "sum": 44
+            },
+            "total_operators": {
+              "count": 5,
+              "max": 11,
+              "min": 3,
+              "p50": 4,
+              "p90": 11,
+              "p99": 11,
+              "sum": 28
+            }
+          },
+          "length_lines": {
+            "count": 5,
+            "max": 10,
+            "min": 3,
+            "p50": 5,
+            "p90": 10,
+            "p99": 10,
+            "sum": 28
+          },
+          "max_nesting": {
+            "count": 5,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 5,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
       }
     },
     "types": [
@@ -1153,9 +1489,20 @@ expression: report
         "toolchain": {
           "17": 1
         }
+      },
+      "kotlin": {
+        "kotlin_version": {
+          "1.9.10": 1
+        }
       }
     },
     "targets": [
+      {
+        "kind": "kotlin_version",
+        "manifest": "f7a558d12e63dcaf",
+        "platform": "kotlin",
+        "version": "1.9.10"
+      },
       {
         "kind": "toolchain",
         "manifest": "f7a558d12e63dcaf",
@@ -1200,10 +1547,16 @@ expression: report
         "production_lines": 13,
         "test_files": 0,
         "test_lines": 0
+      },
+      "kotlin": {
+        "production_files": 1,
+        "production_lines": 30,
+        "test_files": 0,
+        "test_lines": 0
       }
     },
     "mocking": {},
-    "production_lines": 13,
+    "production_lines": 43,
     "test_files": 0,
     "test_functions": 0,
     "test_lines": 0,
@@ -1225,6 +1578,21 @@ expression: report
         "identifiers": 23,
         "identifiers_japanese": 0,
         "identifiers_non_ascii": 0
+      },
+      "kotlin": {
+        "comment_chars": 0,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 0,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 1,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 39,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
       }
     },
     "shares": {
@@ -1242,11 +1610,11 @@ expression: report
       "comments": 0,
       "comments_japanese": 0,
       "comments_non_ascii": 0,
-      "files": 2,
+      "files": 3,
       "files_with_japanese_comments": 0,
       "files_with_non_ascii_comments": 0,
       "files_with_non_ascii_identifiers": 0,
-      "identifiers": 23,
+      "identifiers": 62,
       "identifiers_japanese": 0,
       "identifiers_non_ascii": 0
     }

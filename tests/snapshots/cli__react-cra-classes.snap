@@ -286,6 +286,11 @@ expression: report
       },
       "source_files": 3
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},

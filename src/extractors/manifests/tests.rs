@@ -254,10 +254,15 @@ fn gradle_kotlin_dsl_reads_the_kotlin_plugin_targets_and_android_levels() {
         "#,
     );
     assert_eq!(
-        dep(&project, "org.jetbrains.kotlin.android").version.as_deref(),
+        dep(&project, "org.jetbrains.kotlin.android")
+            .version
+            .as_deref(),
         Some("1.9.22")
     );
-    assert!(project.deps.iter().any(|d| d.name == "kotlinx-coroutines-core"));
+    assert!(project
+        .deps
+        .iter()
+        .any(|d| d.name == "kotlinx-coroutines-core"));
     let levels: Vec<_> = project
         .runtimes
         .iter()

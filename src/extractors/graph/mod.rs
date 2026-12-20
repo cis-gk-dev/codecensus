@@ -513,10 +513,7 @@ impl Built {
                     .find(|f| f.facts.unit == unit)
                     .map_or(language, |f| LanguageKey::from(f.language))
             };
-            scan.entity_id(
-                ScanEntityKind::Package,
-                &format!("{}:{unit}", owner.name()),
-            )
+            scan.entity_id(ScanEntityKind::Package, &format!("{}:{unit}", owner.name()))
         };
 
         let units: BTreeSet<&str> = own

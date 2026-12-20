@@ -193,6 +193,11 @@ expression: report
       "react_majors": {},
       "source_files": 0
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},

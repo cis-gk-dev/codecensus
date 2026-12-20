@@ -862,10 +862,7 @@ fn kotlin_imports_supertypes_and_injection_resolve_in_one_jvm_index() {
     ]);
     let kt: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 1).collect();
     // Imports: Base, Util.K, helper, Gone, a.*, Port as P, launch, Service.
-    assert!(matches!(
-        kt[0].2,
-        Resolution::Internal(Target::Type(0, 0))
-    ));
+    assert!(matches!(kt[0].2, Resolution::Internal(Target::Type(0, 0))));
     assert!(matches!(kt[1].2, Resolution::Internal(Target::Type(0, 3))));
     assert!(matches!(&kt[2].2, Resolution::Internal(Target::Unit(u)) if u == "a"));
     assert_eq!(kt[3].2, Resolution::Unresolved);
@@ -883,17 +880,28 @@ fn kotlin_imports_supertypes_and_injection_resolve_in_one_jvm_index() {
     // injected property.
     let injected: Vec<_> = kt.iter().filter(|(_, k, _)| *k == Injects).collect();
     assert_eq!(injected.len(), 4);
-    assert!(injected.iter().all(|(_, _, r)| matches!(
-        r,
-        Resolution::Internal(_) | Resolution::External(_)
-    )));
+    assert!(injected
+        .iter()
+        .all(|(_, _, r)| matches!(r, Resolution::Internal(_) | Resolution::External(_))));
     // Java reads Kotlin's types and Kotlin's reads Java's.
     let java: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 2).collect();
-    assert!(matches!(java[0].2, Resolution::Internal(Target::Type(0, 0))));
-    assert!(matches!(java[1].2, Resolution::Internal(Target::Type(1, _))));
-    assert!(matches!(java[2].2, Resolution::Internal(Target::Type(0, 0))));
+    assert!(matches!(
+        java[0].2,
+        Resolution::Internal(Target::Type(0, 0))
+    ));
+    assert!(matches!(
+        java[1].2,
+        Resolution::Internal(Target::Type(1, _))
+    ));
+    assert!(matches!(
+        java[2].2,
+        Resolution::Internal(Target::Type(0, 0))
+    ));
     let mixed: Vec<_> = edges.iter().filter(|(f, _, _)| *f == 3).collect();
-    assert!(matches!(mixed[0].2, Resolution::Internal(Target::Type(0, 1))));
+    assert!(matches!(
+        mixed[0].2,
+        Resolution::Internal(Target::Type(0, 1))
+    ));
 }
 
 // ---------------------------------------------------------------- Dart

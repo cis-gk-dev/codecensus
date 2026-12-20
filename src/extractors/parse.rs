@@ -42,7 +42,10 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
     } else if file.has_extension("dart") {
         Some((SourceLanguage::Dart, tree_sitter_dart::LANGUAGE.into()))
     } else if any(KOTLIN_EXTENSIONS) {
-        Some((SourceLanguage::Kotlin, tree_sitter_kotlin_ng::LANGUAGE.into()))
+        Some((
+            SourceLanguage::Kotlin,
+            tree_sitter_kotlin_ng::LANGUAGE.into(),
+        ))
     } else {
         None
     }

@@ -484,6 +484,11 @@ expression: report
       },
       "source_files": 2
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},

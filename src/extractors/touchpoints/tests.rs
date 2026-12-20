@@ -220,10 +220,16 @@ fn kotlin_imports_types_calls_and_strings() {
     assert_eq!(found[&Hit::Http(H::Okhttp)], 1);
     assert_eq!(found[&Hit::Http(H::Retrofit)], 1);
     assert_eq!(found[&Hit::Db(D::Sqlite)], 1);
-    assert!(found.contains_key(&Hit::Db(D::OtherJdbc)), "exposed and JdbcTemplate");
+    assert!(
+        found.contains_key(&Hit::Db(D::OtherJdbc)),
+        "exposed and JdbcTemplate"
+    );
     assert_eq!(found[&Hit::Db(D::Postgresql)], 1);
     assert_eq!(found[&Hit::Cloud(CloudKind::Gcp)], 1);
-    assert!(found.contains_key(&Hit::FileIo), "java.io.File, File() and Files");
+    assert!(
+        found.contains_key(&Hit::FileIo),
+        "java.io.File, File() and Files"
+    );
     assert_eq!(found.len(), 8, "coroutines name nothing");
 }
 

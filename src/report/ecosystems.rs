@@ -27,6 +27,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems_dart::DartFacts;
+use super::ecosystems_kotlin::KotlinFacts;
 use super::ecosystems_web::{JsFacts, PhpFacts};
 
 /// How often a framework or product shows up.
@@ -64,6 +65,8 @@ pub struct Ecosystems {
     /// Frameworks, libraries, platform folders and widget classes found in
     /// Dart and Flutter files. See `src/extractors/ecosystems/dart.rs`.
     pub dart: DartFacts,
+    /// Kotlin files. See `src/extractors/ecosystems/kotlin.rs`.
+    pub kotlin: KotlinFacts,
 }
 
 /// Java facts. Every map key comes from a fixed vocabulary.

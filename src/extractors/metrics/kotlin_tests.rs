@@ -150,7 +150,10 @@ fn types_have_kinds_methods_and_fields() {
             .find(|t| t.name == name)
             .unwrap_or_else(|| panic!("no type {name}"))
     };
-    assert_eq!((find("I").kind, find("I").methods), (TypeKind::Interface, 2));
+    assert_eq!(
+        (find("I").kind, find("I").methods),
+        (TypeKind::Interface, 2)
+    );
     assert_eq!((find("E").kind, find("E").methods), (TypeKind::Enum, 1));
     assert_eq!(find("An").kind, TypeKind::Annotation);
     assert_eq!(

@@ -374,7 +374,12 @@ fn external_unit(path: &str, is_type: bool) -> String {
 }
 
 /// A fully qualified name: a type, or (`is_type` false) a package or type.
-pub(super) fn resolve_qualified(index: &Index<'_>, from: usize, path: &str, is_type: bool) -> Resolution {
+pub(super) fn resolve_qualified(
+    index: &Index<'_>,
+    from: usize,
+    path: &str,
+    is_type: bool,
+) -> Resolution {
     let segments: Vec<&str> = path.split('.').collect();
     for split in (1..segments.len()).rev() {
         let (unit, name) = (segments[..split].join("."), segments[split..].join("."));

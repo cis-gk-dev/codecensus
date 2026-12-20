@@ -360,6 +360,11 @@ expression: report
       },
       "source_files": 11
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},

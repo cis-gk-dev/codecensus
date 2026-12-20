@@ -160,6 +160,11 @@ expression: report
       "react_majors": {},
       "source_files": 1
     },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
     "php": {
       "counts": {
         "procedural_functions": 1

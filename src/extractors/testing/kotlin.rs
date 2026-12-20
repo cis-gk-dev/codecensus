@@ -135,7 +135,9 @@ fn test_function(function: Node<'_>, source: &str, imports: &Imports) -> Option<
         .filter(|c| c.kind() == "annotation")
         .map(|a| annotation_name(a, source))
         .collect();
-    let annotation = names.iter().find(|n| TEST_ANNOTATIONS.contains(&n.as_str()))?;
+    let annotation = names
+        .iter()
+        .find(|n| TEST_ANNOTATIONS.contains(&n.as_str()))?;
     Some(
         if imports.junit5 || JUNIT5_ANNOTATIONS.contains(&annotation.as_str()) {
             TestFramework::Junit5
@@ -229,8 +231,13 @@ fn assertion(name: &str) -> Option<Assertion> {
         "assertNotNull" | "shouldNotBeNull" => Assertion::NotNull,
         "assertSame" => Assertion::Same,
         "assertNotSame" => Assertion::NotSame,
-        "assertThrows" | "assertThrowsExactly" | "assertFailsWith" | "assertFails"
-        | "shouldThrow" | "shouldThrowExactly" | "shouldThrowAny" => Assertion::Throws,
+        "assertThrows"
+        | "assertThrowsExactly"
+        | "assertFailsWith"
+        | "assertFails"
+        | "shouldThrow"
+        | "shouldThrowExactly"
+        | "shouldThrowAny" => Assertion::Throws,
         "assertContains" => Assertion::Contains,
         "assertThat" | "assertk" => Assertion::Fluent,
         "fail" => Assertion::Fail,
@@ -250,8 +257,13 @@ fn infix_assertion(name: &str) -> Option<Assertion> {
         "shouldContain" | "shouldContainExactly" | "shouldContainAll" | "shouldNotContain" => {
             Assertion::Contains
         }
-        "shouldHaveSize" | "shouldStartWith" | "shouldEndWith" | "shouldMatch" | "shouldBeLessThan"
-        | "shouldBeGreaterThan" | "shouldBeInstanceOf" => Assertion::Other,
+        "shouldHaveSize"
+        | "shouldStartWith"
+        | "shouldEndWith"
+        | "shouldMatch"
+        | "shouldBeLessThan"
+        | "shouldBeGreaterThan"
+        | "shouldBeInstanceOf" => Assertion::Other,
         _ => return None,
     })
 }
