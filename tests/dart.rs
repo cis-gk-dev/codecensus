@@ -285,3 +285,63 @@ fn a_pub_name_the_catalog_does_not_know_is_hashed_and_a_foreign_source_is_never_
     let names: Vec<_> = named(&plain).into_iter().map(|d| d.1).collect();
     assert!(names.contains(&"zebracorp_billing".to_string()));
 }
+
+/// A long `+` chain nests one tree level per term. Recursive tree walks used
+/// to overflow the scan thread's stack and abort the process, and the Dart
+/// metrics walk was quadratic in the depth.
+#[test]
+fn a_deeply_nested_expression_scans_without_crashing() {
+    let tree = tempfile::tempdir().unwrap();
+    let chain = "\n    + 1".repeat(50_000);
+    fs::write(
+        tree.path().join("a.dart"),
+        format!("int f() {{\n  return 0{chain};\n}}\n"),
+    )
+    .unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let started = std::time::Instant::now();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .args(["scan", "--no-git", "--out"])
+        .arg(out.path())
+        .arg(tree.path())
+        .assert()
+        .code(0);
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    let report: Value =
+        serde_json::from_slice(&fs::read(out.path().join("codecensus-report.json")).unwrap())
+            .unwrap();
+    assert_eq!(report["coverage"]["parsed"], 1);
+    assert_eq!(report["metrics"]["functions"].as_array().unwrap().len(), 1);
+}
+
+/// Native and React Native apps have `ios` and `android` folders too: without
+/// Dart in the scan they are not Flutter platforms.
+#[test]
+fn platform_folders_without_dart_are_not_flutter() {
+    let tree = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        ("ios/Runner/Info.plist", "<plist></plist>\n"),
+        ("android/app/src/main/AndroidManifest.xml", "<manifest/>\n"),
+        ("index.php", "<?php echo 1;\n"),
+    ] {
+        let path = tree.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .args(["scan", "--no-git", "--out"])
+        .arg(out.path())
+        .arg(tree.path())
+        .assert()
+        .code(0);
+    let report: Value =
+        serde_json::from_slice(&fs::read(out.path().join("codecensus-report.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        report["ecosystems"]["dart"]["indicators"],
+        serde_json::json!({})
+    );
+}

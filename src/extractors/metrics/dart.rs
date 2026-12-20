@@ -401,9 +401,12 @@ impl Syntax for Dart {
     }
 
     fn token(&self, node: Node<'_>) -> Token {
-        // A block comment is a `comment` holding a `block_comment` leaf.
-        let is_comment = |n: Node<'_>| n.kind().ends_with("comment");
-        if is_comment(node) || node.parent().is_some_and(is_comment) {
+        // A comment's leaves are a `*comment` kind or its `//` / `///`
+        // marker, neither of which is a Dart operator, so the leaf alone
+        // decides. Asking for the parent would cost the node's depth for every
+        // leaf, quadratic on a long `+` chain.
+        let kind = node.kind();
+        if kind.ends_with("comment") || kind == "//" || kind == "///" {
             return Token::None;
         }
         leaf_token(node, &["string_literal"], &[";", ",", ")", "]", "}"])
