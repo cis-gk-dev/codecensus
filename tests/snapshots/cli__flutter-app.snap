@@ -152,7 +152,170 @@ expression: report
   },
   "dependencies": {
     "artifacts": [],
-    "dependencies": [],
+    "dependencies": [
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "flutter",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "flutter_riverpod",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.4.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "go_router",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "14",
+          "min": "13.0.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "http",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1.1.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "sqflite",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.3.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "mockito",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "6",
+          "min": "5.4.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "id": "2208a8c26570f0e1",
+          "system": "pub",
+          "visibility": "declared_in_scan"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "local",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "flutter_test",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "integration_test",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "build_runner",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "24b6cb47785cf3a7",
+        "role": "dependency",
+        "scope": "dev",
+        "version": {
+          "max": "3",
+          "min": "2.4.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
     "manifests": [
       {
         "build_system": "pub",
@@ -175,12 +338,31 @@ expression: report
         "parent": null
       }
     ],
-    "registries": [],
+    "registries": [
+      {
+        "build_system": "pub",
+        "kind": "local",
+        "manifest": "24b6cb47785cf3a7",
+        "source": "project"
+      }
+    ],
     "summary": {
-      "by_role": {},
-      "by_scope": {},
-      "by_version_status": {},
-      "by_visibility": {},
+      "by_role": {
+        "dependency": 10
+      },
+      "by_scope": {
+        "compile": 7,
+        "dev": 3
+      },
+      "by_version_status": {
+        "absent": 3,
+        "local": 1,
+        "range": 6
+      },
+      "by_visibility": {
+        "declared_in_scan": 1,
+        "public": 9
+      },
       "lockfiles": {
         "pub": 1
       },
@@ -219,12 +401,14 @@ expression: report
         "committed_jars": 0,
         "committed_jars_with_version": 0,
         "custom_registries": 0,
-        "declared_in_scan_dependencies": 0,
+        "declared_in_scan_dependencies": 1,
         "local_file_dependencies": 0,
         "not_public_dependencies": 0,
         "not_public_namespaces": 0
       },
-      "registries": {}
+      "registries": {
+        "local": 1
+      }
     }
   },
   "ecosystems": {

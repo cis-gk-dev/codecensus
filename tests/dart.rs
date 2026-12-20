@@ -159,3 +159,129 @@ fn dart_touchpoints_and_clones_are_read() {
     );
     assert_eq!(report["clones"]["languages"]["Dart"]["files"], 6);
 }
+
+fn scan_dir(root: &std::path::Path, privacy: &[&str]) -> (String, Value) {
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(root)
+        .arg("--out")
+        .arg(out.path())
+        .args(["--fixed-clock", "2026-01-01T00:00:00Z", "--fixed-salt", "s"])
+        .args(["--no-git"])
+        .args(privacy)
+        .assert()
+        .success();
+    let text = fs::read_to_string(out.path().join("codecensus-report.json")).unwrap();
+    let json = serde_json::from_str(&text).unwrap();
+    (text, json)
+}
+
+/// `(scope, name, version status, min)` of every dependency the report names.
+fn named(report: &Value) -> Vec<(String, String, String, Option<String>)> {
+    report["dependencies"]["dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|d| {
+            Some((
+                d["scope"].as_str()?.to_string(),
+                d["coordinate"]["name"].as_str()?.to_string(),
+                d["version"]["status"].as_str()?.to_string(),
+                d["version"]["min"].as_str().map(str::to_string),
+            ))
+        })
+        .collect()
+}
+
+#[test]
+fn pubspec_dependencies_are_named_in_clear_with_scopes_and_versions() {
+    // The default `hashed` level: the catalog's names are in clear.
+    let (_, report) = scan_dir(&fixture(), &[]);
+    let deps = named(&report);
+    let has = |scope: &str, name: &str, status: &str, min: Option<&str>| {
+        let row = (
+            scope.to_string(),
+            name.to_string(),
+            status.to_string(),
+            min.map(str::to_string),
+        );
+        assert!(deps.contains(&row), "{row:?} in {deps:?}");
+    };
+    has("compile", "flutter", "absent", None);
+    has("compile", "http", "range", Some("1.1.0"));
+    has("compile", "flutter_riverpod", "range", Some("2.4.0"));
+    has("dev", "build_runner", "range", Some("2.4.0"));
+    has("dev", "flutter_test", "absent", None);
+
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(summary["by_scope"]["compile"], 7);
+    assert_eq!(summary["by_scope"]["dev"], 3);
+    assert_eq!(summary["by_visibility"]["public"], 9);
+    assert_eq!(
+        summary["by_visibility"]["declared_in_scan"], 1,
+        "`core` is a package of the scan, reached by path"
+    );
+    assert_eq!(summary["by_version_status"]["local"], 1);
+    assert_eq!(summary["registries"]["local"], 1);
+}
+
+#[test]
+fn a_pub_name_the_catalog_does_not_know_is_hashed_and_a_foreign_source_is_never_its_key() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("pubspec.yaml"),
+        "name: zebracorp_app\n\
+         dependencies:\n\
+         \x20 http: ^1.0.0\n\
+         \x20 zebracorp_billing: ^1.2.3\n\
+         \x20 provider:\n\
+         \x20   git: https://git.zebracorp.example/provider.git\n\
+         \x20 dio:\n\
+         \x20   hosted: https://pub.zebracorp.example\n\
+         \x20   version: ^5.0.0\n\
+         dependency_overrides:\n\
+         \x20 zebracorp_billing:\n\
+         \x20   path: ../billing\n",
+    )
+    .unwrap();
+
+    let (text, report) = scan_dir(dir.path(), &[]);
+    assert!(!text.contains("zebracorp"), "no client text in hashed mode");
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(
+        named(&report)
+            .iter()
+            .map(|d| d.1.as_str())
+            .collect::<Vec<_>>(),
+        ["http"],
+        "only the public hosted package is named"
+    );
+    assert_eq!(summary["by_visibility"]["public"], 1);
+    assert_eq!(summary["by_visibility"]["not_public"], 4);
+    assert_eq!(summary["by_version_status"]["external"], 2);
+    assert_eq!(summary["by_version_status"]["local"], 1);
+    assert_eq!(summary["registries"]["vcs"], 1);
+    assert_eq!(summary["registries"]["custom"], 1);
+    assert_eq!(summary["registries"]["local"], 1);
+
+    let (text, aggregate) = scan_dir(dir.path(), &["--privacy", "aggregate"]);
+    assert!(!text.contains("zebracorp"));
+    assert_eq!(
+        named(&aggregate).len(),
+        1,
+        "unnamed ones are counted, not listed"
+    );
+    assert_eq!(
+        aggregate["dependencies"]["dependencies"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let (_, plain) = scan_dir(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let names: Vec<_> = named(&plain).into_iter().map(|d| d.1).collect();
+    assert!(names.contains(&"zebracorp_billing".to_string()));
+}
