@@ -325,6 +325,7 @@ dependencies = [
  "tiktoken-rs",
  "time",
  "tokei",
+ "toml",
  "tree-sitter",
  "tree-sitter-c-sharp",
  "tree-sitter-dart",
