@@ -32,6 +32,17 @@ pub(super) fn fold(found: Found, facts: &mut DartFacts) {
     );
 }
 
+/// React Native, Capacitor and native apps have the same `android`, `ios`
+/// and desktop folders, so a platform folder counts only when the scan also
+/// has Dart source or a Flutter `pubspec.yaml`.
+pub(super) fn drop_platforms_without_dart(facts: &mut DartFacts) {
+    if facts.source_files == 0 && !facts.indicators.contains_key(&DartIndicator::Flutter) {
+        facts
+            .indicators
+            .retain(|indicator, _| !indicator.is_platform());
+    }
+}
+
 fn is_source(file: &FileInput) -> bool {
     file.has_extension("dart")
 }

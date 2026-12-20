@@ -23,7 +23,9 @@ pub struct DartFacts {
 
 /// A Dart or Flutter framework, library or platform target. A package is
 /// recognized from `package:` imports and from `dependencies` and
-/// `dev_dependencies` in a `pubspec.yaml`, by exact package name.
+/// `dev_dependencies` in a `pubspec.yaml`, by exact package name. A platform
+/// folder counts only when the scan also has Dart source or a Flutter
+/// `pubspec.yaml`, since native and React Native apps share those folders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DartIndicator {
@@ -81,6 +83,21 @@ pub enum DartIndicator {
     PlatformLinux,
     /// A file under `windows/`: `CMakeLists.txt`.
     PlatformWindows,
+}
+
+impl DartIndicator {
+    /// A platform folder of a Flutter app, as opposed to a package.
+    pub fn is_platform(self) -> bool {
+        matches!(
+            self,
+            Self::PlatformAndroid
+                | Self::PlatformIos
+                | Self::PlatformWeb
+                | Self::PlatformMacos
+                | Self::PlatformLinux
+                | Self::PlatformWindows
+        )
+    }
 }
 
 /// A countable Dart construct.

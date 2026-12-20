@@ -228,6 +228,7 @@ impl Extractor for EcosystemsExtractor {
                 dart::fold(found, &mut section.dart);
             }
         }
+        dart::drop_platforms_without_dart(&mut section.dart);
     }
 }
 

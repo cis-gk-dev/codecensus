@@ -6362,7 +6362,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/LineCounts",
-          "description": "Vendored files with a recognized language that were read, as for\n`totals`."
+          "description": "Vendored files with a recognized language that were read, as for\n`totals`. A vendored file that a `.gitignore` matches, such as an\ninstalled `node_modules` package, is not read (`installed_dependency`\nin `coverage.skipped`) and is not counted here."
         }
       },
       "required": [
@@ -10697,7 +10697,7 @@
         },
         "vendored": {
           "$ref": "#/$defs/TokenCounts",
-          "description": "Vendored readable text files."
+          "description": "Vendored readable text files. A vendored file that a `.gitignore`\nmatches, such as an installed `node_modules` package, is not read and\nis not counted here."
         }
       },
       "required": [
