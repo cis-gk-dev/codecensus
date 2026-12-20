@@ -147,8 +147,8 @@ void main() {
   Future<void> choose(WidgetTester tester, Privacy level) async {
     final radio = find.byKey(ValueKey('privacy-${level.cliValue}'));
     if (radio.evaluate().isEmpty) {
-      await reveal(tester, find.text('詳細設定'));
-      await tester.tap(find.text('詳細設定'));
+      await reveal(tester, find.text('名前の扱いを変える（集計のみ／平文）'));
+      await tester.tap(find.text('名前の扱いを変える（集計のみ／平文）'));
       await tester.pumpAndSettle();
     }
     await reveal(tester, radio);

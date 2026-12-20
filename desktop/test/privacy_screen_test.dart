@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'details_support.dart';
 import 'support.dart';
 
-const advanced = '詳細設定';
+const advanced = '名前の扱いを変える（集計のみ／平文）';
 final dialog = find.byKey(const ValueKey('plain-confirmation'));
 final hashedNote = find.textContaining('結び付けて読めます');
 final aggregateNote = find.textContaining('合計や分布などの集計値だけです');
@@ -63,6 +63,8 @@ Privacy? selected(WidgetTester tester) => tester
     .groupValue;
 
 Future<void> pressStart(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('分析を開始'));
+  await tester.pump();
   await tester.tap(find.text('分析を開始'));
   await tester.pumpAndSettle();
 }
@@ -82,7 +84,7 @@ void main() {
       for (final level in Privacy.values) {
         expect(find.byKey(ValueKey('privacy-${level.cliValue}')), findsNothing);
       }
-      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
 
       await tester.tap(find.text(advanced));
       await tester.pumpAndSettle();
@@ -96,9 +98,17 @@ void main() {
       expect(find.textContaining('保存されません'), findsOneWidget);
     });
 
-    testWidgets('changes the explanation, which stays in view when the '
-        'settings are collapsed', (tester) async {
+    testWidgets('changes the explanation, whose figure and legend stay in '
+        'view when the settings are collapsed', (tester) async {
       await pumpApp(tester, newController());
+      // Collapsed: the figure and its legend; the notes open with the choice.
+      expect(find.textContaining('置き換え　'), findsOneWidget);
+      expect(hashedNote, findsNothing);
+
+      await tester.ensureVisible(find.text(advanced));
+      await tester.pump();
+      await tester.tap(find.text(advanced));
+      await tester.pumpAndSettle();
       expect(hashedNote, findsOneWidget);
       expect(aggregateNote, findsNothing);
       expect(plainNote, findsNothing);
@@ -106,7 +116,7 @@ void main() {
       expect(find.textContaining('1.4.0-SNAPSHOT'), findsOneWidget);
 
       await choose(tester, Privacy.aggregate);
-      expect(find.text('次の分析の設定: 集計のみ（aggregate）'), findsOneWidget);
+      expect(find.text('図1　名前の一覧は入りません（架空のファイルの例）'), findsOneWidget);
       expect(aggregateNote, findsOneWidget);
       expect(hashedNote, findsNothing);
       expect(find.textContaining('「ハッシュ化」されます'), findsNothing);
@@ -114,15 +124,16 @@ void main() {
       expect(find.textContaining('社内ライブラリは、件数だけが入ります'), findsOneWidget);
 
       await choose(tester, Privacy.plain);
-      expect(find.text('次の分析の設定: 平文（plain）'), findsOneWidget);
+      expect(find.text('図1　名前はそのまま入ります（架空のファイルの例）'), findsOneWidget);
       expect(plainNote, findsOneWidget);
       expect(aggregateNote, findsNothing);
       expect(find.textContaining('相対パス'), findsOneWidget);
 
       await tester.tap(find.text(advanced));
       await tester.pumpAndSettle();
-      expect(find.text('次の分析の設定: 平文（plain）'), findsOneWidget);
-      expect(plainNote, findsOneWidget);
+      expect(find.text('図1　名前はそのまま入ります（架空のファイルの例）'), findsOneWidget);
+      expect(find.textContaining('入らない　作成者の名前とメールアドレス'), findsOneWidget);
+      expect(plainNote, findsNothing);
     });
 
     testWidgets('cannot be changed while a scan runs', (tester) async {
@@ -138,6 +149,8 @@ void main() {
       );
       await pumpApp(tester, c);
       await choose(tester, Privacy.aggregate);
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pump();
       expect(c.state, isA<Scanning>());
@@ -154,6 +167,8 @@ void main() {
     testWidgets('asks first, saying what the report will hold', (tester) async {
       await pumpApp(tester, newController());
       await choose(tester, Privacy.plain);
+      await tester.ensureVisible(find.text('分析を開始'));
+      await tester.pump();
       await tester.tap(find.text('分析を開始'));
       await tester.pumpAndSettle();
       expect(dialog, findsOneWidget);
@@ -184,7 +199,7 @@ void main() {
       expect(c.state, isA<FolderChosen>());
       expect(c.privacy, Privacy.hashed);
       expect(selected(tester), Privacy.hashed);
-      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
     });
 
     testWidgets('Escape cancels it too', (tester) async {
@@ -247,7 +262,7 @@ void main() {
       await tester.tap(find.text('平文で分析する'));
       await tester.pumpAndSettle();
       expect(selected(tester), Privacy.hashed);
-      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
 
       await choose(tester, Privacy.plain);
       await pressStart(tester);
@@ -303,7 +318,7 @@ void main() {
       final second = newController();
       await pumpApp(tester, second);
       expect(second.privacy, Privacy.hashed);
-      expect(find.text('次の分析の設定: ハッシュ化（hashed）'), findsOneWidget);
+      expect(find.text('図1　名前はハッシュに置き換わります（架空のファイルの例）'), findsOneWidget);
       await tester.tap(find.text(advanced));
       await tester.pumpAndSettle();
       expect(selected(tester), Privacy.hashed);

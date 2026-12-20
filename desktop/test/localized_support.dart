@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:codecensus_desktop/scan/scan_request.dart';
 import 'package:codecensus_desktop/app_language.dart';
 import 'package:codecensus_desktop/l10n/app_localizations.dart';
 import 'package:codecensus_desktop/main.dart';
@@ -65,6 +66,8 @@ Future<void> chooseAndStart(
   final l10n = textsOf(language);
   await tester.tap(find.text(l10n.chooseFolder));
   await tester.pump();
+  await tester.ensureVisible(find.text(l10n.startScan));
+  await tester.pump();
   await tester.tap(find.text(l10n.startScan));
   if (settle) {
     await tester.pumpAndSettle();
@@ -93,6 +96,30 @@ void expectNoJapanese(WidgetTester tester, AppLanguage language) {
     expect(_japanese.hasMatch(text), isFalse, reason: 'Japanese left: $text');
   }
 }
+
+/// Opens the page disclosure titled [title] (its rows are built only open).
+Future<void> openDisclosure(WidgetTester tester, String title) async {
+  await tester.ensureVisible(find.text(title));
+  await tester.pump();
+  await tester.tap(find.text(title));
+  await tester.pumpAndSettle();
+}
+
+/// Jumps the screen's main list back to its top.
+Future<void> scrollToTopOf(WidgetTester tester) async {
+  tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position
+      .jumpTo(0);
+  await tester.pump();
+}
+
+/// The caption Figure 1 carries at [level].
+String figureCaption(AppLocalizations l10n, Privacy level) => switch (level) {
+  Privacy.hashed => l10n.figureHashed,
+  Privacy.aggregate => l10n.figureAggregate,
+  Privacy.plain => l10n.figurePlain,
+};
 
 /// Scrolls the screen's main list to its end in steps, so every row is laid
 /// out. Fails on the first layout exception (an overflow) and, for English,

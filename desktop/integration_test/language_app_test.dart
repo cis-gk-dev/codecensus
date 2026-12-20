@@ -125,6 +125,8 @@ void main() {
 
     await tester.tap(find.text(ja.chooseFolder));
     await tester.pump();
+    await tester.ensureVisible(find.text(ja.startScan));
+    await tester.pump();
     await tester.tap(find.text(ja.startScan));
     await until(tester, () => controller.state is Succeeded);
     await tester.pumpAndSettle();

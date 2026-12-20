@@ -43,6 +43,8 @@ Future<List<Uri>> pumpSummary(
   );
   await tester.tap(find.text('分析するフォルダーを選択'));
   await tester.pump();
+  await tester.ensureVisible(find.text('分析を開始'));
+  await tester.pump();
   await tester.tap(find.text('分析を開始'));
   await tester.pumpAndSettle();
   expect(controller.state, isA<Succeeded>());
