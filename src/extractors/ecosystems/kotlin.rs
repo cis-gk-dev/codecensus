@@ -197,13 +197,12 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                 found.count(KotlinCount::ExtensionFunctions, 1);
             }
             "modifiers" => modifiers(node, source, found),
-            "unary_expression" => {
+            "unary_expression"
                 if node
                     .child_by_field_name("operator")
-                    .is_some_and(|op| text(op, source) == "!!")
-                {
-                    found.count(KotlinCount::NotNullAssertions, 1);
-                }
+                    .is_some_and(|op| text(op, source) == "!!") =>
+            {
+                found.count(KotlinCount::NotNullAssertions, 1);
             }
             _ => {}
         }
