@@ -54,7 +54,7 @@
 use tree_sitter::Node;
 
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
 pub(super) struct Java;
@@ -307,8 +307,8 @@ impl Java {
 }
 
 impl Language for Java {
-    fn facts(&self, _: &FileInput, text: &str) -> Option<Facts> {
-        let tree = parse(&tree_sitter_java::LANGUAGE.into(), text)?;
+    fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
+        let tree = syntax_tree(file, &tree_sitter_java::LANGUAGE.into())?;
         let root = tree.root_node();
         let source = text.as_bytes();
         let mut facts = Facts {

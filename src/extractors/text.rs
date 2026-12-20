@@ -12,7 +12,7 @@
 
 use tree_sitter::Node;
 
-use super::parse::{parse, source_language};
+use super::parse::{source_language, syntax_tree};
 use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{permille, Sections, SourceLanguage, TextCounts, TextShares};
 
@@ -122,7 +122,7 @@ impl Extractor for TextExtractor {
     fn extract(&self, file: &FileInput) -> Result<Read, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
         let (language, grammar) = source_language(file).ok_or_else(Failure::internal)?;
-        let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+        let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
         let root = tree.root_node();
         Ok(Read {
             language,

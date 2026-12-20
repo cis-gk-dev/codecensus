@@ -42,6 +42,7 @@ mod java;
 mod measure;
 mod php;
 
+use crate::extractors::parse::syntax_tree;
 use measure::{FunctionMeasure, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
@@ -78,11 +79,12 @@ pub(crate) struct ParsedFile {
     pub functions: Vec<FunctionSpan>,
 }
 
-/// Parses `source` as `language`. `None` when we do not measure the language
-/// or the parser gives up.
-pub(crate) fn parse_file(language: LanguageType, source: &str) -> Option<ParsedFile> {
-    let syntax = syntax_for(language)?;
-    let tree = crate::extractors::parse::parse(&syntax.grammar(), source)?;
+/// The file's tree and functions. `None` when we do not measure the file's
+/// language, it has no text, or the parser gives up.
+pub(crate) fn parse_file(file: &FileInput) -> Option<ParsedFile> {
+    let syntax = syntax_for(file.language()?)?;
+    let source = file.text()?;
+    let tree = syntax_tree(file, &syntax.grammar())?;
     let measured = measure::measure_tree(syntax, &tree, source);
     let functions = measured
         .functions
@@ -131,7 +133,8 @@ impl Extractor for MetricsExtractor {
         let language = file.language().ok_or_else(Failure::internal)?;
         let syntax = syntax_for(language).ok_or_else(Failure::internal)?;
         let text = file.text().ok_or_else(Failure::internal)?;
-        let measured = measure::measure(syntax, text).ok_or_else(Failure::parse)?;
+        let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
+        let measured = measure::measure_tree(syntax, &tree, text);
         Ok(Parsed {
             file: file.id().cloned(),
             language: language.into(),

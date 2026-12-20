@@ -351,6 +351,7 @@ fn process(
         gitignored: entry.gitignored,
         size_bytes: entry.size,
         content: Content::Skipped(SkipReason::Special),
+        syntax: Default::default(),
     };
     match read(entry, input.origin, settings.max_file_size) {
         Fetched::Failed => {

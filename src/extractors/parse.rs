@@ -68,6 +68,13 @@ pub(super) fn code_lines(root: Node<'_>) -> u64 {
 /// this stops a pathological one from stalling the scan.
 const PARSE_BUDGET: Duration = Duration::from_secs(10);
 
+/// The file's text parsed with `grammar`, parsed once per file and grammar
+/// however many extractors ask. `None` when there is no text or the parser
+/// gives up.
+pub(crate) fn syntax_tree(file: &FileInput, grammar: &tree_sitter::Language) -> Option<Tree> {
+    file.syntax_tree(grammar, parse)
+}
+
 /// Parses `source` with `grammar`. `None` when the parser gives up (budget
 /// exhausted), which the caller records as a parse failure.
 pub(crate) fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {

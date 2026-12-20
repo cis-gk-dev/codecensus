@@ -10,7 +10,7 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic};
 
 const LANGUAGE: CodeLanguage = CodeLanguage::Js;
@@ -33,7 +33,7 @@ pub(super) fn read(
     } else {
         tree_sitter_javascript::LANGUAGE.into()
     };
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     walk(tree.root_node(), text.as_bytes(), out);
     Ok(tree.root_node().has_error())
 }

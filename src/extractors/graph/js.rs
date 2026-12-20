@@ -70,7 +70,7 @@ use tree_sitter::Node;
 
 use super::js_config::{probe, resolve_specifier};
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 use tokei::LanguageType;
 
@@ -502,7 +502,7 @@ impl Language for Js {
 
     fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
         let language = file.language()?;
-        let tree = parse(&grammar(language), text)?;
+        let tree = syntax_tree(file, &grammar(language))?;
         let root = tree.root_node();
         let mut reader = Reader {
             source: text.as_bytes(),

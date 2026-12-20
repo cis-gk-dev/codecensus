@@ -16,7 +16,7 @@
 use tokei::LanguageType;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use super::coords::{Coordinate, PackageSystem};
 use super::privacy::{Ident, Identifiers};
@@ -240,6 +240,27 @@ pub struct FileInput {
     pub(in crate::engine) gitignored: bool,
     pub(in crate::engine) size_bytes: u64,
     pub(in crate::engine) content: Content,
+    pub(in crate::engine) syntax: SyntaxCache,
+}
+
+/// The last syntax tree parsed from a file's text, with its grammar, so the
+/// extractors that read one file with one grammar parse it once. A clone
+/// starts empty.
+#[derive(Default)]
+pub(in crate::engine) struct SyntaxCache(
+    Mutex<Option<(tree_sitter::Language, Option<tree_sitter::Tree>)>>,
+);
+
+impl Clone for SyntaxCache {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl std::fmt::Debug for SyntaxCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SyntaxCache(..)")
+    }
 }
 
 impl FileInput {
@@ -304,6 +325,26 @@ impl FileInput {
         match &self.content {
             Content::Text(text) => Some(text),
             Content::Skipped(_) => None,
+        }
+    }
+
+    /// The syntax tree of [`text`](Self::text) read with `grammar`: from
+    /// `parse` on the first call for that grammar, shared after. `None` when
+    /// the file has no text or `parse` gave up (and it is not asked again).
+    pub fn syntax_tree(
+        &self,
+        grammar: &tree_sitter::Language,
+        parse: impl FnOnce(&tree_sitter::Language, &str) -> Option<tree_sitter::Tree>,
+    ) -> Option<tree_sitter::Tree> {
+        let text = self.text()?;
+        let mut cached = self.syntax.0.lock().unwrap_or_else(|e| e.into_inner());
+        match &*cached {
+            Some((cached_grammar, tree)) if cached_grammar == grammar => tree.clone(),
+            _ => {
+                let tree = parse(grammar, text);
+                *cached = Some((grammar.clone(), tree.clone()));
+                tree
+            }
         }
     }
 
@@ -465,6 +506,7 @@ impl FileInput {
             gitignored: false,
             size_bytes: text.len() as u64,
             content: Content::Text(text.to_string()),
+            syntax: SyntaxCache::default(),
         }
     }
 }

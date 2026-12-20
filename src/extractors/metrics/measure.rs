@@ -34,6 +34,7 @@
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
+#[cfg(test)]
 use crate::extractors::parse::parse;
 use crate::report::{FunctionKind, Halstead, TypeKind};
 
@@ -149,9 +150,9 @@ struct Frame<'t> {
     scope: usize,
 }
 
-/// Parses `source` and measures every function and type in it. `None` when
-/// the parser gives up (budget exhausted), which the caller records as a parse
-/// failure.
+/// Parses `source` and measures every function and type in it, for tests.
+/// `None` when the parser gives up.
+#[cfg(test)]
 pub(super) fn measure(syntax: &dyn Syntax, source: &str) -> Option<Measured> {
     let tree = parse(&syntax.grammar(), source)?;
     Some(measure_tree(syntax, &tree, source))

@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
-use super::parse::{code_lines, parse, source_language};
+use super::parse::{code_lines, source_language, syntax_tree};
 use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{
     Assertion, E2eFramework, MockLibrary, Origin, Sections, SourceLanguage, TestFramework,
@@ -181,7 +181,7 @@ impl Extractor for TestingExtractor {
         let Some((language, grammar)) = source_language(file) else {
             return Ok(read);
         };
-        let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+        let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
         let root = tree.root_node();
         read.syntax_errors = root.has_error();
         let is_test = is_test_file(language, file);

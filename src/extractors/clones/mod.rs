@@ -143,8 +143,7 @@ impl Extractor for ClonesExtractor {
 
     fn extract(&self, file: &FileInput) -> Result<Fingerprinted, Failure> {
         let language = file.language().ok_or_else(Failure::internal)?;
-        let text = file.text().ok_or_else(Failure::internal)?;
-        let parsed = parse_file(language, text).ok_or_else(Failure::parse)?;
+        let parsed = parse_file(file).ok_or_else(Failure::parse)?;
         let tokens = normalize::normalize(&parsed.tree);
         let pool = pool(language);
         let classes: Vec<u64> = tokens.iter().map(|t| t.class).collect();

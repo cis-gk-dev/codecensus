@@ -133,11 +133,20 @@ pub(super) fn normalize(tree: &Tree) -> Vec<Token> {
 #[cfg(test)]
 mod tests {
     use super::normalize;
+    use crate::extract::FileInput;
     use crate::extractors::metrics::parse_file;
     use tokei::LanguageType;
 
     fn classes(language: LanguageType, source: &str) -> Vec<u64> {
-        let parsed = parse_file(language, source).expect("parses");
+        let path = match language {
+            LanguageType::CSharp => "A.cs",
+            LanguageType::Java => "A.java",
+            LanguageType::JavaScript => "a.js",
+            LanguageType::Php => "a.php",
+            LanguageType::TypeScript => "a.ts",
+            other => panic!("no test path for {other:?}"),
+        };
+        let parsed = parse_file(&FileInput::for_test(path, source)).expect("parses");
         normalize(&parsed.tree).iter().map(|t| t.class).collect()
     }
 

@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
 
 use super::names::{
@@ -84,7 +84,7 @@ pub(super) fn read(
         Lang::Js => tree_sitter_javascript::LANGUAGE.into(),
         Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
     };
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
     let mut signals = Signals::default();
     walk(lang, root, text.as_bytes(), &mut signals);
