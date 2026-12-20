@@ -1,4 +1,4 @@
-//! Touchpoints in source: Java, C#, JS/TS, PHP and Dart, read with tree-sitter.
+//! Touchpoints in source: Java, C#, JS/TS, PHP, Dart and Kotlin, read with tree-sitter.
 //!
 //! A walk collects raw signals (imports, type and annotation names, calls,
 //! string literals) and [`decide`] is the one place they become hits, through
@@ -24,6 +24,7 @@ const CSHARP: &[&str] = &["cs"];
 const JS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
 const PHP: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
 const DART: &[&str] = &["dart"];
+const KOTLIN: &[&str] = &["kt", "kts"];
 
 pub(super) fn lang(file: &FileInput) -> Option<Lang> {
     let any = |list: &[&str]| list.iter().any(|e| file.has_extension(e));
@@ -37,6 +38,8 @@ pub(super) fn lang(file: &FileInput) -> Option<Lang> {
         Some(Lang::Php)
     } else if any(DART) {
         Some(Lang::Dart)
+    } else if any(KOTLIN) {
+        Some(Lang::Kotlin)
     } else {
         None
     }
@@ -88,6 +91,7 @@ pub(super) fn read(
         Lang::Js => tree_sitter_javascript::LANGUAGE.into(),
         Lang::Php => tree_sitter_php::LANGUAGE_PHP.into(),
         Lang::Dart => tree_sitter_dart::LANGUAGE.into(),
+        Lang::Kotlin => tree_sitter_kotlin_ng::LANGUAGE.into(),
     };
     let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
@@ -128,6 +132,7 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
             Lang::Js => js_node(node, source, sig),
             Lang::Php => php_node(node, source, sig),
             Lang::Dart => dart_node(node, source, sig),
+            Lang::Kotlin => kotlin_node(node, source, sig),
         };
         if done {
             return;
@@ -252,6 +257,54 @@ fn dart_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     let name = text(function, source);
                     sig.calls.push(name.to_string());
                     sig.types.push(name.to_string());
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+fn kotlin_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
+    match node.kind() {
+        "import" => {
+            let raw = text(node, source);
+            let name = raw
+                .trim_start_matches("import")
+                .trim()
+                .trim_end_matches(';')
+                .trim()
+                .trim_end_matches('*')
+                .trim_end_matches('.');
+            let name = name.split(" as ").next().unwrap_or(name);
+            sig.imports.push(name.replace(char::is_whitespace, ""));
+            true
+        }
+        "package_header" => true,
+        "string_literal" | "multiline_string_literal" => {
+            sig.strings.push(unquote(text(node, source)));
+            true
+        }
+        "user_type" => {
+            sig.types.push(simple_type(text(node, source)));
+            false
+        }
+        "call_expression" => {
+            if let Some(callee) = node.named_child(0) {
+                match callee.kind() {
+                    "identifier" => {
+                        let name = text(callee, source);
+                        sig.calls.push(name.to_string());
+                        sig.types.push(name.to_string());
+                    }
+                    "navigation_expression" => {
+                        if let Some(object) = callee.named_child(0) {
+                            if object.kind() == "identifier" {
+                                sig.types.push(text(object, source).to_string());
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
             false
