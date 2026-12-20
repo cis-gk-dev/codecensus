@@ -15,7 +15,7 @@
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
 use crate::report::{DartCount, DartFacts, DartIndicator};
 
@@ -69,7 +69,7 @@ pub(super) fn wants(file: &FileInput) -> bool {
 pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
     let mut found = Found::new(is_source(file));
     if is_source(file) {
-        read_source(text, &mut found)?;
+        read_source(file, text, &mut found)?;
     } else if file.has_name("pubspec.yaml") {
         read_pubspec(text, &mut found);
     } else if let Some(indicator) = platform(file) {
@@ -121,9 +121,9 @@ fn read_pubspec(text: &str, found: &mut Found) {
     }
 }
 
-fn read_source(text: &str, found: &mut Found) -> Result<(), Failure> {
+fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Failure> {
     let grammar = tree_sitter_dart::LANGUAGE.into();
-    let tree = parse(&grammar, text).ok_or_else(Failure::parse)?;
+    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
     found.syntax_errors = root.has_error();
     walk(root, text.as_bytes(), found);

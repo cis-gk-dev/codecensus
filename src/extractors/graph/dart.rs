@@ -80,7 +80,7 @@ use tree_sitter::Node;
 
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
 use crate::extract::PathOrder;
-use crate::extractors::parse::parse;
+use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
 use crate::report::EdgeKind;
 
@@ -439,7 +439,7 @@ impl Language for Dart {
     }
 
     fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
-        let tree = parse(&tree_sitter_dart::LANGUAGE.into(), text)?;
+        let tree = syntax_tree(file, &tree_sitter_dart::LANGUAGE.into())?;
         let root = tree.root_node();
         let mut reader = Reader {
             source: text.as_bytes(),

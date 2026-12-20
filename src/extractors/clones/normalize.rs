@@ -140,6 +140,7 @@ mod tests {
     fn classes(language: LanguageType, source: &str) -> Vec<u64> {
         let path = match language {
             LanguageType::CSharp => "A.cs",
+            LanguageType::Dart => "a.dart",
             LanguageType::Java => "A.java",
             LanguageType::JavaScript => "a.js",
             LanguageType::Php => "a.php",
