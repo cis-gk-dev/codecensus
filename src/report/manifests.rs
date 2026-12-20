@@ -69,6 +69,8 @@ pub enum BuildSystem {
     SetupCfg,
     /// A Pipenv `Pipfile`.
     Pipenv,
+    /// A SwiftPM `Package.swift`, read as text and never run.
+    SwiftPm,
 }
 
 /// A language platform a runtime target is for.
@@ -88,6 +90,18 @@ pub enum Platform {
     /// Python: `requires-python` of a `pyproject.toml` or `setup.cfg`, the
     /// Poetry `python` dependency and a Pipfile `[requires]` section.
     Python,
+    /// Swift: the `swift-tools-version` of a `Package.swift`.
+    Swift,
+    /// The minimum iOS version of a `Package.swift` `platforms` list.
+    Ios,
+    /// The minimum macOS version of a `Package.swift` `platforms` list.
+    Macos,
+    /// The minimum tvOS version of a `Package.swift` `platforms` list.
+    Tvos,
+    /// The minimum watchOS version of a `Package.swift` `platforms` list.
+    Watchos,
+    /// The minimum visionOS version of a `Package.swift` `platforms` list.
+    Visionos,
 }
 
 /// What a runtime target version says: a source level, a target level, a
@@ -356,6 +370,8 @@ pub enum LockfileKind {
     Uv,
     /// `Pipfile.lock`.
     Pipenv,
+    /// SwiftPM's `Package.resolved`.
+    SwiftPm,
 }
 
 /// A lockfile beside a manifest.

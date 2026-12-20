@@ -27,6 +27,8 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
         Some(LockfileKind::Uv)
     } else if file.has_name("Pipfile.lock") {
         Some(LockfileKind::Pipenv)
+    } else if file.has_name("Package.resolved") {
+        Some(LockfileKind::SwiftPm)
     } else if file.has_name("yarn.lock") {
         // Told apart by the text, in `read`.
         Some(LockfileKind::YarnClassic)
@@ -60,6 +62,10 @@ pub(super) fn read(kind: LockfileKind, text: Option<&str>) -> Lockfile {
         LockfileKind::Pipenv => Lockfile {
             kind,
             packages: pipenv(text),
+        },
+        LockfileKind::SwiftPm => Lockfile {
+            kind,
+            packages: swiftpm(text),
         },
         LockfileKind::YarnClassic | LockfileKind::YarnBerry => {
             let berry = text.lines().any(|line| line.starts_with("__metadata:"));
@@ -128,6 +134,18 @@ fn toml_packages(text: &str) -> u64 {
     text.lines()
         .filter(|line| line.trim_end() == "[[package]]")
         .count() as u64
+}
+
+/// `Package.resolved`: the pins of version 2 and 3, or of the `object` of
+/// version 1.
+fn swiftpm(text: &str) -> u64 {
+    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
+        return 0;
+    };
+    let pins = root
+        .get("pins")
+        .or_else(|| root.get("object").and_then(|o| o.get("pins")));
+    pins.and_then(Value::as_array).map_or(0, |p| p.len() as u64)
 }
 
 /// `Pipfile.lock`: the entries of `default` and `develop`.

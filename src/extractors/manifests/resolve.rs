@@ -266,6 +266,7 @@ impl<'a> Projects<'a> {
             PackageSystem::Npm => Some(Dialect::Npm),
             PackageSystem::Pub => Some(Dialect::Pub),
             PackageSystem::Pypi => Some(Dialect::Python),
+            PackageSystem::SwiftPm => Some(Dialect::Npm),
             PackageSystem::Packagist => Some(Dialect::Composer),
             PackageSystem::Nuget => Some(Dialect::Nuget),
             _ => None,
