@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
-/// C#, JavaScript, TypeScript and PHP. Used as a map key.
+/// C#, JavaScript, TypeScript, PHP and Dart. Used as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLanguage {
@@ -22,6 +22,7 @@ pub enum SourceLanguage {
     Javascript,
     Typescript,
     Php,
+    Dart,
 }
 
 /// The `tests` section: whether first-party code has tests, as counts. Test

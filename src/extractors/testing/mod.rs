@@ -118,6 +118,7 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
         SourceLanguage::Php => {
             file.in_dir("tests") || file.in_dir("Tests") || stem.ends_with("Test")
         }
+        SourceLanguage::Dart => false,
     }
 }
 
@@ -194,6 +195,7 @@ impl Extractor for TestingExtractor {
                     js::read(root, text, &mut found);
                 }
                 SourceLanguage::Php => php::read(root, text, &mut found),
+                SourceLanguage::Dart => {}
             }
             found.close();
         }

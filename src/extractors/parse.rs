@@ -38,6 +38,8 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         ))
     } else if any(PHP_EXTENSIONS) {
         Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
+    } else if file.has_extension("dart") {
+        Some((SourceLanguage::Dart, tree_sitter_dart::LANGUAGE.into()))
     } else {
         None
     }

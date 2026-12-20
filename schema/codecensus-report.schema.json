@@ -3089,7 +3089,7 @@
         },
         {
           "const": "accessor",
-          "description": "A C# property, indexer or event accessor with a body, or a JS/TS\n`get` or `set` method.",
+          "description": "A C# property, indexer or event accessor with a body, a JS/TS `get`\nor `set` method, or a Dart getter or setter.",
           "type": "string"
         }
       ]
@@ -9285,6 +9285,9 @@
             "csharp": {
               "$ref": "#/$defs/LanguageTests"
             },
+            "dart": {
+              "$ref": "#/$defs/LanguageTests"
+            },
             "java": {
               "$ref": "#/$defs/LanguageTests"
             },
@@ -9364,6 +9367,9 @@
           "description": "The same counts as `totals`, split by `SourceLanguage`.",
           "properties": {
             "csharp": {
+              "$ref": "#/$defs/TextCounts"
+            },
+            "dart": {
               "$ref": "#/$defs/TextCounts"
             },
             "java": {
@@ -10864,7 +10870,7 @@
       "type": "object"
     },
     "TypeKind": {
-      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct and `trait` a PHP trait.",
+      "description": "What kind of type declaration a record describes. `annotation` is a Java\nannotation type, `struct` a C# struct, `trait` a PHP trait, `mixin` a Dart\nmixin and `extension` a Dart extension (which adds members to another\ntype and is not a type itself).",
       "enum": [
         "class",
         "interface",
@@ -10872,7 +10878,9 @@
         "record",
         "annotation",
         "struct",
-        "trait"
+        "trait",
+        "mixin",
+        "extension"
       ],
       "type": "string"
     },
