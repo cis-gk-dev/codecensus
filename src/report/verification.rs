@@ -11,6 +11,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems::Tally;
+use crate::privacy::Ident;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
 /// C#, JavaScript, TypeScript, PHP, Dart, Rust, Python, Kotlin and Swift. Used as a map key.
@@ -445,6 +446,28 @@ pub struct Secrets {
     /// the gitleaks rule id (pinned to v8.30.1) for an imported rule. A rule
     /// with no finding is absent.
     pub rules: BTreeMap<String, SecretCount>,
+    /// One record per finding with its file and 1-based line range, in
+    /// `plain` privacy only. Absent in `hashed` and `aggregate`, and absent
+    /// when no finding exists.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schemars(default)]
+    pub findings: Vec<SecretFinding>,
+}
+
+/// One likely secret finding at a location, written in `plain` privacy only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SecretFinding {
+    /// Identifier of the file: the path relative to the scan root in `plain`.
+    pub file: Ident,
+    /// First line of the finding, counting from 1.
+    pub line_start: u64,
+    /// Last line of the finding, counting from 1. Equal to `line_start` for a
+    /// one-line finding; a private key block spans its lines.
+    pub line_end: u64,
+    /// Kind of likely secret.
+    pub kind: SecretKind,
+    /// Rule id that found it: `builtin_<kind>` or a gitleaks rule id.
+    pub rule: String,
 }
 
 /// The kind of path a finding sits in, from the path only. Checked in order:

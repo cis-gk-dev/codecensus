@@ -252,6 +252,10 @@ fn deployment(file: &FileInput, name: &str, text: &str, found: &mut Found, seen:
     }
     if file.has_extension("timer") && text.contains("[Timer]") {
         bump(&mut found.deployment, DeploymentKind::SystemdTimer, 1);
+        seen.line = text
+            .lines()
+            .position(|line| line.contains("[Timer]"))
+            .map_or(1, |index| index as u64 + 1);
         seen.use_of(Hit::Sched(ScheduleKind::SystemdTimer));
     }
 }
@@ -507,9 +511,9 @@ fn kubernetes(entries: &[yaml::Entry], found: &mut Found) {
 /// Every Terraform `resource` and `data` block's type in a `.tf` file, from
 /// lines of the form `resource "type" "name" {` or `data "type" "name" {`.
 /// Only the type is kept; the name is skipped unread.
-fn terraform_types(text: &str) -> Vec<&str> {
+fn terraform_types(text: &str) -> Vec<(&str, u64)> {
     let mut types = Vec::new();
-    for line in text.lines() {
+    for (index, line) in text.lines().enumerate() {
         let rest = line.trim_start();
         let Some(rest) = rest
             .strip_prefix("resource")
@@ -527,7 +531,7 @@ fn terraform_types(text: &str) -> Vec<&str> {
             continue;
         };
         if rest.trim_start().starts_with('{') {
-            types.push(ty);
+            types.push((ty, index as u64 + 1));
         }
     }
     types
@@ -716,7 +720,8 @@ fn terraform_service(ty: &str) -> TerraformService {
 /// Terraform blocks: counts by provider and service, and the cloud, queue and
 /// schedule touchpoints they imply.
 fn terraform(text: &str, found: &mut Found, seen: &mut Seen) {
-    for ty in terraform_types(text) {
+    for (ty, line) in terraform_types(text) {
+        seen.line = line;
         let provider = terraform_provider(ty);
         bump(&mut found.terraform_providers, provider, 1);
         bump(&mut found.terraform_services, terraform_service(ty), 1);

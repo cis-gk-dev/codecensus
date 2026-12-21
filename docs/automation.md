@@ -54,7 +54,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.38.0",
+  "schema_version": "0.39.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -180,6 +180,10 @@ score or grade. The thresholds in it are scan settings it records, such as
 ## Locked package versions
 
 `dependencies.locked_packages` lists the packages lockfiles pin: one record per package with the lockfile `kind` (`npm`, `yarn_classic`, `yarn_berry`, `pnpm`, `composer`, `pub`, `cargo`, `poetry`, `uv`, `pipenv`, `swift_pm`, `gradle_lock`, `nuget_lock`), `purl` (package URL without version, e.g. `pkg:npm/lodash`), resolved `version`, `direct` (declared by a project manifest of the scan, or by the lockfile's own direct/transitive marker for pub and NuGet) and `lockfile` (absent in `aggregate`). A public registry package is named in clear in `purl`; private, workspace, path and git packages are salted identifiers in `hashed` and named only in `plain`; `aggregate` lists only packages named in clear. The summary report leaves `locked_packages` out.
+
+## Findings with line ranges
+
+In `plain` privacy only, `secrets.findings` and `touchpoints.findings` list one record per finding with `file` (the relative path), `line_start`, `line_end` (1-based, equal except a multi-line private key block) and the finding's `kind` and `rule` for secrets or `target` (with its closed kind) for touchpoints. `hashed` and `aggregate` leave these two arrays out entirely.
 
 ## What stays stable
 

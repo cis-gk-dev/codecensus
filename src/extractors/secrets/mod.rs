@@ -12,8 +12,8 @@
 //! counts too; the extractor does not try to tell it from a real one, beyond
 //! the documentation keys and placeholders named in `detect`.
 
-use crate::extract::{Extractor, Failure, FileInput, Scan};
-use crate::report::{Origin, PathClass, Sections};
+use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan};
+use crate::report::{Origin, PathClass, SecretFinding, Sections};
 
 mod detect;
 mod gitleaks;
@@ -23,6 +23,7 @@ pub struct SecretsExtractor;
 pub struct Found {
     hits: detect::Hits,
     class: PathClass,
+    file: Option<Ident>,
 }
 
 /// The kind of path a file is, from its directory and file name alone.
@@ -102,12 +103,27 @@ impl Extractor for SecretsExtractor {
         Ok(Found {
             hits: detect::scan_file(text, style_of(file), &file.name_lowercase()),
             class: path_class(file),
+            file: file.id().cloned(),
         })
     }
 
-    fn finish(&self, partials: Vec<Found>, _: &Scan, report: &mut Sections) {
+    fn finish(&self, partials: Vec<Found>, scan: &Scan, report: &mut Sections) {
+        let plain = scan.privacy == PrivacyLevel::Plain;
         let section = &mut *report.secrets;
         for found in partials {
+            if plain {
+                if let Some(id) = &found.file {
+                    for detail in &found.hits.details {
+                        section.findings.push(SecretFinding {
+                            file: id.clone(),
+                            line_start: detail.line_start,
+                            line_end: detail.line_end,
+                            kind: detail.kind,
+                            rule: detail.rule.clone(),
+                        });
+                    }
+                }
+            }
             section.files_scanned += 1;
             let total = found.hits.total();
             if total == 0 {
@@ -136,6 +152,14 @@ impl Extractor for SecretsExtractor {
                 section.rules.entry(rule).or_default().add_file(n);
             }
         }
+        section.findings.sort_by(|a, b| {
+            a.file
+                .cmp(&b.file)
+                .then(a.line_start.cmp(&b.line_start))
+                .then(a.line_end.cmp(&b.line_end))
+                .then(a.kind.cmp(&b.kind))
+                .then(a.rule.cmp(&b.rule))
+        });
     }
 }
 

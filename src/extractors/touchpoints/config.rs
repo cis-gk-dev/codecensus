@@ -56,17 +56,21 @@ pub(super) fn kind(file: &FileInput) -> Option<Kind> {
 
 pub(super) fn read(kind: Kind, text: &str, seen: &mut Seen) {
     match kind {
-        Kind::Crontab => seen.use_of(Hit::Sched(ScheduleKind::Crontab)),
+        Kind::Crontab => {
+            seen.line = 1;
+            seen.use_of(Hit::Sched(ScheduleKind::Crontab));
+        }
         Kind::Properties => lines(text, seen, true),
         Kind::Env => lines(text, seen, false),
         Kind::Yaml => {
             for entry in yaml::entries(text) {
+                seen.line = entry.line;
                 pair(&entry.path, &entry.value, seen);
             }
         }
         Kind::Json => {
             if let Ok(value) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
-                json(&value, "", false, seen);
+                json(&value, "", false, 1, text, seen);
             }
         }
         Kind::Xml => xml_config(text, seen),
@@ -95,7 +99,8 @@ fn pair(key: &str, value: &str, seen: &mut Seen) {
 }
 
 fn lines(text: &str, seen: &mut Seen, properties: bool) {
-    for raw in text.lines() {
+    for (index, raw) in text.lines().enumerate() {
+        seen.line = index as u64 + 1;
         let line = raw.trim();
         if line.is_empty() || line.starts_with(['#', '!', ';']) {
             continue;
@@ -116,7 +121,28 @@ fn lines(text: &str, seen: &mut Seen, properties: bool) {
 
 /// JSON: every string leaf is a pair keyed by its path. Under a
 /// `ConnectionStrings` object every string is a connection string.
-fn json(value: &Value, path: &str, in_connection_strings: bool, seen: &mut Seen) {
+/// The 1-based line of the first line naming `key` (or `value`) in JSON text.
+fn json_line(source: &str, key: &str, value: &str) -> u64 {
+    let needle = format!("\"{key}\"");
+    source
+        .lines()
+        .position(|line| line.contains(&needle))
+        .or_else(|| {
+            let needle = format!("\"{value}\"");
+            source.lines().position(|line| line.contains(&needle))
+        })
+        .map_or(1, |index| index as u64 + 1)
+}
+
+fn json(
+    value: &Value,
+    path: &str,
+    in_connection_strings: bool,
+    line: u64,
+    source: &str,
+    seen: &mut Seen,
+) {
+    seen.line = line;
     match value {
         Value::Object(map) => {
             for (key, child) in map {
@@ -125,20 +151,24 @@ fn json(value: &Value, path: &str, in_connection_strings: bool, seen: &mut Seen)
                 } else {
                     format!("{path}.{key}")
                 };
+                let child_line = json_line(source, key, "");
                 json(
                     child,
                     &child_path,
                     in_connection_strings || is_connection_strings_section(key),
+                    child_line,
+                    source,
                     seen,
                 );
             }
         }
         Value::Array(items) => {
             for item in items {
-                json(item, path, in_connection_strings, seen);
+                json(item, path, in_connection_strings, line, source, seen);
             }
         }
         Value::String(text) if in_connection_strings => {
+            seen.line = line;
             seen.key(crate::report::ConfigKey::ConnectionString);
             let hits = value_hits(text);
             if hits.is_empty() {
@@ -148,7 +178,10 @@ fn json(value: &Value, path: &str, in_connection_strings: bool, seen: &mut Seen)
                 seen.use_of(hit);
             }
         }
-        Value::String(text) => pair(path, text, seen),
+        Value::String(text) => {
+            seen.line = json_line(source, path.rsplit('.').next().unwrap_or(path), text);
+            pair(path, text, seen);
+        }
         _ => {}
     }
 }
@@ -167,6 +200,17 @@ const XML_MARKERS: &[&str] = &[
     "<add ",
 ];
 
+fn line_at(source: &str, offset: usize) -> u64 {
+    1 + source[..offset.min(source.len())]
+        .bytes()
+        .filter(|&byte| byte == b'\n')
+        .count() as u64
+}
+
+fn node_line(source: &str, node: &Node<'_, '_>) -> u64 {
+    line_at(source, node.range().start)
+}
+
 fn xml_config(text: &str, seen: &mut Seen) {
     if !XML_MARKERS.iter().any(|marker| text.contains(marker)) {
         return;
@@ -176,6 +220,8 @@ fn xml_config(text: &str, seen: &mut Seen) {
     };
     let root = doc.root_element();
     let namespace = root.tag_name().namespace().unwrap_or("");
+    let root_line = node_line(text, &root);
+    seen.line = root_line;
     if root.tag_name().name() == "Task" && namespace.contains("windows/2004/02/mit/task") {
         seen.use_of(Hit::Sched(ScheduleKind::WindowsTask));
     }
@@ -185,7 +231,7 @@ fn xml_config(text: &str, seen: &mut Seen) {
     let mut batch = false;
     for node in doc.descendants().filter(Node::is_element) {
         batch |= node.tag_name().namespace() == Some("http://www.springframework.org/schema/batch");
-        element(node, seen);
+        element(text, node, seen);
     }
     if batch {
         seen.use_of(Hit::Sched(ScheduleKind::SpringBatch));
@@ -208,10 +254,11 @@ fn parent_is(node: Node<'_, '_>, name: &str) -> bool {
         .is_some_and(|p| p.is_element() && p.tag_name().name().eq_ignore_ascii_case(name))
 }
 
-fn element(node: Node<'_, '_>, seen: &mut Seen) {
+fn element(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
+    seen.line = node_line(source, &node);
     let tag = node.tag_name().name();
     if tag == "add" && parent_is(node, "connectionStrings") {
-        connection_string(node, seen);
+        connection_string(source, node, seen);
         return;
     }
     if tag == "add" && parent_is(node, "appSettings") {
@@ -261,7 +308,8 @@ fn element(node: Node<'_, '_>, seen: &mut Seen) {
 
 /// A `web.config` or `app.config` connection string: the provider decides the
 /// kind, else the string's shape, else `other`.
-fn connection_string(node: Node<'_, '_>, seen: &mut Seen) {
+fn connection_string(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
+    seen.line = node_line(source, &node);
     seen.key(crate::report::ConfigKey::ConnectionString);
     let provider = attribute(node, "providerName").map(provider_hit);
     let by_provider = provider.filter(|h| *h != Hit::Db(crate::report::DatabaseKind::Other));

@@ -316,10 +316,21 @@ fn every_kind_is_counted_and_no_value_or_name_leaks_in_any_mode() {
         // The three sections never hold a planted value, name or comment, in
         // any mode; the whole report is free of them in `hashed` and
         // `aggregate`.
-        let own: Vec<u8> = ["tests", "text", "secrets"]
-            .iter()
-            .flat_map(|s| serde_json::to_vec(&report[s]).unwrap())
-            .collect();
+        // In plain privacy the secret findings carry relative file paths,
+        // which are the fixture's own directory and file names. Every other
+        // field of the three sections is still free of planted text.
+        let mut secrets_section = report["secrets"].clone();
+        if privacy == "plain" {
+            if let Some(object) = secrets_section.as_object_mut() {
+                object.remove("findings");
+            }
+        }
+        let own: Vec<u8> = [
+            serde_json::to_vec(&report["tests"]).unwrap(),
+            serde_json::to_vec(&report["text"]).unwrap(),
+            serde_json::to_vec(&secrets_section).unwrap(),
+        ]
+        .concat();
         let leaks = |haystack: &[u8]| {
             let mut found: Vec<String> = pieces
                 .iter()
@@ -442,4 +453,83 @@ fn secret_findings_carry_path_class_entropy_rule_and_placeholder_flag() {
     for value in ["Hunt3rTw0Qz", "changeme"] {
         assert!(!text.contains(value), "{value} leaked");
     }
+}
+
+#[test]
+fn plain_secret_and_touchpoint_findings_carry_line_ranges() {
+    let (_, plain) = scan(&fixture("secrets-planted"), "plain");
+    let secrets = plain["secrets"]["findings"].as_array().unwrap();
+    let has = |list: &[Value], file: &str, line: u64, key: &str, value: &str| {
+        list.iter().any(|finding| {
+            finding["file"] == file
+                && finding["line_start"] == line
+                && finding["line_end"] == line
+                && finding[key] == value
+        })
+    };
+    assert!(has(secrets, ".env", 1, "kind", "password_assignment"));
+    assert!(has(
+        secrets,
+        "config/application.properties",
+        1,
+        "kind",
+        "connection_string_password"
+    ));
+    assert!(has(
+        secrets,
+        "src/Settings.java",
+        5,
+        "kind",
+        "password_assignment"
+    ));
+    for finding in secrets {
+        assert!(finding["line_start"].as_u64().unwrap() >= 1);
+        assert!(finding["line_start"].as_u64().unwrap() <= finding["line_end"].as_u64().unwrap());
+    }
+    let touchpoints = plain["touchpoints"]["findings"].as_array().unwrap();
+    assert!(touchpoints.iter().any(|finding| {
+        finding["file"] == "src/Settings.java"
+            && finding["line_start"] == 6
+            && finding["target"]["type"] == "database"
+            && finding["target"]["kind"] == "sql_server"
+    }));
+    assert!(touchpoints.iter().any(|finding| {
+        finding["file"] == "config/app.yml"
+            && finding["line_start"] == 3
+            && finding["target"]["type"] == "database"
+            && finding["target"]["kind"] == "redis"
+    }));
+    assert!(touchpoints.iter().any(|finding| {
+        finding["file"] == "config/application.properties"
+            && finding["line_start"] == 1
+            && finding["target"]["type"] == "config_key"
+            && finding["target"]["key"] == "database_url"
+    }));
+
+    // Hashed and aggregate stay unchanged: no findings arrays at all.
+    for privacy in ["hashed", "aggregate"] {
+        let (_, report) = scan(&fixture("secrets-planted"), privacy);
+        assert!(report["secrets"].get("findings").is_none(), "{privacy}");
+        assert!(report["touchpoints"].get("findings").is_none(), "{privacy}");
+    }
+
+    // A private key block spans from its BEGIN line to its END line.
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("src")).unwrap();
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
+    fs::write(
+        root.path().join("src/key.pem"),
+        format!("\n\n-----BEGIN PRIVATE KEY-----\n{body}\n{body}\n{body}\n-----END PRIVATE KEY-----\n\n"),
+    )
+    .unwrap();
+    let (_, report) = scan(root.path(), "plain");
+    let finding = report["secrets"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|finding| finding["rule"] == "builtin_private_key_pem")
+        .expect("private key finding");
+    assert_eq!(finding["file"], "src/key.pem");
+    assert_eq!(finding["line_start"], 3);
+    assert_eq!(finding["line_end"], 7);
 }

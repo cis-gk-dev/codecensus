@@ -37,9 +37,19 @@ fn python_modules(name: &str) -> Vec<String> {
     ]
 }
 
+/// The 1-based line of the first line naming `name` in a manifest's text.
+fn line_for(text: &str, name: &str) -> u64 {
+    let needle = name.to_ascii_lowercase();
+    text.to_ascii_lowercase()
+        .lines()
+        .position(|line| line.contains(&needle))
+        .map_or(1, |index| index as u64 + 1)
+}
+
 pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
     if manifests::python::is_manifest(file) {
         for name in manifests::python::dependency_names(file, text) {
+            seen.line = line_for(text, &name);
             for module in python_modules(&name) {
                 for hit in name_hits(Lang::Python, &module) {
                     seen.import_of(hit);
@@ -73,6 +83,7 @@ pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
         (Lang::Csharp, xml_names(text))
     };
     for name in names {
+        seen.line = line_for(text, &name);
         for hit in name_hits(lang, &name) {
             seen.import_of(hit);
         }
