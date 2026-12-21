@@ -444,7 +444,14 @@ fn python_version(raw: &str) -> Option<String> {
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .unwrap_or(core.len());
     let tail = &core[end..];
-    if tail.contains('!') {
+    // The rest of the version may only be a PEP 440 suffix (`.post1`,
+    // `rc1`, `+local`). Anything else, such as an npm `||` alternative or
+    // a second comparator, makes the whole constraint unreadable.
+    if tail.contains('!')
+        || !tail
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'+' | b'-' | b'_'))
+    {
         return None;
     }
     let number = core[..end].trim_end_matches('.');
@@ -736,6 +743,10 @@ mod tests {
         assert_eq!(range(Py, "*"), (None, None, false));
         assert_eq!(Spec::parse(Py, "~=1"), Spec::Unreadable);
         assert_eq!(Spec::parse(Py, "1!2.0"), Spec::Unreadable);
+        // `||` alternatives are not Python syntax: unreadable, not the first
+        // alternative.
+        assert_eq!(Spec::parse(Py, ">=1.0||<0.5"), Spec::Unreadable);
+        assert_eq!(Spec::parse(Py, ">=1.0 || <0.5"), Spec::Unreadable);
         assert_eq!(Spec::parse(Py, "file:../x"), Spec::Local);
         assert_eq!(Spec::parse(Py, "git+https:"), Spec::External);
         assert_eq!(

@@ -612,6 +612,13 @@ fn python_manifests_name_the_test_packages() {
     assert_eq!(pyproject.mocking[&MockLibrary::UnittestMock].files, 1);
     assert_eq!(pyproject.e2e[&E2eFramework::Playwright].files, 1);
     assert_eq!(pyproject.test_files, 0);
+    // Requirements files in a `requirements/` directory and pip-tools `.in`
+    // inputs give the same evidence as top-level `requirements*.txt`.
+    for path in ["requirements/test.txt", "requirements-dev.in"] {
+        let found = one(path, "pytest>=7\npytest-mock==3.1\n");
+        assert_eq!(found.frameworks[&TestFramework::Pytest].files, 1, "{path}");
+        assert_eq!(found.mocking[&MockLibrary::PytestMock].files, 1, "{path}");
+    }
 }
 
 #[test]
