@@ -5,7 +5,9 @@
 //! UTF-8 text. That gives the same numbers as tokei's own walk for UTF-8
 //! files, and it also counts Shift-JIS, EUC-JP and UTF-16 files, which tokei
 //! reads as raw bytes and gets wrong. Lines are attributed to a file's primary
-//! language; embedded languages (JavaScript inside HTML) are not split out.
+//! language, plus the child languages tokei splits out as blobs (the
+//! templates, scripts and styles of a `.vue` or `.svelte` file, and code
+//! fences in Markdown): each blob counts under its own language and kind.
 
 use tokei::{Config, LanguageType};
 
@@ -25,7 +27,39 @@ pub struct Facts {
     size_bytes: u64,
     encoding: Option<Encoding>,
     line_endings: Option<LineEnding>,
+    /// The file's primary language counts.
     lines: Option<Lines>,
+    /// Child languages tokei split out of the file, in its own order.
+    blobs: Vec<(LanguageKey, Lines)>,
+}
+
+fn lines_of(code: usize, comments: usize, blanks: usize) -> Lines {
+    Lines {
+        code: code as u64,
+        comments: comments as u64,
+        blanks: blanks as u64,
+    }
+}
+
+fn add_lines(total: &mut Lines, part: &Lines) {
+    total.code += part.code;
+    total.comments += part.comments;
+    total.blanks += part.blanks;
+}
+
+/// Collects tokei's child-language blobs, including blobs inside a blob, into
+/// `out`, and adds their counts to `total`.
+fn collect_blobs(
+    blobs: &std::collections::BTreeMap<LanguageType, tokei::CodeStats>,
+    total: &mut Lines,
+    out: &mut Vec<(LanguageKey, Lines)>,
+) {
+    for (language, stats) in blobs {
+        let part = lines_of(stats.code, stats.comments, stats.blanks);
+        add_lines(total, &part);
+        out.push((LanguageKey::from(*language), part));
+        collect_blobs(&stats.blobs, total, out);
+    }
 }
 
 impl Extractor for InventoryExtractor {
@@ -41,6 +75,7 @@ impl Extractor for InventoryExtractor {
     }
 
     fn extract(&self, file: &FileInput) -> Result<Facts, Failure> {
+        let mut blobs = Vec::new();
         let lines = match (file.text(), file.language()) {
             (Some(text), Some(language)) => {
                 // tokei splits lines on `\n` only, so classic Mac text (lone
@@ -50,11 +85,10 @@ impl Extractor for InventoryExtractor {
                     _ => std::borrow::Cow::Borrowed(text),
                 };
                 let stats = language.parse_from_str(text, &Config::default());
-                Some(Lines {
-                    code: stats.code as u64,
-                    comments: stats.comments as u64,
-                    blanks: stats.blanks as u64,
-                })
+                let primary = lines_of(stats.code, stats.comments, stats.blanks);
+                let mut total = primary;
+                collect_blobs(&stats.blobs, &mut total, &mut blobs);
+                Some(primary)
             }
             _ => None,
         };
@@ -67,6 +101,7 @@ impl Extractor for InventoryExtractor {
             encoding: file.encoding(),
             line_endings: file.line_endings(),
             lines,
+            blobs,
         })
     }
 
@@ -83,40 +118,68 @@ impl Extractor for InventoryExtractor {
                 *inventory.line_endings.entry(ending).or_default() += 1;
             }
 
-            match (facts.language, facts.lines) {
-                (Some(language), Some(lines)) => {
-                    let counts = LineCounts {
-                        files: 1,
-                        code: lines.code,
-                        comments: lines.comments,
-                        blanks: lines.blanks,
-                    };
-                    match facts.origin {
-                        Origin::FirstParty => {
-                            let language = LanguageKey::from(language);
-                            inventory.totals.add(&counts);
+            let total_lines = facts.lines.map(|primary| {
+                let mut total = primary;
+                for (_, blob) in &facts.blobs {
+                    add_lines(&mut total, blob);
+                }
+                (primary, total)
+            });
+            if let Some((primary_lines, all_lines)) = total_lines {
+                let all = LineCounts {
+                    files: 1,
+                    code: all_lines.code,
+                    comments: all_lines.comments,
+                    blanks: all_lines.blanks,
+                };
+                match facts.origin {
+                    Origin::FirstParty => {
+                        inventory.totals.add(&all);
+                        if let Some(language) = facts.language {
+                            let key = LanguageKey::from(language);
+                            let primary = LineCounts {
+                                files: 1,
+                                code: primary_lines.code,
+                                comments: primary_lines.comments,
+                                blanks: primary_lines.blanks,
+                            };
+                            inventory.kinds.entry(key.kind()).or_default().add(&primary);
+                            inventory.languages.entry(key).or_default().add(&primary);
+                        }
+                        // A blob is not a file of its own: it adds lines to
+                        // its language and kind, never to a file count.
+                        for (language, blob) in &facts.blobs {
+                            let part = LineCounts {
+                                files: 0,
+                                code: blob.code,
+                                comments: blob.comments,
+                                blanks: blob.blanks,
+                            };
                             inventory
                                 .kinds
                                 .entry(language.kind())
                                 .or_default()
-                                .add(&counts);
-                            inventory
-                                .languages
-                                .entry(language)
-                                .or_default()
-                                .add(&counts);
+                                .add(&part);
+                            inventory.languages.entry(*language).or_default().add(&part);
                         }
-                        Origin::Generated => inventory.generated.add(&counts),
-                        Origin::Vendored => inventory.vendored.add(&counts),
                     }
+                    Origin::Generated => inventory.generated.add(&all),
+                    Origin::Vendored => inventory.vendored.add(&all),
                 }
-                (None, _) if facts.encoding.is_some() && facts.origin == Origin::FirstParty => {
-                    inventory.unrecognized_files += 1;
-                }
-                _ => {}
+            } else if facts.language.is_none()
+                && facts.encoding.is_some()
+                && facts.origin == Origin::FirstParty
+            {
+                inventory.unrecognized_files += 1;
             }
 
             if let Some(id) = facts.id {
+                let mut total = facts.lines;
+                if let Some(lines) = &mut total {
+                    for (_, blob) in &facts.blobs {
+                        add_lines(lines, blob);
+                    }
+                }
                 inventory.files.push(FileFacts {
                     id,
                     language: facts.language.map(LanguageKey::from),
@@ -125,7 +188,7 @@ impl Extractor for InventoryExtractor {
                     size_bytes: facts.size_bytes,
                     encoding: facts.encoding,
                     line_endings: facts.line_endings,
-                    lines: facts.lines,
+                    lines: total,
                 });
             }
         }

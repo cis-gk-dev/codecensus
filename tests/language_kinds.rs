@@ -64,6 +64,56 @@ fn kinds_separate_programming_data_and_prose() {
 }
 
 #[test]
+fn vue_and_svelte_script_blocks_count_under_their_own_language_and_kind() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(
+        root.path().join("App.vue"),
+        "<template>\n  <div id=\"app\">\n    <Counter />\n  </div>\n</template>\n\n<script setup>\nimport Counter from './Counter.vue'\nconst count = 0\n</script>\n\n<style scoped>\ndiv { color: red; }\n</style>\n",
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("App.svelte"),
+        "<script>\n  let count = 0;\n  function bump() {\n    count += 1;\n  }\n</script>\n\n<button on:click={bump}>clicks {count}</button>\n",
+    )
+    .unwrap();
+    let report = scan(root.path());
+    let inventory = &report["inventory"];
+    let languages = &inventory["languages"];
+    let kinds = &inventory["kinds"];
+    // tokei puts the template, script and style of a Vue file in child blobs.
+    assert_eq!(
+        languages["Vue"],
+        serde_json::json!({"files": 1, "code": 6, "comments": 0, "blanks": 2})
+    );
+    assert_eq!(languages["HTML"]["code"], 3);
+    assert_eq!(languages["HTML"]["files"], 0);
+    assert_eq!(
+        languages["JavaScript"]["code"], 6,
+        "2 from Vue + 4 from Svelte"
+    );
+    assert_eq!(languages["JavaScript"]["files"], 0);
+    assert_eq!(languages["CSS"]["code"], 1);
+    assert_eq!(
+        languages["Svelte"],
+        serde_json::json!({"files": 1, "code": 3, "comments": 0, "blanks": 1})
+    );
+    assert_eq!(kinds["markup"]["code"], 13);
+    assert_eq!(kinds["markup"]["files"], 2);
+    assert_eq!(kinds["programming"]["code"], 6);
+    assert_eq!(kinds["programming"]["files"], 0);
+    assert_eq!(
+        inventory["totals"],
+        serde_json::json!({"files": 2, "code": 19, "comments": 0, "blanks": 3})
+    );
+    // The per-file lines are the whole file, not only its primary language.
+    let files = inventory["files"].as_array().unwrap();
+    let vue = files.iter().find(|f| f["language"] == "Vue").unwrap();
+    assert_eq!(vue["lines"]["code"], 12);
+    let svelte = files.iter().find(|f| f["language"] == "Svelte").unwrap();
+    assert_eq!(svelte["lines"]["code"], 7);
+}
+
+#[test]
 fn totals_keep_counting_every_recognized_language() {
     let root = tree();
     let report = scan(root.path());
