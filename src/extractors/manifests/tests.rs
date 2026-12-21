@@ -869,21 +869,14 @@ fn lockfiles_are_counted_without_reading_a_name() {
         3
     );
     let classic = "# yarn lockfile v1\n\na@^1:\n  version \"1\"\n\n\"@s/b@^2\":\n  version \"2\"\n";
+    let classic_parsed = lock::read(YarnClassic, Some(classic));
     assert_eq!(
-        lock::read(YarnClassic, Some(classic)),
-        crate::report::Lockfile {
-            kind: YarnClassic,
-            packages: 2
-        }
+        (classic_parsed.kind, classic_parsed.packages),
+        (YarnClassic, 2)
     );
     let berry = "__metadata:\n  version: 6\n\n\"a@npm:^1\":\n  version: 1\n";
-    assert_eq!(
-        lock::read(YarnClassic, Some(berry)),
-        crate::report::Lockfile {
-            kind: YarnBerry,
-            packages: 1
-        }
-    );
+    let berry_parsed = lock::read(YarnClassic, Some(berry));
+    assert_eq!((berry_parsed.kind, berry_parsed.packages), (YarnBerry, 1));
     let pnpm = "lockfileVersion: '6.0'\n\npackages:\n\n  /a@1.0.0:\n    resolution: {}\n  /b@2.0.0:\n    dev: true\nsnapshots:\n  x:\n";
     assert_eq!(count(Pnpm, pnpm), 2);
     let pub_lock = "packages:\n  http:\n    dependency: \"direct main\"\n    version: \"1.0.0\"\n  meta:\n    dependency: transitive\nsdks:\n  dart: \">=3.0.0 <4.0.0\"\n";

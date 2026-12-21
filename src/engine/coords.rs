@@ -69,6 +69,95 @@ pub enum PackageSystem {
     SwiftPm,
 }
 
+/// A package URL without its version: `pkg:npm/lodash`,
+/// `pkg:composer/vendor/name`, `pkg:maven/group/artifact`,
+/// `pkg:nuget/Name`, `pkg:pub/name`, `pkg:cargo/name`, `pkg:pypi/django`
+/// or `pkg:swift/owner/repo`. Built only by the engine (`Scan::purl`), so an
+/// extractor cannot put arbitrary text here.
+///
+/// ```compile_fail
+/// let _ = codecensus::report::Purl("pkg:npm/anything".to_string());
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Purl(String);
+
+impl Purl {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Mints the purl of a locked package: the catalog's public path when the
+    /// coordinate is a catalog row and not declared in the scan or foreign,
+    /// the raw names in `plain`, a salted identifier in `hashed`, and `None`
+    /// in `aggregate` for a package that is not public.
+    pub(in crate::engine) fn mint(
+        ids: &Identifiers,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+        foreign: bool,
+    ) -> Option<Self> {
+        let entry = if declared_in_scan || foreign {
+            None
+        } else {
+            catalog_entry(system, namespace, name)
+        };
+        let kind = purl_type(system);
+        if let Some((group, artifact)) = entry {
+            let path = match group {
+                Some(group) => format!("{group}/{artifact}"),
+                None => artifact.to_string(),
+            };
+            return Some(Self(format!("pkg:{kind}/{path}")));
+        }
+        match ids.level() {
+            PrivacyLevel::Aggregate => None,
+            PrivacyLevel::Plain => {
+                let path = match namespace {
+                    Some(namespace) if !namespace.is_empty() => format!("{namespace}/{name}"),
+                    _ => name.to_string(),
+                };
+                Some(Self(format!("pkg:{kind}/{path}")))
+            }
+            PrivacyLevel::Hashed => {
+                let key = format!("{}:{}:{name}", system.tag(), namespace.unwrap_or(""));
+                let ident = ids.scan_entity(ScanEntityKind::Coordinate, &key)?;
+                Some(Self(format!("pkg:{kind}/{}", ident.as_str())))
+            }
+        }
+    }
+}
+
+impl JsonSchema for Purl {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Purl".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "description": "A package URL without its version (`pkg:npm/lodash`, `pkg:maven/group/artifact`). A public catalog package is named in clear; a private, workspace or path package is a salted hash in hashed privacy and named only in plain.",
+            "type": "string",
+        })
+    }
+}
+
+/// The package-url type of a package system.
+fn purl_type(system: PackageSystem) -> &'static str {
+    match system {
+        PackageSystem::Maven => "maven",
+        PackageSystem::GradlePlugin => "gradle",
+        PackageSystem::Nuget => "nuget",
+        PackageSystem::Npm => "npm",
+        PackageSystem::Packagist => "composer",
+        PackageSystem::Pub => "pub",
+        PackageSystem::Cargo => "cargo",
+        PackageSystem::Pypi => "pypi",
+        PackageSystem::SwiftPm => "swift",
+    }
+}
+
 impl PackageSystem {
     fn tag(self) -> &'static str {
         match self {

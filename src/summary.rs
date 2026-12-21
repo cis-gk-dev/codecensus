@@ -207,6 +207,7 @@ pub const OMITTED_FIELDS: &[(&str, &str)] = &[
     ("dependencies", "dependencies"),
     ("dependencies", "registries"),
     ("dependencies", "artifacts"),
+    ("dependencies", "locked_packages"),
     ("runtimes", "targets"),
 ];
 

@@ -18,7 +18,7 @@ use tokei::LanguageType;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use super::coords::{Coordinate, PackageSystem};
+use super::coords::{Coordinate, PackageSystem, Purl};
 use super::privacy::{Ident, Identifiers};
 use super::vocab::{Encoding, EntityKind, LineEnding, Origin, ScanEntityKind, SkipReason};
 
@@ -221,6 +221,24 @@ impl ScanMinter {
         name: &str,
     ) -> Coordinate {
         Coordinate::mint_foreign(&self.ids, system, namespace, name)
+    }
+
+    pub(crate) fn purl(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+        foreign: bool,
+    ) -> Option<Purl> {
+        Purl::mint(
+            &self.ids,
+            system,
+            namespace,
+            name,
+            declared_in_scan,
+            foreign,
+        )
     }
 }
 

@@ -109,6 +109,7 @@ expression: report
   "dependencies": {
     "artifacts": [],
     "dependencies": [],
+    "locked_packages": [],
     "manifests": [],
     "registries": [],
     "summary": {
@@ -633,7 +634,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.36.0"
+    "schema_version": "0.37.0"
   },
   "metrics": {
     "functions": [

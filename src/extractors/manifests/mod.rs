@@ -76,7 +76,7 @@ enum Body {
     Jar(Option<(String, String)>),
     /// A committed .NET assembly: its file name without the extension.
     Dll(String),
-    Lockfile(Lockfile),
+    Lockfile(lock::Parsed),
     /// A file that has the name of a manifest but is not one.
     Other,
 }
@@ -107,6 +107,26 @@ const MANIFEST_NAMES: &[&str] = &[
 /// A crate name as crates.io compares it: lower case, `-` and `_` the same.
 fn crate_key(name: &str) -> String {
     name.to_ascii_lowercase().replace('_', "-")
+}
+
+/// A dependency name in the normalized form its package system compares:
+/// Cargo crates, PyPI projects, NuGet ids and Swift packages ignore case or
+/// separators; the others compare as written.
+fn dep_key(system: PackageSystem, group: Option<&str>, name: &str) -> String {
+    let name = match system {
+        PackageSystem::Cargo => crate_key(name),
+        PackageSystem::Pypi => crate::extractors::manifests::python::normalize(name),
+        _ => name.to_string(),
+    };
+    let full = match group {
+        Some(group) if !group.is_empty() => format!("{group}/{name}"),
+        _ => name,
+    };
+    if matches!(system, PackageSystem::Nuget | PackageSystem::SwiftPm) {
+        full.to_ascii_lowercase()
+    } else {
+        full
+    }
 }
 
 /// Directories whose assemblies are tool output or caches.
@@ -364,7 +384,7 @@ impl<'a> Builder<'a> {
         let lockfiles = partials
             .iter()
             .filter_map(|p| match &p.body {
-                Body::Lockfile(lockfile) => Some((p.key, *lockfile)),
+                Body::Lockfile(parsed) => Some((p.key, parsed.lockfile())),
                 _ => None,
             })
             .collect();
@@ -653,12 +673,56 @@ impl<'a> Builder<'a> {
     /// Every lockfile in the tree, by kind, whether or not a manifest sits
     /// beside it.
     fn write_lockfiles(&self, dependencies: &mut crate::report::Dependencies) {
-        for lockfile in self.lockfiles.values() {
+        // Every dependency a project of the scan declares, by system and name,
+        // so a locked package a manifest declares directly is `direct`.
+        let mut declared: HashSet<(PackageSystem, String)> = HashSet::new();
+        for project in self.graph.projects.iter() {
+            let Some(system) = package_system(project.system) else {
+                continue;
+            };
+            for dep in &project.deps {
+                declared.insert((system, dep_key(system, dep.group.as_deref(), &dep.name)));
+            }
+        }
+        for partial in self.partials {
+            let Body::Lockfile(parsed) = &partial.body else {
+                continue;
+            };
             *dependencies
                 .summary
                 .lockfiles
-                .entry(lockfile.kind)
+                .entry(parsed.kind)
                 .or_default() += 1;
+            for raw in &parsed.locked {
+                let Some(version) = Version::parse(&raw.version) else {
+                    continue;
+                };
+                let own = self.declared_in_scan(raw.system, raw.namespace.as_deref(), &raw.name);
+                let Some(purl) = self.scan.purl(
+                    raw.system,
+                    raw.namespace.as_deref(),
+                    &raw.name,
+                    own,
+                    raw.foreign,
+                ) else {
+                    continue;
+                };
+                let direct = raw.direct.unwrap_or_else(|| {
+                    declared.contains(&(
+                        raw.system,
+                        dep_key(raw.system, raw.namespace.as_deref(), &raw.name),
+                    ))
+                });
+                dependencies
+                    .locked_packages
+                    .push(crate::report::LockedPackage {
+                        lockfile: partial.id.clone(),
+                        kind: parsed.kind,
+                        purl,
+                        version,
+                        direct,
+                    });
+            }
         }
     }
 

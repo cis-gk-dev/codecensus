@@ -35,8 +35,9 @@ pub use invisible::{
 };
 pub use manifests::{
     Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
-    DependencySummary, Lockfile, LockfileKind, Manifest, ModuleStats, Platform, PrivateIndicators,
-    Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, VersionStatus,
+    DependencySummary, LockedPackage, Lockfile, LockfileKind, Manifest, ModuleStats, Platform,
+    PrivateIndicators, Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope,
+    VersionStatus,
 };
 pub(crate) use verification::permille;
 pub use verification::{
@@ -66,7 +67,7 @@ pub use touchpoints::{
 };
 
 pub use crate::engine::coords::{
-    Coordinate, PackageSystem, PublicName, RegistryKind, Version, Visibility,
+    Coordinate, PackageSystem, PublicName, Purl, RegistryKind, Version, Visibility,
 };
 pub use crate::engine::vocab::{
     Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LanguageKind, LineEnding,
@@ -75,7 +76,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.36.0";
+pub const SCHEMA_VERSION: &str = "0.37.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");

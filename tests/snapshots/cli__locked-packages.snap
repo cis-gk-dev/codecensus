@@ -1,0 +1,2201 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "111ed66643d14839",
+        "tokens": 27
+      }
+    ],
+    "languages": {
+      "Swift": {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "tokens": 27
+      }
+    },
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 1,
+      "tokens": 27
+    }
+  },
+  "coverage": {
+    "counted_only": 0,
+    "failed": {},
+    "files": [
+      {
+        "id": "7213e1f50b46dfd2",
+        "status": "parsed"
+      },
+      {
+        "id": "3c47853e9cd3ab03",
+        "status": "parsed"
+      },
+      {
+        "id": "06682da0c516d4f0",
+        "status": "parsed"
+      },
+      {
+        "id": "79a77cb5e3292dd4",
+        "status": "parsed"
+      },
+      {
+        "id": "6477c12ee7fa6bd0",
+        "status": "parsed"
+      },
+      {
+        "id": "b7109f4a8c196d2f",
+        "status": "parsed"
+      },
+      {
+        "id": "0b2144383ab2547f",
+        "status": "parsed"
+      },
+      {
+        "id": "c98bb93beece3ba0",
+        "status": "parsed"
+      },
+      {
+        "id": "efebfa745462d183",
+        "status": "parsed"
+      },
+      {
+        "id": "c6c7e7a1e485c62f",
+        "status": "parsed"
+      },
+      {
+        "id": "0b90a8d219cc9954",
+        "status": "parsed"
+      },
+      {
+        "id": "39b4ead178d6c186",
+        "status": "parsed"
+      },
+      {
+        "id": "a243c1bccdb9f323",
+        "status": "parsed"
+      },
+      {
+        "id": "57f4b4ac6267e56c",
+        "status": "parsed"
+      },
+      {
+        "id": "c37c038e37ff7813",
+        "status": "parsed"
+      },
+      {
+        "id": "e9e241b58ce5f3a5",
+        "status": "parsed"
+      },
+      {
+        "id": "a5a34ef1a72febd3",
+        "status": "parsed"
+      },
+      {
+        "id": "45974e023b2432e9",
+        "status": "parsed"
+      },
+      {
+        "id": "111ed66643d14839",
+        "status": "parsed"
+      },
+      {
+        "id": "3044d38052f3ea10",
+        "status": "parsed"
+      },
+      {
+        "id": "ebac85ad7136851b",
+        "status": "parsed"
+      },
+      {
+        "id": "0491765f468385f9",
+        "status": "parsed"
+      },
+      {
+        "id": "79f5f1a2b3f2fdd3",
+        "status": "parsed"
+      },
+      {
+        "id": "61bb6e011f87637a",
+        "status": "parsed"
+      },
+      {
+        "id": "e668bca32ddc1191",
+        "status": "parsed"
+      }
+    ],
+    "files_total": 25,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 25,
+    "skipped": {},
+    "unclassified_first_party": 5,
+    "unknown_extensions": {
+      "<other>": 3,
+      "lock": 8
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "cargo",
+        "coordinate": {
+          "name": "serde",
+          "system": "cargo",
+          "visibility": "public"
+        },
+        "manifest": "3c47853e9cd3ab03",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "composer",
+        "coordinate": {
+          "name": "monolog/monolog",
+          "system": "packagist",
+          "visibility": "public"
+        },
+        "manifest": "06682da0c516d4f0",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "4",
+          "min": "3.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "java",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "6477c12ee7fa6bd0",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "guava",
+          "namespace": "com.google.guava",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "6477c12ee7fa6bd0",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "33.0.0-jre"
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "lodash",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "c98bb93beece3ba0",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "5",
+          "min": "4.17.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pipenv",
+        "coordinate": {
+          "name": "requests",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c6c7e7a1e485c62f",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "lodash",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "39b4ead178d6c186",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "5",
+          "min": "4.17.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "django",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "c37c038e37ff7813",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "4.2",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pub",
+        "coordinate": {
+          "name": "http",
+          "system": "pub",
+          "visibility": "public"
+        },
+        "manifest": "a5a34ef1a72febd3",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "2",
+          "min": "1.0.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "swift_pm",
+        "coordinate": {
+          "name": "apple/swift-nio",
+          "system": "swift_pm",
+          "visibility": "public"
+        },
+        "manifest": "111ed66643d14839",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "3",
+          "min": "2.0.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "pyproject",
+        "coordinate": {
+          "name": "flask",
+          "system": "pypi",
+          "visibility": "public"
+        },
+        "manifest": "3044d38052f3ea10",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "min": "3",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "lodash",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "0491765f468385f9",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "5",
+          "min": "4.17.0",
+          "status": "range",
+          "value": null
+        }
+      },
+      {
+        "build_system": "npm",
+        "coordinate": {
+          "name": "lodash",
+          "system": "npm",
+          "visibility": "public"
+        },
+        "manifest": "61bb6e011f87637a",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "max": "5",
+          "min": "4.17.0",
+          "status": "range",
+          "value": null
+        }
+      }
+    ],
+    "locked_packages": [
+      {
+        "direct": false,
+        "kind": "cargo",
+        "lockfile": "7213e1f50b46dfd2",
+        "purl": "pkg:cargo/419049995ec2d367",
+        "version": "0.1.0"
+      },
+      {
+        "direct": true,
+        "kind": "cargo",
+        "lockfile": "7213e1f50b46dfd2",
+        "purl": "pkg:cargo/serde",
+        "version": "1.0.210"
+      },
+      {
+        "direct": false,
+        "kind": "cargo",
+        "lockfile": "7213e1f50b46dfd2",
+        "purl": "pkg:cargo/anyhow",
+        "version": "1.0.89"
+      },
+      {
+        "direct": false,
+        "kind": "cargo",
+        "lockfile": "7213e1f50b46dfd2",
+        "purl": "pkg:cargo/36f630b2c6652e31",
+        "version": "0.2.0"
+      },
+      {
+        "direct": true,
+        "kind": "composer",
+        "lockfile": "79a77cb5e3292dd4",
+        "purl": "pkg:composer/monolog/monolog",
+        "version": "3.6.0"
+      },
+      {
+        "direct": false,
+        "kind": "composer",
+        "lockfile": "79a77cb5e3292dd4",
+        "purl": "pkg:composer/guzzlehttp/guzzle",
+        "version": "7.8.1"
+      },
+      {
+        "direct": false,
+        "kind": "composer",
+        "lockfile": "79a77cb5e3292dd4",
+        "purl": "pkg:composer/2938f38e6537c7e7",
+        "version": "1.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "gradle_lock",
+        "lockfile": "b7109f4a8c196d2f",
+        "purl": "pkg:maven/com.google.guava/guava",
+        "version": "33.0.0-jre"
+      },
+      {
+        "direct": false,
+        "kind": "gradle_lock",
+        "lockfile": "b7109f4a8c196d2f",
+        "purl": "pkg:maven/org.slf4j/slf4j-api",
+        "version": "2.0.9"
+      },
+      {
+        "direct": false,
+        "kind": "gradle_lock",
+        "lockfile": "b7109f4a8c196d2f",
+        "purl": "pkg:maven/0421e599732ec2c8",
+        "version": "1.0.0"
+      },
+      {
+        "direct": false,
+        "kind": "npm",
+        "lockfile": "0b2144383ab2547f",
+        "purl": "pkg:npm/71333cb4b5e35a37",
+        "version": "2.0.0"
+      },
+      {
+        "direct": false,
+        "kind": "npm",
+        "lockfile": "0b2144383ab2547f",
+        "purl": "pkg:npm/debug",
+        "version": "4.3.4"
+      },
+      {
+        "direct": true,
+        "kind": "npm",
+        "lockfile": "0b2144383ab2547f",
+        "purl": "pkg:npm/lodash",
+        "version": "4.17.21"
+      },
+      {
+        "direct": false,
+        "kind": "nuget_lock",
+        "lockfile": "efebfa745462d183",
+        "purl": "pkg:nuget/b2375b596b6326fe",
+        "version": "1.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "nuget_lock",
+        "lockfile": "efebfa745462d183",
+        "purl": "pkg:nuget/Newtonsoft.Json",
+        "version": "13.0.3"
+      },
+      {
+        "direct": false,
+        "kind": "nuget_lock",
+        "lockfile": "efebfa745462d183",
+        "purl": "pkg:nuget/Serilog",
+        "version": "3.1.1"
+      },
+      {
+        "direct": false,
+        "kind": "pipenv",
+        "lockfile": "0b90a8d219cc9954",
+        "purl": "pkg:pypi/11429fd0c1ed2f54",
+        "version": "1.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "pipenv",
+        "lockfile": "0b90a8d219cc9954",
+        "purl": "pkg:pypi/requests",
+        "version": "2.31.0"
+      },
+      {
+        "direct": false,
+        "kind": "pipenv",
+        "lockfile": "0b90a8d219cc9954",
+        "purl": "pkg:pypi/urllib3",
+        "version": "2.2.0"
+      },
+      {
+        "direct": true,
+        "kind": "pnpm",
+        "lockfile": "a243c1bccdb9f323",
+        "purl": "pkg:npm/lodash",
+        "version": "4.17.21"
+      },
+      {
+        "direct": false,
+        "kind": "pnpm",
+        "lockfile": "a243c1bccdb9f323",
+        "purl": "pkg:npm/debug",
+        "version": "4.3.4"
+      },
+      {
+        "direct": false,
+        "kind": "pnpm",
+        "lockfile": "a243c1bccdb9f323",
+        "purl": "pkg:npm/12bd699e6ad6871e",
+        "version": "1.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "poetry",
+        "lockfile": "57f4b4ac6267e56c",
+        "purl": "pkg:pypi/django",
+        "version": "4.2.10"
+      },
+      {
+        "direct": false,
+        "kind": "poetry",
+        "lockfile": "57f4b4ac6267e56c",
+        "purl": "pkg:pypi/asgiref",
+        "version": "3.8.1"
+      },
+      {
+        "direct": false,
+        "kind": "poetry",
+        "lockfile": "57f4b4ac6267e56c",
+        "purl": "pkg:pypi/11429fd0c1ed2f54",
+        "version": "1.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "pub",
+        "lockfile": "e9e241b58ce5f3a5",
+        "purl": "pkg:pub/http",
+        "version": "1.2.0"
+      },
+      {
+        "direct": false,
+        "kind": "pub",
+        "lockfile": "e9e241b58ce5f3a5",
+        "purl": "pkg:pub/path",
+        "version": "1.9.0"
+      },
+      {
+        "direct": false,
+        "kind": "pub",
+        "lockfile": "e9e241b58ce5f3a5",
+        "purl": "pkg:pub/2276def706e3b301",
+        "version": "0.1.0"
+      },
+      {
+        "direct": true,
+        "kind": "swift_pm",
+        "lockfile": "45974e023b2432e9",
+        "purl": "pkg:swift/apple/swift-nio",
+        "version": "2.65.0"
+      },
+      {
+        "direct": false,
+        "kind": "swift_pm",
+        "lockfile": "45974e023b2432e9",
+        "purl": "pkg:swift/apple/swift-log",
+        "version": "1.5.4"
+      },
+      {
+        "direct": false,
+        "kind": "swift_pm",
+        "lockfile": "45974e023b2432e9",
+        "purl": "pkg:swift/b69ed0b76d680688",
+        "version": "1.0.0"
+      },
+      {
+        "direct": false,
+        "kind": "uv",
+        "lockfile": "ebac85ad7136851b",
+        "purl": "pkg:pypi/f9d7732df2c7eac2",
+        "version": "0.1.0"
+      },
+      {
+        "direct": true,
+        "kind": "uv",
+        "lockfile": "ebac85ad7136851b",
+        "purl": "pkg:pypi/flask",
+        "version": "3.0.3"
+      },
+      {
+        "direct": false,
+        "kind": "uv",
+        "lockfile": "ebac85ad7136851b",
+        "purl": "pkg:pypi/11429fd0c1ed2f54",
+        "version": "1.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "yarn_berry",
+        "lockfile": "79f5f1a2b3f2fdd3",
+        "purl": "pkg:npm/lodash",
+        "version": "4.17.21"
+      },
+      {
+        "direct": false,
+        "kind": "yarn_berry",
+        "lockfile": "79f5f1a2b3f2fdd3",
+        "purl": "pkg:npm/c0e092052d59eebc",
+        "version": "1.2.0"
+      },
+      {
+        "direct": true,
+        "kind": "yarn_classic",
+        "lockfile": "e668bca32ddc1191",
+        "purl": "pkg:npm/lodash",
+        "version": "4.17.21"
+      },
+      {
+        "direct": false,
+        "kind": "yarn_classic",
+        "lockfile": "e668bca32ddc1191",
+        "purl": "pkg:npm/debug",
+        "version": "4.3.4"
+      },
+      {
+        "direct": false,
+        "kind": "yarn_classic",
+        "lockfile": "e668bca32ddc1191",
+        "purl": "pkg:npm/c0e092052d59eebc",
+        "version": "1.0.0"
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "cargo",
+        "children": 0,
+        "depth": 0,
+        "id": "3c47853e9cd3ab03",
+        "lockfiles": [
+          {
+            "kind": "cargo",
+            "packages": 2
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "composer",
+        "children": 0,
+        "depth": 0,
+        "id": "06682da0c516d4f0",
+        "lockfiles": [
+          {
+            "kind": "composer",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "gradle_groovy",
+        "children": 0,
+        "depth": 0,
+        "id": "6477c12ee7fa6bd0",
+        "parent": null
+      },
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 0,
+        "id": "c98bb93beece3ba0",
+        "lockfiles": [
+          {
+            "kind": "npm",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "pipenv",
+        "children": 0,
+        "depth": 0,
+        "id": "c6c7e7a1e485c62f",
+        "lockfiles": [
+          {
+            "kind": "pipenv",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 0,
+        "id": "39b4ead178d6c186",
+        "lockfiles": [
+          {
+            "kind": "pnpm",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "pyproject",
+        "children": 0,
+        "depth": 0,
+        "id": "c37c038e37ff7813",
+        "lockfiles": [
+          {
+            "kind": "poetry",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "pub",
+        "children": 0,
+        "depth": 0,
+        "id": "a5a34ef1a72febd3",
+        "lockfiles": [
+          {
+            "kind": "pub",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "swift_pm",
+        "children": 0,
+        "depth": 0,
+        "id": "111ed66643d14839",
+        "parent": null
+      },
+      {
+        "build_system": "pyproject",
+        "children": 0,
+        "depth": 0,
+        "id": "3044d38052f3ea10",
+        "lockfiles": [
+          {
+            "kind": "uv",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 0,
+        "id": "0491765f468385f9",
+        "lockfiles": [
+          {
+            "kind": "yarn_berry",
+            "packages": 2
+          }
+        ],
+        "parent": null
+      },
+      {
+        "build_system": "npm",
+        "children": 0,
+        "depth": 0,
+        "id": "61bb6e011f87637a",
+        "lockfiles": [
+          {
+            "kind": "yarn_classic",
+            "packages": 3
+          }
+        ],
+        "parent": null
+      }
+    ],
+    "registries": [
+      {
+        "build_system": "swift_pm",
+        "kind": "vcs",
+        "manifest": "111ed66643d14839",
+        "source": "project"
+      }
+    ],
+    "summary": {
+      "by_role": {
+        "dependency": 12,
+        "plugin": 1
+      },
+      "by_scope": {
+        "compile": 12
+      },
+      "by_version_status": {
+        "absent": 1,
+        "literal": 1,
+        "range": 11
+      },
+      "by_visibility": {
+        "public": 13
+      },
+      "lockfiles": {
+        "cargo": 1,
+        "composer": 1,
+        "gradle_lock": 1,
+        "npm": 1,
+        "nuget_lock": 1,
+        "pipenv": 1,
+        "pnpm": 1,
+        "poetry": 1,
+        "pub": 1,
+        "swift_pm": 1,
+        "uv": 1,
+        "yarn_berry": 1,
+        "yarn_classic": 1
+      },
+      "manifests": {
+        "cargo": 1,
+        "composer": 1,
+        "gradle_groovy": 1,
+        "npm": 4,
+        "pipenv": 1,
+        "pub": 1,
+        "pyproject": 2,
+        "swift_pm": 1
+      },
+      "modules": {
+        "cargo": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "composer": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "gradle_groovy": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "npm": {
+          "children": {
+            "count": 4,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 4,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 4,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "pipenv": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "pub": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "pyproject": {
+          "children": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 2,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 2,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        },
+        "swift_pm": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 1,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {
+        "vcs": 1
+      }
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {
+        "django": {
+          "evidence": 1,
+          "files": 1
+        },
+        "flask": {
+          "evidence": 1,
+          "files": 1
+        },
+        "requests": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {
+        "serde": {
+          "evidence": 1,
+          "files": 1
+        }
+      },
+      "source_files": 0
+    },
+    "swift": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0,
+      "raw_count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [
+      {
+        "from": "111ed66643d14839",
+        "kind": "import",
+        "status": "external",
+        "to": "3e56af0231f999cd"
+      }
+    ],
+    "languages": {
+      "Swift": {
+        "edges": {
+          "by_kind": {
+            "import": {
+              "external": 1,
+              "internal": 0,
+              "unresolved": 0
+            }
+          },
+          "by_status": {
+            "external": 1,
+            "internal": 0,
+            "unresolved": 0
+          },
+          "total": 1
+        },
+        "file_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "files": 1,
+        "nodes": {
+          "external": 1,
+          "file": 1,
+          "package": 1
+        },
+        "package_level": {
+          "cycles": {
+            "components": 1,
+            "cyclic_components": 0,
+            "cyclic_sizes": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "nodes_in_cycles": 0
+          },
+          "edges": 0,
+          "in_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "nodes": 1,
+          "out_degree": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "nodes": [
+      {
+        "id": "111ed66643d14839",
+        "kind": "file",
+        "language": "Swift",
+        "parent": "077a7c96e6ded3c2"
+      },
+      {
+        "id": "077a7c96e6ded3c2",
+        "kind": "package",
+        "language": "Swift",
+        "parent": null
+      },
+      {
+        "id": "3e56af0231f999cd",
+        "kind": "external",
+        "language": "Swift",
+        "parent": null
+      }
+    ]
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {},
+    "ci_deploy_jobs": 0,
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {},
+    "ops": {
+      "ci_test_commands": 0,
+      "image_pinning": {
+        "digest": 0,
+        "latest": 0,
+        "tag": 0
+      },
+      "lint_format_configs": 0,
+      "migrations": {
+        "files": 0,
+        "tools": 0
+      },
+      "observability": {
+        "alerting": 0,
+        "config_files": 0,
+        "error_reporting": 0,
+        "logging": 2,
+        "metrics": 0,
+        "tracing": 0
+      },
+      "signing": {
+        "android_signing_configs": 0,
+        "code_signing_steps": 0,
+        "fastlane_configs": 0,
+        "ios_export_options": 0,
+        "store_upload_settings": 0
+      },
+      "toolchain_pins": 0
+    },
+    "terraform_providers": {},
+    "terraform_services": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 25
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "7213e1f50b46dfd2",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 336
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3c47853e9cd3ab03",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 6,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 86
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "06682da0c516d4f0",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 57
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "79a77cb5e3292dd4",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 171
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "6477c12ee7fa6bd0",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 94
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b7109f4a8c196d2f",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 240
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0b2144383ab2547f",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "generated",
+        "size_bytes": 399
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c98bb93beece3ba0",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 51
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "efebfa745462d183",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "generated",
+        "size_bytes": 203
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c6c7e7a1e485c62f",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 26
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0b90a8d219cc9954",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 140
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "39b4ead178d6c186",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 51
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a243c1bccdb9f323",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 2,
+          "code": 14,
+          "comments": 0
+        },
+        "origin": "generated",
+        "size_bytes": 314
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "57f4b4ac6267e56c",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 220
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c37c038e37ff7813",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 72
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e9e241b58ce5f3a5",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 443
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a5a34ef1a72febd3",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 39
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "45974e023b2432e9",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 419
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "111ed66643d14839",
+        "language": "Swift",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 7,
+          "comments": 1
+        },
+        "origin": "first_party",
+        "size_bytes": 202
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3044d38052f3ea10",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 69
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "ebac85ad7136851b",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 319
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0491765f468385f9",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 51
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "79f5f1a2b3f2fdd3",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 231
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "61bb6e011f87637a",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 51
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "e668bca32ddc1191",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "generated",
+        "size_bytes": 295
+      }
+    ],
+    "generated": {
+      "blanks": 2,
+      "code": 16,
+      "comments": 0,
+      "files": 3
+    },
+    "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 1,
+        "code": 24,
+        "comments": 0,
+        "files": 10
+      },
+      "programming": {
+        "blanks": 1,
+        "code": 7,
+        "comments": 1,
+        "files": 1
+      }
+    },
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 5,
+        "comments": 0,
+        "files": 5
+      },
+      "Swift": {
+        "blanks": 1,
+        "code": 7,
+        "comments": 1,
+        "files": 1
+      },
+      "TOML": {
+        "blanks": 1,
+        "code": 16,
+        "comments": 0,
+        "files": 4
+      },
+      "YAML": {
+        "blanks": 0,
+        "code": 3,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 25
+    },
+    "origins": {
+      "first_party": 16,
+      "generated": 9
+    },
+    "roots": [
+      "b77e6d123ccb87ab"
+    ],
+    "totals": {
+      "blanks": 2,
+      "code": 31,
+      "comments": 1,
+      "files": 11
+    },
+    "unrecognized_files": 5,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.37.0"
+  },
+  "metrics": {
+    "functions": [],
+    "languages": {
+      "Swift": {
+        "files": 1,
+        "functions": {
+          "cognitive": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "count": 0,
+          "cyclomatic": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "halstead": {
+            "distinct_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "distinct_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operands": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            },
+            "total_operators": {
+              "count": 0,
+              "max": 0,
+              "min": 0,
+              "p50": 0,
+              "p90": 0,
+              "p99": 0,
+              "sum": 0
+            }
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_nesting": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "parameters": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        },
+        "types": {
+          "count": 0,
+          "fields": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "length_lines": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "methods": {
+            "count": 0,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          }
+        }
+      }
+    },
+    "types": []
+  },
+  "runtimes": {
+    "summary": {
+      "rust": {
+        "source": {
+          "2021": 1
+        }
+      },
+      "swift": {
+        "constraint_min": {
+          "5.9": 1
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "source",
+        "manifest": "3c47853e9cd3ab03",
+        "platform": "rust",
+        "version": "2021"
+      },
+      {
+        "kind": "constraint_min",
+        "manifest": "111ed66643d14839",
+        "platform": "swift",
+        "version": "5.9"
+      }
+    ]
+  },
+  "secrets": {
+    "files_scanned": 16,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "focused_tests": 0,
+    "frameworks": {},
+    "functions": {},
+    "languages": {
+      "swift": {
+        "production_files": 1,
+        "production_lines": 7,
+        "test_files": 0,
+        "test_lines": 0
+      }
+    },
+    "mocking": {},
+    "production_lines": 7,
+    "skipped_tests": 0,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": 0,
+    "tests_without_assertions": 0
+  },
+  "text": {
+    "languages": {
+      "swift": {
+        "comment_chars": 27,
+        "comment_chars_japanese": 0,
+        "comment_chars_non_ascii": 0,
+        "comments": 1,
+        "comments_japanese": 0,
+        "comments_non_ascii": 0,
+        "files": 1,
+        "files_with_japanese_comments": 0,
+        "files_with_non_ascii_comments": 0,
+        "files_with_non_ascii_identifiers": 0,
+        "identifiers": 6,
+        "identifiers_japanese": 0,
+        "identifiers_non_ascii": 0
+      }
+    },
+    "shares": {
+      "comment_chars_japanese_permille": 0,
+      "comment_chars_non_ascii_permille": 0,
+      "comments_japanese_permille": 0,
+      "comments_non_ascii_permille": 0,
+      "identifiers_japanese_permille": 0,
+      "identifiers_non_ascii_permille": 0
+    },
+    "totals": {
+      "comment_chars": 27,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 1,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 1,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 6,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 336,
+        "chars": 336,
+        "id": "7213e1f50b46dfd2",
+        "tokens": 111
+      },
+      {
+        "bytes": 86,
+        "chars": 86,
+        "id": "3c47853e9cd3ab03",
+        "tokens": 31
+      },
+      {
+        "bytes": 57,
+        "chars": 57,
+        "id": "06682da0c516d4f0",
+        "tokens": 21
+      },
+      {
+        "bytes": 171,
+        "chars": 171,
+        "id": "79a77cb5e3292dd4",
+        "tokens": 56
+      },
+      {
+        "bytes": 94,
+        "chars": 94,
+        "id": "6477c12ee7fa6bd0",
+        "tokens": 29
+      },
+      {
+        "bytes": 240,
+        "chars": 240,
+        "id": "b7109f4a8c196d2f",
+        "tokens": 75
+      },
+      {
+        "bytes": 399,
+        "chars": 399,
+        "id": "0b2144383ab2547f",
+        "tokens": 129
+      },
+      {
+        "bytes": 51,
+        "chars": 51,
+        "id": "c98bb93beece3ba0",
+        "tokens": 17
+      },
+      {
+        "bytes": 203,
+        "chars": 203,
+        "id": "efebfa745462d183",
+        "tokens": 63
+      },
+      {
+        "bytes": 26,
+        "chars": 26,
+        "id": "c6c7e7a1e485c62f",
+        "tokens": 7
+      },
+      {
+        "bytes": 140,
+        "chars": 140,
+        "id": "0b90a8d219cc9954",
+        "tokens": 49
+      },
+      {
+        "bytes": 51,
+        "chars": 51,
+        "id": "39b4ead178d6c186",
+        "tokens": 17
+      },
+      {
+        "bytes": 314,
+        "chars": 314,
+        "id": "a243c1bccdb9f323",
+        "tokens": 111
+      },
+      {
+        "bytes": 220,
+        "chars": 220,
+        "id": "57f4b4ac6267e56c",
+        "tokens": 76
+      },
+      {
+        "bytes": 72,
+        "chars": 72,
+        "id": "c37c038e37ff7813",
+        "tokens": 26
+      },
+      {
+        "bytes": 443,
+        "chars": 443,
+        "id": "e9e241b58ce5f3a5",
+        "tokens": 140
+      },
+      {
+        "bytes": 39,
+        "chars": 39,
+        "id": "a5a34ef1a72febd3",
+        "tokens": 16
+      },
+      {
+        "bytes": 419,
+        "chars": 419,
+        "id": "45974e023b2432e9",
+        "tokens": 111
+      },
+      {
+        "bytes": 202,
+        "chars": 202,
+        "id": "111ed66643d14839",
+        "tokens": 58
+      },
+      {
+        "bytes": 69,
+        "chars": 69,
+        "id": "3044d38052f3ea10",
+        "tokens": 25
+      },
+      {
+        "bytes": 319,
+        "chars": 319,
+        "id": "ebac85ad7136851b",
+        "tokens": 106
+      },
+      {
+        "bytes": 51,
+        "chars": 51,
+        "id": "0491765f468385f9",
+        "tokens": 17
+      },
+      {
+        "bytes": 231,
+        "chars": 231,
+        "id": "79f5f1a2b3f2fdd3",
+        "tokens": 85
+      },
+      {
+        "bytes": 51,
+        "chars": 51,
+        "id": "61bb6e011f87637a",
+        "tokens": 17
+      },
+      {
+        "bytes": 295,
+        "chars": 295,
+        "id": "e668bca32ddc1191",
+        "tokens": 121
+      }
+    ],
+    "generated": {
+      "bytes": 2409,
+      "chars": 2409,
+      "files": 9,
+      "tokens": 827
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 261,
+        "chars": 261,
+        "files": 5,
+        "tokens": 89
+      },
+      "Swift": {
+        "bytes": 202,
+        "chars": 202,
+        "files": 1,
+        "tokens": 58
+      },
+      "TOML": {
+        "bytes": 253,
+        "chars": 253,
+        "files": 4,
+        "tokens": 89
+      },
+      "YAML": {
+        "bytes": 39,
+        "chars": 39,
+        "files": 1,
+        "tokens": 16
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 2170,
+      "chars": 2170,
+      "files": 16,
+      "tokens": 687
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {},
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {
+      "dart_http": {
+        "evidence": 1,
+        "files": 1
+      },
+      "python_http": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}

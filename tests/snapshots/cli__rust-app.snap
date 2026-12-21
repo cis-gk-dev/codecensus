@@ -349,6 +349,50 @@ expression: report
         }
       }
     ],
+    "locked_packages": [
+      {
+        "direct": true,
+        "kind": "cargo",
+        "lockfile": "9b00aab595b7e120",
+        "purl": "pkg:cargo/clap",
+        "version": "4.5.4"
+      },
+      {
+        "direct": true,
+        "kind": "cargo",
+        "lockfile": "9b00aab595b7e120",
+        "purl": "pkg:cargo/reqwest",
+        "version": "0.12.4"
+      },
+      {
+        "direct": true,
+        "kind": "cargo",
+        "lockfile": "9b00aab595b7e120",
+        "purl": "pkg:cargo/serde",
+        "version": "1.0.200"
+      },
+      {
+        "direct": false,
+        "kind": "cargo",
+        "lockfile": "9b00aab595b7e120",
+        "purl": "pkg:cargo/e5bc2d20792b3476",
+        "version": "0.1.0"
+      },
+      {
+        "direct": true,
+        "kind": "cargo",
+        "lockfile": "9b00aab595b7e120",
+        "purl": "pkg:cargo/46af907c4d1ed186",
+        "version": "0.1.0"
+      },
+      {
+        "direct": true,
+        "kind": "cargo",
+        "lockfile": "9b00aab595b7e120",
+        "purl": "pkg:cargo/tokio",
+        "version": "1.37.0"
+      }
+    ],
     "manifests": [
       {
         "build_system": "cargo",
@@ -1112,7 +1156,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.36.0"
+    "schema_version": "0.37.0"
   },
   "metrics": {
     "functions": [

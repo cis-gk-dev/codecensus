@@ -21,7 +21,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::Distribution;
-use crate::engine::coords::{Coordinate, RegistryKind, Version, Visibility};
+use crate::engine::coords::{Coordinate, Purl, RegistryKind, Version, Visibility};
 use crate::privacy::Ident;
 
 /// A build or dependency-management system, told apart by the file it reads.
@@ -326,6 +326,34 @@ pub struct Dependencies {
     /// Committed binary artifacts (jars and .NET assemblies). In `aggregate`
     /// only those with a public coordinate are listed.
     pub artifacts: Vec<Artifact>,
+    /// Packages lockfiles pin to a resolved version, in file order of the
+    /// lockfiles. A public registry package is named in clear in its `purl`;
+    /// private, workspace and path packages are salted identifiers in `hashed`
+    /// and named only in `plain`. A package whose version does not parse as a
+    /// `Version` is omitted. In `aggregate` only packages named in clear are
+    /// listed.
+    pub locked_packages: Vec<LockedPackage>,
+}
+
+/// One package a lockfile pins to an exact version.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+pub struct LockedPackage {
+    /// Identifier of the lockfile that pins it. `None` in `aggregate`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub lockfile: Option<Ident>,
+    /// Which package manager wrote the lockfile.
+    pub kind: LockfileKind,
+    /// Package URL without the version (`pkg:npm/lodash`,
+    /// `pkg:composer/vendor/name`, `pkg:maven/group/artifact`,
+    /// `pkg:nuget/Name`, `pkg:pub/name`, `pkg:cargo/name`,
+    /// `pkg:pypi/django`, `pkg:swift/owner/repo`).
+    pub purl: Purl,
+    /// The resolved version the lockfile pins.
+    pub version: Version,
+    /// True when a project manifest of the scan declares this package
+    /// directly; false for a package only reached through another package.
+    pub direct: bool,
 }
 
 /// Counts over every dependency declaration, repository, lockfile and manifest
@@ -398,6 +426,10 @@ pub enum LockfileKind {
     Pipenv,
     /// SwiftPM's `Package.resolved`.
     SwiftPm,
+    /// Gradle's `gradle.lockfile`.
+    GradleLock,
+    /// NuGet's `packages.lock.json`.
+    NugetLock,
 }
 
 /// A lockfile beside a manifest.
