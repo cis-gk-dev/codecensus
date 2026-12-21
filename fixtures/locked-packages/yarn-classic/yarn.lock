@@ -1,13 +1,3 @@
-# yarn lockfile v1
-
-lodash@^4.17.0:
-  version "4.17.21"
-  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.17.21.tgz"
-
-debug@^4.3.0:
-  version "4.3.4"
-  resolved "https://registry.yarnpkg.com/debug/-/debug-4.3.4.tgz"
-
-"@acme/widget@^1.0.0":
-  version "1.0.0"
-  resolved "file:../widget"
+lodash@^4.18.1:
+  version "4.18.1"
+  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz#ff2b66c1f6326d59513de2407bf881439812771c"
