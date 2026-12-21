@@ -15,6 +15,7 @@ codecensus scan <path>... --out <dir>   # writes <dir>/codecensus-report.json an
                                         # --threads <N> (default: one per core)
                                         # --per-root: one report per root in <dir>/root-N/
                                         # --summary-json: print one JSON summary object on stdout
+                                        # --author-alias <FILE>: mailmap-format author mappings for repositories without .mailmap
 codecensus schema                       # prints the Report's JSON Schema
 codecensus version                      # prints collector and schema versions (also --version, -V)
 ```
@@ -163,6 +164,10 @@ The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for test
 ### Scanned commit
 
 `meta.source` records which commit the scan read, from the first scan root that holds a repository: `head` (`HEAD`'s commit id, full in `plain`, salted HMAC in `hashed`, absent in `aggregate`), `head_time` (author date, RFC 3339 UTC), `dirty` (the index or working tree differs from `HEAD`, including untracked files git does not ignore), and `commits_behind_upstream` (how many commits the branch's remote-tracking ref has that `HEAD` does not, absent when there is no upstream ref). Upstream comes from local config and refs only; the scan never fetches. `--no-git` and a root with no repository leave `meta.source` out.
+
+### Author identities
+
+Before a commit author is hashed, a `.mailmap` at the root of the scanned repository is applied to the commit's name and email, in the format git uses (`Proper Name <proper@example.com> Commit Name <commit@example.com>`; a single `<proper@example.com> <commit@example.com>` maps the email only, and one `Proper Name <email>` renames commits with that email). `--author-alias <FILE>` takes a file in the same format for repositories that have no `.mailmap` of their own; a repository's own `.mailmap` wins when both exist. `git.authors.count` and each file's `distinct_authors` count the merged identities, and `git.authors.raw_count` and `raw_distinct_authors` count the author identities before mapping. No author name, email or mailmap line is written to the Report.
 
 ### Public coordinates
 

@@ -91,14 +91,20 @@
       "description": "The commit authors of the history read.",
       "properties": {
         "commits": {
-          "description": "Commits per author, most first. Each entry is one author; `id` is\nabsent in `aggregate`.",
+          "description": "Commits per merged author, most first. Each entry is one author; `id`\nis absent in `aggregate`.",
           "items": {
             "$ref": "#/$defs/AuthorCommits"
           },
           "type": "array"
         },
         "count": {
-          "description": "Distinct authors of non-merge commits: the author email with ASCII\nletters lowercased, or the author name when the email is empty or only whitespace.",
+          "description": "Distinct authors of non-merge commits after merging identity variants\nwith the repository's `.mailmap` or an `--author-alias` file: the\nauthor email with ASCII letters lowercased, or the author name when\nthe email is empty or only whitespace.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "raw_count": {
+          "description": "Distinct authors before identity variants are merged: the commit email\nwith ASCII letters lowercased, or the commit name when the email is\nempty. Equals `count` when no mapping applies.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -106,6 +112,7 @@
       },
       "required": [
         "count",
+        "raw_count",
         "commits"
       ],
       "type": "object"
@@ -3082,7 +3089,7 @@
       "description": "The commit history of one file under a scan root. A file left out by\n`--include` / `--exclude` has no record. A file that `coverage` lists as\nskipped for another reason (binary, for example) can have one.",
       "properties": {
         "authors": {
-          "description": "Commits per author for this file, most first. Ties by identifier.",
+          "description": "Commits per merged author for this file, most first. Ties by identifier.",
           "items": {
             "$ref": "#/$defs/FileAuthor"
           },
@@ -3095,7 +3102,7 @@
           "type": "integer"
         },
         "distinct_authors": {
-          "description": "Distinct authors of the commits that touched the file.",
+          "description": "Distinct authors of the commits that touched the file, after merging\nidentity variants with `.mailmap` or an `--author-alias` file.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -3127,6 +3134,12 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "raw_distinct_authors": {
+          "description": "Distinct authors of the commits that touched the file before identity\nvariants are merged. Equals `distinct_authors` when no mapping applies.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -3137,6 +3150,7 @@
         "first_change_age_days",
         "last_change_age_days",
         "distinct_authors",
+        "raw_distinct_authors",
         "authors"
       ],
       "type": "object"
@@ -11513,7 +11527,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.32.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.33.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

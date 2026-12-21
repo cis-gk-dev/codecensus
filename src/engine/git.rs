@@ -50,7 +50,7 @@ const MAX_DIFF_BLOB: usize = 1024 * 1024;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 /// Limits and settings of the history walk.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct GitOptions {
     /// False with `--no-git`.
     pub enabled: bool,
@@ -60,6 +60,9 @@ pub struct GitOptions {
     pub max_commits: u64,
     /// Least commits two files must share to be listed as a co-change pair.
     pub min_support: u64,
+    /// File of author identity mappings in `.mailmap` format, used for
+    /// repositories that have no `.mailmap` of their own.
+    pub author_alias: Option<PathBuf>,
 }
 
 impl Default for GitOptions {
@@ -69,7 +72,136 @@ impl Default for GitOptions {
             timeout: Duration::from_secs(60),
             max_commits: 100_000,
             min_support: 3,
+            author_alias: None,
         }
+    }
+}
+
+/// Author identity mappings in git `.mailmap` format. Applied to commit
+/// authors before their identifier is hashed, so two emails or names of one
+/// person count as one author. The mappings hold names and emails and are
+/// never written to the Report.
+#[derive(Debug, Default, Clone)]
+pub(super) struct Mailmap {
+    rules: Vec<MailRule>,
+}
+
+#[derive(Debug, Clone)]
+struct MailRule {
+    /// Commit email to match, ASCII lowercased.
+    old_email: Vec<u8>,
+    /// Commit name to match when a rule names the old identity, ASCII
+    /// lowercased. `None` matches any name with `old_email`.
+    old_name: Option<Vec<u8>>,
+    /// Proper name to report as the author; `None` keeps the commit name.
+    new_name: Option<Vec<u8>>,
+    /// Proper email to report as the author, ASCII lowercased; `None` keeps
+    /// the commit email.
+    new_email: Option<Vec<u8>>,
+}
+
+/// Trims ASCII whitespace from both ends of a byte slice.
+fn trim_bytes(mut bytes: &[u8]) -> &[u8] {
+    while bytes.first().is_some_and(u8::is_ascii_whitespace) {
+        bytes = &bytes[1..];
+    }
+    while bytes.last().is_some_and(u8::is_ascii_whitespace) {
+        bytes = &bytes[..bytes.len() - 1];
+    }
+    bytes
+}
+
+/// Splits `name <email>` at the first `<`: the trimmed name (possibly empty)
+/// and the trimmed address inside `<...>`. Returns the rest after `>`.
+fn parse_identity(line: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
+    let open = line.iter().position(|&b| b == b'<')?;
+    let close = line[open + 1..].iter().position(|&b| b == b'>')? + open + 1;
+    let name = trim_bytes(&line[..open]);
+    let email = trim_bytes(&line[open + 1..close]);
+    Some((name, email, &line[close + 1..]))
+}
+
+impl Mailmap {
+    fn parse(text: &[u8]) -> Self {
+        let mut rules = Vec::new();
+        for raw_line in text.split(|&b| b == b'\n') {
+            let line = trim_bytes(raw_line.strip_suffix(b"\r").unwrap_or(raw_line));
+            if line.is_empty() || line[0] == b'#' {
+                continue;
+            }
+            let Some((name1, email1, rest)) = parse_identity(line) else {
+                continue;
+            };
+            // A second `<...>` makes this a two-identity rule: the first
+            // identity is the proper one, the second the commit one to match.
+            let rule = if rest.contains(&b'<') {
+                let Some((name2, email2, _)) = parse_identity(rest) else {
+                    continue;
+                };
+                if email2.is_empty() {
+                    continue;
+                }
+                MailRule {
+                    old_email: email2.to_ascii_lowercase(),
+                    old_name: (!name2.is_empty()).then(|| name2.to_ascii_lowercase()),
+                    new_name: (!name1.is_empty()).then(|| name1.to_vec()),
+                    new_email: (!email1.is_empty()).then(|| email1.to_ascii_lowercase()),
+                }
+            } else {
+                // One identity: commits with this email get the proper name,
+                // and the email stays as it is.
+                if email1.is_empty() {
+                    continue;
+                }
+                MailRule {
+                    old_email: email1.to_ascii_lowercase(),
+                    old_name: None,
+                    new_name: (!name1.is_empty()).then(|| name1.to_vec()),
+                    new_email: None,
+                }
+            };
+            rules.push(rule);
+        }
+        Self { rules }
+    }
+
+    /// The mapped `(name, email)` for a commit author, or the author as is
+    /// when no rule matches. First matching rule in file order wins.
+    fn map(&self, name: &[u8], email: &[u8]) -> (Vec<u8>, Vec<u8>) {
+        let lower_email = email.to_ascii_lowercase();
+        let lower_name = name.to_ascii_lowercase();
+        for rule in &self.rules {
+            let name_matches = rule.old_name.as_deref().is_none_or(|old| old == lower_name);
+            if rule.old_email == lower_email && name_matches {
+                return (
+                    rule.new_name.clone().unwrap_or_else(|| name.to_vec()),
+                    rule.new_email.clone().unwrap_or(lower_email),
+                );
+            }
+        }
+        (name.to_vec(), email.to_vec())
+    }
+}
+
+/// Reads an `--author-alias` file. The message names only the argument path.
+pub(super) fn load_alias(path: &Path) -> Result<Mailmap, String> {
+    let text = fs::read(path).map_err(|error| {
+        format!(
+            "cannot read --author-alias file {}: {error}",
+            path.display()
+        )
+    })?;
+    Ok(Mailmap::parse(&text))
+}
+
+/// The key an author identity is hashed under: the ASCII lowercased email, or
+/// the lowercased name when the email is empty or whitespace only.
+fn author_key(name: &[u8], email: &[u8]) -> Vec<u8> {
+    let email = email.to_ascii_lowercase();
+    if email.iter().all(u8::is_ascii_whitespace) {
+        name.to_ascii_lowercase()
+    } else {
+        email
     }
 }
 
@@ -86,7 +218,10 @@ struct FileAcc {
     removed: u64,
     first: i64,
     last: i64,
+    /// Merged author index to commits.
     authors: HashMap<usize, u64>,
+    /// Distinct raw author indices that touched the file.
+    raw_authors: HashSet<usize>,
 }
 
 struct AuthorAcc {
@@ -101,8 +236,12 @@ struct Acc<'a> {
     index: HashMap<(usize, String), usize>,
     file_ids: Vec<Option<Ident>>,
     files: Vec<FileAcc>,
+    /// Merged author identity key to index in `authors`.
     author_index: HashMap<Vec<u8>, usize>,
     authors: Vec<AuthorAcc>,
+    /// Raw author identity keys, counted only, for `Authors.raw_count` and
+    /// per-file `raw_distinct_authors`.
+    raw_author_index: HashMap<Vec<u8>, usize>,
     timeline: BTreeMap<(i32, u8), u64>,
     pairs: HashMap<(u32, u32), u32>,
     commits: u64,
@@ -123,6 +262,7 @@ pub(super) fn collect(
     ids: &Identifiers,
     options: &GitOptions,
     now: i64,
+    alias: &Mailmap,
 ) -> (Git, GitCoverage, Option<Source>) {
     let mut coverage = GitCoverage::default();
     if !options.enabled {
@@ -136,6 +276,7 @@ pub(super) fn collect(
         files: Vec::new(),
         author_index: HashMap::new(),
         authors: Vec::new(),
+        raw_author_index: HashMap::new(),
         timeline: BTreeMap::new(),
         pairs: HashMap::new(),
         commits: 0,
@@ -173,6 +314,7 @@ pub(super) fn collect(
             options,
             deadline,
             want_source,
+            alias,
         ) {
             Err(Unreadable) => {}
             Ok(report) => {
@@ -251,6 +393,7 @@ struct RepoSource {
     behind: Option<u64>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn read_repository(
     git_dir: &Path,
     root: &Path,
@@ -259,6 +402,7 @@ fn read_repository(
     options: &GitOptions,
     deadline: Instant,
     want_source: bool,
+    alias: &Mailmap,
 ) -> Result<RepoReport, Unreadable> {
     let hash = gix_hash::Kind::Sha1;
     if !git_dir.join("HEAD").is_file() {
@@ -302,6 +446,12 @@ fn read_repository(
     let Some(tip) = head_commit(&store, &odb, git_dir)? else {
         return Ok(report);
     };
+    // A repository's own `.mailmap` wins; `--author-alias` stands in for
+    // repositories that have none.
+    let mailmap = match fs::read(root.join(".mailmap")) {
+        Ok(text) => Mailmap::parse(&text),
+        Err(_) => alias.clone(),
+    };
     let head = read_commit(&odb, &tip, &mut Vec::new());
     let head_time = head.as_ref().and_then(|commit| commit.time);
     let dirty = match (&head, want_source) {
@@ -340,7 +490,7 @@ fn read_repository(
             acc.merges += 1;
             continue;
         }
-        let author = acc.author(&info.author_key);
+        let (author, raw_author) = acc.author(&info.author_name, &info.author_email, &mailmap);
         acc.record_commit(info.time);
 
         if boundary {
@@ -374,7 +524,7 @@ fn read_repository(
                 continue;
             };
             let (added, removed) = count_lines(&odb, prev, new, &mut blob_a, &mut blob_b);
-            acc.record_file(file, author, info.time, added, removed);
+            acc.record_file(file, author, raw_author, info.time, added, removed);
             touched.push(file as u32);
         }
         acc.record_cochange(touched);
@@ -663,24 +813,20 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
 struct CommitInfo {
     tree: ObjectId,
     parents: Vec<ObjectId>,
-    /// Author email, lowercased; the name when the email is empty.
-    author_key: Vec<u8>,
+    /// Author name and email as the commit records them, before any mailmap.
+    author_name: Vec<u8>,
+    author_email: Vec<u8>,
     time: Option<i64>,
 }
 
 fn read_commit(odb: &gix_odb::Handle, id: &ObjectId, buf: &mut Vec<u8>) -> Option<CommitInfo> {
     let commit = odb.find_commit(id, buf).ok()?;
     let author = commit.author().ok()?;
-    let email = author.email.to_vec();
-    let key = if email.iter().all(u8::is_ascii_whitespace) {
-        author.name.to_vec()
-    } else {
-        email
-    };
     Some(CommitInfo {
         tree: commit.tree(),
         parents: commit.parents().collect(),
-        author_key: key.to_ascii_lowercase(),
+        author_name: author.name.to_vec(),
+        author_email: author.email.to_vec(),
         time: author.time().ok().map(|time| time.seconds),
     })
 }
@@ -778,19 +924,32 @@ fn is_binary(bytes: &[u8]) -> bool {
 }
 
 impl Acc<'_> {
-    /// Index of the author, minted on first sight.
-    fn author(&mut self, key: &[u8]) -> usize {
-        if let Some(&index) = self.author_index.get(key) {
+    /// Indices of the author: the merged identity (minted on first sight) and
+    /// the raw identity (counted separately for `raw_count`). `name` and
+    /// `email` are the commit's own, before the mailmap.
+    fn author(&mut self, name: &[u8], email: &[u8], mailmap: &Mailmap) -> (usize, usize) {
+        let raw_key = author_key(name, email);
+        let raw = match self.raw_author_index.get(&raw_key) {
+            Some(&index) => index,
+            None => {
+                let index = self.raw_author_index.len();
+                self.raw_author_index.insert(raw_key, index);
+                index
+            }
+        };
+        let (mapped_name, mapped_email) = mailmap.map(name, email);
+        let merged_key = author_key(&mapped_name, &mapped_email);
+        if let Some(&index) = self.author_index.get(&merged_key) {
             self.authors[index].commits += 1;
-            return index;
+            return (index, raw);
         }
         let index = self.authors.len();
         self.authors.push(AuthorAcc {
-            id: self.ids.author(key),
+            id: self.ids.author(&merged_key),
             commits: 1,
         });
-        self.author_index.insert(key.to_vec(), index);
-        index
+        self.author_index.insert(merged_key, index);
+        (index, raw)
     }
 
     fn record_commit(&mut self, time: Option<i64>) {
@@ -806,7 +965,16 @@ impl Acc<'_> {
         }
     }
 
-    fn record_file(&mut self, file: usize, author: usize, time: Option<i64>, add: u64, del: u64) {
+    #[allow(clippy::too_many_arguments)]
+    fn record_file(
+        &mut self,
+        file: usize,
+        author: usize,
+        raw_author: usize,
+        time: Option<i64>,
+        add: u64,
+        del: u64,
+    ) {
         let acc = &mut self.files[file];
         acc.commits += 1;
         acc.added += add;
@@ -820,6 +988,7 @@ impl Acc<'_> {
             acc.last = acc.last.max(time);
         }
         *acc.authors.entry(author).or_default() += 1;
+        acc.raw_authors.insert(raw_author);
     }
 
     fn record_cochange(&mut self, mut touched: Vec<u32>) {
@@ -889,6 +1058,7 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
             first_change_age_days: age_days(now, file.first),
             last_change_age_days: age_days(now, file.last),
             distinct_authors: file.authors.len() as u64,
+            raw_distinct_authors: file.raw_authors.len() as u64,
             authors: by_author,
         });
     }
@@ -934,6 +1104,7 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
             .collect(),
         authors: Authors {
             count: authors.len() as u64,
+            raw_count: acc.raw_author_index.len() as u64,
             commits: authors,
         },
         files_with_history,
@@ -947,5 +1118,88 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
             pairs_total,
             pairs,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mailmap_forms_map_like_git() {
+        let map = Mailmap::parse(
+            b"# comment line\n\
+              \n\
+              Proper Name <proper@example.com> <old@example.com>\n\
+              Only Name <named@example.com> Old Name <named-old@example.com>\n\
+              <canon@example.com> <alias@example.com>\n\
+              Single Name <single@example.com>\n\
+              Rename Only <rename@example.com> Old Committer <other@example.com>\n",
+        );
+        // A two-identity rule without an old name matches any commit name.
+        assert_eq!(
+            map.map(b"Old", b"old@example.com"),
+            (b"Proper Name".to_vec(), b"proper@example.com".to_vec())
+        );
+        // With an old name, both name and email must match, ignoring case.
+        assert_eq!(
+            map.map(b"Old Name", b"named-old@example.com"),
+            (b"Only Name".to_vec(), b"named@example.com".to_vec())
+        );
+        assert_eq!(
+            map.map(b"OLD NAME", b"NAMED-OLD@EXAMPLE.COM"),
+            (b"Only Name".to_vec(), b"named@example.com".to_vec())
+        );
+        assert_eq!(
+            map.map(b"Other Name", b"named-old@example.com"),
+            (b"Other Name".to_vec(), b"named-old@example.com".to_vec())
+        );
+        // An email-only rule keeps the commit name.
+        assert_eq!(
+            map.map(b"Old", b"alias@example.com"),
+            (b"Old".to_vec(), b"canon@example.com".to_vec())
+        );
+        // A one-identity rule renames commits with that email.
+        assert_eq!(
+            map.map(b"Whatever", b"single@example.com"),
+            (b"Single Name".to_vec(), b"single@example.com".to_vec())
+        );
+        assert_eq!(
+            map.map(b"Old Committer", b"other@example.com"),
+            (b"Rename Only".to_vec(), b"rename@example.com".to_vec())
+        );
+        // Unmatched identities pass through unchanged.
+        assert_eq!(
+            map.map(b"Someone", b"someone@example.com"),
+            (b"Someone".to_vec(), b"someone@example.com".to_vec())
+        );
+    }
+
+    #[test]
+    fn mailmap_first_matching_rule_wins() {
+        let map = Mailmap::parse(
+            b"First <first@example.com> <x@example.com>\n\
+              Second <second@example.com> <x@example.com>\n",
+        );
+        assert_eq!(
+            map.map(b"X", b"x@example.com"),
+            (b"First".to_vec(), b"first@example.com".to_vec())
+        );
+    }
+
+    #[test]
+    fn author_key_is_lowercased_email_or_name_without_email() {
+        assert_eq!(
+            author_key(b"Alice", b"Alice@Example.COM"),
+            b"alice@example.com"
+        );
+        assert_eq!(author_key(b"Alice", b""), b"alice");
+        assert_eq!(author_key(b"Alice", b"   "), b"alice");
+    }
+
+    #[test]
+    fn an_alias_file_that_cannot_be_read_names_only_its_argument_path() {
+        let error = load_alias(Path::new("/nonexistent/alias-file")).unwrap_err();
+        assert!(error.contains("--author-alias file /nonexistent/alias-file"));
     }
 }

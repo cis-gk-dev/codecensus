@@ -119,11 +119,17 @@ pub struct MonthCommits {
 /// The commit authors of the history read.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Authors {
-    /// Distinct authors of non-merge commits: the author email with ASCII
-    /// letters lowercased, or the author name when the email is empty or only whitespace.
+    /// Distinct authors of non-merge commits after merging identity variants
+    /// with the repository's `.mailmap` or an `--author-alias` file: the
+    /// author email with ASCII letters lowercased, or the author name when
+    /// the email is empty or only whitespace.
     pub count: u64,
-    /// Commits per author, most first. Each entry is one author; `id` is
-    /// absent in `aggregate`.
+    /// Distinct authors before identity variants are merged: the commit email
+    /// with ASCII letters lowercased, or the commit name when the email is
+    /// empty. Equals `count` when no mapping applies.
+    pub raw_count: u64,
+    /// Commits per merged author, most first. Each entry is one author; `id`
+    /// is absent in `aggregate`.
     pub commits: Vec<AuthorCommits>,
 }
 
@@ -158,9 +164,13 @@ pub struct FileHistory {
     pub first_change_age_days: u64,
     /// Days since the file's latest change read, at scan time.
     pub last_change_age_days: u64,
-    /// Distinct authors of the commits that touched the file.
+    /// Distinct authors of the commits that touched the file, after merging
+    /// identity variants with `.mailmap` or an `--author-alias` file.
     pub distinct_authors: u64,
-    /// Commits per author for this file, most first. Ties by identifier.
+    /// Distinct authors of the commits that touched the file before identity
+    /// variants are merged. Equals `distinct_authors` when no mapping applies.
+    pub raw_distinct_authors: u64,
+    /// Commits per merged author for this file, most first. Ties by identifier.
     pub authors: Vec<FileAuthor>,
 }
 

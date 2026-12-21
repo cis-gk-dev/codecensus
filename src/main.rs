@@ -30,6 +30,7 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+#[allow(clippy::large_enum_variant)]
 enum Command {
     /// Scan one or more directories and write codecensus-report.json and codecensus-report.html
     Scan {
@@ -60,6 +61,10 @@ enum Command {
         /// List files as changing together when they share at least this many commits
         #[arg(long, default_value_t = 3, value_name = "N")]
         git_min_support: u64,
+        /// File of author identity mappings in .mailmap format, applied to
+        /// repositories that have no .mailmap of their own
+        #[arg(long, value_name = "FILE")]
+        author_alias: Option<PathBuf>,
         /// Only scan files matching this glob (gitignore syntax, relative to
         /// each root). Repeatable. Other files are recorded as skipped (excluded)
         #[arg(long, value_name = "GLOB")]
@@ -136,6 +141,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             git_timeout,
             git_max_commits,
             git_min_support,
+            author_alias,
             include,
             exclude,
             threads,
@@ -158,6 +164,7 @@ fn run(cli: Cli) -> Result<u8, String> {
                     timeout: Duration::from_secs(git_timeout),
                     max_commits: git_max_commits,
                     min_support: git_min_support,
+                    author_alias,
                 },
                 confirm_plain,
                 max_file_size,
@@ -297,7 +304,7 @@ impl Plan {
                 // The whole --out: a per-root directory is inside it.
                 out_dir: Some(self.out.clone()),
                 max_file_size: self.max_file_size,
-                git: self.git,
+                git: self.git.clone(),
                 privacy,
                 fixed_clock: self
                     .fixed_clock
