@@ -138,6 +138,9 @@ impl Extractor for MetricsExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == crate::report::Origin::FirstParty
+            // TypeScript declaration files hold no bodies; some TS 5.x
+            // syntax in them is newer than the grammar.
+            && !file.name_lowercase().ends_with(".d.ts")
             && file.language().and_then(syntax_for).is_some()
     }
 
