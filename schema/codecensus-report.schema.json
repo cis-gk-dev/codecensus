@@ -1411,6 +1411,15 @@
       ],
       "type": "object"
     },
+    "CloudKind": {
+      "description": "A cloud provider SDK family: `aws`, `azure` or `gcp`. Recognized from the\npackage or namespace prefix of an import, of a package a manifest\ndeclares, or of a `class` attribute in XML configuration, such as\n`com.amazonaws`, `@azure` or `google.cloud`.",
+      "enum": [
+        "aws",
+        "azure",
+        "gcp"
+      ],
+      "type": "string"
+    },
     "CoChange": {
       "description": "Files changed together. A commit that changes more than\n`max_files_per_commit` scanned files (a bulk rename, a reformat) is left\nout of co-change.",
       "properties": {
@@ -1479,6 +1488,36 @@
         "commits"
       ],
       "type": "object"
+    },
+    "ConfigKey": {
+      "description": "The closed list of configuration key names the report may count: database\nURL, driver, user name and password, connection string, broker and mail\nsettings, server port, active profiles, cron expression, and similar. A key\noutside this list is not counted. Keys are matched with case, `.`, `-`, `_`,\n`:` and spaces ignored, so `spring.datasource.url` and\n`SPRING_DATASOURCE_URL` are one key. Values are never recorded.",
+      "enum": [
+        "database_url",
+        "database_driver",
+        "database_username",
+        "database_password",
+        "connection_string",
+        "hibernate_dialect",
+        "jpa_ddl_auto",
+        "broker_url",
+        "kafka_bootstrap_servers",
+        "rabbitmq_host",
+        "redis_host",
+        "mongo_uri",
+        "mail_host",
+        "mail_port",
+        "ldap_url",
+        "server_port",
+        "context_path",
+        "active_profiles",
+        "cron_expression",
+        "quartz_job_store",
+        "aws_region",
+        "queue_connection",
+        "cache_driver",
+        "mail_mailer"
+      ],
+      "type": "string"
     },
     "Coordinate": {
       "description": "A dependency, plugin or artifact coordinate as the Report shows it. Built\nonly by the engine (`Scan::coordinate`), so an extractor cannot give it a\nname to print.\n\n```compile_fail\n// The fields are private; an extractor cannot build a `Coordinate`.\nlet _ = codecensus::report::Coordinate { system: todo!(), visibility: todo!(), namespace: None, name: None, id: None };\n```",
@@ -2368,6 +2407,41 @@
         "counts"
       ],
       "type": "object"
+    },
+    "DatabaseKind": {
+      "description": "A database or data store, by vendor. Recognized from driver and client\npackage imports and packages declared in manifests, created or declared\ntypes such as `SqlConnection`, PHP connect functions, `class` attributes in\nXML configuration, and connection strings: `jdbc:` URLs, URL schemes such as `postgres://` and `mongodb://`,\nPDO DSNs, ADO.NET connection strings and `providerName` values, JDBC driver\nclass names, and bare driver names in keys such as `DB_CONNECTION`. See\n`src/extractors/touchpoints/`. Only the kind is kept, never the string.",
+      "oneOf": [
+        {
+          "enum": [
+            "mysql",
+            "mariadb",
+            "postgresql",
+            "oracle",
+            "sql_server",
+            "db2",
+            "h2",
+            "sqlite",
+            "hsqldb",
+            "derby",
+            "mongodb",
+            "redis",
+            "cassandra",
+            "odbc",
+            "oledb"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "other_jdbc",
+          "description": "JDBC in use, vendor not told: a `jdbc:` URL whose subprotocol the JDBC\nvendor table does not map, or vendor-neutral JDBC (`DriverManager`, `JdbcTemplate`,\n`java.sql.Connection`, `javax.sql.DataSource`). It can appear beside a\nvendor for the same code.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "A database whose vendor has no key in this list or cannot be told from\nthe code, such as a `new PDO(...)` whose DSN is not a string literal.",
+          "type": "string"
+        }
+      ]
     },
     "DeclaredVersion": {
       "description": "The version a declaration states.",
@@ -4694,6 +4768,69 @@
         "other"
       ],
       "type": "string"
+    },
+    "HttpClientKind": {
+      "description": "An HTTP or REST client library. Recognized from package imports and\nmanifest packages, `class` attributes in XML configuration, created types\nsuch as `RestTemplate` or `HttpClient`, and calls such as `fetch` and PHP\n`curl_init`. Dart packages come from `package:` imports and `pubspec.yaml`;\nRust crates from `use` paths and `Cargo.toml`.\nPython libraries come from `import` statements and the names a Python\nmanifest declares. Kotlin reads imports and the Java type names.",
+      "oneOf": [
+        {
+          "enum": [
+            "spring_rest_template",
+            "spring_web_client",
+            "spring_rest_client",
+            "feign",
+            "java_http_client",
+            "okhttp",
+            "apache_http_client",
+            "jax_rs_client",
+            "retrofit",
+            "dotnet_http_client",
+            "dotnet_web_client",
+            "dotnet_http_web_request",
+            "restsharp",
+            "refit",
+            "axios",
+            "fetch",
+            "xml_http_request",
+            "guzzle"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "other_js",
+          "description": "Another JS HTTP library from a fixed list (`got`, `superagent`, `ky`,\n`needle`, `request`, `request-promise`).",
+          "type": "string"
+        },
+        {
+          "const": "curl",
+          "description": "`curl_*` functions in PHP.",
+          "type": "string"
+        },
+        {
+          "const": "dart_http",
+          "description": "A Dart or Flutter HTTP client: `package:http`, `dio` or `chopper`, or\n`dart:io`'s `HttpClient`.",
+          "type": "string"
+        },
+        {
+          "const": "ktor",
+          "description": "A Kotlin Ktor client: an import of `io.ktor.client`.",
+          "type": "string"
+        },
+        {
+          "const": "rust_http",
+          "description": "A Rust HTTP client crate: `reqwest`, `hyper`, `ureq`, `surf`, `isahc`\nor `attohttpc`.",
+          "type": "string"
+        },
+        {
+          "const": "python_http",
+          "description": "A Python HTTP client library: `requests`, `httpx`, `aiohttp`,\n`urllib3`, `urllib.request`, `http.client` or `pycurl`.",
+          "type": "string"
+        },
+        {
+          "const": "swift_http",
+          "description": "A Swift HTTP client: `URLSession`, `Alamofire` or `Moya`.",
+          "type": "string"
+        }
+      ]
     },
     "Ident": {
       "description": "An identifier: a salted hash (hashed) or a path relative to the scan root (plain).",
@@ -9202,6 +9339,16 @@
       ],
       "type": "object"
     },
+    "ProtocolKind": {
+      "description": "A mail, file transfer or directory protocol: SMTP mail, FTP, SFTP and\nLDAP. Recognized from client package imports and manifest packages, `class`\nattributes in XML configuration, created types, PHP functions such as `mail` and `ldap_connect`, URL schemes such\nas `ldap://` and `sftp://`, a `<mailSettings><smtp>` element in .NET\nconfiguration, and a bare `smtp` value under a driver key such as\n`MAIL_MAILER`.",
+      "enum": [
+        "smtp",
+        "ftp",
+        "sftp",
+        "ldap"
+      ],
+      "type": "string"
+    },
     "PublicName": {
       "description": "A public coordinate part (group or artifact name), or any name in plain privacy.",
       "type": "string"
@@ -9242,6 +9389,30 @@
         "counts"
       ],
       "type": "object"
+    },
+    "QueueKind": {
+      "description": "A message queue or broker. Recognized from client package imports and\nmanifest packages, `class` attributes in XML configuration, created types\nsuch as `KafkaTemplate`, URLs such as `amqp://`, `amqps://` and `kafka://`,\nSQS endpoint URLs, and driver names in keys such as `QUEUE_CONNECTION`. See\n`src/extractors/touchpoints/`. Only the kind is kept, never a queue or topic name.",
+      "oneOf": [
+        {
+          "enum": [
+            "jms",
+            "activemq",
+            "rabbitmq",
+            "kafka",
+            "ibm_mq",
+            "msmq",
+            "azure_service_bus",
+            "sqs",
+            "google_pubsub"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "amqp",
+          "description": "An `amqp://` or `amqps://` URL, broker not told.",
+          "type": "string"
+        }
+      ]
     },
     "Registry": {
       "description": "One repository declaration: a place packages are fetched from or, for an\nnpm `publishConfig.registry`, published to.",
@@ -9581,6 +9752,56 @@
       ],
       "type": "object"
     },
+    "ScheduleKind": {
+      "description": "A scheduled or batch job mechanism. Recognized from scheduler package\nimports, annotations and manifest packages, `class` attributes in XML\nconfiguration, the Hangfire `RecurringJob` and `BackgroundJob`\ntypes, Laravel `$schedule` calls, and file kinds: a `crontab`, `*.cron` or\n`*.crontab` file, a Windows Task Scheduler XML export, a Quartz job XML, a\nSpring Batch XML namespace and a systemd `.timer` unit.",
+      "oneOf": [
+        {
+          "enum": [
+            "quartz",
+            "spring_scheduled",
+            "spring_batch",
+            "hangfire",
+            "laravel_schedule"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "js_scheduler",
+          "description": "`node-cron`, `node-schedule`, `agenda`.",
+          "type": "string"
+        },
+        {
+          "const": "crontab",
+          "description": "A `crontab` file.",
+          "type": "string"
+        },
+        {
+          "const": "windows_task",
+          "description": "A Windows Task Scheduler XML export.",
+          "type": "string"
+        },
+        {
+          "const": "systemd_timer",
+          "description": "A systemd `.timer` unit.",
+          "type": "string"
+        },
+        {
+          "const": "aws_event_bridge",
+          "description": "An AWS EventBridge rule or schedule in Terraform (`aws_cloudwatch_event_rule`,\n`aws_cloudwatch_event_target`, `aws_scheduler_schedule`).",
+          "type": "string"
+        },
+        {
+          "const": "gcp_cloud_scheduler",
+          "description": "A GCP Cloud Scheduler job in Terraform (`google_cloud_scheduler_job`).",
+          "type": "string"
+        },
+        {
+          "const": "azure_automation",
+          "description": "An Azure Automation schedule in Terraform (`azurerm_automation_schedule`).",
+          "type": "string"
+        }
+      ]
+    },
     "Scope": {
       "description": "The scope or configuration a dependency is declared in. Maven reads the\n`scope` element of a dependency and of a `dependencyManagement` entry, and\nIvy reads the first name of `conf` (the text before `-`, `>`, `,` or `;`).\nA Maven dependency or `dependencyManagement` entry with no scope, or an Ivy\n`conf` of `default` or `master` or none, is `compile`. See\n`src/extractors/manifests/`.",
       "oneOf": [
@@ -9663,6 +9884,103 @@
       ],
       "type": "object"
     },
+    "SecretFinding": {
+      "description": "One likely secret finding at a location, written in `plain` privacy only.",
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: the path relative to the scan root in `plain`."
+        },
+        "kind": {
+          "$ref": "#/$defs/SecretKind",
+          "description": "Kind of likely secret."
+        },
+        "line_end": {
+          "description": "Last line of the finding, counting from 1. Equal to `line_start` for a\none-line finding; a private key block spans its lines.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "line_start": {
+          "description": "First line of the finding, counting from 1.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "description": "Rule id that found it: `builtin_<kind>` or a gitleaks rule id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "line_start",
+        "line_end",
+        "kind",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "SecretKind": {
+      "description": "A kind of likely secret, from a closed list of detection rules. A key block\n(`private_key_pem`) is found in the whole file, apart from the per-line\nrules. Each line is read by the other rules in order: the token formats\n(`aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`), then `connection_string_password`, then\n`password_assignment`, then, in config files, `high_entropy_value`. A later\nrule skips text an earlier one took. `password_assignment` takes the key\nthrough the value, so a token or a connection URL assigned to a `password`\nkey counts under the token's kind or `connection_string_password` only, and\na value it counted is not counted again as `high_entropy_value`. The lines\nbetween a key block's `BEGIN` line and a line that starts with its `END`\nmarker (its body and armor headers) are not read as `high_entropy_value`.\nThe token and password rules still read them, so a secret inside a block\ncan count under its own kind as well as `private_key_pem`. Distinct secrets\non one line count separately. See `src/extractors/secrets/detect.rs`. Only\nthe kind is counted, never the value.",
+      "oneOf": [
+        {
+          "const": "aws_access_key",
+          "description": "An access key id: a known prefix (`AKIA`, `ASIA`, ...) and 16 base32\ncharacters. Ids ending in `EXAMPLE`, AWS's documentation keys, do not\ncount.",
+          "type": "string"
+        },
+        {
+          "const": "private_key_pem",
+          "description": "A `-----BEGIN ... PRIVATE KEY-----` line followed by a base64 body.",
+          "type": "string"
+        },
+        {
+          "const": "jwt",
+          "description": "Three dot-separated base64url parts, the first two starting `eyJ`.\nNever decoded.",
+          "type": "string"
+        },
+        {
+          "const": "github_token",
+          "description": "`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_` tokens.",
+          "type": "string"
+        },
+        {
+          "const": "slack_token",
+          "description": "`xox?-` tokens and Slack incoming-webhook URLs.",
+          "type": "string"
+        },
+        {
+          "const": "stripe_key",
+          "description": "`sk_live_`, `sk_test_`, `rk_live_` and `rk_test_` keys. Publishable\n`pk_` keys do not count.",
+          "type": "string"
+        },
+        {
+          "const": "google_api_key",
+          "description": "`AIza` and 35 key characters.",
+          "type": "string"
+        },
+        {
+          "const": "gitleaks",
+          "description": "A finding of an imported gitleaks rule (pinned to v8.30.1) that no\nother kind covers. The rule id is in `rules`.",
+          "type": "string"
+        },
+        {
+          "const": "connection_string_password",
+          "description": "A password in a connection string (`Password=` next to `Server=` or\n`Host=`, or in a `jdbc:` line) or in the user-info of a database,\nqueue, mail, FTP or LDAP URL.",
+          "type": "string"
+        },
+        {
+          "const": "password_assignment",
+          "description": "A key named `...password`, `...passwd` or `...passphrase` given a\nliteral value: quoted in code and config, bare in `.env`,\n`.properties`, `.ini`, YAML, TOML and similar files, or an element\n`<...password>value</...>`. Placeholders and references do not count.",
+          "type": "string"
+        },
+        {
+          "const": "high_entropy_value",
+          "description": "A config value of 20 or more characters and at least 3.5 bits of\nentropy per character, under a key that names a secret (`secret`,\n`token`, `key`, `credential`, `auth`, `salt`, `signature`).",
+          "type": "string"
+        }
+      ]
+    },
     "Secrets": {
       "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one, no file name and no location is kept. Detection is\nby patterns and entropy over readable first-party text files, comments\nincluded. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.",
       "properties": {
@@ -9684,6 +10002,13 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "findings": {
+          "description": "One record per finding with its file and 1-based line range, in\n`plain` privacy only. Absent in `hashed` and `aggregate`, and absent\nwhen no finding exists.",
+          "items": {
+            "$ref": "#/$defs/SecretFinding"
+          },
+          "type": "array"
         },
         "kinds": {
           "additionalProperties": {
@@ -11509,6 +11834,200 @@
       ],
       "type": "object"
     },
+    "TouchpointFinding": {
+      "description": "One touchpoint finding at a source location, written in `plain` privacy only.",
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/Ident",
+          "description": "Identifier of the file: the path relative to the scan root in `plain`."
+        },
+        "line_end": {
+          "description": "Last line of the finding, counting from 1; equal to `line_start`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "line_start": {
+          "description": "First line of the finding, counting from 1.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target": {
+          "$ref": "#/$defs/TouchpointTarget",
+          "description": "The kind of touchpoint found at that location."
+        }
+      },
+      "required": [
+        "file",
+        "line_start",
+        "line_end",
+        "target"
+      ],
+      "type": "object"
+    },
+    "TouchpointTarget": {
+      "description": "The closed kind of a touchpoint finding: one variant per evidence family.",
+      "oneOf": [
+        {
+          "description": "A database or data store.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/DatabaseKind",
+              "description": "The database or data-store kind."
+            },
+            "type": {
+              "const": "database",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A message queue or broker.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/QueueKind",
+              "description": "The message queue or broker kind."
+            },
+            "type": {
+              "const": "queue",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An HTTP or REST client library.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/HttpClientKind",
+              "description": "The HTTP or REST client library kind."
+            },
+            "type": {
+              "const": "http_client",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A SOAP, WCF, WSDL or ASMX web service stack or file.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/WebServiceKind",
+              "description": "The web service stack or descriptor kind."
+            },
+            "type": {
+              "const": "web_service",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A mail, file transfer or directory protocol.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/ProtocolKind",
+              "description": "The mail, transfer or directory protocol kind."
+            },
+            "type": {
+              "const": "protocol",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A scheduled or batch job mechanism.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/ScheduleKind",
+              "description": "The scheduler or batch mechanism kind."
+            },
+            "type": {
+              "const": "schedule",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A cloud provider SDK family.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/CloudKind",
+              "description": "The cloud provider SDK family."
+            },
+            "type": {
+              "const": "cloud",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "File system read or write calls.",
+          "properties": {
+            "type": {
+              "const": "file_io",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An allowlisted configuration key occurrence.",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/ConfigKey",
+              "description": "The allowlisted configuration key name."
+            },
+            "type": {
+              "const": "config_key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "key"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Touchpoints": {
       "description": "What the code and configuration of first-party files reach out to. Each\nmap is keyed by a closed kind and holds a `Tally` of `files` and\n`evidence`: a file that only imports a library adds one to `evidence` for\nthat kind, and a file with uses of it (a created or declared type, a call,\na connection string, a configuration entry) adds one per use. A `class`\nattribute in an XML configuration file (a Spring bean, for example) is\nevidence for the kind its class name maps to. The\nevidence lists below name the main sources; the full rules are in\n`src/extractors/touchpoints/`. Names, hosts and credentials are not\nrecorded, only the kind. A kind with no evidence is absent from its map.\nPrivacy level does not change this section.",
       "properties": {
@@ -11665,6 +12184,13 @@
         "file_io": {
           "$ref": "#/$defs/Tally",
           "description": "Files and evidence for reads and writes by file path: Java and .NET\nfile types, JS `fs` modules and calls, PHP file functions such as\n`fopen`. Zeros when none is found."
+        },
+        "findings": {
+          "description": "One record per touchpoint finding with its file and 1-based line range,\nin `plain` privacy only. Absent in `hashed` and `aggregate`, and absent\nwhen no finding exists.",
+          "items": {
+            "$ref": "#/$defs/TouchpointFinding"
+          },
+          "type": "array"
         },
         "http_clients": {
           "additionalProperties": {
@@ -11885,9 +12411,29 @@
           "type": "string"
         }
       ]
+    },
+    "WebServiceKind": {
+      "description": "A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and\ntypes in code, SOAP and WCF packages a manifest declares, `class`\nattributes in XML configuration, a `<client><endpoint>` element in an XML\nconfiguration file, and the file extensions `.wsdl` and `.asmx`.",
+      "oneOf": [
+        {
+          "const": "soap_api",
+          "description": "A SOAP or WCF stack in code: JAX-WS, CXF, Axis, `System.ServiceModel`,\n`SoapClient`.",
+          "type": "string"
+        },
+        {
+          "const": "wsdl_file",
+          "description": "A `.wsdl` file.",
+          "type": "string"
+        },
+        {
+          "const": "asmx_file",
+          "description": "An `.asmx` service file.",
+          "type": "string"
+        }
+      ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.38.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.39.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

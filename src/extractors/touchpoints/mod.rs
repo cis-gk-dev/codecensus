@@ -33,8 +33,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::extract::{Extractor, Failure, FileInput, Scan};
-use crate::report::{Origin, Sections, Tally};
+use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan};
+use crate::report::{ConfigKey, Origin, Sections, Tally, TouchpointFinding, TouchpointTarget};
 
 mod code;
 mod config;
@@ -50,25 +50,65 @@ use names::Hit;
 
 pub struct TouchpointsExtractor;
 
+#[derive(Clone, Copy)]
+enum LocationKind {
+    Hit(Hit),
+    Key(ConfigKey),
+}
+
+/// One located evidence occurrence for plain findings.
+#[derive(Clone, Copy)]
+struct Location {
+    line: u64,
+    kind: LocationKind,
+}
+
 /// What one file touches: uses, imports and allowlisted keys.
-#[derive(Default)]
 pub(super) struct Seen {
     uses: BTreeMap<Hit, u64>,
     imports: BTreeSet<Hit>,
-    keys: BTreeMap<crate::report::ConfigKey, u64>,
+    keys: BTreeMap<ConfigKey, u64>,
+    /// One location per recorded use or key occurrence.
+    locations: Vec<Location>,
+    /// First line an import of each hit appeared on.
+    import_lines: BTreeMap<Hit, u64>,
+    /// Current 1-based line set by the reader before recording.
+    pub line: u64,
+}
+
+impl Default for Seen {
+    fn default() -> Self {
+        Self {
+            uses: BTreeMap::new(),
+            imports: BTreeSet::new(),
+            keys: BTreeMap::new(),
+            locations: Vec::new(),
+            import_lines: BTreeMap::new(),
+            line: 1,
+        }
+    }
 }
 
 impl Seen {
     fn use_of(&mut self, hit: Hit) {
         *self.uses.entry(hit).or_default() += 1;
+        self.locations.push(Location {
+            line: self.line.max(1),
+            kind: LocationKind::Hit(hit),
+        });
     }
 
     fn import_of(&mut self, hit: Hit) {
         self.imports.insert(hit);
+        self.import_lines.entry(hit).or_insert(self.line.max(1));
     }
 
-    fn key(&mut self, key: crate::report::ConfigKey) {
+    fn key(&mut self, key: ConfigKey) {
         *self.keys.entry(key).or_default() += 1;
+        self.locations.push(Location {
+            line: self.line.max(1),
+            kind: LocationKind::Key(key),
+        });
     }
 
     /// Evidence per hit: the uses, or one for an import with no use.
@@ -90,6 +130,8 @@ pub struct Partial {
     rust: code::RustSignals,
     /// Crate names declared by this file when it is a `Cargo.toml`.
     cargo_crates: Vec<String>,
+    /// The file identifier for plain findings (`None` in `aggregate`).
+    file: Option<Ident>,
 }
 
 impl Extractor for TouchpointsExtractor {
@@ -118,6 +160,7 @@ impl Extractor for TouchpointsExtractor {
             syntax_errors: false,
             rust: code::RustSignals::default(),
             cargo_crates: Vec::new(),
+            file: file.id().cloned(),
         };
         if file.has_extension("wsdl") {
             partial
@@ -155,7 +198,7 @@ impl Extractor for TouchpointsExtractor {
         partial.syntax_errors
     }
 
-    fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
+    fn finish(&self, partials: Vec<Partial>, scan: &Scan, report: &mut Sections) {
         // Crates the scan's Cargo.toml files declare. A Rust scoped path
         // head only names an external crate when the file `use`s it (already
         // in `seen`) or a manifest of the scan declares that crate.
@@ -163,24 +206,40 @@ impl Extractor for TouchpointsExtractor {
             .iter()
             .flat_map(|partial| partial.cargo_crates.iter().cloned())
             .collect();
+        let plain = scan.privacy == PrivacyLevel::Plain;
         for partial in partials {
             let mut seen = partial.seen;
             if !declared.is_empty() {
-                for head in &partial.rust.heads {
+                for (head, line) in &partial.rust.heads {
                     if declared.contains(head) {
+                        seen.line = *line;
                         for hit in names::name_hits(names::Lang::Rust, head) {
                             seen.import_of(hit);
                         }
                     }
                 }
             }
-            fold(&seen, report);
+            fold(&seen, partial.file.as_ref(), plain, report);
             partial.infra.fold(report.infra);
         }
+        report.touchpoints.findings.sort();
     }
 }
 
-fn fold(seen: &Seen, report: &mut Sections) {
+fn target_of(hit: Hit) -> TouchpointTarget {
+    match hit {
+        Hit::Db(kind) => TouchpointTarget::Database { kind },
+        Hit::Queue(kind) => TouchpointTarget::Queue { kind },
+        Hit::Http(kind) => TouchpointTarget::HttpClient { kind },
+        Hit::Web(kind) => TouchpointTarget::WebService { kind },
+        Hit::Proto(kind) => TouchpointTarget::Protocol { kind },
+        Hit::Sched(kind) => TouchpointTarget::Schedule { kind },
+        Hit::Cloud(kind) => TouchpointTarget::Cloud { kind },
+        Hit::FileIo => TouchpointTarget::FileIo,
+    }
+}
+
+fn fold(seen: &Seen, file: Option<&Ident>, plain: bool, report: &mut Sections) {
     use crate::report::Touchpoints;
     let section: &mut Touchpoints = report.touchpoints;
     let add = |tally: &mut Tally, n: u64| tally.add_file(n);
@@ -198,5 +257,31 @@ fn fold(seen: &Seen, report: &mut Sections) {
     }
     for (key, n) in &seen.keys {
         *section.config_keys.entry(*key).or_default() += n;
+    }
+    if plain {
+        if let Some(file) = file {
+            for location in &seen.locations {
+                let target = match location.kind {
+                    LocationKind::Hit(hit) => target_of(hit),
+                    LocationKind::Key(key) => TouchpointTarget::ConfigKey { key },
+                };
+                section.findings.push(TouchpointFinding {
+                    file: file.clone(),
+                    line_start: location.line,
+                    line_end: location.line,
+                    target,
+                });
+            }
+            for (hit, line) in &seen.import_lines {
+                if !seen.uses.contains_key(hit) {
+                    section.findings.push(TouchpointFinding {
+                        file: file.clone(),
+                        line_start: *line,
+                        line_end: *line,
+                        target: target_of(*hit),
+                    });
+                }
+            }
+        }
     }
 }

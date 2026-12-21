@@ -42,7 +42,8 @@ pub use manifests::{
 pub(crate) use verification::permille;
 pub use verification::{
     Assertion, E2eFramework, EntropyBucket, LanguageTests, MockLibrary, PathClass, SecretCount,
-    SecretKind, Secrets, SourceLanguage, TestFramework, Tests, Text, TextCounts, TextShares,
+    SecretFinding, SecretKind, Secrets, SourceLanguage, TestFramework, Tests, Text, TextCounts,
+    TextShares,
 };
 
 mod clones;
@@ -63,7 +64,8 @@ pub use touchpoints::{
     AppServer, BaseImageFamily, CiSystem, CloudKind, ConfigKey, DatabaseKind, DeploymentKind,
     HttpClientKind, IacKind, ImagePinning, Infra, KubernetesKind, MigrationFacts,
     ObservabilityFacts, OpsFacts, ProtocolKind, QueueKind, ScheduleKind, SigningFacts,
-    TerraformProvider, TerraformService, Touchpoints, WebServiceKind,
+    TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget, Touchpoints,
+    WebServiceKind,
 };
 
 pub use crate::engine::coords::{
@@ -76,7 +78,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.38.0";
+pub const SCHEMA_VERSION: &str = "0.39.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -209,6 +209,8 @@ pub const OMITTED_FIELDS: &[(&str, &str)] = &[
     ("dependencies", "artifacts"),
     ("dependencies", "locked_packages"),
     ("runtimes", "targets"),
+    ("secrets", "findings"),
+    ("touchpoints", "findings"),
 ];
 
 /// Removes the field at the dotted path `segments` from a JSON object.

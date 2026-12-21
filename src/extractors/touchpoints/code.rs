@@ -6,6 +6,7 @@
 //! the tables in `names`. Comments are skipped by the grammar, and a string is
 //! read only for the shape of a connection string or URL.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use tree_sitter::Node;
@@ -69,26 +70,56 @@ const PHP_DRIVER_KEYS: &[&str] = &[
 
 #[derive(Default)]
 struct Signals {
-    imports: Vec<String>,
+    imports: Vec<(String, u64)>,
     /// Rust path heads (`Agenda` in `Agenda::new()`), kept apart from
     /// `imports` until they are matched against the file's `use` roots.
-    rust_path_heads: Vec<String>,
+    rust_path_heads: Vec<(String, u64)>,
     /// Crates a Rust file names in `use` or `extern crate`, matched in
     /// `finish` together with the scan's `Cargo.toml` crates.
     rust_use_roots: BTreeSet<String>,
     /// Types, annotations and static call objects, by simple name.
-    types: Vec<String>,
+    types: Vec<(String, u64)>,
     /// Calls of a global function.
-    calls: Vec<String>,
+    calls: Vec<(String, u64)>,
     /// `object.method(...)` with a plain identifier object.
-    members: Vec<(String, String)>,
-    strings: Vec<String>,
+    members: Vec<(String, String, u64)>,
+    strings: Vec<(String, u64)>,
     /// Names bound in the file. Calls to them are excluded from global calls.
     declared: BTreeSet<String>,
     /// String values under a PHP config key that names a driver.
-    driver_values: Vec<String>,
+    driver_values: Vec<(String, u64)>,
     /// Uses decided in the walk itself.
-    direct: Vec<Hit>,
+    direct: Vec<(Hit, u64)>,
+}
+
+thread_local! {
+    /// Byte offsets of the line starts of the file being walked on this thread.
+    static LINE_STARTS: RefCell<(usize, Vec<usize>)> = const { RefCell::new((0, Vec::new())) };
+}
+
+/// Records the line starts of one file before its tree is walked.
+fn prepare_lines(source: &[u8]) {
+    let mut starts = vec![0usize];
+    for (index, &byte) in source.iter().enumerate() {
+        if byte == b'\n' {
+            starts.push(index + 1);
+        }
+    }
+    LINE_STARTS.with(|cache| *cache.borrow_mut() = (source.as_ptr() as usize, starts));
+}
+
+/// The 1-based line of a byte offset in the source text being walked.
+fn line_at(source: &[u8], offset: usize) -> u64 {
+    LINE_STARTS.with(|cache| {
+        let cache = cache.borrow();
+        if cache.0 != source.as_ptr() as usize || cache.1.is_empty() {
+            return 1;
+        }
+        cache
+            .1
+            .partition_point(|&start| start <= offset.min(source.len()))
+            .max(1) as u64
+    })
 }
 
 /// What a Rust file contributes that needs scan-wide knowledge: the scoped
@@ -97,7 +128,7 @@ struct Signals {
 /// `use`s is already resolved in `read`.
 #[derive(Default)]
 pub(super) struct RustSignals {
-    pub(super) heads: BTreeSet<String>,
+    pub(super) heads: Vec<(String, u64)>,
 }
 
 /// Reads one source file. True when the tree has error nodes.
@@ -125,20 +156,25 @@ pub(super) fn read(
     let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let root = tree.root_node();
     let mut signals = Signals::default();
+    prepare_lines(text.as_bytes());
     walk(lang, root, text.as_bytes(), &mut signals);
     decide(lang, &signals, seen);
     let rust = if lang == Lang::Rust {
         // A head the file also `use`s counts at once. The rest wait for
         // `finish`, which knows the crates the scan's Cargo.toml files declare.
-        for head in &signals.rust_path_heads {
+        let mut head_lines: std::collections::BTreeMap<String, u64> =
+            std::collections::BTreeMap::new();
+        for (head, line) in &signals.rust_path_heads {
             if signals.rust_use_roots.contains(head) {
+                seen.line = *line;
                 for hit in name_hits(Lang::Rust, head) {
                     seen.import_of(hit);
                 }
             }
+            head_lines.entry(head.clone()).or_insert(*line);
         }
         RustSignals {
-            heads: signals.rust_path_heads.into_iter().collect(),
+            heads: head_lines.into_iter().collect(),
         }
     } else {
         RustSignals::default()
@@ -187,7 +223,10 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
         }
         if !matches!(lang, Lang::Php | Lang::Rust) {
             if let Some(ty) = node.child_by_field_name("type") {
-                sig.types.push(simple_type(text(ty, source)));
+                sig.types.push((
+                    simple_type(text(ty, source)),
+                    line_at(source, node.start_byte()),
+                ));
             }
         }
         let mut cursor = node.walk();
@@ -212,25 +251,37 @@ fn java_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 .trim()
                 .trim_end_matches('*')
                 .trim_end_matches('.');
-            sig.imports.push(name.replace(char::is_whitespace, ""));
+            sig.imports.push((
+                name.replace(char::is_whitespace, ""),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "package_declaration" => true,
         "string_literal" => {
-            sig.strings.push(unquote(text(node, source)));
+            sig.strings.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "method_invocation" => {
             if let Some(object) = node.child_by_field_name("object") {
                 if object.kind() == "identifier" {
-                    sig.types.push(text(object, source).to_string());
+                    sig.types.push((
+                        text(object, source).to_string(),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             false
         }
         "marker_annotation" | "annotation" => {
             if let Some(name) = node.child_by_field_name("name") {
-                sig.types.push(simple_type(text(name, source)));
+                sig.types.push((
+                    simple_type(text(name, source)),
+                    line_at(source, node.start_byte()),
+                ));
             }
             false
         }
@@ -247,19 +298,28 @@ fn csharp_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
             let body = body.trim_start_matches("static").trim();
             let body = body.trim_end_matches(';').trim();
             let body = body.rsplit('=').next().unwrap_or(body).trim();
-            sig.imports.push(body.replace(char::is_whitespace, ""));
+            sig.imports.push((
+                body.replace(char::is_whitespace, ""),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "string_literal"
         | "verbatim_string_literal"
         | "raw_string_literal"
         | "interpolated_string_expression" => {
-            sig.strings.push(unquote(text(node, source)));
+            sig.strings.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "attribute" => {
             if let Some(name) = node.child_by_field_name("name") {
-                sig.types.push(simple_type(text(name, source)));
+                sig.types.push((
+                    simple_type(text(name, source)),
+                    line_at(source, node.start_byte()),
+                ));
             }
             false
         }
@@ -267,14 +327,16 @@ fn csharp_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
             if let Some(object) = node.child_by_field_name("expression") {
                 let name = text(object, source);
                 if object.kind() == "identifier" {
-                    sig.types.push(name.to_string());
+                    sig.types
+                        .push((name.to_string(), line_at(source, node.start_byte())));
                 } else if matches!(
                     object.kind(),
                     "member_access_expression" | "alias_qualified_name"
                 ) {
                     let path = name.replace(char::is_whitespace, "");
                     if matches!(path.as_str(), "System.IO.File" | "global::System.IO.File") {
-                        sig.direct.push(Hit::FileIo);
+                        sig.direct
+                            .push((Hit::FileIo, line_at(source, node.start_byte())));
                     }
                 }
             }
@@ -290,21 +352,27 @@ fn dart_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
             if let Some(uri) = node.child_by_field_name("uri") {
                 let uri = unquote(text(uri, source));
                 if let Some(package) = uri.strip_prefix("package:") {
-                    sig.imports.push(package.to_string());
+                    sig.imports
+                        .push((package.to_string(), line_at(source, node.start_byte())));
                 }
             }
             true
         }
         "string_literal" => {
-            sig.strings.push(unquote(text(node, source)));
+            sig.strings.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "call_expression" => {
             if let Some(function) = node.child_by_field_name("function") {
                 if function.kind() == "identifier" {
                     let name = text(function, source);
-                    sig.calls.push(name.to_string());
-                    sig.types.push(name.to_string());
+                    sig.calls
+                        .push((name.to_string(), line_at(source, node.start_byte())));
+                    sig.types
+                        .push((name.to_string(), line_at(source, node.start_byte())));
                 }
             }
             false
@@ -325,16 +393,25 @@ fn kotlin_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 .trim_end_matches('*')
                 .trim_end_matches('.');
             let name = name.split(" as ").next().unwrap_or(name);
-            sig.imports.push(name.replace(char::is_whitespace, ""));
+            sig.imports.push((
+                name.replace(char::is_whitespace, ""),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "package_header" => true,
         "string_literal" | "multiline_string_literal" => {
-            sig.strings.push(unquote(text(node, source)));
+            sig.strings.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "user_type" => {
-            sig.types.push(simple_type(text(node, source)));
+            sig.types.push((
+                simple_type(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             false
         }
         "call_expression" => {
@@ -342,13 +419,18 @@ fn kotlin_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 match callee.kind() {
                     "identifier" => {
                         let name = text(callee, source);
-                        sig.calls.push(name.to_string());
-                        sig.types.push(name.to_string());
+                        sig.calls
+                            .push((name.to_string(), line_at(source, node.start_byte())));
+                        sig.types
+                            .push((name.to_string(), line_at(source, node.start_byte())));
                     }
                     "navigation_expression" => {
                         if let Some(object) = callee.named_child(0) {
                             if object.kind() == "identifier" {
-                                sig.types.push(text(object, source).to_string());
+                                sig.types.push((
+                                    text(object, source).to_string(),
+                                    line_at(source, node.start_byte()),
+                                ));
                             }
                         }
                     }
@@ -418,9 +500,13 @@ fn rust_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                         continue;
                     }
                     sig.rust_use_roots.insert(first.clone());
-                    sig.imports.push(first.clone());
+                    sig.imports
+                        .push((first.clone(), line_at(source, node.start_byte())));
                     if let Some(second) = second {
-                        sig.imports.push(format!("{first}::{second}"));
+                        sig.imports.push((
+                            format!("{first}::{second}"),
+                            line_at(source, node.start_byte()),
+                        ));
                     }
                 }
             }
@@ -430,24 +516,29 @@ fn rust_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
             if let Some(name) = node.child_by_field_name("name") {
                 let name = text(name, source).to_string();
                 sig.rust_use_roots.insert(name.clone());
-                sig.imports.push(name);
+                sig.imports.push((name, line_at(source, node.start_byte())));
             }
             true
         }
         "scoped_identifier" | "scoped_type_identifier" => {
             if let Some(name) = rust_crate_of(node, source) {
-                sig.rust_path_heads.push(name);
+                sig.rust_path_heads
+                    .push((name, line_at(source, node.start_byte())));
             }
             true
         }
         "string_literal" | "raw_string_literal" => {
-            sig.strings.push(rust_unquote(text(node, source)));
+            sig.strings.push((
+                rust_unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "call_expression" => {
             if let Some(function) = node.child_by_field_name("function") {
                 if function.kind() == "scoped_identifier" && rust_file_call(function, source) {
-                    sig.direct.push(Hit::FileIo);
+                    sig.direct
+                        .push((Hit::FileIo, line_at(source, node.start_byte())));
                 }
             }
             false
@@ -486,7 +577,10 @@ fn python_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     Some(name)
                 };
                 if let Some(dotted) = dotted {
-                    sig.imports.push(dotted_text(dotted, source));
+                    sig.imports.push((
+                        dotted_text(dotted, source),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             true
@@ -507,11 +601,14 @@ fn python_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     Some(name)
                 };
                 if let Some(dotted) = dotted {
-                    sig.imports
-                        .push(format!("{module}.{}", dotted_text(dotted, source)));
+                    sig.imports.push((
+                        format!("{module}.{}", dotted_text(dotted, source)),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
-            sig.imports.push(module);
+            sig.imports
+                .push((module, line_at(source, node.start_byte())));
             true
         }
         "function_definition" | "class_definition" => {
@@ -523,14 +620,20 @@ fn python_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         "call" => {
             if let Some(function) = node.child_by_field_name("function") {
                 if function.kind() == "identifier" {
-                    sig.calls.push(text(function, source).to_string());
+                    sig.calls.push((
+                        text(function, source).to_string(),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             false
         }
         "string" => {
             if node.byte_range().len() <= MAX_PYTHON_STRING {
-                sig.strings.push(python_string(text(node, source)));
+                sig.strings.push((
+                    python_string(text(node, source)),
+                    line_at(source, node.start_byte()),
+                ));
             }
             true
         }
@@ -551,18 +654,27 @@ fn swift_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 .children(&mut cursor)
                 .find(|c| c.kind() == "identifier");
             if let Some(module) = module {
-                sig.imports.push(dotted_text(module, source));
+                sig.imports.push((
+                    dotted_text(module, source),
+                    line_at(source, node.start_byte()),
+                ));
             }
             true
         }
         "type_identifier" => {
-            sig.types.push(text(node, source).to_string());
+            sig.types.push((
+                text(node, source).to_string(),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "navigation_expression" => {
             if let Some(target) = node.child_by_field_name("target") {
                 if target.kind() == "simple_identifier" {
-                    sig.types.push(text(target, source).to_string());
+                    sig.types.push((
+                        text(target, source).to_string(),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             false
@@ -570,14 +682,20 @@ fn swift_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         "call_expression" => {
             if let Some(callee) = node.named_child(0) {
                 if callee.kind() == "simple_identifier" {
-                    sig.types.push(text(callee, source).to_string());
+                    sig.types.push((
+                        text(callee, source).to_string(),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             false
         }
         "line_string_literal" | "raw_string_literal" => {
             if node.byte_range().len() <= MAX_PYTHON_STRING {
-                sig.strings.push(swift_string(text(node, source)));
+                sig.strings.push((
+                    swift_string(text(node, source)),
+                    line_at(source, node.start_byte()),
+                ));
             }
             true
         }
@@ -597,7 +715,8 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 {
                     sig.declared.insert("fetch".into());
                 }
-                sig.imports.push(module);
+                sig.imports
+                    .push((module, line_at(source, node.start_byte())));
             }
             false
         }
@@ -626,10 +745,12 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                         let name = text(function, source);
                         if name == "require" {
                             if let Some(module) = js_required_module(node, source) {
-                                sig.imports.push(module);
+                                sig.imports
+                                    .push((module, line_at(source, node.start_byte())));
                             }
                         } else {
-                            sig.calls.push(name.to_string());
+                            sig.calls
+                                .push((name.to_string(), line_at(source, node.start_byte())));
                         }
                     }
                     "member_expression" => {
@@ -638,9 +759,12 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                         if let (Some(object), Some(property)) = (object, property) {
                             if object.kind() == "identifier" {
                                 let object = text(object, source).to_string();
-                                sig.members
-                                    .push((object.clone(), text(property, source).to_string()));
-                                sig.types.push(object);
+                                sig.members.push((
+                                    object.clone(),
+                                    text(property, source).to_string(),
+                                    line_at(source, node.start_byte()),
+                                ));
+                                sig.types.push((object, line_at(source, node.start_byte())));
                             }
                         }
                     }
@@ -651,12 +775,18 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         }
         "new_expression" => {
             if let Some(constructor) = node.child_by_field_name("constructor") {
-                sig.types.push(simple_type(text(constructor, source)));
+                sig.types.push((
+                    simple_type(text(constructor, source)),
+                    line_at(source, node.start_byte()),
+                ));
             }
             false
         }
         "string" | "template_string" => {
-            sig.strings.push(unquote(text(node, source)));
+            sig.strings.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         _ => false,
@@ -742,7 +872,7 @@ fn php_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
     match node.kind() {
         "namespace_use_declaration" => {
             for root in use_roots(text(node, source)) {
-                sig.imports.push(root);
+                sig.imports.push((root, line_at(source, node.start_byte())));
             }
             true
         }
@@ -758,7 +888,10 @@ fn php_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     let name = text(function, source);
                     let name = name.strip_prefix('\\').unwrap_or(name);
                     if !name.contains('\\') {
-                        sig.calls.push(name.to_ascii_lowercase());
+                        sig.calls.push((
+                            name.to_ascii_lowercase(),
+                            line_at(source, node.start_byte()),
+                        ));
                     }
                 }
             }
@@ -773,10 +906,13 @@ fn php_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 let simple = simple_type(text(name, source));
                 if simple == "PDO" {
                     if !first_argument_is_string(node) {
-                        sig.direct.push(Hit::Db(DatabaseKind::Other));
+                        sig.direct.push((
+                            Hit::Db(DatabaseKind::Other),
+                            line_at(source, node.start_byte()),
+                        ));
                     }
                 } else {
-                    sig.types.push(simple);
+                    sig.types.push((simple, line_at(source, node.start_byte())));
                 }
             }
             false
@@ -784,7 +920,10 @@ fn php_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         "scoped_call_expression" => {
             if let Some(scope) = node.child_by_field_name("scope") {
                 if scope.kind() == "name" {
-                    sig.types.push(text(scope, source).to_string());
+                    sig.types.push((
+                        text(scope, source).to_string(),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             false
@@ -796,13 +935,19 @@ fn php_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                 if text(object, source) == "$schedule"
                     && matches!(text(name, source), "command" | "call" | "job" | "exec")
                 {
-                    sig.direct.push(Hit::Sched(ScheduleKind::LaravelSchedule));
+                    sig.direct.push((
+                        Hit::Sched(ScheduleKind::LaravelSchedule),
+                        line_at(source, node.start_byte()),
+                    ));
                 }
             }
             false
         }
         "string" | "encapsed_string" => {
-            sig.strings.push(unquote(text(node, source)));
+            sig.strings.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             true
         }
         "array_element_initializer" => {
@@ -830,10 +975,13 @@ fn php_config_pair(node: Node<'_>, source: &[u8], sig: &mut Signals) {
     }
 }
 
-fn collect_strings(node: Node<'_>, source: &[u8], out: &mut Vec<String>) {
+fn collect_strings(node: Node<'_>, source: &[u8], out: &mut Vec<(String, u64)>) {
     deeper(|| {
         if matches!(node.kind(), "string" | "encapsed_string") {
-            out.push(unquote(text(node, source)));
+            out.push((
+                unquote(text(node, source)),
+                line_at(source, node.start_byte()),
+            ));
             return;
         }
         let mut cursor = node.walk();
@@ -888,40 +1036,47 @@ fn use_roots(declaration: &str) -> Vec<String> {
 
 /// The one place raw signals become hits.
 fn decide(lang: Lang, sig: &Signals, seen: &mut Seen) {
-    for import in &sig.imports {
+    for (import, line) in &sig.imports {
+        seen.line = *line;
         for hit in name_hits(lang, import) {
             seen.import_of(hit);
         }
     }
-    for ty in &sig.types {
+    for (ty, line) in &sig.types {
         if let Some(hit) = type_hits(lang, ty) {
+            seen.line = *line;
             seen.use_of(hit);
         }
     }
-    for call in &sig.calls {
+    for (call, line) in &sig.calls {
         if sig.declared.contains(call) {
             continue;
         }
         if let Some(hit) = function_hits(lang, call) {
+            seen.line = *line;
             seen.use_of(hit);
         }
     }
-    for (object, method) in &sig.members {
+    for (object, method, line) in &sig.members {
         if let Some(hit) = member_hit(lang, object, method) {
+            seen.line = *line;
             seen.use_of(hit);
         }
     }
-    for string in &sig.strings {
+    for (string, line) in &sig.strings {
         for hit in value_hits(string) {
+            seen.line = *line;
             seen.use_of(hit);
         }
     }
-    for value in &sig.driver_values {
+    for (value, line) in &sig.driver_values {
         if let Some(hit) = driver_hit(value) {
+            seen.line = *line;
             seen.use_of(hit);
         }
     }
-    for hit in &sig.direct {
+    for (hit, line) in &sig.direct {
+        seen.line = *line;
         seen.use_of(*hit);
     }
 }

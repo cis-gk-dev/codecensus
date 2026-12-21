@@ -13,6 +13,8 @@ pub(in crate::extractors) struct Entry {
     /// Keys above this one.
     pub parents: Vec<String>,
     pub value: String,
+    /// 1-based line of this entry in the file.
+    pub line: u64,
 }
 
 impl Entry {
@@ -69,7 +71,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
     let mut stack: Vec<(usize, String)> = Vec::new();
     let mut doc = 0;
     let mut block_indent: Option<usize> = None;
-    for raw in text.lines() {
+    for (index, raw) in text.lines().enumerate() {
         let line = raw.trim_end();
         let content = line.trim_start();
         if content.is_empty() {
@@ -126,6 +128,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
                     key,
                     parents,
                     value: if opens_block { String::new() } else { value },
+                    line: index as u64 + 1,
                 });
             }
             None if is_item || !content.is_empty() => {
@@ -136,6 +139,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
                     key: String::new(),
                     parents,
                     value,
+                    line: index as u64 + 1,
                 });
             }
             None => {}

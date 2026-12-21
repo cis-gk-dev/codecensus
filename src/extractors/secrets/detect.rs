@@ -45,6 +45,18 @@ pub(super) struct Hits {
     pub rules: BTreeMap<String, u64>,
     pub entropy: BTreeMap<EntropyBucket, u64>,
     pub placeholders: u64,
+    /// One record per finding for plain output, with its line range.
+    pub details: Vec<DetailedFinding>,
+    /// Line the per-line detector is reading, counting from 1.
+    line: u64,
+}
+
+/// One finding with its line range, before the file path is attached.
+pub(super) struct DetailedFinding {
+    pub line_start: u64,
+    pub line_end: u64,
+    pub kind: SecretKind,
+    pub rule: String,
 }
 
 impl Hits {
@@ -54,6 +66,8 @@ impl Hits {
             rules: BTreeMap::new(),
             entropy: BTreeMap::new(),
             placeholders: 0,
+            details: Vec::new(),
+            line: 1,
         }
     }
 
@@ -64,6 +78,20 @@ impl Hits {
     /// Records one finding of `kind` from `rule`, with the candidate `value`
     /// read only for its entropy bucket and placeholder flag.
     pub(super) fn find(&mut self, kind: SecretKind, rule: &str, value: &str, placeholder: bool) {
+        let line = self.line;
+        self.find_span(kind, rule, value, placeholder, line, line);
+    }
+
+    /// Records a finding that spans `line_start` to `line_end`.
+    pub(super) fn find_span(
+        &mut self,
+        kind: SecretKind,
+        rule: &str,
+        value: &str,
+        placeholder: bool,
+        line_start: u64,
+        line_end: u64,
+    ) {
         *self.kinds.entry(kind).or_default() += 1;
         *self.rules.entry(rule.to_string()).or_default() += 1;
         *self
@@ -73,6 +101,12 @@ impl Hits {
         if placeholder {
             self.placeholders += 1;
         }
+        self.details.push(DetailedFinding {
+            line_start,
+            line_end,
+            kind,
+            rule: rule.to_string(),
+        });
     }
 }
 
@@ -170,7 +204,8 @@ pub(super) fn scan_file(text: &str, style: Style, file_name: &str) -> Hits {
 fn scan_in(text: &str, style: Style, file_name: &str) -> Hits {
     let mut hits = Hits::new();
     let inside_blocks = private_keys(text, &mut hits);
-    for line in text.lines() {
+    for (index, line) in text.lines().enumerate() {
+        hits.line = index as u64 + 1;
         let mut taken = Vec::new();
         tokens(line, &mut taken, &mut hits);
         if line.len() > MAX_LINE {
@@ -287,9 +322,18 @@ fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
         if !body.lines().take(6).any(is_base64_line) {
             continue;
         }
-        hit(hits, SecretKind::PrivateKeyPem, &body, false);
+        let begin = 1 + text[..at].bytes().filter(|&byte| byte == b'\n').count() as u64;
+        let mut finish = begin;
         let own = &after[..after.find(MARKER).unwrap_or(after.len())];
         let Some(newline) = own.find('\n') else {
+            hits.find_span(
+                SecretKind::PrivateKeyPem,
+                "builtin_private_key_pem",
+                &body,
+                false,
+                begin,
+                finish,
+            );
             continue;
         };
         let below = &own[newline + 1..];
@@ -297,8 +341,18 @@ fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
             .lines()
             .find(|line| line.trim_start().starts_with("-----END "));
         if let Some(end_line) = end_line {
-            inside.push(span(text, below).start..span(text, end_line).start);
+            let end_at = span(text, end_line).start;
+            finish = 1 + text[..end_at].bytes().filter(|&byte| byte == b'\n').count() as u64;
+            inside.push(span(text, below).start..end_at);
         }
+        hits.find_span(
+            SecretKind::PrivateKeyPem,
+            "builtin_private_key_pem",
+            &body,
+            false,
+            begin,
+            finish,
+        );
     }
     inside
 }

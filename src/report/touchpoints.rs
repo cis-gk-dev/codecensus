@@ -12,6 +12,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems::Tally;
+use crate::privacy::Ident;
 
 /// What the code and configuration of first-party files reach out to. Each
 /// map is keyed by a closed kind and holds a `Tally` of `files` and
@@ -110,6 +111,73 @@ pub struct Touchpoints {
     /// `_`, `:` and spaces. Values are not recorded, and a key outside the
     /// allowlist is not counted.
     pub config_keys: BTreeMap<ConfigKey, u64>,
+    /// One record per touchpoint finding with its file and 1-based line range,
+    /// in `plain` privacy only. Absent in `hashed` and `aggregate`, and absent
+    /// when no finding exists.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schemars(default)]
+    pub findings: Vec<TouchpointFinding>,
+}
+
+/// One touchpoint finding at a source location, written in `plain` privacy only.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+pub struct TouchpointFinding {
+    /// Identifier of the file: the path relative to the scan root in `plain`.
+    pub file: Ident,
+    /// First line of the finding, counting from 1.
+    pub line_start: u64,
+    /// Last line of the finding, counting from 1; equal to `line_start`.
+    pub line_end: u64,
+    /// The kind of touchpoint found at that location.
+    pub target: TouchpointTarget,
+}
+
+/// The closed kind of a touchpoint finding: one variant per evidence family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum TouchpointTarget {
+    /// A database or data store.
+    Database {
+        #[schemars(description = "The database or data-store kind.")]
+        kind: DatabaseKind,
+    },
+    /// A message queue or broker.
+    Queue {
+        #[schemars(description = "The message queue or broker kind.")]
+        kind: QueueKind,
+    },
+    /// An HTTP or REST client library.
+    HttpClient {
+        #[schemars(description = "The HTTP or REST client library kind.")]
+        kind: HttpClientKind,
+    },
+    /// A SOAP, WCF, WSDL or ASMX web service stack or file.
+    WebService {
+        #[schemars(description = "The web service stack or descriptor kind.")]
+        kind: WebServiceKind,
+    },
+    /// A mail, file transfer or directory protocol.
+    Protocol {
+        #[schemars(description = "The mail, transfer or directory protocol kind.")]
+        kind: ProtocolKind,
+    },
+    /// A scheduled or batch job mechanism.
+    Schedule {
+        #[schemars(description = "The scheduler or batch mechanism kind.")]
+        kind: ScheduleKind,
+    },
+    /// A cloud provider SDK family.
+    Cloud {
+        #[schemars(description = "The cloud provider SDK family.")]
+        kind: CloudKind,
+    },
+    /// File system read or write calls.
+    FileIo,
+    /// An allowlisted configuration key occurrence.
+    ConfigKey {
+        #[schemars(description = "The allowlisted configuration key name.")]
+        key: ConfigKey,
+    },
 }
 
 /// A database or data store, by vendor. Recognized from driver and client

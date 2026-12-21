@@ -1194,7 +1194,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.38.0"
+    "schema_version": "0.39.0"
   },
   "metrics": {
     "functions": [],
