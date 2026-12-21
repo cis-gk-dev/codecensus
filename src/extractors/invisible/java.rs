@@ -10,7 +10,7 @@
 
 use tree_sitter::Node;
 
-use super::literal::looks_like_sql;
+use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::deeper;
@@ -66,7 +66,7 @@ fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLog
     deeper(|| {
         match node.kind() {
             "string_literal" => {
-                if looks_like_sql(text(node, source)) {
+                if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 return;
@@ -123,10 +123,15 @@ fn invocation(node: Node<'_>, source: &[u8], state: &mut State, out: &mut Invisi
         return;
     };
     let name = text(name, source);
-    let object = node
-        .child_by_field_name("object")
-        .map_or("", |o| text(o, source));
-    let object = last_segment(object);
+    // A receiver longer than this cannot be one of the plain class names
+    // matched below; skipping it avoids decoding a whole method chain.
+    let object = node.child_by_field_name("object").map_or("", |o| {
+        if o.end_byte().saturating_sub(o.start_byte()) <= 64 {
+            last_segment(text(o, source))
+        } else {
+            ""
+        }
+    });
     match name {
         "forName" if object == "Class" => {
             class_lookup(node, state, out);

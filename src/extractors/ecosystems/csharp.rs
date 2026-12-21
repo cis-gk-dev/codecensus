@@ -151,7 +151,11 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
             }
             "invocation_expression" => {
                 if let Some(function) = node.child_by_field_name("function") {
-                    if is_host_builder(function.utf8_text(source).unwrap_or("")) {
+                    // Only a short callee text can name a host builder; a long
+                    // method chain is not decoded again at every link.
+                    if function.end_byte().saturating_sub(function.start_byte()) <= 256
+                        && is_host_builder(function.utf8_text(source).unwrap_or(""))
+                    {
                         found.evidence(CsharpIndicator::AspNetCoreStartup, 1);
                     }
                 }

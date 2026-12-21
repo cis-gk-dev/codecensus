@@ -9,7 +9,7 @@
 
 use tree_sitter::Node;
 
-use super::literal::looks_like_sql;
+use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::deeper;
@@ -53,7 +53,7 @@ fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLog
     deeper(|| {
         match node.kind() {
             "string" | "encapsed_string" => {
-                if looks_like_sql(text(node, source)) {
+                if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 if node.kind() == "string" {
@@ -63,7 +63,7 @@ fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLog
             "heredoc" | "nowdoc" => {
                 if node
                     .child_by_field_name("value")
-                    .is_some_and(|v| looks_like_sql(text(v, source)))
+                    .is_some_and(|v| looks_like_sql_node(v, source))
                 {
                     out.literal(LANGUAGE);
                 }
