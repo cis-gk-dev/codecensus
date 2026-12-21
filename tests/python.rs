@@ -147,6 +147,58 @@ fn python_ecosystems_touchpoints_and_clones_are_read() {
 /// A long `+` chain nests one tree level per term. Recursive tree walks used
 /// to overflow the scan thread's stack and abort the process.
 #[test]
+fn a_catalog_package_pinned_to_a_private_index_is_not_named() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(
+        root.path().join("pyproject.toml"),
+        "[project]\nname = \"app\"\ndependencies = [\"django>=4.2\", \"flask\"]\n\n\
+[tool.uv.sources]\ndjango = { index = \"company\" }\n\n\
+[[tool.uv.index]]\nname = \"company\"\nurl = \"https://pkgs.acme.internal/simple\"\n",
+    )
+    .unwrap();
+    let out = tempfile::tempdir().unwrap();
+    Command::cargo_bin("codecensus")
+        .unwrap()
+        .arg("scan")
+        .arg(root.path())
+        .arg("--out")
+        .arg(out.path())
+        .args([
+            "--fixed-clock",
+            "2026-01-01T00:00:00Z",
+            "--fixed-salt",
+            "s",
+            "--no-git",
+        ])
+        .assert()
+        .success();
+    let report: Value = serde_json::from_str(
+        &fs::read_to_string(out.path().join("codecensus-report.json")).unwrap(),
+    )
+    .unwrap();
+    let deps = report["dependencies"]["dependencies"].as_array().unwrap();
+    // flask comes from the public registry and keeps its name.
+    let flask = deps
+        .iter()
+        .find(|d| d["coordinate"]["name"] == "flask")
+        .unwrap();
+    assert_eq!(flask["coordinate"]["visibility"], "public");
+    // django is a catalog package, but pinned to a company index: hashed.
+    let private = deps
+        .iter()
+        .find(|d| d["version"]["status"] == "external")
+        .expect("django moved off the public registry");
+    assert_eq!(private["coordinate"]["visibility"], "not_public");
+    assert!(private["coordinate"].get("name").is_none());
+    assert!(private["coordinate"].get("id").is_some());
+    assert_eq!(
+        report["dependencies"]["summary"]["private_dependency_indicators"]
+            ["not_public_dependencies"],
+        1
+    );
+}
+
+#[test]
 fn a_deeply_nested_expression_scans_without_crashing() {
     let tree = tempfile::tempdir().unwrap();
     let chain = "\n    + 1".repeat(50_000);

@@ -67,6 +67,8 @@
 
 use toml::{Table, Value};
 
+use std::collections::HashMap;
+
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind};
 use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, Scope};
 
@@ -389,16 +391,20 @@ fn pyproject(file: &FileInput, text: &str) -> Option<Project> {
                 _ => {}
             }
         }
+        let mut index_kinds: HashMap<String, RegistryKind> = HashMap::new();
         if let Some(indexes) = uv.get("index").and_then(Value::as_array) {
-            for url in indexes
-                .iter()
-                .filter_map(|i| i.get("url").and_then(Value::as_str))
-            {
-                project.repos.push(repo(RegistryKind::from_url(url)));
+            for entry in indexes {
+                if let Some(url) = entry.get("url").and_then(Value::as_str) {
+                    let kind = RegistryKind::from_url(url);
+                    project.repos.push(repo(kind));
+                    if let Some(name) = entry.get("name").and_then(Value::as_str) {
+                        index_kinds.insert(name.to_string(), kind);
+                    }
+                }
             }
         }
         if let Some(sources) = uv.get("sources").and_then(Value::as_table) {
-            apply_uv_sources(&mut project, sources);
+            apply_uv_sources(&mut project, sources, &index_kinds);
         }
     }
 
@@ -409,7 +415,11 @@ fn pyproject(file: &FileInput, text: &str) -> Option<Project> {
 }
 
 /// `[tool.uv.sources]` moves a dependency off the public index.
-fn apply_uv_sources(project: &mut Project, sources: &Table) {
+fn apply_uv_sources(
+    project: &mut Project,
+    sources: &Table,
+    index_kinds: &HashMap<String, RegistryKind>,
+) {
     for (name, source) in sources {
         let Some(source) = source.as_table() else {
             continue;
@@ -422,6 +432,17 @@ fn apply_uv_sources(project: &mut Project, sources: &Table) {
             (LOCAL, RegistryKind::Local)
         } else if let Some(url) = source.get("url").and_then(Value::as_str) {
             (EXTERNAL, RegistryKind::from_url(url))
+        } else if let Some(index) = source.get("index").and_then(Value::as_str) {
+            match index_kinds
+                .get(index)
+                .copied()
+                .unwrap_or(RegistryKind::Custom)
+            {
+                // A source on the public PyPI index stays public; any other
+                // named index, or one the scan does not define, is private.
+                RegistryKind::Pypi => continue,
+                kind => (EXTERNAL, kind),
+            }
         } else {
             continue;
         };
@@ -540,14 +561,12 @@ fn requirement_line(project: &mut Project, line: &str, scope: Scope) {
 
 /// A requirement that is a URL, a VCS reference or a path.
 fn direct_reference(project: &mut Project, line: &str, scope: Scope) {
-    let local = is_path(line) && !line.contains("://");
+    // `file:///abs/path` is a local source, like `file:../rel` and `./path`.
+    let local = (is_path(line) && !line.contains("://")) || line.starts_with("file://");
     if local {
         project.local_file_deps += 1;
         project.repos.push(repo(RegistryKind::Local));
     }
-    let Some(name) = egg_name(line) else {
-        return;
-    };
     let (version, kind) = if local {
         (LOCAL, RegistryKind::Local)
     } else if line.starts_with("git+") {
@@ -558,6 +577,11 @@ fn direct_reference(project: &mut Project, line: &str, scope: Scope) {
     if !local {
         project.repos.push(repo(kind));
     }
+    // A VCS or URL reference without `#egg=` names no package, but the
+    // registry it comes from is still known.
+    let Some(name) = egg_name(line) else {
+        return;
+    };
     project.deps.push(dep(
         DependencyRole::Dependency,
         scope,
@@ -646,6 +670,19 @@ fn setup_cfg(text: &str) -> Option<Project> {
 fn pipfile(file: &FileInput, text: &str) -> Option<Project> {
     let root: Table = text.parse().ok()?;
     let mut project = Project::new(BuildSystem::Pipenv);
+    // `[[source]]` name to registry kind, so a package's `index = "name"`
+    // tells a private index from the public PyPI one.
+    let mut index_kinds: HashMap<String, RegistryKind> = HashMap::new();
+    if let Some(sources) = root.get("source").and_then(Value::as_array) {
+        for source in sources {
+            if let Some(url) = source.get("url").and_then(Value::as_str) {
+                let kind = RegistryKind::from_url(url);
+                if let Some(name) = source.get("name").and_then(Value::as_str) {
+                    index_kinds.insert(name.to_string(), kind);
+                }
+            }
+        }
+    }
     for (section, scope) in [("packages", Scope::Compile), ("dev-packages", Scope::Dev)] {
         let Some(packages) = root.get(section).and_then(Value::as_table) else {
             continue;
@@ -655,6 +692,7 @@ fn pipfile(file: &FileInput, text: &str) -> Option<Project> {
                 break;
             }
             let mut version = None;
+            let mut repo_kind = None;
             match value {
                 Value::String(constraint) => version = Some(constraint.clone()),
                 Value::Table(spec) => {
@@ -664,13 +702,27 @@ fn pipfile(file: &FileInput, text: &str) -> Option<Project> {
                         .map(str::to_string);
                     if spec.contains_key("path") || spec.contains_key("file") {
                         version = Some(LOCAL.to_string());
-                        project.repos.push(repo(RegistryKind::Local));
+                        repo_kind = Some(RegistryKind::Local);
                     } else if spec.contains_key("git") {
                         version = Some(EXTERNAL.to_string());
-                        project.repos.push(repo(RegistryKind::Vcs));
+                        repo_kind = Some(RegistryKind::Vcs);
+                    } else if let Some(index) = spec.get("index").and_then(Value::as_str) {
+                        // A named index other than the public PyPI one, or
+                        // one this Pipfile does not define, is private.
+                        let kind = index_kinds
+                            .get(index)
+                            .copied()
+                            .unwrap_or(RegistryKind::Custom);
+                        if kind != RegistryKind::Pypi {
+                            version = Some(EXTERNAL.to_string());
+                            repo_kind = Some(kind);
+                        }
                     }
                 }
                 _ => {}
+            }
+            if let Some(kind) = repo_kind {
+                project.repos.push(repo(kind));
             }
             project.deps.push(dep(
                 DependencyRole::Dependency,

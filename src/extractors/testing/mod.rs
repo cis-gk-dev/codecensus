@@ -210,7 +210,7 @@ fn read_declared(file: &FileInput, text: &str, found: &mut Found) {
         dart::read_pubspec(text, found);
     } else if name == "cargo.toml" {
         rust::read_cargo(text, found);
-    } else if is_python_manifest(&name) {
+    } else if is_python_manifest(file) {
         for dependency in crate::extractors::manifests::python::dependency_names(file, text) {
             python::read_dependency(&dependency, found);
         }
@@ -219,10 +219,13 @@ fn read_declared(file: &FileInput, text: &str, found: &mut Found) {
     }
 }
 
-/// `pyproject.toml`, `setup.cfg`, `Pipfile` and `requirements*.txt`.
-fn is_python_manifest(name: &str) -> bool {
-    matches!(name, "pyproject.toml" | "setup.cfg" | "pipfile")
-        || (name.starts_with("requirements") && name.ends_with(".txt"))
+/// `pyproject.toml`, `setup.cfg`, `Pipfile` and requirements files:
+/// `requirements*.txt`, `requirements*.in`, and `.txt` or `.in` files in a
+/// `requirements` directory.
+fn is_python_manifest(file: &FileInput) -> bool {
+    let name = file.name_lowercase();
+    matches!(name.as_str(), "pyproject.toml" | "setup.cfg" | "pipfile")
+        || crate::extractors::manifests::python::is_manifest(file)
 }
 
 impl Extractor for TestingExtractor {
@@ -345,7 +348,7 @@ fn is_declaring_file(file: &FileInput) -> bool {
         || name == "pubspec.yaml"
         || name == "cargo.toml"
         || name == "pytest.ini"
-        || is_python_manifest(&name)
+        || is_python_manifest(file)
         || name == "cypress.json"
         || name.starts_with("cypress.config.")
         || name.starts_with("playwright.config.")

@@ -1310,6 +1310,56 @@ git+https://example.com/x.git#egg=Private_Pkg\n-e ./vendor/thing\n-e git+https:/
 }
 
 #[test]
+fn file_url_entries_are_local_and_nameless_vcs_lines_keep_their_registry() {
+    let tree = ["requirements.txt"];
+    let text = "-e file:///opt/vendor/thing#egg=thing\n-e git+https://example.com/noname.git\n";
+    let project = python_project(&tree, "requirements.txt", text).unwrap();
+    // `file:///abs/path` is a local source, like `file:../rel` and `./path`.
+    assert_eq!(dep(&project, "thing").version.as_deref(), Some("file:"));
+    assert_eq!(project.local_file_deps, 1);
+    // A git reference without `#egg=` names no package, but its registry is
+    // still recorded.
+    let names: Vec<String> = declared(&project).into_iter().map(|d| d.0).collect();
+    assert_eq!(names, ["thing"]);
+    let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
+    assert!(kinds.contains(&RegistryKind::Local));
+    assert!(kinds.contains(&RegistryKind::Vcs));
+}
+
+#[test]
+fn a_dependency_pinned_to_a_private_index_moves_off_the_public_registry() {
+    let pyproject = "[project]\nname = \"app\"\ndependencies = [\"django>=4.2\", \"flask\"]\n\n\
+[tool.uv.sources]\ndjango = { index = \"company\" }\nflask = { index = \"public\" }\nunknown = { index = \"not-in-this-file\" }\n\n\
+[[tool.uv.index]]\nname = \"company\"\nurl = \"https://pkgs.acme.internal/simple\"\n\n\
+[[tool.uv.index]]\nname = \"public\"\nurl = \"https://pypi.org/simple\"\n";
+    let project = python_project(&["pyproject.toml"], "pyproject.toml", pyproject).unwrap();
+    assert_eq!(
+        dep(&project, "django").version.as_deref(),
+        Some("git+https:")
+    );
+    // A source on the public PyPI index stays public.
+    assert_eq!(dep(&project, "flask").version, None);
+    assert!(project.repos.iter().any(|r| r.kind == RegistryKind::Custom));
+
+    let pipfile = "[[source]]\nurl = \"https://pypi.org/simple\"\nname = \"pypi\"\n\n\
+[[source]]\nurl = \"https://pkgs.acme.internal/simple\"\nname = \"company\"\n\n\
+[packages]\nrequests = {version = \"==2.31.0\", index = \"company\"}\nflask = {version = \">=2\", index = \"pypi\"}\n\
+django = {index = \"missing-from-sources\"}\n";
+    let project = python_project(&["Pipfile"], "Pipfile", pipfile).unwrap();
+    assert_eq!(
+        dep(&project, "requests").version.as_deref(),
+        Some("git+https:")
+    );
+    // On the public index the declared version is kept.
+    assert_eq!(dep(&project, "flask").version.as_deref(), Some(">=2"));
+    // An index name the Pipfile does not define counts as private.
+    assert_eq!(
+        dep(&project, "django").version.as_deref(),
+        Some("git+https:")
+    );
+}
+
+#[test]
 fn setup_cfg_and_pipfile_are_read_as_data() {
     let cfg = "[metadata]\nname = Legacy_Pkg\nversion = 2.0\n\n[options]\npython_requires = >=3.7\ninstall_requires =\n    six\n    attrs>=20  # pinned\nsetup_requires = wheel\ntests_require = pytest\n\n[options.extras_require]\ntest = mock\nfull =\n    pandas\n\n[flake8]\nmax-line-length = 100\n";
     let tree = ["setup.cfg"];
