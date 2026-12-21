@@ -97,6 +97,7 @@ pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>
         host_os_family: HostOsFamily::current(),
         duration_ms: 0,
         privacy: options.privacy.level(),
+        source: None,
         options: Options {
             root_count: options.roots.len() as u64,
             max_file_size_bytes: options.max_file_size,

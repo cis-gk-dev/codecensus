@@ -274,6 +274,107 @@ fn no_git_skips_the_history() {
     assert_eq!(report["coverage"]["git"]["status"], "disabled");
     assert_eq!(report["git"]["commits"], 0);
     assert_eq!(report["git"]["files"], serde_json::json!([]));
+    assert!(report["meta"].get("source").is_none());
+}
+
+/// A one-commit repository whose index matches its working tree.
+fn source_repo() -> (tempfile::TempDir, Repo, gix_hash::ObjectId) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("a.txt", "a\n");
+    let head = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.set_branch("main", head);
+    (dir, repo, head)
+}
+
+#[test]
+fn meta_source_records_the_clean_head_at_every_privacy_level() {
+    let (dir, repo, head) = source_repo();
+    repo.set_remote("https://git.corp-example.test/secret/repo.git");
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let source = &report["meta"]["source"];
+    assert_eq!(source["head"], head.to_string());
+    assert_eq!(source["head_time"], "2025-01-01T12:00:00Z");
+    assert_eq!(source["dirty"], false);
+    // A remote URL alone is no upstream ref.
+    assert!(source.get("commits_behind_upstream").is_none());
+
+    let hashed = scan(dir.path(), &[]);
+    let id = hashed["meta"]["source"]["head"].as_str().unwrap();
+    assert_eq!(id.len(), 16);
+    assert_ne!(id, head.to_string());
+    assert!(!id.contains(&head.to_string()[..8]));
+
+    let aggregate = scan(dir.path(), &["--privacy", "aggregate"]);
+    let source = &aggregate["meta"]["source"];
+    assert!(source.get("head").is_none());
+    assert_eq!(source["head_time"], "2025-01-01T12:00:00Z");
+    assert_eq!(source["dirty"], false);
+}
+
+#[test]
+fn meta_source_marks_an_edited_untracked_or_staged_tree_dirty() {
+    let (dir, _, _) = source_repo();
+    fs::write(dir.path().join("a.txt"), "edited content\n").unwrap();
+    assert_eq!(scan(dir.path(), &[])["meta"]["source"]["dirty"], true);
+
+    let (dir, _, _) = source_repo();
+    fs::write(dir.path().join("new.txt"), "new\n").unwrap();
+    assert_eq!(scan(dir.path(), &[])["meta"]["source"]["dirty"], true);
+
+    // A staged change only: the index holds new content while HEAD and the
+    // working tree still hold the old one.
+    let (dir, mut repo, _) = source_repo();
+    repo.put("a.txt", "staged content\n");
+    repo.write_index();
+    fs::write(dir.path().join("a.txt"), "a\n").unwrap();
+    assert_eq!(scan(dir.path(), &[])["meta"]["source"]["dirty"], true);
+}
+
+#[test]
+fn meta_source_is_clean_for_a_repository_with_a_submodule() {
+    let (dir, mut repo, first) = source_repo();
+    let submodule =
+        gix_hash::ObjectId::from_hex(b"1111111111111111111111111111111111111111").unwrap();
+    repo.put_submodule("libs/sub", submodule);
+    let head = repo.commit(&ALICE, day(1), "SECRETMSG two", &[first]);
+    repo.set_branch("main", head);
+    let report = scan(dir.path(), &[]);
+    assert_eq!(report["meta"]["source"]["dirty"], false);
+}
+
+#[test]
+fn meta_source_reads_a_detached_head() {
+    let (dir, _, head) = source_repo();
+    fs::write(dir.path().join(".git/HEAD"), format!("{head}\n")).unwrap();
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    assert_eq!(report["meta"]["source"]["head"], head.to_string());
+    assert!(report["meta"]["source"]
+        .get("commits_behind_upstream")
+        .is_none());
+}
+
+#[test]
+fn meta_source_counts_the_commits_the_upstream_has_ahead() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("a.txt", "a\n");
+    let c1 = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.set_branch("main", c1);
+    repo.put("b.txt", "b\n");
+    let c2 = repo.commit(&BOB, day(1), "SECRETMSG two", &[c1]);
+    repo.set_remote_branch("origin", "main", c2);
+    repo.set_upstream("main", "origin");
+    let report = scan(dir.path(), &[]);
+    assert_eq!(report["meta"]["source"]["commits_behind_upstream"], 1);
+}
+
+#[test]
+fn meta_source_is_absent_without_a_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("a.txt"), "x\n").unwrap();
+    let report = scan(dir.path(), &[]);
+    assert!(report["meta"].get("source").is_none());
 }
 
 #[test]

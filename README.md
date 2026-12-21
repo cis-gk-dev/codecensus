@@ -160,6 +160,10 @@ Types and functions inside a file get their identifier from `FileInput::entity_i
 
 The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for tests only.
 
+### Scanned commit
+
+`meta.source` records which commit the scan read, from the first scan root that holds a repository: `head` (`HEAD`'s commit id, full in `plain`, salted HMAC in `hashed`, absent in `aggregate`), `head_time` (author date, RFC 3339 UTC), `dirty` (the index or working tree differs from `HEAD`, including untracked files git does not ignore), and `commits_behind_upstream` (how many commits the branch's remote-tracking ref has that `HEAD` does not, absent when there is no upstream ref). Upstream comes from local config and refs only; the scan never fetches. `--no-git` and a root with no repository leave `meta.source` out.
+
 ### Public coordinates
 
 A dependency coordinate is named in clear only when the exact `(group, artifact)` pair is a row of the embedded catalog (`src/engine/catalog.rs`, a sorted data table covering the common public Maven artifacts); Gradle plugin ids and groupless jar names match an exact id list. A public-looking group does not vouch for anything: `org.apache.acmecorp:x`, `org.springframework.boot:acme-starter` and the plugin id `org.apache.acmecorp.conventions` are all treated as internal. The clear text is the catalog row's own string, never the extractor's input, so `Scan::coordinate` cannot be made to print arbitrary text. Everything else is a salted `Ident` in `hashed` and only counted in `aggregate`. To make a public artifact visible, add its row to the catalog in sorted position (a unit test checks order and duplicates).
