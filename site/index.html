@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>codecensus &mdash; Offline codebase fact collector</title>
+  <meta name="description" content="Offline, open-source codebase fact collector that turns source code into a local report without sending code anywhere.">
+  <link rel="canonical" href="https://codecensus.zafar.dev/">
+  <meta name="theme-color" content="#0058A3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="codecensus">
+  <meta property="og:title" content="codecensus &mdash; Offline codebase fact collector">
+  <meta property="og:description" content="Offline, open-source codebase fact collector that turns source code into a local report without sending code anywhere.">
+  <meta property="og:url" content="https://codecensus.zafar.dev/">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/assets/mark.svg" width="32" height="32" alt="">
+        <span>codecensus</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/download/">Download</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/code-signing-policy/">Code signing</a></li>
+          <li><a class="nav-github" href="https://github.com/rafazafar/codecensus">GitHub <span class="ext" aria-hidden="true">&nearr;</span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Offline &middot; Open source &middot; Apache-2.0</p>
+          <h1 id="hero-title">Facts about a codebase, kept on your machine.</h1>
+          <p class="lead">codecensus is an offline, open-source codebase fact collector. It turns source code into a clear local report and never sends code anywhere.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/download/">Download</a>
+            <a class="btn btn-secondary" href="https://github.com/rafazafar/codecensus">View on GitHub <span class="ext" aria-hidden="true">&nearr;</span></a>
+          </div>
+          <p class="hero-trust"><span>Windows, macOS, and Linux</span><span>No account</span><span>No telemetry</span></p>
+        </div>
+
+        <figure class="hero-visual">
+          <div class="report-card">
+            <div class="report-card-top">
+              <div>
+                <p class="report-kicker">Example report</p>
+                <p class="report-title">codecensus-report.html</p>
+              </div>
+              <span class="local-badge">
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                Local only
+              </span>
+            </div>
+
+            <dl class="report-stats">
+              <div>
+                <dt>Files</dt>
+                <dd>1,284</dd>
+              </div>
+              <div>
+                <dt>Lines of code</dt>
+                <dd>86,420</dd>
+              </div>
+              <div>
+                <dt>Languages</dt>
+                <dd>7</dd>
+              </div>
+            </dl>
+
+            <div class="report-block">
+              <div class="report-block-head">
+                <span>Top languages</span>
+                <span>Lines</span>
+              </div>
+              <ul class="lang-bars">
+                <li>
+                  <span class="lang-name">TypeScript</span>
+                  <span class="lang-bar" aria-hidden="true"><span class="lang-fill fill-1"></span></span>
+                  <span class="lang-val">36,240</span>
+                </li>
+                <li>
+                  <span class="lang-name">Python</span>
+                  <span class="lang-bar" aria-hidden="true"><span class="lang-fill fill-2"></span></span>
+                  <span class="lang-val">24,180</span>
+                </li>
+                <li>
+                  <span class="lang-name">Rust</span>
+                  <span class="lang-bar" aria-hidden="true"><span class="lang-fill fill-3"></span></span>
+                  <span class="lang-val">15,600</span>
+                </li>
+                <li>
+                  <span class="lang-name">Dart</span>
+                  <span class="lang-bar" aria-hidden="true"><span class="lang-fill fill-4"></span></span>
+                  <span class="lang-val">10,400</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="report-block">
+              <div class="report-block-head">
+                <span>File identifiers</span>
+                <span>privacy: hashed</span>
+              </div>
+              <ul class="hash-list">
+                <li>9f3ac2d1e4b7</li>
+                <li>42be7d0c9a18</li>
+                <li>c71e55f09d3a</li>
+              </ul>
+            </div>
+          </div>
+          <figcaption>Example summary with illustrative values. This is not a real scan.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <div class="privacy-strip">
+      <div class="wrap privacy-strip-inner">
+        <p class="strip-item">
+          <strong>No telemetry</strong>
+          <span>No analytics, accounts, or usage tracking.</span>
+        </p>
+        <p class="strip-item">
+          <strong>No network access</strong>
+          <span>Reads files as data and never runs scanned code.</span>
+        </p>
+        <p class="strip-item">
+          <strong>Hashed names by default</strong>
+          <span>File names, authors, and non-public packages stay as salted identifiers.</span>
+        </p>
+        <a class="arrow-link" href="/privacy/">Privacy notes <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      </div>
+    </div>
+
+    <section class="section" id="what-it-collects" aria-labelledby="collect-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">What it collects</p>
+          <h2 id="collect-title">A factual map of a codebase.</h2>
+          <p>codecensus records structure, size, and dependencies. It does not score quality or label code. Every section is plain data you can inspect.</p>
+        </div>
+
+        <div class="card-grid">
+          <article class="info-card">
+            <span class="card-index" aria-hidden="true">01</span>
+            <h3>Inventory and languages</h3>
+            <p>File counts, lines per language, encoding, line endings, and origin: first-party, generated, or vendored. Counts split into programming, markup, data, and prose, with skipped files and coverage recorded.</p>
+          </article>
+          <article class="info-card">
+            <span class="card-index" aria-hidden="true">02</span>
+            <h3>Complexity and metrics</h3>
+            <p>Raw per-function and per-type numbers for Java, C#, JavaScript, TypeScript, PHP, Dart, Rust, Python, and Swift: length, parameters, cyclomatic and cognitive complexity, nesting depth, and Halstead counts. Token counts for every readable text file.</p>
+          </article>
+          <article class="info-card">
+            <span class="card-index" aria-hidden="true">03</span>
+            <h3>Dependencies and ecosystems</h3>
+            <p>Manifests and lockfiles for .NET, npm, Yarn, pnpm, Composer, pub, Python, and Cargo: declarations, resolved versions, ranges, and runtime targets. A per-language dependency graph links files, types, and packages.</p>
+          </article>
+          <article class="info-card">
+            <span class="card-index" aria-hidden="true">04</span>
+            <h3>Report and privacy levels</h3>
+            <p>One JSON report and one self-contained HTML report that opens offline and prints. Choose <code>hashed</code> by default, <code>aggregate</code> for totals only, or <code>plain</code> when names must be visible; <code>plain</code> also needs <code>--confirm-plain</code>.</p>
+          </article>
+        </div>
+
+        <p class="footnote"><strong>Also recorded:</strong> coverage and parse status, likely secrets and touchpoints by kind (with file and line range in <code>plain</code> only), and local Git facts such as commit time, dirty state, commits behind upstream, and author counts after <code>.mailmap</code>. No author name or email is written to the report.</p>
+      </div>
+    </section>
+
+    <section class="section section--tint" id="how-it-works" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2 id="how-title">Three steps, all on your machine.</h2>
+          <p>Use the desktop app for a guided scan, or the CLI for scripts and automation.</p>
+        </div>
+
+        <div class="how-grid">
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Choose a folder</h3>
+                <p>Pick one folder in the desktop app, or pass one or more paths to the CLI. The desktop app checks that the folder is readable and that the output folder is writable and outside the input.</p>
+              </div>
+            </li>
+            <li class="step">
+              <div>
+                <h3>Scan locally</h3>
+                <p>The scanner walks the files once, skips binaries and ignored paths, classifies each file, and runs the extractors. It needs no network access and never runs the code it scans.</p>
+              </div>
+            </li>
+            <li class="step">
+              <div>
+                <h3>Review and share the report</h3>
+                <p>Open the offline HTML report or the JSON written next to it. Check what it contains, then send the files yourself. Output stays where you write it.</p>
+              </div>
+            </li>
+          </ol>
+
+          <div>
+            <div class="code-panel">
+              <div class="code-panel-head">
+                <span>CLI</span>
+                <span>offline scan</span>
+              </div>
+              <pre><code># Writes codecensus-report.json and codecensus-report.html
+codecensus scan &lt;path&gt;... --out &lt;dir&gt;
+
+# Privacy levels: hashed (default) | aggregate | plain
+# plain also needs --confirm-plain
+codecensus scan ./project --out ./report --privacy hashed</code></pre>
+            </div>
+            <p class="code-note">More flags: <code>--include</code>, <code>--exclude</code>, <code>--max-file-size</code>, <code>--threads</code>, <code>--per-root</code>, <code>--summary-json</code>, and <code>--author-alias</code>. <a href="https://github.com/rafazafar/codecensus#usage">Read the CLI reference <span class="ext" aria-hidden="true">&nearr;</span></a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="trust" aria-labelledby="trust-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Trust and verification</p>
+          <h2 id="trust-title">Check the build before you run it.</h2>
+          <p>Releases are built on GitHub-hosted runners from the tagged commit. Each public release ships the evidence needed to verify what you downloaded.</p>
+        </div>
+
+        <ul class="badge-row" aria-label="Project status badges">
+          <li>
+            <a href="https://github.com/rafazafar/codecensus/actions/workflows/ci.yml">
+              <img src="https://github.com/rafazafar/codecensus/actions/workflows/ci.yml/badge.svg?branch=main" width="83" height="20" alt="CI workflow status">
+            </a>
+          </li>
+          <li>
+            <a href="https://scorecard.dev/viewer/?uri=github.com/rafazafar/codecensus">
+              <img src="https://api.scorecard.dev/projects/github.com/rafazafar/codecensus/badge" width="136" height="20" alt="OpenSSF Scorecard score">
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/rafazafar/codecensus/blob/main/LICENSE">
+              <img src="https://img.shields.io/github/license/rafazafar/codecensus?label=license" width="120" height="20" alt="License: Apache-2.0">
+            </a>
+          </li>
+        </ul>
+
+        <ul class="check-grid">
+          <li class="check-item">
+            <h3>SHA-256 checksums</h3>
+            <p>Every CLI archive, desktop installer, and disk image has a matching <code>.sha256</code> file.</p>
+          </li>
+          <li class="check-item">
+            <h3>GitHub build attestations</h3>
+            <p><code>gh attestation verify</code> confirms an archive came from this repository's release workflow at the expected tag.</p>
+          </li>
+          <li class="check-item">
+            <h3>Sigstore signatures</h3>
+            <p>Keyless <code>cosign verify-blob</code> signatures with a <code>.sigstore.json</code> bundle for each CLI archive and JSON evidence file.</p>
+          </li>
+          <li class="check-item">
+            <h3>CycloneDX SBOM</h3>
+            <p><code>codecensus.cdx.json</code> lists the components in the build.</p>
+          </li>
+          <li class="check-item">
+            <h3>Build provenance</h3>
+            <p><code>build-provenance.json</code> records the commit, workflow run, and artifact hashes.</p>
+          </li>
+          <li class="check-item">
+            <h3>Reproducible builds</h3>
+            <p><code>reproducibility.json</code> compares the release build with an independent rebuild and lists any changed files.</p>
+          </li>
+        </ul>
+
+        <div class="link-row trust-links">
+          <a class="arrow-link" href="https://github.com/rafazafar/codecensus/blob/main/docs/verify-before-you-run.md">Verification guide <span class="ext" aria-hidden="true">&nearr;</span></a>
+          <a class="arrow-link" href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">Security policy and private disclosure <span class="ext" aria-hidden="true">&nearr;</span></a>
+          <a class="arrow-link" href="https://github.com/rafazafar/codecensus/security">Code scanning results <span class="ext" aria-hidden="true">&nearr;</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="code-signing" aria-labelledby="signing-title">
+      <div class="wrap">
+        <div class="signing-panel">
+          <div>
+            <p class="eyebrow">Code signing policy</p>
+            <h2 id="signing-title">Windows code signing</h2>
+            <p class="attribution">Free code signing provided by SignPath.io, certificate by SignPath Foundation.</p>
+            <p class="signing-status"><strong>Status:</strong> Windows signing is not active yet. The project is preparing its application to SignPath Foundation. Until the application is approved and the repository is configured, Windows releases are unsigned and <code class="nowrap">Get-AuthenticodeSignature</code> reports <code>NotSigned</code>.</p>
+            <a class="arrow-link" href="/code-signing-policy/">Read the full code signing policy <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
+          <aside class="signing-aside" aria-label="What SignPath will sign">
+            <h3>What gets signed once active</h3>
+            <ul>
+              <li><code>codecensus.exe</code>, the Windows scanner</li>
+              <li><code>codecensus_desktop.exe</code>, the Windows desktop app</li>
+              <li><code>codecensus-desktop-setup-&lt;version&gt;-x64.exe</code>, the installer</li>
+            </ul>
+            <p>macOS and Linux releases are not signed by SignPath.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band" aria-labelledby="cta-title">
+      <div class="wrap">
+        <h2 id="cta-title">Scan a codebase without sending it anywhere.</h2>
+        <p>Download codecensus for Windows, macOS, or Linux. Free and open source under Apache-2.0.</p>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="/download/">Download</a>
+          <a class="btn btn-secondary" href="https://github.com/rafazafar/codecensus">View on GitHub <span class="ext" aria-hidden="true">&nearr;</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/">
+            <img class="brand-mark" src="/assets/mark.svg" width="32" height="32" alt="">
+            <span>codecensus</span>
+          </a>
+          <p>Offline, open-source codebase fact collector that turns source code into a local report without sending code anywhere.</p>
+        </div>
+        <nav class="footer-nav" aria-label="Footer">
+          <div>
+            <h2 class="footer-heading">Product</h2>
+            <ul>
+              <li><a href="/download/">Download</a></li>
+              <li><a href="https://github.com/rafazafar/codecensus">GitHub</a></li>
+              <li><a href="https://github.com/rafazafar/codecensus/blob/main/LICENSE">License (Apache-2.0)</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2 class="footer-heading">Trust</h2>
+            <ul>
+              <li><a href="/privacy/">Privacy</a></li>
+              <li><a href="/code-signing-policy/">Code signing policy</a></li>
+              <li><a href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">Security policy</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-base">
+        <p>codecensus &middot; Licensed under Apache-2.0</p>
+        <p>No analytics &middot; No tracking cookies &middot; No third-party scripts</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
