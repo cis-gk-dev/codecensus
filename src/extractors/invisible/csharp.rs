@@ -10,7 +10,7 @@
 
 use tree_sitter::Node;
 
-use super::literal::looks_like_sql;
+use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::deeper;
@@ -61,13 +61,13 @@ fn walk(
     deeper(|| {
         match node.kind() {
             "string_literal" | "verbatim_string_literal" | "raw_string_literal" => {
-                if looks_like_sql(text(node, source)) {
+                if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 return;
             }
             "interpolated_string_expression" => {
-                if looks_like_sql(text(node, source)) {
+                if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 // The holes can hold calls; the text is not read again.

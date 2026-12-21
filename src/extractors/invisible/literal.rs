@@ -4,6 +4,26 @@
 /// How much of a literal is read. A statement shows in its first words.
 const READ_LIMIT: usize = 600;
 
+/// `looks_like_sql` on a tree-sitter node, reading at most `READ_LIMIT`
+/// characters from the start of its text. The whole node is never
+/// UTF-8-validated: a huge template literal or string costs a constant slice.
+pub(super) fn looks_like_sql_node(node: tree_sitter::Node<'_>, source: &[u8]) -> bool {
+    let start = node.start_byte().min(source.len());
+    let end = node
+        .end_byte()
+        .min(source.len())
+        .min(start + READ_LIMIT * 4);
+    let bytes = &source[start..end];
+    let text = match std::str::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(error) => match std::str::from_utf8(&bytes[..error.valid_up_to()]) {
+            Ok(text) => text,
+            Err(_) => return false,
+        },
+    };
+    looks_like_sql(text)
+}
+
 /// True when the literal starts the way a SQL statement starts. A heuristic:
 /// English that begins "Select ... from" or "Update ... set" is a hit too.
 pub(super) fn looks_like_sql(raw: &str) -> bool {

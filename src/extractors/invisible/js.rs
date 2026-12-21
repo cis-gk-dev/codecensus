@@ -7,7 +7,7 @@
 
 use tree_sitter::Node;
 
-use super::literal::looks_like_sql;
+use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::deeper;
@@ -47,7 +47,7 @@ fn walk(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {
     deeper(|| {
         match node.kind() {
             "string" | "template_string" => {
-                if looks_like_sql(text(node, source)) {
+                if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 // A template's holes can hold calls.
