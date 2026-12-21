@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code signing policy &mdash; codecensus</title>
+  <meta name="description" content="Code signing policy for codecensus: SignPath Foundation attribution, current Windows signing status, what is signed, team roles, and how to verify a signature.">
+  <link rel="canonical" href="https://codecensus.zafar.dev/code-signing-policy/">
+  <meta name="theme-color" content="#0058A3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="codecensus">
+  <meta property="og:title" content="Code signing policy &mdash; codecensus">
+  <meta property="og:description" content="Code signing policy for codecensus: SignPath Foundation attribution, current Windows signing status, what is signed, team roles, and how to verify a signature.">
+  <meta property="og:url" content="https://codecensus.zafar.dev/code-signing-policy/">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/assets/mark.svg" width="32" height="32" alt="">
+        <span>codecensus</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/download/">Download</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/code-signing-policy/" aria-current="page">Code signing</a></li>
+          <li><a class="nav-github" href="https://github.com/rafazafar/codecensus">GitHub <span class="ext" aria-hidden="true">&nearr;</span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <header class="page-head">
+      <div class="wrap">
+        <p class="eyebrow">Code signing policy</p>
+        <h1>Code signing policy</h1>
+        <p class="lead">Free code signing provided by SignPath.io, certificate by SignPath Foundation.</p>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <section class="page-section" aria-label="Overview and status">
+        <div class="wrap">
+          <div class="column prose">
+            <p>This page is the code signing policy for codecensus. It follows the <a href="https://signpath.org/terms">SignPath Foundation terms for open source projects</a>. Code signing is provided by <a href="https://about.signpath.io/">SignPath.io</a> with a certificate from the <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+            <div class="status-box">
+              <p><strong>Status.</strong> Windows signing is not active yet. The project is preparing its application to SignPath Foundation. Until SignPath Foundation approves the application and the repository has the signing settings below, Windows releases are unsigned and <code class="nowrap">Get-AuthenticodeSignature</code> reports <code>NotSigned</code>. The release workflow starts signing by itself once the repository is configured, so this status line is the only text that changes.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-section" aria-labelledby="what-is-signed">
+        <div class="wrap">
+          <div class="column prose">
+            <h2 id="what-is-signed">What is signed</h2>
+            <p>Only Windows release binaries that this repository builds from its own source are signed:</p>
+            <ul>
+              <li><code>codecensus.exe</code>, the scanner in the <code>codecensus-x86_64-pc-windows-msvc.zip</code> archive,</li>
+              <li><code>codecensus_desktop.exe</code>, the desktop app,</li>
+              <li><code>codecensus-desktop-setup-&lt;version&gt;-x64.exe</code>, the installer. It carries the signed app and the signed scanner.</li>
+            </ul>
+            <p>The Visual C++ runtime DLLs in the installer keep Microsoft's own signature. The uninstaller and the Flutter engine DLLs are not signed by this project. macOS and Linux releases are not signed by SignPath. See <a href="https://github.com/rafazafar/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a> for how those are checked.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-section" aria-labelledby="how-signed">
+        <div class="wrap">
+          <div class="column prose">
+            <h2 id="how-signed">How a binary gets signed</h2>
+            <ol>
+              <li>A maintainer pushes a version tag on a commit that is on <code>main</code>. The <a href="https://github.com/rafazafar/codecensus/blob/main/.github/workflows/release.yml">release workflow <span class="ext" aria-hidden="true">&nearr;</span></a> builds the binaries on GitHub-hosted runners from the tagged commit, with no cache from an earlier run for the app build. Nothing is signed from a branch, a pull request, a fork, or a manual run. The workflow signs only a <code>push</code> of a tag, and it stops, instead of releasing unsigned, when that commit is not on <code>main</code>.</li>
+              <li>The workflow uploads the unsigned binary as a GitHub Actions artifact and submits it to SignPath with the <a href="https://github.com/SignPath/github-action-submit-signing-request">SignPath GitHub Action <span class="ext" aria-hidden="true">&nearr;</span></a>. SignPath checks that the artifact came from this repository's workflow run, from the allowed branch and commit.</li>
+              <li>A team member with the approver role approves the signing request in SignPath. Nobody else can release a signed binary.</li>
+              <li>The workflow downloads the signed binary, checks that <code class="nowrap">Get-AuthenticodeSignature</code> reports <code>Valid</code> with SignPath Foundation as the publisher, and only then puts it into the release archive and the installer. It does not publish a binary that failed that check.</li>
+            </ol>
+            <p>The artifact configuration is <a href="https://github.com/rafazafar/codecensus/blob/main/.signpath/artifact-configuration.xml"><code>.signpath/artifact-configuration.xml</code> <span class="ext" aria-hidden="true">&nearr;</span></a>. It lists the files that may be signed and enforces the metadata that SignPath Foundation requires on every signed file. The product name is <code>Codecensus</code>. The product version is the <code>version</code> in <code>Cargo.toml</code>, the same in all three files, and the workflow passes it with each signing request. Before it submits anything, the workflow reads both values back from each built file (<code>(Get-Item codecensus.exe).VersionInfo</code>) and fails when they differ.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-section" aria-labelledby="team-roles">
+        <div class="wrap">
+          <div class="column prose">
+            <h2 id="team-roles">Team roles</h2>
+            <div class="table-scroll" role="region" aria-label="Team roles and members" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Role</th>
+                    <th scope="col">What it may do</th>
+                    <th scope="col">Member</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Author (committer)</td>
+                    <td>Change the source without a second review</td>
+                    <td><a href="https://github.com/rafazafar">rafazafar <span class="ext" aria-hidden="true">&nearr;</span></a></td>
+                  </tr>
+                  <tr>
+                    <td>Reviewer</td>
+                    <td>Review every pull request from anyone who is not a committer before it merges</td>
+                    <td><a href="https://github.com/rafazafar">rafazafar <span class="ext" aria-hidden="true">&nearr;</span></a></td>
+                  </tr>
+                  <tr>
+                    <td>Approver</td>
+                    <td>Approve each signing request in SignPath, and decide whether a release is signed</td>
+                    <td><a href="https://github.com/rafazafar">rafazafar <span class="ext" aria-hidden="true">&nearr;</span></a></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>The project has one maintainer today, so one person holds all three roles. The member names above are public GitHub handles. When someone else joins, this table lists them under their role before they can approve a request. If the repository moves to a GitHub organization, the roles link to its members team and its owners.</p>
+            <p>Everyone in these roles uses multi-factor authentication for both SignPath and GitHub.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-section" aria-labelledby="privacy-policy">
+        <div class="wrap">
+          <div class="column prose">
+            <h2 id="privacy-policy">Privacy policy</h2>
+            <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
+            <p>codecensus scans a folder on the user's own machine and writes a report there. The scanner and the app do not open network connections, and a CI test blocks and audits outbound traffic to show it (see <a href="https://github.com/rafazafar/codecensus/blob/main/docs/desktop-windows-installer.md">Windows installer <span class="ext" aria-hidden="true">&nearr;</span></a>). The <a href="/privacy/">privacy notes</a> describe the scanner, privacy levels, and this website. The <a href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">security policy <span class="ext" aria-hidden="true">&nearr;</span></a> explains how to report a problem privately.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-section" aria-labelledby="verify-signature">
+        <div class="wrap">
+          <div class="column prose">
+            <h2 id="verify-signature">Verify a signature</h2>
+            <pre class="code-block"><code>Get-AuthenticodeSignature .\codecensus.exe | Format-List Status,SignerCertificate</code></pre>
+            <p><code>Status</code> must be <code>Valid</code> and the signer certificate's subject must name SignPath Foundation. Also compare the SHA-256 and the build attestation as described in <a href="https://github.com/rafazafar/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-section" aria-labelledby="turning-signing-on">
+        <div class="wrap">
+          <div class="column prose">
+            <h2 id="turning-signing-on">Maintainers: turning signing on</h2>
+            <p>Signing needs a public repository, an approved SignPath Foundation application, and four repository settings. The release workflow signs only when all four exist. Without them it builds and ships the unsigned releases it always did.</p>
+
+            <div class="table-scroll" role="region" aria-label="Required repository settings" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Setting</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>SIGNPATH_ORGANIZATION_ID</code></td>
+                    <td>Variable</td>
+                    <td>The SignPath organization ID</td>
+                  </tr>
+                  <tr>
+                    <td><code>SIGNPATH_PROJECT_SLUG</code></td>
+                    <td>Variable</td>
+                    <td>The slug of the SignPath project</td>
+                  </tr>
+                  <tr>
+                    <td><code>SIGNPATH_POLICY_SLUG</code></td>
+                    <td>Variable</td>
+                    <td>The slug of the release signing policy</td>
+                  </tr>
+                  <tr>
+                    <td><code>SIGNPATH_API_TOKEN</code></td>
+                    <td>Secret</td>
+                    <td>An API token of a SignPath CI user with permission to submit to that policy</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p>In SignPath, set the artifact configuration of the project to <a href="https://github.com/rafazafar/codecensus/blob/main/.signpath/artifact-configuration.xml"><code>.signpath/artifact-configuration.xml</code> <span class="ext" aria-hidden="true">&nearr;</span></a> and make it the default. Add the GitHub.com trusted build system to the organization and link it to the project. Require origin verification and restrict the signing policy to the release branch.</p>
+
+            <p>Set the signing policy for the release as follows. These are the settings that the release workflow depends on.</p>
+
+            <div class="table-scroll" role="region" aria-label="Release signing policy settings" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Policy setting</th>
+                    <th scope="col">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Verify origin</td>
+                    <td>On</td>
+                  </tr>
+                  <tr>
+                    <td>Allowed branch names</td>
+                    <td><code>main</code>, and the tag pattern <code>v*</code>. If SignPath records the tag as <code>refs/tags/v*</code>, use that form instead. See below.</td>
+                  </tr>
+                  <tr>
+                    <td>Approval</td>
+                    <td>Required, by <code>rafazafar</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p>SignPath's documentation describes "Allowed branch names" only for branches, and does not say what a tag build records. The workflow does not rely on it: it refuses to sign a tag whose commit is not on <code>main</code>, so a tag pattern here does not let an unreviewed commit through. Submit the first tagged request. If SignPath rejects it for its origin, open the request's origin details, copy the branch value it shows into "Allowed branch names" and remove the other pattern.</p>
+            <p>Inno Setup pads the version strings of the installer it builds with trailing spaces, and SignPath does not say whether its product name and version checks ignore them. The CI check for the installer ignores them. If SignPath rejects the first installer request for its product name or version, the request's details show the value it read.</p>
+            <p>Each release makes three signing requests, one for the scanner, one for the app, and one for the installer. Each waits up to an hour for approval. The workflow passes the Cargo.toml version as the <code>version</code> parameter of each request, which the artifact configuration checks against the product version of every file.</p>
+            <p>The signed archive can never match an unsigned rebuild, so <code>reproducibility.json</code> compares the archive from before signing with the independent rebuild (<code>original_sha256</code> and <code>rebuild_sha256</code>). It also records the hash of the signed archive that users download as <code>published_sha256</code>. The unsigned archive is published as a release asset, <code>codecensus-x86_64-pc-windows-msvc.unsigned.zip</code>, with its own <code>.sha256</code>, so anyone can unpack both archives and see that only the signature of <code>codecensus.exe</code> differs. It is for comparing, not for running.</p>
+            <p>When a release is published with signing on, the release notes carry the attribution line of this page and a link to it.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/">
+            <img class="brand-mark" src="/assets/mark.svg" width="32" height="32" alt="">
+            <span>codecensus</span>
+          </a>
+          <p>Offline, open-source codebase fact collector that turns source code into a local report without sending code anywhere.</p>
+        </div>
+        <nav class="footer-nav" aria-label="Footer">
+          <div>
+            <h2 class="footer-heading">Product</h2>
+            <ul>
+              <li><a href="/download/">Download</a></li>
+              <li><a href="https://github.com/rafazafar/codecensus">GitHub</a></li>
+              <li><a href="https://github.com/rafazafar/codecensus/blob/main/LICENSE">License (Apache-2.0)</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2 class="footer-heading">Trust</h2>
+            <ul>
+              <li><a href="/privacy/">Privacy</a></li>
+              <li><a href="/code-signing-policy/">Code signing policy</a></li>
+              <li><a href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">Security policy</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-base">
+        <p>codecensus &middot; Licensed under Apache-2.0</p>
+        <p>No analytics &middot; No tracking cookies &middot; No third-party scripts</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
