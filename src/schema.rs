@@ -24,6 +24,68 @@ pub fn report_schema_pretty() -> String {
     text
 }
 
+/// Schema `$id` of the summary report, versioned by the Report schema version.
+pub fn summary_schema_id() -> String {
+    format!(
+        "https://github.com/rafazafar/codecensus/schemas/{SCHEMA_VERSION}/codecensus-summary.schema.json"
+    )
+}
+
+/// Follows `$ref` links from a JSON pointer until it names a definition.
+fn deref_pointer(schema: &Value, mut pointer: String) -> String {
+    for _ in 0..16 {
+        let Some(node) = schema.pointer(&pointer) else {
+            break;
+        };
+        match node
+            .get("$ref")
+            .and_then(Value::as_str)
+            .and_then(|reference| reference.strip_prefix("#/$defs/"))
+        {
+            Some(name) => pointer = format!("/$defs/{name}"),
+            None => break,
+        }
+    }
+    pointer
+}
+
+/// JSON Schema of the summary report written by `--summary-only`: the Report
+/// schema without the record arrays `crate::summary::OMITTED_FIELDS` lists.
+/// The definitions those fields belong to no longer allow other properties,
+/// so a full Report does not validate against it.
+pub fn summary_schema() -> Value {
+    let mut schema = report_schema();
+    if let Some(object) = schema.as_object_mut() {
+        object.insert("$id".to_string(), Value::String(summary_schema_id()));
+    }
+    for (section, field) in crate::summary::OMITTED_FIELDS {
+        let segments: Vec<&str> = field.split('.').collect();
+        let mut pointer = deref_pointer(&schema, format!("/properties/{section}"));
+        for segment in &segments[..segments.len() - 1] {
+            pointer = deref_pointer(&schema, format!("{pointer}/properties/{segment}"));
+        }
+        let last = segments[segments.len() - 1];
+        if let Some(parent) = schema.pointer_mut(&pointer).and_then(Value::as_object_mut) {
+            if let Some(properties) = parent.get_mut("properties").and_then(Value::as_object_mut) {
+                properties.remove(last);
+            }
+            if let Some(required) = parent.get_mut("required").and_then(Value::as_array_mut) {
+                required.retain(|item| item.as_str() != Some(last));
+            }
+            parent.insert("additionalProperties".to_string(), Value::Bool(false));
+        }
+    }
+    schema
+}
+
+/// The summary schema as printed by `codecensus schema --summary` and
+/// committed to the repo.
+pub fn summary_schema_pretty() -> String {
+    let mut text = serde_json::to_string_pretty(&summary_schema()).expect("schema serializes");
+    text.push('\n');
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

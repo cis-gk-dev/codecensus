@@ -227,7 +227,9 @@ fn refuse_foreign_output_inside_roots(out: &Path, roots: &[Root]) -> Result<(), 
 }
 
 fn is_report_file(name: &std::ffi::OsStr) -> bool {
-    name == crate::report::REPORT_FILE_NAME || name == crate::report::HTML_FILE_NAME
+    name == crate::report::REPORT_FILE_NAME
+        || name == crate::report::HTML_FILE_NAME
+        || name == crate::report::SUMMARY_FILE_NAME
 }
 
 fn is_report_output(name: &std::ffi::OsStr) -> bool {

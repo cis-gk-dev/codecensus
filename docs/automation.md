@@ -19,6 +19,16 @@ codecensus scan <path>... --out <dir> --summary-json
 
 - `--out` is required. The collector creates it and writes
   `codecensus-report.json` and `codecensus-report.html` there.
+- `--summary-only` writes `codecensus-summary.json` instead of the full report
+  and HTML. It has the same sections and fields, except that the unbounded
+  arrays of records are left out: `coverage.files`, `inventory.files`,
+  `tokens.files`, `metrics.functions`, `metrics.types`, `graph.nodes`,
+  `graph.edges`, `clones.buckets`, `clones.files`, `git.files`,
+  `git.co_change.pairs`, `dependencies.manifests`, `dependencies.dependencies`,
+  `dependencies.registries`, `dependencies.artifacts` and `runtimes.targets`.
+  Every section stays with its counts, distributions and maps. It validates
+  against the schema `codecensus schema --summary` prints. In the stdout
+  summary `json_path` names that file and `html_path` is absent.
 - `--privacy hashed` is the default. `aggregate` writes counts only. `plain`
   writes real paths and names and also needs `--confirm-plain`. The scan
   records the level in `meta.privacy`.
@@ -82,7 +92,7 @@ which can be tens of megabytes.
 | `reports` | One entry per report written, in command-line order. |
 | `root_indexes` | The scan roots one report covers, counting from 1 in command-line order. One root per report with `--per-root` and several roots, otherwise every root. |
 | `json_path` | Path of the JSON report. Written as `--out` and the report directory give it, so a relative `--out` gives a relative path. |
-| `html_path` | Path of the HTML report, next to the JSON. |
+| `html_path` | Path of the HTML report, next to the JSON. Absent with `--summary-only`, which writes no HTML. |
 | `totals` | First-party line counts (`inventory.totals`), summed over `reports`. They include data, markup and prose files: JSON lines are `code` and Markdown text is `comments`. Read `kinds.programming` for lines of code. |
 | `files` | Number of first-party files with a recognized language that were read and counted, not skipped or failed. |
 | `code` | Lines holding code. |
@@ -102,6 +112,15 @@ The summary holds counts and the paths of the files you asked for. It holds no
 identifier that the Report at the same privacy level does not hold. For the
 split of `skipped` and `failed` by reason, and for `coverage.files` per file,
 open the Report.
+
+When the Report is too large to load, run the scan with `--summary-only` and
+read `codecensus-summary.json` instead. It keeps every section, with its
+counts, distributions and maps, and leaves out the arrays of records listed
+under "Run a scan". It validates against its own schema:
+
+```sh
+codecensus schema --summary > summary.schema.json
+```
 
 ## Handle each exit code
 
@@ -141,6 +160,7 @@ level. A test in `src/schema.rs` fails if a description is missing.
 
 ```sh
 codecensus schema > report.schema.json
+codecensus schema --summary > summary.schema.json
 jq -r '.properties.coverage.description' report.schema.json
 jq -r '."$defs".Coverage.properties.parsed.description' report.schema.json
 ```

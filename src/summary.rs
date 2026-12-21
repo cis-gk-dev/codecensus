@@ -59,8 +59,10 @@ pub struct ReportFiles {
     pub root_indexes: Vec<u32>,
     /// Path of the JSON report, as `--out` and the report directory name give it.
     pub json_path: String,
-    /// Path of the HTML report, next to the JSON.
-    pub html_path: String,
+    /// Path of the HTML report, next to the JSON. Absent with `--summary-only`,
+    /// which writes no HTML.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub html_path: Option<String>,
 }
 
 /// File counts from `coverage`. Counts for `skipped` and `failed` are sums over
@@ -112,14 +114,14 @@ impl FinishedReport {
         report: &Report,
         root_indexes: Vec<u32>,
         json_path: &Path,
-        html_path: &Path,
+        html_path: Option<&Path>,
     ) -> Self {
         let coverage = &report.coverage;
         Self {
             files: ReportFiles {
                 root_indexes,
                 json_path: json_path.to_string_lossy().into_owned(),
-                html_path: html_path.to_string_lossy().into_owned(),
+                html_path: html_path.map(|path| path.to_string_lossy().into_owned()),
             },
             outcome: Outcome::of(report),
             totals: report.inventory.totals,
@@ -182,4 +184,61 @@ impl ScanSummary {
         text.push('\n');
         Ok(text)
     }
+}
+
+/// Report fields a summary report leaves out: the unbounded arrays of
+/// records, one per file, per entity inside a file, per dependency
+/// declaration or per file pair. Every other field of every section stays.
+/// The second item is the field path within the section (dots descend into a
+/// nested object). The same table drives the summary JSON and its schema.
+pub const OMITTED_FIELDS: &[(&str, &str)] = &[
+    ("coverage", "files"),
+    ("inventory", "files"),
+    ("tokens", "files"),
+    ("metrics", "functions"),
+    ("metrics", "types"),
+    ("graph", "nodes"),
+    ("graph", "edges"),
+    ("clones", "buckets"),
+    ("clones", "files"),
+    ("git", "files"),
+    ("git", "co_change.pairs"),
+    ("dependencies", "manifests"),
+    ("dependencies", "dependencies"),
+    ("dependencies", "registries"),
+    ("dependencies", "artifacts"),
+    ("runtimes", "targets"),
+];
+
+/// Removes the field at the dotted path `segments` from a JSON object.
+fn remove_at(node: &mut serde_json::Value, segments: &[&str]) {
+    match segments.split_first() {
+        Some((first, [])) => {
+            if let Some(object) = node.as_object_mut() {
+                object.remove(*first);
+            }
+        }
+        Some((first, rest)) => {
+            if let Some(child) = node.get_mut(*first) {
+                remove_at(child, rest);
+            }
+        }
+        None => {}
+    }
+}
+
+/// The summary report JSON (`codecensus-summary.json`): the full Report with
+/// the record arrays `OMITTED_FIELDS` lists left out. Every section stays,
+/// with its aggregate counts, distributions and maps.
+pub fn to_json(report: &Report) -> Result<String, serde_json::Error> {
+    let mut value = serde_json::to_value(report)?;
+    for (section, field) in OMITTED_FIELDS {
+        let segments: Vec<&str> = field.split('.').collect();
+        if let Some(node) = value.get_mut(*section) {
+            remove_at(node, &segments);
+        }
+    }
+    let mut text = serde_json::to_string_pretty(&value)?;
+    text.push('\n');
+    Ok(text)
 }

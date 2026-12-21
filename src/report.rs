@@ -82,6 +82,10 @@ pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// File name of the JSON report inside the output directory.
 pub const REPORT_FILE_NAME: &str = "codecensus-report.json";
 
+/// File name of the summary report written by `--summary-only`: the Report
+/// with the per-file and per-entity arrays left out.
+pub const SUMMARY_FILE_NAME: &str = "codecensus-summary.json";
+
 /// File name of the self-contained HTML report, written next to the JSON.
 pub const HTML_FILE_NAME: &str = "codecensus-report.html";
 
