@@ -218,6 +218,104 @@ fn without_the_flag_stdout_stays_empty() {
 }
 
 #[test]
+fn summary_only_writes_the_report_without_per_file_arrays_and_no_html() {
+    let out = tempfile::tempdir().unwrap();
+    let (summary, stderr) = summary_of(
+        &mut scan(&[&fixture("mixed-small")], out.path(), &["--summary-only"]),
+        0,
+    );
+    let json_path = out.path().join("codecensus-summary.json");
+    assert_eq!(
+        summary["reports"][0]["json_path"],
+        json_path.to_string_lossy().as_ref()
+    );
+    assert!(
+        summary["reports"][0].get("html_path").is_none(),
+        "no HTML is written with --summary-only"
+    );
+    assert!(stderr.contains("codecensus-summary.json"));
+    assert!(!out.path().join("codecensus-report.json").exists());
+    assert!(!out.path().join("codecensus-report.html").exists());
+
+    // The full report for the same input, written without the flag.
+    let full_out = tempfile::tempdir().unwrap();
+    scan(&[&fixture("mixed-small")], full_out.path(), &[])
+        .assert()
+        .success();
+    let full = read_json(&full_out.path().join("codecensus-report.json"));
+    let summary_report = read_json(&json_path);
+
+    // Every section stays; the per-file and per-entity arrays are absent.
+    for key in full.as_object().unwrap().keys() {
+        assert!(
+            summary_report.get(key).is_some(),
+            "section {key} is missing"
+        );
+    }
+    for (section, field) in codecensus::summary::OMITTED_FIELDS {
+        let mut node = &summary_report[*section];
+        let segments: Vec<&str> = field.split('.').collect();
+        for segment in &segments[..segments.len() - 1] {
+            node = &node[*segment];
+        }
+        assert!(
+            node.get(segments[segments.len() - 1]).is_none(),
+            "{section}.{field} should be left out"
+        );
+    }
+    // Aggregate fields match the full report.
+    assert_eq!(summary_report["meta"], full["meta"]);
+    assert_eq!(
+        summary_report["inventory"]["languages"],
+        full["inventory"]["languages"]
+    );
+    assert_eq!(
+        summary_report["inventory"]["totals"],
+        full["inventory"]["totals"]
+    );
+    assert_eq!(
+        summary_report["metrics"]["languages"],
+        full["metrics"]["languages"]
+    );
+    assert_eq!(
+        summary_report["graph"]["languages"],
+        full["graph"]["languages"]
+    );
+    assert_eq!(
+        summary_report["dependencies"]["summary"],
+        full["dependencies"]["summary"]
+    );
+    assert_eq!(
+        summary_report["runtimes"]["summary"],
+        full["runtimes"]["summary"]
+    );
+    assert_eq!(
+        summary_report["git"]["co_change"]["pairs_total"],
+        full["git"]["co_change"]["pairs_total"]
+    );
+
+    // It validates against its own schema, which the full report fails.
+    let schema: Value = serde_json::from_str(
+        &fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("schema/codecensus-summary.schema.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let validator = jsonschema::validator_for(&schema).expect("summary schema compiles");
+    assert!(
+        validator.is_valid(&summary_report),
+        "{}",
+        validator
+            .iter_errors(&summary_report)
+            .next()
+            .map(|e| e.to_string())
+            .unwrap_or_default()
+    );
+    assert!(!validator.is_valid(&full));
+}
+
+#[test]
 fn the_summary_holds_no_name_the_report_does_not_hold() {
     let parent = tempfile::tempdir().unwrap();
     let root = parent.path().join("AcmeBillingSystem");

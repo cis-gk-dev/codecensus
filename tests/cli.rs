@@ -142,6 +142,21 @@ fn committed_schema_matches_generated_schema() {
 }
 
 #[test]
+fn committed_summary_schema_matches_generated_schema() {
+    let output = codecensus().args(["schema", "--summary"]).output().unwrap();
+    assert!(output.status.success());
+    let printed = String::from_utf8(output.stdout).unwrap();
+    let committed = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("schema/codecensus-summary.schema.json"),
+    )
+    .unwrap();
+    assert_eq!(
+        printed, committed,
+        "schema/codecensus-summary.schema.json is stale; regenerate it with: cargo run -q -- schema --summary > schema/codecensus-summary.schema.json"
+    );
+}
+
+#[test]
 fn version_prints_collector_and_schema_versions() {
     let output = codecensus().arg("version").output().unwrap();
     assert!(output.status.success());

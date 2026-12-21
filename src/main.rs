@@ -10,13 +10,13 @@ use codecensus::html::render_html;
 use codecensus::privacy::{Privacy, PrivacyLevel};
 use codecensus::report::{
     COLLECTOR_VERSION, HTML_FILE_NAME, REPORT_FILE_NAME, REPORT_TEMP_PREFIX,
-    REPORT_TEMP_TOKEN_BYTES, SCHEMA_VERSION,
+    REPORT_TEMP_TOKEN_BYTES, SCHEMA_VERSION, SUMMARY_FILE_NAME,
 };
 use codecensus::scan::{
     scan, to_json, FixedClock, GitOptions, Outcome, Progress, ScanOptions, DEFAULT_MAX_FILE_SIZE,
 };
-use codecensus::schema::report_schema_pretty;
-use codecensus::summary::{FinishedReport, ScanSummary};
+use codecensus::schema::{report_schema_pretty, summary_schema_pretty};
+use codecensus::summary::{self, FinishedReport, ScanSummary};
 
 #[derive(Parser)]
 #[command(
@@ -85,6 +85,10 @@ enum Command {
         /// counts. Nothing else goes to stdout
         #[arg(long)]
         summary_json: bool,
+        /// Write `codecensus-summary.json` instead of the full report and
+        /// HTML: the same sections without the per-file and per-entity arrays
+        #[arg(long)]
+        summary_only: bool,
         /// Test-only: use this salt instead of a random one
         #[arg(long, hide = true, value_name = "SALT")]
         fixed_salt: Option<String>,
@@ -92,8 +96,12 @@ enum Command {
         #[arg(long, hide = true, value_name = "RFC3339")]
         fixed_clock: Option<String>,
     },
-    /// Print the Report's JSON Schema
-    Schema,
+    /// Print the Report's JSON Schema (or the summary report's with --summary)
+    Schema {
+        /// Print the schema of the `--summary-only` summary report
+        #[arg(long)]
+        summary: bool,
+    },
     /// Print the collector and schema versions
     Version,
 }
@@ -122,8 +130,12 @@ fn parse_cli() -> Cli {
 
 fn run(cli: Cli) -> Result<u8, String> {
     match cli.command {
-        Command::Schema => {
-            print!("{}", report_schema_pretty());
+        Command::Schema { summary } => {
+            if summary {
+                print!("{}", summary_schema_pretty());
+            } else {
+                print!("{}", report_schema_pretty());
+            }
             Ok(0)
         }
         Command::Version => {
@@ -147,6 +159,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             threads,
             per_root,
             summary_json,
+            summary_only,
             fixed_salt,
             fixed_clock,
         } => {
@@ -171,6 +184,7 @@ fn run(cli: Cli) -> Result<u8, String> {
                 include,
                 exclude,
                 threads: threads.map(|n| n as usize),
+                summary_only,
                 fixed_salt,
                 fixed_clock,
             };
@@ -206,7 +220,12 @@ fn run(cli: Cli) -> Result<u8, String> {
                 }
             }
             for (_, dir) in &jobs {
-                for name in [REPORT_FILE_NAME, HTML_FILE_NAME] {
+                let names: &[&str] = if summary_only {
+                    &[SUMMARY_FILE_NAME]
+                } else {
+                    &[REPORT_FILE_NAME, HTML_FILE_NAME]
+                };
+                for name in names {
                     check_report_destination(&dir.join(name))?;
                 }
             }
@@ -277,6 +296,7 @@ struct Plan {
     include: Vec<String>,
     exclude: Vec<String>,
     threads: Option<usize>,
+    summary_only: bool,
     fixed_salt: Option<String>,
     fixed_clock: Option<String>,
 }
@@ -317,16 +337,29 @@ impl Plan {
             })
         })
         .map_err(|e| e.to_string())?;
-        let json = to_json(&report).map_err(|e| e.to_string())?;
-        let html = render_html(&json);
+        let json = if self.summary_only {
+            summary::to_json(&report).map_err(|e| e.to_string())?
+        } else {
+            to_json(&report).map_err(|e| e.to_string())?
+        };
         fs::create_dir_all(dir)
             .map_err(|e| format!("cannot create output directory {}: {e}", dir.display()))?;
-        let target = dir.join(REPORT_FILE_NAME);
+        let target = dir.join(if self.summary_only {
+            SUMMARY_FILE_NAME
+        } else {
+            REPORT_FILE_NAME
+        });
         write_report_file(&target, json.as_bytes())?;
-        let html_target = dir.join(HTML_FILE_NAME);
-        write_report_file(&html_target, html.as_bytes())?;
+        let html_target = if self.summary_only {
+            None
+        } else {
+            let html_target = dir.join(HTML_FILE_NAME);
+            let html = render_html(&json);
+            write_report_file(&html_target, html.as_bytes())?;
+            Some(html_target)
+        };
         eprintln!(
-            "scanned {} files ({} counted, {} skipped, {} failed), {} lines of code; wrote {} and {}",
+            "scanned {} files ({} counted, {} skipped, {} failed), {} lines of code; wrote {}",
             report.coverage.files_total,
             report.coverage.parsed + report.coverage.counted_only,
             report.coverage.skipped.values().sum::<u64>(),
@@ -336,14 +369,16 @@ impl Plan {
                 .kinds
                 .get(&codecensus::report::LanguageKind::Programming)
                 .map_or(0, |lines| lines.code),
-            target.display(),
-            html_target.display()
+            match &html_target {
+                Some(html_target) => format!("{} and {}", target.display(), html_target.display()),
+                None => target.display().to_string(),
+            },
         );
         Ok(FinishedReport::new(
             &report,
             root_indexes,
             &target,
-            &html_target,
+            html_target.as_deref(),
         ))
     }
 }
