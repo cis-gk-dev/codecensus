@@ -1065,7 +1065,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.37.0"
+    "schema_version": "0.38.0"
   },
   "metrics": {
     "functions": [
@@ -1281,10 +1281,33 @@ expression: report
     ]
   },
   "secrets": {
+    "entropy": {
+      "medium": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
     "files_scanned": 10,
-    "files_with_secrets": 0,
-    "kinds": {},
-    "total": 0
+    "files_with_secrets": 1,
+    "kinds": {
+      "gitleaks": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "path_classes": {
+      "source": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "rules": {
+      "nuget-config-password": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "total": 1
   },
   "tests": {
     "assertions": {

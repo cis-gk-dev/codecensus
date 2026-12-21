@@ -756,7 +756,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.37.0"
+    "schema_version": "0.38.0"
   },
   "metrics": {
     "functions": [
@@ -1040,10 +1040,36 @@ expression: report
     "targets": []
   },
   "secrets": {
+    "entropy": {
+      "low": {
+        "files": 1,
+        "occurrences": 1
+      },
+      "medium": {
+        "files": 2,
+        "occurrences": 3
+      }
+    },
     "files_scanned": 4,
     "files_with_secrets": 2,
     "kinds": {
       "connection_string_password": {
+        "files": 2,
+        "occurrences": 4
+      }
+    },
+    "path_classes": {
+      "config": {
+        "files": 1,
+        "occurrences": 2
+      },
+      "source": {
+        "files": 1,
+        "occurrences": 2
+      }
+    },
+    "rules": {
+      "builtin_connection_string_password": {
         "files": 2,
         "occurrences": 4
       }

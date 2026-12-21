@@ -9547,6 +9547,13 @@
     "Secrets": {
       "description": "The `secrets` section: likely secrets counted by kind. Only counts: no\nvalue, no part of one, no file name and no location is kept. Detection is\nby patterns and entropy over readable first-party text files, comments\nincluded. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.",
       "properties": {
+        "entropy": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretCount"
+          },
+          "description": "Findings by the Shannon entropy of the secret value, in bits per\ncharacter: `low` below 3.0, `medium` from 3.0 to below 4.0, `high` at\n4.0 or more. A bucket with no finding is absent.",
+          "type": "object"
+        },
         "files_scanned": {
           "description": "Readable first-party text files scanned.",
           "format": "uint64",
@@ -9563,7 +9570,32 @@
           "additionalProperties": {
             "$ref": "#/$defs/SecretCount"
           },
-          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The per-line rules run in the order listed above, from\n`aws_access_key` to `high_entropy_value` (config files only), and a\nlater rule skips text an earlier one took. A token or connection URL\nunder a `password` key counts under the token's kind or\n`connection_string_password` only. A key block counts as\n`private_key_pem`, and the lines between its `BEGIN` line and its `END`\nline are not counted as `high_entropy_value`. A token or password\ninside a block still counts under its own kind. Distinct secrets on one\nline count separately.",
+          "description": "Files and occurrences by secret kind: `aws_access_key`,\n`private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,\n`google_api_key`, `connection_string_password`, `password_assignment`\nand `high_entropy_value`. A kind with no hit is absent. Values are\nnever recorded. The per-line rules run in the order listed above, from\n`aws_access_key` to `high_entropy_value` (config files only), and a\nlater rule skips text an earlier one took. A token or connection URL\nunder a `password` key counts under the token's kind or\n`connection_string_password` only. A key block counts as\n`private_key_pem`, and the lines between its `BEGIN` line and its `END`\nline are not counted as `high_entropy_value`. A token or password\ninside a block still counts under its own kind. Distinct secrets on one\nline count separately. A finding of an imported gitleaks rule that no\nbuilt-in kind covers counts under `gitleaks`; its rule id is in\n`rules`.",
+          "type": "object"
+        },
+        "path_classes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretCount"
+          },
+          "description": "Findings by the kind of path that holds them: `test`, `fixture`,\n`example`, `config` or `source`. A kind with no finding is absent.",
+          "type": "object"
+        },
+        "placeholders": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretCount"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Findings whose value looks like a placeholder (`changeme`, `xxx`,\n`<token>`, `${VAR}`, `example`, `password`, a reference to an\nenvironment variable, ...). Files and occurrences; absent when no\nfinding is a placeholder."
+        },
+        "rules": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretCount"
+          },
+          "description": "Findings by rule id: `builtin_<kind>` for each built-in detector and\nthe gitleaks rule id (pinned to v8.30.1) for an imported rule. A rule\nwith no finding is absent.",
           "type": "object"
         },
         "total": {
@@ -9577,7 +9609,10 @@
         "files_scanned",
         "files_with_secrets",
         "total",
-        "kinds"
+        "kinds",
+        "path_classes",
+        "entropy",
+        "rules"
       ],
       "type": "object"
     },
@@ -11726,7 +11761,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.37.0/codecensus-summary.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.38.0/codecensus-summary.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

@@ -161,6 +161,10 @@ Types and functions inside a file get their identifier from `FileInput::entity_i
 
 The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for tests only.
 
+### Secrets context
+
+`secrets` counts likely secrets by kind, with no value, path or location kept. Each finding also adds context counts: `path_classes` (`test`, `fixture`, `example`, `config`, `source`), `entropy` (`low`, `medium`, `high` Shannon bits per character of the value), `placeholders` (findings whose value looks like a placeholder such as `changeme`, `xxx`, `<token>` or `${VAR}`), and `rules` (`builtin_<kind>` for the built-in detectors and the rule id of the imported gitleaks default rule set, vendored under `third_party/gitleaks/v8.30.1/` at release v8.30.1, MIT). The gitleaks rules run per line after the built-in detectors on text those did not claim, with their own keywords, entropy thresholds, capture groups and allowlists; the few rule regexes that the Rust regex engine does not accept are skipped.
+
 ### Scanned commit
 
 `meta.source` records which commit the scan read, from the first scan root that holds a repository: `head` (`HEAD`'s commit id, full in `plain`, salted HMAC in `hashed`, absent in `aggregate`), `head_time` (author date, RFC 3339 UTC), `dirty` (the index or working tree differs from `HEAD`, including untracked files git does not ignore), and `commits_behind_upstream` (how many commits the branch's remote-tracking ref has that `HEAD` does not, absent when there is no upstream ref). Upstream comes from local config and refs only; the scan never fetches. `--no-git` and a root with no repository leave `meta.source` out.

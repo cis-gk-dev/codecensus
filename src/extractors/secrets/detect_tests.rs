@@ -5,7 +5,7 @@ use super::detect::{entropy_bits, key_words, scan, Style, MAX_LINE};
 use crate::report::SecretKind;
 
 fn kinds(text: &str, style: Style) -> Vec<(SecretKind, u64)> {
-    scan(text, style).into_iter().collect()
+    scan(text, style).kinds.into_iter().collect()
 }
 
 fn one(text: &str, style: Style, kind: SecretKind) {
@@ -391,8 +391,11 @@ fn a_private_key_block_never_hides_another_secret() {
             scan(
                 &format!("-----BEGIN PRIVATE KEY-----\n{body}\n{token}\n"),
                 CONFIG
-            ),
-            [(kind, 1), (SecretKind::PrivateKeyPem, 1)].into(),
+            )
+            .kinds,
+            [(kind, 1), (SecretKind::PrivateKeyPem, 1)]
+                .into_iter()
+                .collect::<std::collections::BTreeMap<_, _>>(),
         );
     }
     let pem_and_password = vec![
@@ -518,4 +521,61 @@ fn a_non_ascii_line_never_panics() {
         let _ = scan(line, CODE);
         let _ = scan(line, CONFIG);
     }
+}
+
+#[test]
+fn gitleaks_rules_are_imported_compiled_and_annotated() {
+    let (total, compiled) = super::gitleaks::rule_count();
+    assert!(total >= 200, "gitleaks rule count {total}");
+    assert!(
+        compiled >= total - 10,
+        "compiled {compiled} of {total} gitleaks rules"
+    );
+    let text = "adafruit_api_key = \"0123456789abcdef0123456789abcdef\"\n";
+    let hits = scan(text, CONFIG);
+    assert!(
+        hits.rules.contains_key("adafruit-api-key"),
+        "rules: {:?}",
+        hits.rules.keys().collect::<Vec<_>>()
+    );
+    assert_eq!(hits.kinds.get(&SecretKind::Gitleaks), Some(&1));
+}
+
+#[test]
+fn placeholder_flag_is_true_for_placeholder_words_and_templates() {
+    for value in [
+        "changeme",
+        "xxx",
+        "xxxxxxxx",
+        "password",
+        "<token>",
+        "${DB_PASSWORD}",
+        "{{ secret }}",
+        "your_api_key",
+    ] {
+        assert!(super::detect::is_placeholder(value), "{value}");
+    }
+    for value in ["Hunt3rTw0Qz", "s3cr3t-Value-9xR", "AKIAQ7ZLEAKCANARY"] {
+        assert!(!super::detect::is_placeholder(value), "{value}");
+    }
+    // A finding recorded with the flag counts in placeholders.
+    let mut hits = scan("adafruit_api_key = \"changeme\"\n", CONFIG);
+    hits.find(SecretKind::Gitleaks, "test_rule", "changeme", true);
+    assert_eq!(hits.placeholders, 1);
+}
+
+#[test]
+fn path_classes_cover_test_fixture_example_config_and_source() {
+    use crate::extract::FileInput;
+    use crate::report::PathClass;
+    let class = |path: &str| super::path_class(&FileInput::for_test(path, ""));
+    assert_eq!(class("tests/orders.py"), PathClass::Test);
+    assert_eq!(class("src/order.spec.js"), PathClass::Test);
+    assert_eq!(class("fixtures/credentials.json"), PathClass::Fixture);
+    assert_eq!(class("testdata/keys.txt"), PathClass::Fixture);
+    assert_eq!(class("examples/demo.py"), PathClass::Example);
+    assert_eq!(class("config/appsettings.json"), PathClass::Config);
+    assert_eq!(class(".env"), PathClass::Config);
+    assert_eq!(class("src/settings.properties"), PathClass::Config);
+    assert_eq!(class("src/orders.py"), PathClass::Source);
 }

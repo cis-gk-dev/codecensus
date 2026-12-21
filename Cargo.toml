@@ -12,6 +12,7 @@ name = "codecensus"
 path = "src/main.rs"
 
 [dependencies]
+aho-corasick = "1.1.5"
 chardetng = "1.0.0"
 clap = { version = "4.6.10", features = ["derive"] }
 encoding_rs = "0.8.44"
