@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <title>codecensus</title>
-  <rect width="32" height="32" rx="7" fill="#0058A3"/>
-  <rect x="7" y="17" width="4" height="8" rx="1.2" fill="#FFFFFF"/>
-  <rect x="14" y="12" width="4" height="13" rx="1.2" fill="#FFFFFF"/>
-  <rect x="21" y="7" width="4" height="18" rx="1.2" fill="#FFFFFF"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><title>codecensus</title><rect width="32" height="32" fill="#0058A3" rx="7"/><rect width="4" height="8" x="7" y="17" fill="#FFF" rx="1.2"/><rect width="4" height="13" x="14" y="12" fill="#FFF" rx="1.2"/><rect width="4" height="18" x="21" y="7" fill="#FFF" rx="1.2"/></svg>
