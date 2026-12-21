@@ -101,6 +101,32 @@ fn published_schema() -> Value {
 }
 
 #[test]
+fn rust_scoped_paths_count_only_use_roots_and_declared_crates() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+    fs::write(
+        dir.path().join("Cargo.toml"),
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\n[dependencies]\nreqwest = \"0.12\"\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("src/main.rs"),
+        "struct Agenda;\nimpl Agenda { fn new() -> Self { Agenda } }\n\
+         fn main() {\n    let _ = Agenda::new();\n    let _ = reqwest::get(\"https://example.test\");\n}\n",
+    )
+    .unwrap();
+    let report: Value = serde_json::from_str(&scan_text(dir.path())).unwrap();
+    let touchpoints = &report["touchpoints"];
+    // reqwest is a crate the scan's Cargo.toml declares, so its path counts
+    // without a `use`, in main.rs as well as in the manifest.
+    assert_eq!(touchpoints["http_clients"]["rust_http"]["files"], 2);
+    // Agenda is a first-party type whose name is a short catalog prefix.
+    assert_eq!(touchpoints["schedules"], serde_json::json!({}));
+    assert_eq!(touchpoints["web_services"], serde_json::json!({}));
+    assert_eq!(touchpoints["databases"], serde_json::json!({}));
+}
+
+#[test]
 fn committed_schema_matches_generated_schema() {
     let output = codecensus().arg("schema").output().unwrap();
     assert!(output.status.success());

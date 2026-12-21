@@ -79,6 +79,61 @@ pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
     }
 }
 
+/// Every crate name a `Cargo.toml` makes available to Rust paths: the
+/// `[package]` and `[workspace.package]` names, and each dependency key and
+/// its `package` rename in every dependency table. Names only.
+pub(super) fn cargo_crate_names(text: &str) -> Vec<String> {
+    use toml::Value;
+
+    fn as_table(value: Option<&Value>) -> Option<&toml::Table> {
+        value.and_then(Value::as_table)
+    }
+    fn add_section(section: &toml::Table, out: &mut Vec<String>) {
+        for (key, spec) in section {
+            out.push(key.clone());
+            if let Some(package) = spec.get("package").and_then(Value::as_str) {
+                out.push(package.to_string());
+            }
+        }
+    }
+    let Ok(root) = text.parse::<toml::Table>() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for package in [
+        as_table(root.get("package")),
+        as_table(root.get("workspace").and_then(|w| w.get("package"))),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Some(name) = package.get("name").and_then(Value::as_str) {
+            out.push(name.to_string());
+        }
+    }
+    const SECTIONS: &[&str] = &["dependencies", "dev-dependencies", "build-dependencies"];
+    for key in SECTIONS {
+        if let Some(section) = as_table(root.get(*key)) {
+            add_section(section, &mut out);
+        }
+    }
+    if let Some(workspace) = as_table(root.get("workspace")) {
+        if let Some(section) = as_table(workspace.get("dependencies")) {
+            add_section(section, &mut out);
+        }
+    }
+    if let Some(targets) = as_table(root.get("target")) {
+        for target in targets.values().filter_map(Value::as_table) {
+            for key in SECTIONS {
+                if let Some(section) = as_table(target.get(*key)) {
+                    add_section(section, &mut out);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The package names under `dependencies` and `dev_dependencies`.
 fn pubspec_names(text: &str) -> Vec<String> {
     yaml::entries(text)
