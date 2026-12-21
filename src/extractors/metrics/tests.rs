@@ -403,3 +403,11 @@ fn the_body_of_a_structure_still_nests() {
         1 + 1 + 2
     );
 }
+
+#[test]
+fn typescript_declaration_files_are_not_measured() {
+    let declaration = FileInput::for_test("types.d.ts", "export type * from './x';\n");
+    assert!(!super::MetricsExtractor.wants(&declaration));
+    let source = FileInput::for_test("types.ts", "export type * from './x';\n");
+    assert!(super::MetricsExtractor.wants(&source));
+}
