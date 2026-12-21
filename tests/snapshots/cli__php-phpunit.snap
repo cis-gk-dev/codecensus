@@ -536,7 +536,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -797,6 +797,7 @@ expression: report
     },
     "assertions_total": 5,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {
       "phpunit": {
         "evidence": 2,
@@ -821,10 +822,12 @@ expression: report
       }
     },
     "production_lines": 13,
+    "skipped_tests": 0,
     "test_files": 1,
     "test_functions": 4,
     "test_lines": 28,
-    "test_to_production_permille": 2153
+    "test_to_production_permille": 2153,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {

@@ -17,12 +17,19 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
     visit(root, |node| match node.kind() {
         "method_declaration" => {
             if let Some(framework) = test_method(node, source, &usings) {
-                found.function(framework);
+                let body = node
+                    .child_by_field_name("body")
+                    .map_or_else(|| node.byte_range(), |b| b.byte_range());
+                if is_disabled(node, source) {
+                    found.skipped_function(framework, body);
+                } else {
+                    found.function_at(framework, body);
+                }
             }
         }
         "invocation_expression" => {
             if let Some(assertion) = invocation(node, source) {
-                found.assertion(assertion);
+                found.assertion_at(assertion, node.start_byte());
             }
         }
         _ => {}
@@ -90,6 +97,20 @@ fn attributes<'a>(method: Node<'_>, source: &'a str) -> Vec<&'a str> {
         }
     }
     names
+}
+
+/// Whether a test attribute disables the method: xUnit `Skip = ...`, NUnit
+/// or MSTest `[Ignore]`.
+fn is_disabled(method: Node<'_>, source: &str) -> bool {
+    let mut cursor = method.walk();
+    let lists: Vec<Node<'_>> = method
+        .children(&mut cursor)
+        .filter(|c| c.kind() == "attribute_list")
+        .collect();
+    lists.iter().any(|list| {
+        let raw = text(*list, source);
+        raw.to_ascii_lowercase().contains("skip") || raw.contains("Ignore")
+    })
 }
 
 /// The framework of a method with a test attribute, once however many it has.

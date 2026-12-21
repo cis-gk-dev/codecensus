@@ -63,6 +63,13 @@ pub struct TestingExtractor;
 pub(super) struct Found {
     frameworks: BTreeMap<TestFramework, u64>,
     functions: BTreeMap<TestFramework, u64>,
+    skipped: u64,
+    focused: u64,
+    without_assertions: u64,
+    /// Byte ranges of the current file's test bodies (with a skipped flag)
+    /// and the offsets of its assertions; drained by `finish_file`.
+    test_bodies: Vec<(std::ops::Range<usize>, bool)>,
+    assertion_sites: Vec<usize>,
     assertions: BTreeMap<Assertion, u64>,
     mocking: BTreeMap<MockLibrary, u64>,
     e2e: BTreeMap<E2eFramework, u64>,
@@ -73,12 +80,47 @@ impl Found {
         *self.frameworks.entry(framework).or_default() += n;
     }
 
-    fn function(&mut self, framework: TestFramework) {
+    /// Records a test function whose body is `body`.
+    fn function_at(&mut self, framework: TestFramework, body: std::ops::Range<usize>) {
         *self.functions.entry(framework).or_default() += 1;
+        self.test_bodies.push((body, false));
     }
 
-    fn assertion(&mut self, assertion: Assertion) {
+    /// Records a test function marked skipped or disabled.
+    fn skipped_function(&mut self, framework: TestFramework, body: std::ops::Range<usize>) {
+        *self.functions.entry(framework).or_default() += 1;
+        self.skipped += 1;
+        self.test_bodies.push((body, true));
+    }
+
+    /// Records a test function marked focused (`only`).
+    fn focused_function(&mut self, framework: TestFramework, body: std::ops::Range<usize>) {
+        *self.functions.entry(framework).or_default() += 1;
+        self.focused += 1;
+        self.test_bodies.push((body, false));
+    }
+
+    fn assertion_at(&mut self, assertion: Assertion, offset: usize) {
         *self.assertions.entry(assertion).or_default() += 1;
+        self.assertion_sites.push(offset);
+    }
+
+    /// Counts the test bodies of the current file that hold no assertion.
+    /// Call once per file after its language reader returns.
+    fn finish_file(&mut self) {
+        for (body, skipped) in self.test_bodies.drain(..) {
+            if skipped {
+                continue;
+            }
+            if !self
+                .assertion_sites
+                .iter()
+                .any(|&at| body.start <= at && at < body.end)
+            {
+                self.without_assertions += 1;
+            }
+        }
+        self.assertion_sites.clear();
     }
 
     fn mock(&mut self, library: MockLibrary, n: u64) {
@@ -283,6 +325,7 @@ impl Extractor for TestingExtractor {
             }
             found.close();
         }
+        found.finish_file();
         read.source = Some(Source {
             language,
             is_test,
@@ -328,6 +371,9 @@ fn fold(partials: Vec<Read>, tests: &mut crate::report::Tests) {
             // A production file holds evidence only when it has test code of
             // its own (a Rust `#[cfg(test)]` module).
             fold_found(&source.found, tests);
+            tests.skipped_tests += source.found.skipped;
+            tests.focused_tests += source.found.focused;
+            tests.tests_without_assertions += source.found.without_assertions;
             for (framework, n) in source.found.functions {
                 *tests.functions.entry(framework).or_default() += n;
                 tests.test_functions += n;

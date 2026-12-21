@@ -1123,7 +1123,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -1474,6 +1474,7 @@ expression: report
     },
     "assertions_total": 3,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {
       "pytest": {
         "evidence": 2,
@@ -1503,10 +1504,12 @@ expression: report
       }
     },
     "production_lines": 43,
+    "skipped_tests": 0,
     "test_files": 2,
     "test_functions": 4,
     "test_lines": 21,
-    "test_to_production_permille": 488
+    "test_to_production_permille": 488,
+    "tests_without_assertions": 1
   },
   "text": {
     "languages": {

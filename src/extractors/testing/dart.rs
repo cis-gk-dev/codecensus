@@ -101,18 +101,40 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
         if function.kind() != "identifier" {
             return;
         }
-        match text(function, source) {
-            "test" | "blocTest" if is_test_call(node, text(function, source)) => {
-                found.function(runner);
+        let name = text(function, source);
+        match name {
+            "test" | "blocTest" if is_test_call(node, name) => {
+                record(&mut *found, runner, node, source);
             }
             "testWidgets" if is_test_call(node, "testWidgets") => {
-                found.function(TestFramework::FlutterTest);
+                record(&mut *found, TestFramework::FlutterTest, node, source);
             }
-            "expect" | "expectLater" | "expectSync" => found.assertion(Assertion::Fluent),
-            "fail" => found.assertion(Assertion::Fail),
+            "expect" | "expectLater" | "expectSync" => {
+                found.assertion_at(Assertion::Fluent, node.start_byte());
+            }
+            "fail" => found.assertion_at(Assertion::Fail, node.start_byte()),
             _ => {}
         }
     });
+}
+
+/// Records one Dart test call; a `skip:` named argument marks it skipped.
+fn record(found: &mut Found, framework: TestFramework, call: Node<'_>, source: &str) {
+    let body = call.byte_range();
+    let skipped = call
+        .child_by_field_name("arguments")
+        .is_some_and(|arguments| {
+            let raw: String = text(arguments, source)
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            raw.contains("skip:")
+        });
+    if skipped {
+        found.skipped_function(framework, body);
+    } else {
+        found.function_at(framework, body);
+    }
 }
 
 /// What a `pubspec.yaml` declares: the test and mocking packages under

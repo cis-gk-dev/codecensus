@@ -35,14 +35,19 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
     let imports = read_imports(root, source, found);
     visit(root, |node| match node.kind() {
         "method_declaration" => {
-            if let Some(framework) = test_method(node, source, &imports) {
-                found.function(framework);
+            if let Some((framework, skipped)) = test_method(node, source, &imports) {
+                let body = body_range(node);
+                if skipped {
+                    found.skipped_function(framework, body);
+                } else {
+                    found.function_at(framework, body);
+                }
             }
         }
         "method_invocation" => {
             if let Some(name) = node.child_by_field_name("name") {
                 if let Some(assertion) = assertion(text(name, source)) {
-                    found.assertion(assertion);
+                    found.assertion_at(assertion, node.start_byte());
                 }
             }
         }
@@ -90,33 +95,52 @@ fn read_imports(root: Node<'_>, source: &str, found: &mut Found) -> Imports {
     imports
 }
 
+fn body_range(node: Node<'_>) -> std::ops::Range<usize> {
+    node.child_by_field_name("body")
+        .map_or_else(|| node.byte_range(), |body| body.byte_range())
+}
+
 /// The framework of a method that carries a test annotation, once however many
-/// it carries.
-fn test_method(method: Node<'_>, source: &str, imports: &Imports) -> Option<TestFramework> {
+/// it carries, and whether the annotations disable it (`@Disabled`, `@Ignore`,
+/// `@Test(enabled = false)`).
+fn test_method(method: Node<'_>, source: &str, imports: &Imports) -> Option<(TestFramework, bool)> {
     let mut cursor = method.walk();
     let modifiers = method
         .children(&mut cursor)
         .find(|c| c.kind() == "modifiers")?;
     let mut inner = modifiers.walk();
-    let names: Vec<&str> = modifiers
+    let annotations: Vec<(&str, String)> = modifiers
         .children(&mut inner)
         .filter(|c| matches!(c.kind(), "marker_annotation" | "annotation"))
-        .filter_map(|a| a.child_by_field_name("name"))
-        .map(|n| {
-            let name = text(n, source);
-            name.rsplit('.').next().unwrap_or(name).trim()
+        .filter_map(|a| {
+            let name = a.child_by_field_name("name")?;
+            let name = text(name, source);
+            Some((
+                name.rsplit('.').next().unwrap_or(name).trim(),
+                text(a, source)
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect(),
+            ))
         })
         .collect();
-    let annotation = names.iter().find(|n| TEST_ANNOTATIONS.contains(n))?;
-    Some(if imports.testng {
+    let annotation = annotations
+        .iter()
+        .find(|(name, _)| TEST_ANNOTATIONS.contains(name))
+        .map(|(name, _)| *name)?;
+    let skipped = annotations
+        .iter()
+        .any(|(name, raw)| matches!(*name, "Disabled" | "Ignore") || raw.contains("enabled=false"));
+    let framework = if imports.testng {
         TestFramework::Testng
-    } else if imports.junit5 || JUNIT5_ANNOTATIONS.contains(annotation) {
+    } else if imports.junit5 || JUNIT5_ANNOTATIONS.contains(&annotation) {
         TestFramework::Junit5
-    } else if imports.junit4 || *annotation == "Theory" {
+    } else if imports.junit4 || annotation == "Theory" {
         TestFramework::Junit4
     } else {
         TestFramework::Other
-    })
+    };
+    Some((framework, skipped))
 }
 
 /// The closed list of JUnit and TestNG assertion calls, by method name. Static

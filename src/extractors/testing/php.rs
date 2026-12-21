@@ -18,7 +18,7 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
                 .unwrap_or("");
             if receiver == "$this" {
                 if let Some(name) = node.child_by_field_name("name") {
-                    this_call(text(name, source), found);
+                    this_call(text(name, source), found, node.start_byte());
                 }
             }
         }
@@ -34,7 +34,7 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
             match scope {
                 "self" | "static" | "parent" | "Assert" | "PHPUnit\\Framework\\Assert" => {
                     if let Some(assertion) = assertion(name) {
-                        found.assertion(assertion);
+                        found.assertion_at(assertion, node.start_byte());
                     }
                 }
                 "Mockery" => {
@@ -109,7 +109,18 @@ fn class(class: Node<'_>, source: &str, found: &mut Found) {
             || has_test_attribute(method, source)
             || has_test_tag(before, source)
         {
-            found.function(TestFramework::Phpunit);
+            let body = method
+                .child_by_field_name("body")
+                .map_or_else(|| method.byte_range(), |b| b.byte_range());
+            let raw = text(method, source);
+            let skipped = raw.contains("markTestSkipped")
+                || raw.contains("Attributes\\Ignore")
+                || raw.contains("#[Ignore]");
+            if skipped {
+                found.skipped_function(TestFramework::Phpunit, body);
+            } else {
+                found.function_at(TestFramework::Phpunit, body);
+            }
         }
     }
 }
@@ -161,11 +172,11 @@ fn has_test_tag(previous: Option<Node<'_>>, source: &str) -> bool {
 
 /// A call on `$this` in a test case: `assert*`, the `expectException*` family,
 /// `fail`, and the mock builders.
-fn this_call(name: &str, found: &mut Found) {
+fn this_call(name: &str, found: &mut Found, offset: usize) {
     if let Some(assertion) = assertion(name) {
-        found.assertion(assertion);
+        found.assertion_at(assertion, offset);
     } else if name.starts_with("expectException") {
-        found.assertion(Assertion::Throws);
+        found.assertion_at(Assertion::Throws, offset);
     } else if matches!(
         name,
         "createMock" | "createStub" | "createConfiguredMock" | "getMockBuilder"

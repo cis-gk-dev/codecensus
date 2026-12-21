@@ -1213,7 +1213,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -1695,6 +1695,7 @@ expression: report
         "files": 2
       }
     },
+    "focused_tests": 0,
     "frameworks": {
       "flutter_test": {
         "evidence": 3,
@@ -1719,10 +1720,12 @@ expression: report
       }
     },
     "production_lines": 76,
+    "skipped_tests": 0,
     "test_files": 2,
     "test_functions": 4,
     "test_lines": 29,
-    "test_to_production_permille": 381
+    "test_to_production_permille": 381,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {
