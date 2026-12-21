@@ -351,6 +351,7 @@ dependencies = [
  "gix-date",
  "gix-diff",
  "gix-hash",
+ "gix-index",
  "gix-object",
  "gix-odb",
  "gix-ref",

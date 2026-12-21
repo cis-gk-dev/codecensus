@@ -38,8 +38,9 @@ use super::privacy::{Ident, Identifiers};
 use super::walk::Root;
 use crate::report::{
     AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
-    GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
+    GitLimit, GitStatus, MonthCommits, Source, MAX_PAIRS,
 };
+use time::format_description::well_known::Rfc3339;
 
 /// Commits touching more files than this are left out of co-change: a bulk
 /// rename or reformat says nothing about files that belong together.
@@ -112,17 +113,21 @@ struct Acc<'a> {
     bulk: u64,
 }
 
+/// How many commits behind an upstream ref is counted before the count is
+/// given up as unknown.
+const MAX_BEHIND: u64 = 100_000;
+
 pub(super) fn collect(
     roots: &[Root],
     scanned: &[ScannedFile],
     ids: &Identifiers,
     options: &GitOptions,
     now: i64,
-) -> (Git, GitCoverage) {
+) -> (Git, GitCoverage, Option<Source>) {
     let mut coverage = GitCoverage::default();
     if !options.enabled {
         coverage.status = GitStatus::Disabled;
-        return (Git::default(), coverage);
+        return (Git::default(), coverage, None);
     }
     let mut acc = Acc {
         ids,
@@ -148,6 +153,7 @@ pub(super) fn collect(
     }
 
     let deadline = Instant::now() + options.timeout;
+    let mut source = None;
     for root in roots {
         let Some(git_dir) = git_dir_of(&root.path) else {
             continue;
@@ -156,13 +162,36 @@ pub(super) fn collect(
         if coverage.stopped_early() {
             continue;
         }
-        match read_repository(&git_dir, root.index, &mut acc, options, deadline) {
+        // Only the first repository, in root order, describes the scanned
+        // commit; later ones are read for history only.
+        let want_source = source.is_none();
+        match read_repository(
+            &git_dir,
+            &root.path,
+            root.index,
+            &mut acc,
+            options,
+            deadline,
+            want_source,
+        ) {
             Err(Unreadable) => {}
             Ok(report) => {
                 coverage.repositories_analyzed += 1;
                 coverage.shallow_repositories += u64::from(report.shallow);
                 coverage.commits_unreadable += report.unreadable;
                 coverage.stopped = coverage.stopped.or(report.stopped);
+                if source.is_none() {
+                    source = report.source.map(|found| Source {
+                        head: ids.commit(&found.head.to_string()),
+                        head_time: found.head_time.and_then(|time| {
+                            OffsetDateTime::from_unix_timestamp(time)
+                                .ok()
+                                .and_then(|date| date.format(&Rfc3339).ok())
+                        }),
+                        dirty: found.dirty,
+                        commits_behind_upstream: found.behind,
+                    });
+                }
             }
         }
     }
@@ -174,7 +203,7 @@ pub(super) fn collect(
     } else {
         GitStatus::NoRepository
     };
-    (build(acc, options, now), coverage)
+    (build(acc, options, now), coverage, source)
 }
 
 impl GitCoverage {
@@ -210,14 +239,26 @@ struct RepoReport {
     shallow: bool,
     unreadable: u64,
     stopped: Option<GitLimit>,
+    /// The HEAD commit and working-tree state, for `meta.source`.
+    source: Option<RepoSource>,
+}
+
+/// Raw source facts of one repository, before the privacy layer.
+struct RepoSource {
+    head: ObjectId,
+    head_time: Option<i64>,
+    dirty: bool,
+    behind: Option<u64>,
 }
 
 fn read_repository(
     git_dir: &Path,
+    root: &Path,
     root_index: usize,
     acc: &mut Acc<'_>,
     options: &GitOptions,
     deadline: Instant,
+    want_source: bool,
 ) -> Result<RepoReport, Unreadable> {
     let hash = gix_hash::Kind::Sha1;
     if !git_dir.join("HEAD").is_file() {
@@ -255,10 +296,17 @@ fn read_repository(
         shallow: shallow_text.is_some(),
         unreadable: 0,
         stopped: None,
+        source: None,
     };
 
     let Some(tip) = head_commit(&store, &odb, git_dir)? else {
         return Ok(report);
+    };
+    let head = read_commit(&odb, &tip, &mut Vec::new());
+    let head_time = head.as_ref().and_then(|commit| commit.time);
+    let dirty = match (&head, want_source) {
+        (Some(commit), true) => is_dirty(root, git_dir, &odb, commit.tree, deadline),
+        _ => false,
     };
 
     let mut seen: HashSet<ObjectId> = HashSet::from([tip]);
@@ -331,6 +379,21 @@ fn read_repository(
         }
         acc.record_cochange(touched);
     }
+    if want_source {
+        // The behind count needs the commits reachable from HEAD, so it is
+        // only known after a walk that no limit cut short.
+        let behind = if report.stopped.is_none() {
+            commits_behind(&store, &odb, common, git_dir, &seen, deadline)
+        } else {
+            None
+        };
+        report.source = Some(RepoSource {
+            head: tip,
+            head_time,
+            dirty,
+            behind,
+        });
+    }
     Ok(report)
 }
 
@@ -356,6 +419,245 @@ fn head_commit(
             }
         }
     }
+}
+
+/// Commits the branch's upstream ref has that `HEAD` does not, as of the last
+/// fetch. `None` when there is no upstream ref, or the count hit a limit.
+fn commits_behind(
+    store: &gix_ref::file::Store,
+    odb: &gix_odb::Handle,
+    common: &Path,
+    git_dir: &Path,
+    head_seen: &HashSet<ObjectId>,
+    deadline: Instant,
+) -> Option<u64> {
+    let name = upstream_ref(common, git_dir)?;
+    let mut reference = store.try_find_resolved(name.as_str()).ok()??;
+    let tip = reference.peel_to_id(store, odb).ok()?;
+    let mut seen: HashSet<ObjectId> = HashSet::new();
+    let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
+    let mut buf = Vec::new();
+    let mut count = 0u64;
+    while let Some(id) = queue.pop_front() {
+        if head_seen.contains(&id) || !seen.insert(id) {
+            continue;
+        }
+        count += 1;
+        if count > MAX_BEHIND || Instant::now() >= deadline {
+            return None;
+        }
+        if let Some(info) = read_commit(odb, &id, &mut buf) {
+            queue.extend(info.parents);
+        }
+    }
+    Some(count)
+}
+
+/// The full ref name of the current branch's upstream, from local config and
+/// refs only. Falls back to `refs/remotes/origin/<branch>`.
+fn upstream_ref(common: &Path, git_dir: &Path) -> Option<String> {
+    let head = fs::read_to_string(git_dir.join("HEAD")).ok()?;
+    let branch = head.trim().strip_prefix("ref: refs/heads/")?.to_string();
+    let mut remote = None;
+    let mut merge = None;
+    if let Ok(config) = fs::read_to_string(common.join("config")) {
+        let mut in_branch = false;
+        for line in config.lines() {
+            let line = line.trim();
+            if line.starts_with('[') {
+                in_branch = line
+                    .strip_prefix("[branch \"")
+                    .and_then(|rest| rest.strip_suffix("\"]"))
+                    .is_some_and(|name| name == branch);
+                continue;
+            }
+            if !in_branch {
+                continue;
+            }
+            if let Some((key, value)) = line.split_once('=') {
+                match key.trim() {
+                    "remote" => remote = Some(value.trim().to_string()),
+                    "merge" => merge = Some(value.trim().to_string()),
+                    _ => {}
+                }
+            }
+        }
+    }
+    match (remote, merge) {
+        (Some(remote), Some(merge)) if remote == "." => Some(merge),
+        (Some(remote), Some(merge)) => Some(format!(
+            "refs/remotes/{remote}/{}",
+            merge.strip_prefix("refs/heads/").unwrap_or(&merge)
+        )),
+        _ => Some(format!("refs/remotes/origin/{branch}")),
+    }
+}
+
+/// A file in the index: its blob id, size and modification time.
+struct IndexFile {
+    id: ObjectId,
+    size: u32,
+    mtime: u32,
+}
+
+/// Whether the index or the working tree differs from the tree of `HEAD`.
+///
+/// The index is compared with `HEAD`, then each indexed file with the
+/// working tree (by stat first, by content when the stat differs), then the
+/// working tree is walked for untracked files that git does not ignore. A
+/// missing or unreadable index counts as empty, as in git. Returns early,
+/// with what it found so far, when the deadline passes.
+fn is_dirty(
+    root: &Path,
+    git_dir: &Path,
+    odb: &gix_odb::Handle,
+    head_tree: ObjectId,
+    deadline: Instant,
+) -> bool {
+    let index = gix_index::File::at(
+        git_dir.join("index"),
+        gix_hash::Kind::Sha1,
+        true,
+        gix_index::decode::Options::default(),
+    )
+    .ok();
+    let mut indexed: BTreeMap<Vec<u8>, IndexFile> = BTreeMap::new();
+    if let Some(index) = &index {
+        for entry in index.entries() {
+            if entry.stage() != gix_index::entry::Stage::Unconflicted || entry.mode.is_submodule() {
+                continue;
+            }
+            indexed.insert(
+                entry.path(index).to_vec(),
+                IndexFile {
+                    id: entry.id,
+                    size: entry.stat.size,
+                    mtime: entry.stat.mtime.secs,
+                },
+            );
+        }
+    }
+
+    let mut head_files: BTreeMap<Vec<u8>, ObjectId> = BTreeMap::new();
+    tree_files(odb, head_tree, &mut head_files);
+    if head_files.len() != indexed.len() {
+        return true;
+    }
+    for (path, id) in &head_files {
+        match indexed.get(path) {
+            Some(file) if file.id == *id => {}
+            _ => return true,
+        }
+    }
+
+    let mut blob = Vec::new();
+    for (path, file) in &indexed {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        let full = root.join(path_from_bytes(path));
+        let Ok(meta) = fs::symlink_metadata(&full) else {
+            return true;
+        };
+        if meta.is_dir() {
+            // A submodule directory: its commit id is not compared.
+            continue;
+        }
+        if meta.len() == u64::from(file.size) && mtime_secs(&meta) == file.mtime {
+            continue;
+        }
+        let Ok(known) = odb.find_blob(&file.id, &mut blob) else {
+            return true;
+        };
+        let same = if meta.is_symlink() {
+            fs::read_link(&full).is_ok_and(|target| path_bytes(target.as_os_str()) == known.data)
+        } else {
+            fs::read(&full).is_ok_and(|data| data == known.data)
+        };
+        if !same {
+            return true;
+        }
+    }
+
+    let mut builder = ignore::WalkBuilder::new(root);
+    builder
+        .hidden(false)
+        .follow_links(false)
+        .filter_entry(|entry| entry.file_name() != ".git");
+    for entry in builder.build().flatten() {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        if entry.file_type().is_some_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let Ok(rel) = entry.path().strip_prefix(root) else {
+            continue;
+        };
+        if !indexed.contains_key(&path_bytes(rel.as_os_str())) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Every file (blob or symlink) in a tree, by slash-separated path. Submodule
+/// entries are left out.
+fn tree_files(odb: &gix_odb::Handle, tree: ObjectId, out: &mut BTreeMap<Vec<u8>, ObjectId>) {
+    use gix_object::bstr::ByteSlice;
+    use gix_object::tree::EntryKind;
+
+    let mut stack = vec![(tree, Vec::new())];
+    let mut buf = Vec::new();
+    while let Some((id, prefix)) = stack.pop() {
+        let Ok(entries) = odb.find_tree_iter(&id, &mut buf) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let mut path = prefix.clone();
+            path.extend_from_slice(entry.filename.as_bytes());
+            match entry.mode.kind() {
+                EntryKind::Tree => {
+                    path.push(b'/');
+                    stack.push((entry.oid.to_owned(), path));
+                }
+                EntryKind::Blob | EntryKind::BlobExecutable | EntryKind::Link => {
+                    out.insert(path, entry.oid.to_owned());
+                }
+                EntryKind::Commit => {}
+            }
+        }
+    }
+}
+
+fn mtime_secs(meta: &fs::Metadata) -> u32 {
+    meta.modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|since| since.as_secs().min(u64::from(u32::MAX)) as u32)
+        .unwrap_or(0)
+}
+
+#[cfg(unix)]
+fn path_bytes(path: &std::ffi::OsStr) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    path.as_bytes().to_vec()
+}
+
+#[cfg(not(unix))]
+fn path_bytes(path: &std::ffi::OsStr) -> Vec<u8> {
+    path.to_string_lossy().replace('\\', "/").into_bytes()
+}
+
+#[cfg(unix)]
+fn path_from_bytes(bytes: &[u8]) -> PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+}
+
+#[cfg(not(unix))]
+fn path_from_bytes(bytes: &[u8]) -> PathBuf {
+    PathBuf::from(String::from_utf8_lossy(bytes).replace('/', std::path::MAIN_SEPARATOR_STR))
 }
 
 struct CommitInfo {

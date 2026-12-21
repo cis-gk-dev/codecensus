@@ -7455,6 +7455,17 @@
         "schema_version": {
           "description": "Semver of the Report format.",
           "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The commit and working-tree state the scan read, when a scan root\nholds a repository. Absent without a repository or with `--no-git`."
         }
       },
       "required": [
@@ -9443,6 +9454,46 @@
           "type": "string"
         }
       ]
+    },
+    "Source": {
+      "description": "The commit and working-tree state a scan read, from the first scan root\n(in root order) that holds a repository. Read from local data only: no\nfetch, no network.",
+      "properties": {
+        "commits_behind_upstream": {
+          "description": "Commits the remote-tracking ref of the branch has that `HEAD` does\nnot, as of the last fetch. Absent when there is no upstream ref.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "dirty": {
+          "description": "The index or the working tree differs from `HEAD`: a staged change,\nan edited or deleted file, or an untracked file that git does not\nignore.",
+          "type": "boolean"
+        },
+        "head": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`HEAD` commit id: the full id in `plain`, a salted hash otherwise.\nAbsent in `aggregate`, which holds no identifiers."
+        },
+        "head_time": {
+          "description": "Author time of the `HEAD` commit, RFC 3339 in UTC.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dirty"
+      ],
+      "type": "object"
     },
     "SqlFacts": {
       "description": "Facts about `.sql` and related SQL files, and what they define.",
@@ -11455,7 +11506,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.30.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.31.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

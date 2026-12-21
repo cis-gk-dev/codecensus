@@ -209,6 +209,18 @@ impl Identifiers {
         }
     }
 
+    /// Identifier for a commit id. In `plain` the id is written as is, in
+    /// `hashed` it is salted like other identifiers, and in `aggregate` there
+    /// is no identifier. A commit id is not personal data, but it does
+    /// identify a tree, so the default level hides it like any other.
+    pub(in crate::engine) fn commit(&self, id: &str) -> Option<Ident> {
+        match self.level {
+            PrivacyLevel::Aggregate => None,
+            PrivacyLevel::Plain => Some(Ident(id.to_string())),
+            PrivacyLevel::Hashed => Some(self.hash(&format!("commit:{id}"))),
+        }
+    }
+
     fn hash(&self, text: &str) -> Ident {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.key).expect("HMAC takes any key length");
         mac.update(text.as_bytes());

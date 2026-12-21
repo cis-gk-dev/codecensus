@@ -144,13 +144,14 @@ pub(crate) fn run(
     };
     // History reading is one thread of mostly I/O, so it runs beside the
     // extractors instead of after them.
-    let (mut processed, (history, coverage)) = rayon::join(extract, || {
+    let (mut processed, (history, coverage, source)) = rayon::join(extract, || {
         git::collect(&roots, &scanned, &ids, &settings.git, settings.now_unix)
     });
 
     account(report, &processed, walked.unreadable);
     report.git = history;
     report.coverage.git = coverage;
+    report.meta.source = source;
 
     let scan = Scan::new(
         ids.level(),

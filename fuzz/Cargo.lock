@@ -309,6 +309,7 @@ dependencies = [
  "getrandom 0.4.4",
  "gix-diff",
  "gix-hash",
+ "gix-index",
  "gix-object",
  "gix-odb",
  "gix-ref",

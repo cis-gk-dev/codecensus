@@ -74,7 +74,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.30.0";
+pub const SCHEMA_VERSION: &str = "0.31.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -202,7 +202,7 @@ pub struct Sections<'a> {
 }
 
 /// Provenance of the Report: which tool, when, where and how it ran.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Meta {
     /// Version of the collector that produced this Report.
     pub collector_version: String,
@@ -218,6 +218,36 @@ pub struct Meta {
     pub options: Options,
     /// How identifiers appear in this Report.
     pub privacy: PrivacyLevel,
+    /// The commit and working-tree state the scan read, when a scan root
+    /// holds a repository. Absent without a repository or with `--no-git`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub source: Option<Source>,
+}
+
+/// The commit and working-tree state a scan read, from the first scan root
+/// (in root order) that holds a repository. Read from local data only: no
+/// fetch, no network.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Source {
+    /// `HEAD` commit id: the full id in `plain`, a salted hash otherwise.
+    /// Absent in `aggregate`, which holds no identifiers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub head: Option<Ident>,
+    /// Author time of the `HEAD` commit, RFC 3339 in UTC.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub head_time: Option<String>,
+    /// The index or the working tree differs from `HEAD`: a staged change,
+    /// an edited or deleted file, or an untracked file that git does not
+    /// ignore.
+    pub dirty: bool,
+    /// Commits the remote-tracking ref of the branch has that `HEAD` does
+    /// not, as of the last fetch. Absent when there is no upstream ref.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub commits_behind_upstream: Option<u64>,
 }
 
 /// Operating system family of the host that ran the scan: `linux`, `macos`,
