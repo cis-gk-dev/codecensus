@@ -52,7 +52,6 @@
 use tree_sitter::Node;
 
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
@@ -336,25 +335,25 @@ impl Reader<'_> {
 
     /// Declarations and `use`s directly under `container`.
     fn visit(&mut self, container: Node<'_>) {
-        deeper(|| {
-            for node in children(container) {
-                match node.kind() {
-                    "namespace_definition" => {
-                        if self.facts.unit.is_empty() {
-                            if let Some(name) = node.child_by_field_name("name") {
-                                self.facts.unit = compact(name, self.source);
-                            }
-                        }
-                        if let Some(body) = node.child_by_field_name("body") {
-                            self.visit(body);
+        let mut stack: Vec<Node<'_>> = children(container).into_iter().rev().collect();
+        while let Some(node) = stack.pop() {
+            match node.kind() {
+                "namespace_definition" => {
+                    if self.facts.unit.is_empty() {
+                        if let Some(name) = node.child_by_field_name("name") {
+                            self.facts.unit = compact(name, self.source);
                         }
                     }
-                    "namespace_use_declaration" => self.use_declaration(node),
-                    kind if is_type_declaration(kind) => self.declare(node),
-                    _ => {}
+                    if let Some(body) = node.child_by_field_name("body") {
+                        let kids = children(body);
+                        stack.extend(kids.into_iter().rev());
+                    }
                 }
+                "namespace_use_declaration" => self.use_declaration(node),
+                kind if is_type_declaration(kind) => self.declare(node),
+                _ => {}
             }
-        })
+        }
     }
 }
 

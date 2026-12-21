@@ -15,7 +15,6 @@
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
 use crate::report::{DartCount, DartFacts, DartIndicator};
@@ -193,14 +192,15 @@ fn superclass_name<'t>(class: Node<'t>, source: &'t [u8]) -> Option<&'t str> {
     Some(text(name, source))
 }
 
-fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "import_specification" | "library_export" => {
                 if let Some(uri) = node.child_by_field_name("uri") {
                     import(unquote(text(uri, source)), found);
                 }
-                return;
+                continue;
             }
             "part_directive" | "part_of_directive" => found.count(DartCount::Parts, 1),
             "class_declaration" => {
@@ -229,15 +229,14 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                 if compact.starts_with("@dart=2.") {
                     found.count(DartCount::NullSafetyOptOuts, 1);
                 }
-                return;
+                continue;
             }
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 #[cfg(test)]

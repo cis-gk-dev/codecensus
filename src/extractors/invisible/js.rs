@@ -10,7 +10,6 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic};
 
@@ -43,19 +42,21 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
 
-fn walk(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {
-    deeper(|| {
-        match node.kind() {
+fn walk(root: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        let descend = match node.kind() {
             "string" | "template_string" => {
                 if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 // A template's holes can hold calls.
-                if node.kind() == "string" {
-                    return;
-                }
+                node.kind() != "string"
             }
-            "with_statement" => out.dynamic(LANGUAGE, DynamicKind::ScopeInjection, 1),
+            "with_statement" => {
+                out.dynamic(LANGUAGE, DynamicKind::ScopeInjection, 1);
+                true
+            }
             "new_expression" => {
                 if node
                     .child_by_field_name("constructor")
@@ -63,15 +64,20 @@ fn walk(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {
                 {
                     out.dynamic(LANGUAGE, DynamicKind::CodeEval, 1);
                 }
+                true
             }
-            "call_expression" => call(node, source, out),
-            _ => {}
+            "call_expression" => {
+                call(node, source, out);
+                true
+            }
+            _ => true,
+        };
+        if descend {
+            let mut cursor = node.walk();
+            let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+            stack.extend(children.into_iter().rev());
         }
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, out);
-        }
-    })
+    }
 }
 
 fn call(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {

@@ -1,19 +1,19 @@
 //! Deep input cannot overflow the stack, checked in source.
 //!
 //! A syntax tree is as deep as the file is nested, and a 2 MiB chain of
-//! `!!!...a` or `a + b + ...` nests hundreds of thousands of levels. A
-//! function that walks such a tree by calling itself must do so inside
-//! `extractors::deeper`, which moves the walk to a fresh heap stack segment
-//! before the thread's own stack runs out.
+//! `!!!...a` or `a + b + ...` nests hundreds of thousands of levels, so tree
+//! walks are iterative. This test parses every Rust file under
+//! `src/extractors` and builds the call graph of its functions. Any cycle
+//! involving a function that takes a `Node` (tree-sitter's or roxmltree's) or
+//! a `TreeCursor` is a recursive tree walk that can overflow the stack and
+//! abort a scan on a deeply nested file. A cycle is allowed only when it goes
+//! through a function whose `depth` parameter guards an early exit.
 //!
-//! This test parses every Rust file under `src/extractors` and builds, per
-//! file, the call graph of functions that take a parameter whose type names
-//! `Node` (tree-sitter's or roxmltree's). A call made inside the closure
-//! handed to `deeper` is not an edge, and a function that compares a `depth`
-//! parameter is capped, so it leaves the graph with its edges. Any cycle left
-//! is a walk that can overflow: self-recursion (`walk(child)`,
-//! `self.visit(child)`, `Self::visit(child)`) and mutual recursion within a
-//! file alike.
+//! Calls are followed through multi-segment paths (`super::m::walk`), function
+//! values (`for_each(walk)`, `map(Self::visit)`), closures, free functions and
+//! methods, and through helpers whose parameters wrap a node or whose type
+//! does not name `Node` at all. `unguarded_sources` covers recursion across
+//! files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -27,9 +27,9 @@ type Key = (String, String);
 #[derive(Default)]
 struct Function {
     takes_node: bool,
-    /// Compares a `depth` parameter, so its recursion stops at a cap.
+    /// A `depth` parameter guards an early exit, so recursion stops at a cap.
     capped: bool,
-    /// Callees reached outside a `deeper` closure.
+    /// Callees reached from the body.
     calls: BTreeSet<Key>,
 }
 
@@ -58,7 +58,7 @@ impl Functions {
         let mut calls = Calls {
             free: self.scope(),
             methods: self.method_scope(),
-            inside_deeper: 0,
+            locals: local_names(sig, block),
             calls: BTreeSet::new(),
         };
         calls.visit_block(block);
@@ -117,21 +117,78 @@ impl<'ast> Visit<'ast> for Functions {
     }
 }
 
-/// The calls one function body makes, outside `deeper` closures.
+/// The calls one function body makes.
 struct Calls {
-    /// Where a bare `name(..)` resolves.
+    /// Module path of the function, segments joined with `::`.
     free: String,
     /// Where `self.name(..)` and `Self::name(..)` resolve.
     methods: String,
-    inside_deeper: usize,
+    /// Local bindings (parameters, `let`, closure and match patterns) shadow
+    /// function names in value position.
+    locals: BTreeSet<String>,
     calls: BTreeSet<Key>,
 }
 
-impl Calls {
-    fn call(&mut self, scope: &str, name: &syn::Ident) {
-        if self.inside_deeper == 0 {
-            self.calls.insert((scope.to_string(), name.to_string()));
+/// The names bound by parameters and patterns in a function body.
+fn local_names(sig: &syn::Signature, block: &syn::Block) -> BTreeSet<String> {
+    struct Finder(BTreeSet<String>);
+    impl<'ast> Visit<'ast> for Finder {
+        fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
+            self.0.insert(pat.ident.to_string());
+            syn::visit::visit_pat_ident(self, pat);
         }
+        fn visit_item(&mut self, _: &'ast syn::Item) {}
+    }
+    let mut finder = Finder(BTreeSet::new());
+    for input in &sig.inputs {
+        if let syn::FnArg::Typed(typed) = input {
+            finder.visit_pat(&typed.pat);
+        }
+    }
+    finder.visit_block(block);
+    finder.0
+}
+
+impl Calls {
+    fn insert(&mut self, scope: &str, name: &str) {
+        self.calls.insert((scope.to_string(), name.to_string()));
+    }
+
+    /// Resolves a path expression against the current module: a bare `walk`
+    /// and `m::walk` are relative to it, `super::..` walks up, `crate::..`
+    /// starts at the root and `Self::visit` names the method.
+    fn resolve(&mut self, segments: &[&str]) {
+        let Some((name, prefix)) = segments.split_last() else {
+            return;
+        };
+        if prefix.first() == Some(&"Self") {
+            let methods = self.methods.clone();
+            self.insert(&methods, name);
+            return;
+        }
+        let mut base: Vec<String> = self
+            .free
+            .split("::")
+            .filter(|part| !part.is_empty())
+            .map(str::to_string)
+            .collect();
+        let mut rest = prefix;
+        match rest.first().copied() {
+            Some("crate") => {
+                base.clear();
+                rest = &rest[1..];
+            }
+            Some("self") => rest = &rest[1..],
+            Some("super") => {
+                while rest.first() == Some(&"super") {
+                    base.pop();
+                    rest = &rest[1..];
+                }
+            }
+            _ => {}
+        }
+        base.extend(rest.iter().map(|part| (*part).to_string()));
+        self.insert(&base.join("::"), name);
     }
 }
 
@@ -141,23 +198,18 @@ impl<'ast> Visit<'ast> for Calls {
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
         if let syn::Expr::Path(path) = &*call.func {
-            let segments: Vec<&syn::Ident> = path.path.segments.iter().map(|s| &s.ident).collect();
-            match segments[..] {
-                [.., name] if name == "deeper" => {
-                    self.inside_deeper += 1;
-                    syn::visit::visit_expr_call(self, call);
-                    self.inside_deeper -= 1;
-                    return;
-                }
-                [name] => {
-                    let scope = self.free.clone();
-                    self.call(&scope, name);
-                }
-                [ty, name] if ty == "Self" => {
-                    let scope = self.methods.clone();
-                    self.call(&scope, name);
-                }
-                _ => {}
+            let names: Vec<String> = path
+                .path
+                .segments
+                .iter()
+                .map(|segment| segment.ident.to_string())
+                .collect();
+            if names.len() >= 2 && names.first().is_some_and(|first| first == "Self") {
+                let methods = self.methods.clone();
+                self.insert(&methods, names.last().map(String::as_str).unwrap_or(""));
+            } else if !names.is_empty() {
+                let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+                self.resolve(&refs);
             }
         }
         syn::visit::visit_expr_call(self, call);
@@ -166,21 +218,48 @@ impl<'ast> Visit<'ast> for Calls {
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         if let syn::Expr::Path(receiver) = &*call.receiver {
             if receiver.path.is_ident("self") {
-                let scope = self.methods.clone();
-                self.call(&scope, &call.method);
+                let methods = self.methods.clone();
+                self.insert(&methods, &call.method.to_string());
             }
         }
         syn::visit::visit_expr_method_call(self, call);
     }
+
+    /// A function passed as a value, such as `for_each(walk)` or
+    /// `map(Self::visit)`, still reaches the function it names.
+    fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+        if path.qself.is_none() {
+            let names: Vec<String> = path
+                .path
+                .segments
+                .iter()
+                .map(|segment| segment.ident.to_string())
+                .collect();
+            if let Some(first) = names.first() {
+                let local_shadow = self.locals.contains(first);
+                if names.len() == 1 && (first == "self" || first == "Self" || local_shadow) {
+                    // A value or local variable, not a function name.
+                } else if first == "self" && names.len() == 1 {
+                    // Plain receiver.
+                } else if !local_shadow || first == "super" || first == "crate" {
+                    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+                    self.resolve(&refs);
+                }
+            }
+        }
+        syn::visit::visit_expr_path(self, path);
+    }
 }
 
-/// True when any path in the type names `Node`: `Node<'a>`, `&[Node]`,
-/// `Option<tree_sitter::Node>`, `roxmltree::Node<'_, '_>`.
+/// True when any path segment in the type names a node or a cursor:
+/// `Node<'a>`, `&[Node]`, `Option<tree_sitter::Node>`, `WrappedNode`,
+/// `TreeCursor`.
 fn mentions_node(ty: &syn::Type) -> bool {
     struct Finder(bool);
     impl<'ast> Visit<'ast> for Finder {
         fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
-            self.0 |= segment.ident == "Node";
+            let name = segment.ident.to_string();
+            self.0 |= name.contains("Node") || name == "TreeCursor";
             syn::visit::visit_path_segment(self, segment);
         }
     }
@@ -189,32 +268,77 @@ fn mentions_node(ty: &syn::Type) -> bool {
     finder.0
 }
 
-/// True when the function takes a `depth` parameter and compares it, as
-/// `if depth > MAX_DEPTH { return; }` does.
+/// True when the function takes a `depth` parameter and an `if` on a
+/// comparison of `depth` guards an early exit in its block:
+/// `if depth > MAX_DEPTH { return; }`. A comparison that does not stop the
+/// recursion is not a cap.
 fn compares_depth(sig: &syn::Signature, block: &syn::Block) -> bool {
-    struct Finder(bool);
-    impl<'ast> Visit<'ast> for Finder {
-        fn visit_expr_binary(&mut self, expr: &'ast syn::ExprBinary) {
-            let is_depth =
-                |e: &syn::Expr| matches!(e, syn::Expr::Path(p) if p.path.is_ident("depth"));
-            self.0 |= matches!(
-                expr.op,
-                syn::BinOp::Lt(_)
-                    | syn::BinOp::Le(_)
-                    | syn::BinOp::Gt(_)
-                    | syn::BinOp::Ge(_)
-                    | syn::BinOp::Eq(_)
-            ) && (is_depth(&expr.left) || is_depth(&expr.right));
-            syn::visit::visit_expr_binary(self, expr);
+    fn mentions_depth(expr: &syn::Expr) -> bool {
+        struct Finder(bool);
+        impl<'ast> Visit<'ast> for Finder {
+            fn visit_expr_binary(&mut self, expr: &'ast syn::ExprBinary) {
+                let is_depth =
+                    |e: &syn::Expr| matches!(e, syn::Expr::Path(p) if p.path.is_ident("depth"));
+                self.0 |= matches!(
+                    expr.op,
+                    syn::BinOp::Lt(_)
+                        | syn::BinOp::Le(_)
+                        | syn::BinOp::Gt(_)
+                        | syn::BinOp::Ge(_)
+                        | syn::BinOp::Eq(_)
+                ) && (is_depth(&expr.left) || is_depth(&expr.right));
+                syn::visit::visit_expr_binary(self, expr);
+            }
+        }
+        let mut finder = Finder(false);
+        finder.visit_expr(expr);
+        finder.0
+    }
+    fn exits(block: &syn::Block) -> bool {
+        struct Finder(bool);
+        impl<'ast> Visit<'ast> for Finder {
+            fn visit_expr_return(&mut self, _: &'ast syn::ExprReturn) {
+                self.0 = true;
+            }
+            fn visit_expr_break(&mut self, _: &'ast syn::ExprBreak) {
+                self.0 = true;
+            }
+            fn visit_expr_continue(&mut self, _: &'ast syn::ExprContinue) {
+                self.0 = true;
+            }
+            fn visit_expr_closure(&mut self, _: &'ast syn::ExprClosure) {}
+            fn visit_item(&mut self, _: &'ast syn::Item) {}
+        }
+        let mut finder = Finder(false);
+        finder.visit_block(block);
+        finder.0
+    }
+    struct Guard(bool);
+    impl<'ast> Visit<'ast> for Guard {
+        fn visit_expr_if(&mut self, expr: &'ast syn::ExprIf) {
+            if mentions_depth(&expr.cond) && exits(&expr.then_branch) {
+                self.0 = true;
+            }
+            if let Some((_, branch)) = &expr.else_branch {
+                if let syn::Expr::Block(block) = &**branch {
+                    if mentions_depth(&expr.cond) && exits(&block.block) {
+                        self.0 = true;
+                    }
+                }
+            }
+            syn::visit::visit_expr_if(self, expr);
         }
     }
     let takes_depth = sig.inputs.iter().any(|input| {
         matches!(input, syn::FnArg::Typed(typed)
             if matches!(&*typed.pat, syn::Pat::Ident(p) if p.ident == "depth"))
     });
-    let mut finder = Finder(false);
-    finder.visit_block(block);
-    takes_depth && finder.0
+    if !takes_depth {
+        return false;
+    }
+    let mut guard = Guard(false);
+    guard.visit_block(block);
+    guard.0
 }
 
 fn type_name(ty: &syn::Type) -> String {
@@ -229,8 +353,9 @@ fn type_name(ty: &syn::Type) -> String {
     }
 }
 
-/// Every function that takes a `Node` and can reach itself through calls
-/// made outside `deeper`, as `scope::name`.
+/// Every function that can reach itself through calls, starting from a
+/// function taking a `Node` or `TreeCursor`, when no function on a cycle is
+/// capped by a `depth` guard.
 fn unguarded(source: &str) -> Vec<String> {
     let file = match syn::parse_file(source) {
         Ok(file) => file,
@@ -238,34 +363,49 @@ fn unguarded(source: &str) -> Vec<String> {
     };
     let mut functions = Functions::default();
     functions.visit_file(&file);
-    let walkers: BTreeMap<&Key, &Function> = functions
+    // A capped function stops recursion before it enters the graph.
+    let graph: BTreeMap<&Key, &Function> = functions
         .found
         .iter()
-        .filter(|(_, f)| f.takes_node && !f.capped)
+        .filter(|(_, function)| !function.capped)
         .collect();
     let reaches_itself = |start: &Key| {
         let mut seen = BTreeSet::new();
-        let mut stack: Vec<&Key> = walkers[start].calls.iter().collect();
+        let mut stack: Vec<&Key> = graph[start].calls.iter().collect();
         while let Some(key) = stack.pop() {
             if key == start {
                 return true;
             }
-            if let Some(f) = walkers.get(key) {
+            if let Some(function) = graph.get(key) {
                 if seen.insert(key) {
-                    stack.extend(f.calls.iter());
+                    stack.extend(function.calls.iter());
                 }
             }
         }
         false
     };
-    walkers
+    graph
         .keys()
-        .filter(|key| reaches_itself(key))
+        .filter(|key| graph[*key].takes_node && reaches_itself(key))
         .map(|(scope, name)| match scope.as_str() {
             "" => name.clone(),
             scope => format!("{scope}::{name}"),
         })
         .collect()
+}
+
+/// Parses several file sources together, wrapping each in `mod <module>` so
+/// calls across files (`super::b::walk`) resolve against one module tree.
+fn unguarded_sources(files: &[(&str, &str)]) -> Vec<String> {
+    let mut combined = String::new();
+    for (module, source) in files {
+        if module.is_empty() {
+            combined.push_str(source);
+        } else {
+            combined.push_str(&format!("mod {module} {{\n{source}\n}}\n"));
+        }
+    }
+    unguarded(&combined)
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -280,7 +420,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 #[test]
-fn every_recursive_tree_walk_in_the_extractors_grows_its_stack() {
+fn every_recursive_tree_walk_in_the_extractors_is_iterative() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/extractors");
     let mut files = Vec::new();
     rust_files(&dir, &mut files);
@@ -298,13 +438,14 @@ fn every_recursive_tree_walk_in_the_extractors_grows_its_stack() {
     }
     assert!(
         found.is_empty(),
-        "these functions recurse along a syntax tree outside `deeper(|| ..)`, so a \
-         deeply nested file overflows the stack and aborts the scan:\n{}",
+        "these functions recurse along a syntax tree, so a deeply nested file \
+         overflows the stack; make the walk iterative:\n{}",
         found.join("\n")
     );
 }
 
-/// Each source recurses along a `Node` outside `deeper`. All must be caught.
+/// Each source recurses along a `Node` or `TreeCursor` without a depth cap.
+/// All must be caught.
 const UNGUARDED: &[(&str, &str)] = &[
     (
         "free function",
@@ -337,10 +478,6 @@ const UNGUARDED: &[(&str, &str)] = &[
     ("nested fn", "fn outer() { fn walk(n: Node) { walk(n); } }"),
     ("in a module", "mod m { fn walk(n: Node) { walk(n); } }"),
     (
-        "deeper elsewhere in the body",
-        "fn walk(n: Node) { deeper(|| other(n)); walk(n); }",
-    ),
-    (
         "a depth parameter that is never compared",
         "fn walk(n: Node, depth: usize) { walk(n, depth + 1); }",
     ),
@@ -348,15 +485,39 @@ const UNGUARDED: &[(&str, &str)] = &[
         "trait default method",
         "trait T { fn visit(&self, n: Node) { self.visit(n); } }",
     ),
+    (
+        "function passed as a value",
+        "fn walk(n: Node) { kids(n).for_each(walk); }",
+    ),
+    (
+        "multi-segment super path across modules",
+        "mod a { fn walk(n: Node) { super::b::walk(n); } }\nmod b { fn walk(n: Node) { super::a::walk(n); } }",
+    ),
+    (
+        "helper whose parameter does not name Node",
+        "type Tree = Node; fn walk(n: Node) { helper(n); } fn helper(t: Tree) { walk(t); }",
+    ),
+    (
+        "tree cursor parameter",
+        "fn walk(c: &mut TreeCursor) { walk(c); }",
+    ),
+    (
+        "wrapped node parameter",
+        "fn walk(n: WrappedNode) { walk(n); }",
+    ),
+    (
+        "depth compared but never a cap guard",
+        "fn walk(n: Node, depth: usize) { let big = depth > 9; walk(n, depth + 1); }",
+    ),
+    (
+        "Self method passed as a value",
+        "impl W { fn visit(&self, n: Node) { kids(n).for_each(Self::visit); } }",
+    ),
 ];
 
 /// Sources the check must accept, so it does not flag everything.
 const GUARDED: &[&str] = &[
-    "fn walk(node: Node) { deeper(|| for c in kids(node) { walk(c); }) }",
-    "impl W { fn visit(&mut self, n: Node) { deeper(|| self.visit(n)) } }",
-    "fn a(n: Node) { deeper(|| b(n)) }\nfn b(n: Node) { a(n); }",
-    "fn walk(n: Node) { crate::extractors::deeper(|| walk(n)) }",
-    // Capped by a depth parameter, alone or within a cycle.
+    // Capped by a depth parameter that guards an early exit, alone or in a cycle.
     "fn walk(n: Node, depth: usize) { if depth > 9 { return; } walk(n, depth + 1); }",
     "fn a(n: Node, depth: usize) { if depth >= 9 { return; } b(n, depth); }\n\
      fn b(n: Node, depth: usize) { a(n, depth + 1); }",
@@ -384,4 +545,13 @@ fn guarded_and_non_tree_recursion_passes() {
     for source in GUARDED {
         assert_eq!(unguarded(source), Vec::<String>::new(), "{source}");
     }
+}
+
+#[test]
+fn recursion_across_files_is_caught() {
+    let found = unguarded_sources(&[
+        ("a", "pub(super) fn walk(n: Node) { super::b::walk(n); }"),
+        ("b", "pub(super) fn walk(n: Node) { super::a::walk(n); }"),
+    ]);
+    assert!(!found.is_empty(), "cross-file recursion was missed");
 }

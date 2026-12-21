@@ -55,7 +55,6 @@ use super::common::{
     self, boolean_operator, count_kinds, leaf_token, structural, text, text_of_field,
 };
 use super::measure::{Context, Effects, Entity, Syntax, Token};
-use crate::extractors::deeper;
 use crate::report::{FunctionKind, TypeKind};
 
 pub(super) struct Rust;
@@ -82,16 +81,20 @@ fn parameter_count(node: Node<'_>) -> u64 {
 
 /// The type name an `impl` or a path is about, without generics or path:
 /// `Foo` of `a::b::Foo<T>`. Other types (`&Foo`, `[T]`) give their text.
-pub(in crate::extractors) fn simple_type_name(node: Node<'_>, source: &[u8]) -> String {
-    deeper(|| match node.kind() {
-        "generic_type" => node
-            .child_by_field_name("type")
-            .map_or_else(String::new, |t| simple_type_name(t, source)),
-        "scoped_type_identifier" | "scoped_identifier" => {
-            text_of_field(node, "name", source).into()
+pub(in crate::extractors) fn simple_type_name(root: Node<'_>, source: &[u8]) -> String {
+    let mut node = root;
+    loop {
+        match node.kind() {
+            "generic_type" => match node.child_by_field_name("type") {
+                Some(inner) => node = inner,
+                None => return String::new(),
+            },
+            "scoped_type_identifier" | "scoped_identifier" => {
+                return text_of_field(node, "name", source).into();
+            }
+            _ => return common::strip_spaces(text(node, source)),
         }
-        _ => common::strip_spaces(text(node, source)),
-    })
+    }
 }
 
 /// How many functions a declaration list holds directly.

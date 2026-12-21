@@ -13,7 +13,6 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{
     CodeLanguage, DynamicKind, GeneratorKind, InvisibleLogic, QueryApi, WiringKind,
@@ -62,20 +61,21 @@ fn first_argument(node: Node<'_>) -> Option<Node<'_>> {
     node.child_by_field_name("arguments")?.named_child(0)
 }
 
-fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "string_literal" => {
                 if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
-                return;
+                continue;
             }
             "import_declaration" => {
                 if text(node, source).contains("java.lang.reflect") {
                     state.reflection_import = true;
                 }
-                return;
+                continue;
             }
             "marker_annotation" | "annotation" => {
                 if let Some(name) = node.child_by_field_name("name") {
@@ -98,10 +98,9 @@ fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLog
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, state, out);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 fn annotation(name: &str, out: &mut InvisibleLogic) {

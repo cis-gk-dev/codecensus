@@ -13,7 +13,6 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic, QueryApi, WiringKind};
 
@@ -36,7 +35,7 @@ pub(super) fn read(
     let grammar = tree_sitter_c_sharp::LANGUAGE.into();
     let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
     let mut state = State::default();
-    walk(tree.root_node(), None, text.as_bytes(), &mut state, out);
+    walk(tree.root_node(), text.as_bytes(), &mut state, out);
     if state.dapper_import {
         out.query_api(LANGUAGE, QueryApi::Dapper, state.dapper_calls);
     }
@@ -50,27 +49,23 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
 
-/// `parent` is passed down because `Node::parent` costs the node's depth.
-fn walk(
-    node: Node<'_>,
-    parent: Option<Node<'_>>,
-    source: &[u8],
-    state: &mut State,
-    out: &mut InvisibleLogic,
-) {
-    deeper(|| {
-        match node.kind() {
+/// `parent` is carried on the stack because `Node::parent` costs the node's depth.
+fn walk(root: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
+    let mut stack = vec![(root, None)];
+    while let Some((node, parent)) = stack.pop() {
+        let descend = match node.kind() {
             "string_literal" | "verbatim_string_literal" | "raw_string_literal" => {
                 if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
-                return;
+                false
             }
             "interpolated_string_expression" => {
                 if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 // The holes can hold calls; the text is not read again.
+                true
             }
             "using_directive" => {
                 let name = text(node, source);
@@ -80,26 +75,32 @@ fn walk(
                 if name.contains("System.Reflection") {
                     state.reflection_import = true;
                 }
-                return;
+                false
             }
-            "invocation_expression" => invocation(node, source, state, out),
+            "invocation_expression" => {
+                invocation(node, source, state, out);
+                true
+            }
             "object_creation_expression" => {
                 if let Some(ty) = node.child_by_field_name("type") {
                     if is_command_type(text(ty, source)) {
                         out.query_api(LANGUAGE, QueryApi::AdoNetCommand, 1);
                     }
                 }
+                true
             }
             "identifier" if text(node, source) == "dynamic" && is_type_position(node, parent) => {
                 out.dynamic(LANGUAGE, DynamicKind::DynamicTyping, 1);
+                true
             }
-            _ => {}
+            _ => true,
+        };
+        if descend {
+            let mut cursor = node.walk();
+            let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+            stack.extend(children.into_iter().rev().map(|child| (child, Some(node))));
         }
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, Some(node), source, state, out);
-        }
-    })
+    }
 }
 
 fn is_type_position(node: Node<'_>, parent: Option<Node<'_>>) -> bool {

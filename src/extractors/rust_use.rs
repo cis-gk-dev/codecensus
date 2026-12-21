@@ -4,8 +4,6 @@
 
 use tree_sitter::Node;
 
-use super::deeper;
-
 /// One name a `use` imports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::extractors) struct Leaf {
@@ -56,18 +54,25 @@ fn segments(node: Node<'_>, source: &[u8]) -> Option<(Vec<String>, bool)> {
 /// The leaves of the `argument` of a `use_declaration`.
 pub(in crate::extractors) fn leaves(argument: Node<'_>, source: &[u8]) -> Vec<Leaf> {
     let mut out = Vec::new();
-    collect(argument, source, &mut Vec::new(), false, &mut out);
+    collect(argument, source, &mut out);
     out
 }
 
-fn collect(
-    node: Node<'_>,
-    source: &[u8],
-    prefix: &mut Vec<String>,
-    absolute: bool,
-    out: &mut Vec<Leaf>,
-) {
-    deeper(|| {
+fn collect(root: Node<'_>, source: &[u8], out: &mut Vec<Leaf>) {
+    enum Task<'t> {
+        Node(Node<'t>, bool),
+        Truncate(usize),
+    }
+    let mut prefix: Vec<String> = Vec::new();
+    let mut stack = vec![Task::Node(root, false)];
+    while let Some(task) = stack.pop() {
+        let (node, absolute) = match task {
+            Task::Truncate(before) => {
+                prefix.truncate(before);
+                continue;
+            }
+            Task::Node(node, absolute) => (node, absolute),
+        };
         let mut push = |tail: Vec<String>, abs: bool, alias: Option<String>, glob: bool| {
             let mut path = prefix.clone();
             path.extend(tail);
@@ -106,8 +111,9 @@ fn collect(
             }
             "use_list" => {
                 let mut cursor = node.walk();
-                for item in node.named_children(&mut cursor) {
-                    collect(item, source, prefix, absolute, out);
+                let children: Vec<Node<'_>> = node.named_children(&mut cursor).collect();
+                for item in children.into_iter().rev() {
+                    stack.push(Task::Node(item, absolute));
                 }
             }
             "scoped_use_list" => {
@@ -117,12 +123,12 @@ fn collect(
                 let (tail, abs) = head.unwrap_or((Vec::new(), true));
                 let before = prefix.len();
                 prefix.extend(tail);
+                stack.push(Task::Truncate(before));
                 if let Some(list) = node.child_by_field_name("list") {
-                    collect(list, source, prefix, absolute || abs, out);
+                    stack.push(Task::Node(list, absolute || abs));
                 }
-                prefix.truncate(before);
             }
             _ => {}
         }
-    })
+    }
 }

@@ -44,7 +44,6 @@ use tree_sitter::Node;
 
 use super::java::{resolve_on_demand, resolve_qualified, resolve_simple, resolve_written};
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
@@ -116,32 +115,46 @@ fn child_of_kind<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
 
 /// The names a type reference mentions. With `arguments`, type arguments
 /// count too; without, only the base type.
-fn type_names(node: Node<'_>, source: &[u8], arguments: bool, out: &mut Vec<String>) {
-    deeper(|| match node.kind() {
-        "user_type" => {
-            let parts = children(node);
-            let name: Vec<&str> = parts
-                .iter()
-                .filter(|c| c.kind() == "identifier")
-                .map(|c| text(*c, source))
-                .collect();
-            if !name.is_empty() {
-                out.push(name.join("."));
+fn type_names(root: Node<'_>, source: &[u8], arguments: bool, out: &mut Vec<String>) {
+    enum Item<'t> {
+        Node(Node<'t>, bool),
+        Name(String),
+    }
+    let mut stack = vec![Item::Node(root, arguments)];
+    while let Some(item) = stack.pop() {
+        let (node, arguments) = match item {
+            Item::Name(name) => {
+                out.push(name);
+                continue;
             }
-            if arguments {
-                for list in parts.iter().filter(|c| c.kind() == "type_arguments") {
-                    type_names(*list, source, true, out);
+            Item::Node(node, arguments) => (node, arguments),
+        };
+        match node.kind() {
+            "user_type" => {
+                let parts = children(node);
+                let name: Vec<&str> = parts
+                    .iter()
+                    .filter(|c| c.kind() == "identifier")
+                    .map(|c| text(*c, source))
+                    .collect();
+                if arguments {
+                    for list in parts.iter().filter(|c| c.kind() == "type_arguments").rev() {
+                        stack.push(Item::Node(*list, true));
+                    }
+                }
+                if !name.is_empty() {
+                    stack.push(Item::Name(name.join(".")));
                 }
             }
-        }
-        "type_arguments" | "type_projection" | "nullable_type" | "parenthesized_type"
-        | "non_nullable_type" => {
-            for child in children(node).into_iter().filter(Node::is_named) {
-                type_names(child, source, arguments, out);
+            "type_arguments" | "type_projection" | "nullable_type" | "parenthesized_type"
+            | "non_nullable_type" => {
+                for child in children(node).into_iter().filter(Node::is_named).rev() {
+                    stack.push(Item::Node(child, arguments));
+                }
             }
+            _ => {}
         }
-        _ => {}
-    })
+    }
 }
 
 /// Whether the `modifiers` of `node` hold an injection annotation.
