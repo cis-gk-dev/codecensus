@@ -1267,7 +1267,10 @@ fn deeply_nested_files_scan_in_linear_time() {
         report["invisible_logic"]["dynamic_code"]["csharp"]["dynamic_typing"],
         N
     );
-    assert!(took < std::time::Duration::from_secs(20), "took {took:?}");
+    // The Windows debug runner took 22.6 s on a loaded machine, while a
+    // quadratic extractor takes minutes, so 60 s keeps the check and does
+    // not flake.
+    assert!(took < std::time::Duration::from_secs(60), "took {took:?}");
 }
 
 /// Each `!` nests the syntax tree one level, so 200k of them are far deeper
