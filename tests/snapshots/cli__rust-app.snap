@@ -964,7 +964,7 @@ expression: report
         "lines": {
           "blanks": 2,
           "code": 4,
-          "comments": 0
+          "comments": 1
         },
         "origin": "first_party",
         "size_bytes": 85
@@ -1003,9 +1003,21 @@ expression: report
         "code": 104,
         "comments": 0,
         "files": 6
+      },
+      "prose": {
+        "blanks": 0,
+        "code": 0,
+        "comments": 1,
+        "files": 0
       }
     },
     "languages": {
+      "Markdown": {
+        "blanks": 0,
+        "code": 0,
+        "comments": 1,
+        "files": 0
+      },
       "Rust": {
         "blanks": 19,
         "code": 104,
@@ -1032,7 +1044,7 @@ expression: report
     "totals": {
       "blanks": 25,
       "code": 136,
-      "comments": 0,
+      "comments": 1,
       "files": 9
     },
     "unrecognized_files": 0,
