@@ -25,13 +25,13 @@ Get-Content .\codecensus-desktop-setup-0.1.0-x64.exe.sha256
 
 ## Signing status
 
-The installer, the app (`codecensus_desktop.exe`) and the scanner (`codecensus.exe`) are signed by SignPath Foundation when the release workflow is configured for it. The [code signing policy](code-signing-policy.md) says how, and which settings turn it on. A release made without those settings is **unsigned**. Check which one you have:
+The installer, the app (`codecensus_desktop.exe`) and the scanner (`codecensus.exe`) are signed by SignPath Foundation when the release workflow is configured for it. The [code signing policy](code-signing-policy.md) says how, and which settings turn it on. Signing identities are tracked in [#28](https://github.com/rafazafar/codecensus/issues/28), and the free SignPath Foundation route in [#94](https://github.com/rafazafar/codecensus/issues/94). A release made without those settings is **unsigned**. Check which one you have:
 
 ```powershell
 Get-AuthenticodeSignature .\codecensus-desktop-setup-0.1.0-x64.exe | Format-List Status,SignerCertificate
 ```
 
-`Valid` with a signer certificate that names SignPath Foundation is signed. `NotSigned` is unsigned. Windows SmartScreen shows "Windows protected your PC" for an unsigned download, and can still do so for a newly signed one until the file has a reputation. Choose "More info", then "Run anyway", after checking the SHA-256 above.
+`Valid` with a signer certificate that names SignPath Foundation is signed. `NotSigned` is unsigned. On Windows 11 Pro 26H2 (Japanese, build 26300), the unsigned release installer with a Mark-of-the-Web showed a dialog. Its title was 「開いているファイル - セキュリティの警告」. It asked 「発行元を確認できませんでした。このソフトウェアを実行しますか?」, showed 発行元 「不明な発行元」, and had buttons 「実行(R)」 and 「キャンセル」. After checking the SHA-256 above, choose 実行(R). Other Windows versions can show SmartScreen "Windows protected your PC". A newly signed download can also show it until the file has a reputation. Choose "More info", then "Run anyway".
 
 The uninstaller, the Flutter engine DLLs and the Visual C++ runtime DLLs are not signed by this project.
 
