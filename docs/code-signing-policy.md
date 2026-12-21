@@ -4,7 +4,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 This page is the code signing policy for codecensus. It follows the [SignPath Foundation terms for open source projects](https://signpath.org/terms).
 
-**Status.** The project has applied for the SignPath Foundation certificate. Until SignPath Foundation approves it, Windows releases are not signed and `Get-AuthenticodeSignature` reports `NotSigned`. The release workflow starts signing by itself once the repository is configured, so this status line is the only text that changes.
+**Status.** Windows signing is not active yet. The project is preparing its application to SignPath Foundation. Until SignPath Foundation approves the application and the repository has the signing settings below, Windows releases are unsigned and `Get-AuthenticodeSignature` reports `NotSigned`. The release workflow starts signing by itself once the repository is configured, so this status line is the only text that changes.
 
 ## What is signed
 
