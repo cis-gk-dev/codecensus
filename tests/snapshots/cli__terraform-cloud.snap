@@ -1,0 +1,524 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [],
+    "languages": {},
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "coverage": {
+    "counted_only": 4,
+    "failed": {},
+    "files": [
+      {
+        "id": "369ec0d17322977c",
+        "status": "counted_only"
+      },
+      {
+        "id": "4bfb1d7f4a17a061",
+        "status": "counted_only"
+      },
+      {
+        "id": "38cea4e686f9a382",
+        "status": "counted_only"
+      },
+      {
+        "id": "eabc43f866be0e20",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 4,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 0,
+    "skipped": {},
+    "unclassified_first_party": 0,
+    "unknown_extensions": {},
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [],
+    "manifests": [],
+    "registries": [],
+    "summary": {
+      "by_role": {},
+      "by_scope": {},
+      "by_version_status": {},
+      "by_visibility": {},
+      "lockfiles": {},
+      "manifests": {},
+      "modules": {},
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 0,
+        "not_public_namespaces": 0
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "swift": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0,
+      "raw_count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {},
+    "ci": {
+      "github_actions": 1
+    },
+    "ci_deploy_jobs": 1,
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 0,
+    "helm_charts": 0,
+    "iac": {
+      "terraform": 3
+    },
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {},
+    "terraform_providers": {
+      "aws": 5,
+      "azure": 2,
+      "gcp": 2
+    },
+    "terraform_services": {
+      "database": 1,
+      "other": 1,
+      "queue": 3,
+      "scheduler": 3,
+      "storage": 1
+    }
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 4
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "369ec0d17322977c",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 13,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 265
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "4bfb1d7f4a17a061",
+        "language": "HCL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 4,
+          "code": 9,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 276
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "38cea4e686f9a382",
+        "language": "HCL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 99
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "eabc43f866be0e20",
+        "language": "HCL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 1,
+          "code": 4,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 121
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 0,
+        "code": 13,
+        "comments": 0,
+        "files": 1
+      },
+      "programming": {
+        "blanks": 6,
+        "code": 15,
+        "comments": 0,
+        "files": 3
+      }
+    },
+    "languages": {
+      "HCL": {
+        "blanks": 6,
+        "code": 15,
+        "comments": 0,
+        "files": 3
+      },
+      "YAML": {
+        "blanks": 0,
+        "code": 13,
+        "comments": 0,
+        "files": 1
+      }
+    },
+    "line_endings": {
+      "lf": 4
+    },
+    "origins": {
+      "first_party": 4
+    },
+    "roots": [
+      "8adc8349cd23db4f"
+    ],
+    "totals": {
+      "blanks": 6,
+      "code": 28,
+      "comments": 0,
+      "files": 4
+    },
+    "unrecognized_files": 0,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {},
+      "files": 0,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.34.0"
+  },
+  "metrics": {
+    "functions": [],
+    "languages": {},
+    "types": []
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
+  },
+  "secrets": {
+    "files_scanned": 4,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {},
+    "mocking": {},
+    "production_lines": 0,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": null
+  },
+  "text": {
+    "languages": {},
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": null,
+      "identifiers_non_ascii_permille": null
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 0,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 0,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 265,
+        "chars": 265,
+        "id": "369ec0d17322977c",
+        "tokens": 79
+      },
+      {
+        "bytes": 276,
+        "chars": 276,
+        "id": "4bfb1d7f4a17a061",
+        "tokens": 79
+      },
+      {
+        "bytes": 99,
+        "chars": 99,
+        "id": "38cea4e686f9a382",
+        "tokens": 26
+      },
+      {
+        "bytes": 121,
+        "chars": 121,
+        "id": "eabc43f866be0e20",
+        "tokens": 35
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "HCL": {
+        "bytes": 496,
+        "chars": 496,
+        "files": 3,
+        "tokens": 140
+      },
+      "YAML": {
+        "bytes": 265,
+        "chars": 265,
+        "files": 1,
+        "tokens": 79
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 761,
+      "chars": 761,
+      "files": 4,
+      "tokens": 219
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {
+      "aws": {
+        "evidence": 5,
+        "files": 1
+      },
+      "azure": {
+        "evidence": 2,
+        "files": 1
+      },
+      "gcp": {
+        "evidence": 2,
+        "files": 1
+      }
+    },
+    "config_keys": {},
+    "databases": {},
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {},
+    "protocols": {},
+    "queues": {
+      "azure_service_bus": {
+        "evidence": 1,
+        "files": 1
+      },
+      "google_pubsub": {
+        "evidence": 1,
+        "files": 1
+      },
+      "sqs": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "schedules": {
+      "aws_event_bridge": {
+        "evidence": 1,
+        "files": 1
+      },
+      "azure_automation": {
+        "evidence": 1,
+        "files": 1
+      },
+      "gcp_cloud_scheduler": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "web_services": {}
+  }
+}

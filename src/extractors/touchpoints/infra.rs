@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::extract::FileInput;
 use crate::extractors::manifests::{gradle, xml};
 use crate::report::{
-    AppServer, BaseImageFamily as F, CiSystem, DeploymentKind, IacKind, Infra, KubernetesKind as K,
-    ScheduleKind,
+    AppServer, BaseImageFamily as F, CiSystem, CloudKind, DeploymentKind, IacKind, Infra,
+    KubernetesKind as K, QueueKind, ScheduleKind, TerraformProvider, TerraformService,
 };
 
 use super::names::Hit;
@@ -34,6 +34,9 @@ pub(super) struct Found {
     ci: BTreeMap<CiSystem, u64>,
     deployment: BTreeMap<DeploymentKind, u64>,
     application_platforms: BTreeMap<AppServer, u64>,
+    terraform_providers: BTreeMap<TerraformProvider, u64>,
+    terraform_services: BTreeMap<TerraformService, u64>,
+    ci_deploy_jobs: u64,
 }
 
 fn bump<T: Ord>(map: &mut BTreeMap<T, u64>, key: T, n: u64) {
@@ -54,6 +57,9 @@ impl Found {
         merge(&mut infra.ci, self.ci);
         merge(&mut infra.deployment, self.deployment);
         merge(&mut infra.application_platforms, self.application_platforms);
+        merge(&mut infra.terraform_providers, self.terraform_providers);
+        merge(&mut infra.terraform_services, self.terraform_services);
+        infra.ci_deploy_jobs += self.ci_deploy_jobs;
     }
 }
 
@@ -166,6 +172,7 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
     let name = file.name_lowercase();
     if let Some(ci) = ci_system(file) {
         bump(&mut found.ci, ci, 1);
+        found.ci_deploy_jobs += deploy_jobs(ci, text);
     }
     if is_dockerfile(file) {
         found.dockerfiles += 1;
@@ -173,6 +180,7 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
     }
     if file.has_extension("tf") {
         bump(&mut found.iac, IacKind::Terraform, 1);
+        terraform(text, found, seen);
     }
     if cloudformation(file, text) {
         bump(&mut found.iac, IacKind::Cloudformation, 1);
@@ -451,6 +459,539 @@ fn kubernetes(entries: &[yaml::Entry], found: &mut Found) {
     }
 }
 
+/// Every Terraform `resource` and `data` block's type in a `.tf` file, from
+/// lines of the form `resource "type" "name" {` or `data "type" "name" {`.
+/// Only the type is kept; the name is skipped unread.
+fn terraform_types(text: &str) -> Vec<&str> {
+    let mut types = Vec::new();
+    for line in text.lines() {
+        let rest = line.trim_start();
+        let Some(rest) = rest
+            .strip_prefix("resource")
+            .or_else(|| rest.strip_prefix("data"))
+        else {
+            continue;
+        };
+        if !rest.starts_with(char::is_whitespace) {
+            continue;
+        }
+        let Some((ty, rest)) = quoted_ident(rest) else {
+            continue;
+        };
+        let Some((_, rest)) = quoted_ident(rest) else {
+            continue;
+        };
+        if rest.trim_start().starts_with('{') {
+            types.push(ty);
+        }
+    }
+    types
+}
+
+/// A quoted identifier at the start of `rest` (after spaces), and what follows
+/// the closing quote.
+fn quoted_ident(rest: &str) -> Option<(&str, &str)> {
+    let rest = rest.trim_start().strip_prefix('"')?;
+    let end = rest.find('"')?;
+    let (ident, tail) = rest.split_at(end);
+    Some((ident, &tail[1..]))
+}
+
+/// Provider from the first part of a Terraform type.
+fn terraform_provider(ty: &str) -> TerraformProvider {
+    match ty.split('_').next().unwrap_or("") {
+        "aws" => TerraformProvider::Aws,
+        "azurerm" | "azuread" | "azuredevops" | "azure" => TerraformProvider::Azure,
+        "google" | "google-beta" => TerraformProvider::Gcp,
+        _ => TerraformProvider::Other,
+    }
+}
+
+/// Service family of a Terraform type, from an exact table; `Other` outside it.
+fn terraform_service(ty: &str) -> TerraformService {
+    use TerraformService::*;
+    const TABLE: &[(&str, TerraformService)] = &[
+        ("aws_cloudwatch_event_rule", Scheduler),
+        ("aws_cloudwatch_event_target", Scheduler),
+        ("aws_scheduler_schedule", Scheduler),
+        ("aws_scheduler_schedule_group", Scheduler),
+        ("google_cloud_scheduler_job", Scheduler),
+        ("azurerm_automation_schedule", Scheduler),
+        ("aws_sqs_queue", Queue),
+        ("aws_sns_topic", Queue),
+        ("aws_mq_broker", Queue),
+        ("aws_mq_configuration", Queue),
+        ("google_pubsub_topic", Queue),
+        ("google_pubsub_subscription", Queue),
+        ("azurerm_servicebus_queue", Queue),
+        ("azurerm_servicebus_topic", Queue),
+        ("azurerm_servicebus_namespace", Queue),
+        ("azurerm_eventhub", Queue),
+        ("azurerm_eventhub_namespace", Queue),
+        ("aws_db_instance", Database),
+        ("aws_rds_cluster", Database),
+        ("aws_dynamodb_table", Database),
+        ("aws_docdb_cluster", Database),
+        ("google_sql_database_instance", Database),
+        ("google_sql_database", Database),
+        ("google_bigquery_dataset", Database),
+        ("google_spanner_instance", Database),
+        ("azurerm_mssql_server", Database),
+        ("azurerm_mssql_database", Database),
+        ("azurerm_postgresql_flexible_server", Database),
+        ("azurerm_mysql_flexible_server", Database),
+        ("azurerm_cosmosdb_account", Database),
+        ("aws_elasticache_cluster", Cache),
+        ("aws_elasticache_replication_group", Cache),
+        ("google_redis_instance", Cache),
+        ("google_memcache_instance", Cache),
+        ("azurerm_redis_cache", Cache),
+        ("aws_instance", Compute),
+        ("aws_launch_template", Compute),
+        ("aws_autoscaling_group", Compute),
+        ("aws_lambda_function", Compute),
+        ("google_compute_instance", Compute),
+        ("google_compute_instance_template", Compute),
+        ("google_cloudfunctions_function", Compute),
+        ("google_cloudfunctions2_function", Compute),
+        ("azurerm_linux_virtual_machine", Compute),
+        ("azurerm_windows_virtual_machine", Compute),
+        ("azurerm_virtual_machine", Compute),
+        ("azurerm_function_app", Compute),
+        ("azurerm_linux_function_app", Compute),
+        ("azurerm_windows_function_app", Compute),
+        ("azurerm_app_service", Compute),
+        ("azurerm_service_plan", Compute),
+        ("aws_ecs_cluster", Container),
+        ("aws_ecs_service", Container),
+        ("aws_ecs_task_definition", Container),
+        ("aws_eks_cluster", Container),
+        ("aws_eks_node_group", Container),
+        ("aws_ecr_repository", Container),
+        ("aws_ecr_repository_policy", Container),
+        ("aws_ecs_task_execution", Container),
+        ("google_cloud_run_service", Container),
+        ("google_cloud_run_service_iam_member", Container),
+        ("google_container_cluster", Container),
+        ("google_container_node_pool", Container),
+        ("google_artifact_registry_repository", Container),
+        ("azurerm_kubernetes_cluster", Container),
+        ("azurerm_kubernetes_cluster_node_pool", Container),
+        ("azurerm_container_group", Container),
+        ("azurerm_container_registry", Container),
+        ("azurerm_container_app", Container),
+        ("aws_s3_bucket", Storage),
+        ("aws_s3_bucket_versioning", Storage),
+        ("aws_ebs_volume", Storage),
+        ("aws_efs_file_system", Storage),
+        ("google_storage_bucket", Storage),
+        ("google_storage_bucket_object", Storage),
+        ("google_filestore_instance", Storage),
+        ("azurerm_storage_account", Storage),
+        ("azurerm_storage_container", Storage),
+        ("azurerm_storage_blob", Storage),
+        ("azurerm_managed_disk", Storage),
+        ("azurerm_storage_share", Storage),
+        ("aws_vpc", Network),
+        ("aws_subnet", Network),
+        ("aws_security_group", Network),
+        ("aws_lb", Network),
+        ("aws_alb", Network),
+        ("aws_elb", Network),
+        ("aws_internet_gateway", Network),
+        ("aws_nat_gateway", Network),
+        ("aws_route_table", Network),
+        ("aws_route53_zone", Network),
+        ("aws_route53_record", Network),
+        ("aws_cloudfront_distribution", Network),
+        ("aws_api_gateway_rest_api", Network),
+        ("aws_apigatewayv2_api", Network),
+        ("google_compute_network", Network),
+        ("google_compute_subnetwork", Network),
+        ("google_compute_firewall", Network),
+        ("google_compute_forwarding_rule", Network),
+        ("google_compute_router", Network),
+        ("google_dns_managed_zone", Network),
+        ("google_cloud_cdn", Network),
+        ("azurerm_virtual_network", Network),
+        ("azurerm_subnet", Network),
+        ("azurerm_network_security_group", Network),
+        ("azurerm_lb", Network),
+        ("azurerm_application_gateway", Network),
+        ("azurerm_public_ip", Network),
+        ("azurerm_dns_zone", Network),
+        ("azurerm_frontdoor", Network),
+        ("azurerm_api_management", Network),
+        ("aws_iam_role", Identity),
+        ("aws_iam_policy", Identity),
+        ("aws_iam_role_policy_attachment", Identity),
+        ("aws_iam_user", Identity),
+        ("aws_iam_group", Identity),
+        ("aws_iam_instance_profile", Identity),
+        ("aws_iam_policy_document", Identity),
+        ("google_service_account", Identity),
+        ("google_project_iam_member", Identity),
+        ("google_project_iam_binding", Identity),
+        ("google_service_account_iam_member", Identity),
+        ("google_project_iam_custom_role", Identity),
+        ("azurerm_role_assignment", Identity),
+        ("azurerm_role_definition", Identity),
+        ("azurerm_user_assigned_identity", Identity),
+        ("azuread_application", Identity),
+        ("azuread_service_principal", Identity),
+        ("azuread_group", Identity),
+        ("aws_cloudwatch_metric_alarm", Monitoring),
+        ("aws_cloudwatch_log_group", Monitoring),
+        ("aws_cloudwatch_dashboard", Monitoring),
+        ("google_monitoring_alert_policy", Monitoring),
+        ("google_monitoring_notification_channel", Monitoring),
+        ("google_logging_project_sink", Monitoring),
+        ("azurerm_monitor_metric_alert", Monitoring),
+        ("azurerm_monitor_action_group", Monitoring),
+        ("azurerm_log_analytics_workspace", Monitoring),
+        ("azurerm_application_insights", Monitoring),
+        ("aws_secretsmanager_secret", Secret),
+        ("aws_secretsmanager_secret_version", Secret),
+        ("aws_ssm_parameter", Secret),
+        ("aws_kms_key", Secret),
+        ("google_secret_manager_secret", Secret),
+        ("google_secret_manager_secret_version", Secret),
+        ("google_kms_key_ring", Secret),
+        ("google_kms_crypto_key", Secret),
+        ("azurerm_key_vault", Secret),
+        ("azurerm_key_vault_secret", Secret),
+        ("azurerm_key_vault_key", Secret),
+    ];
+    TABLE
+        .iter()
+        .find(|(name, _)| *name == ty)
+        .map_or(Other, |(_, service)| *service)
+}
+
+/// Terraform blocks: counts by provider and service, and the cloud, queue and
+/// schedule touchpoints they imply.
+fn terraform(text: &str, found: &mut Found, seen: &mut Seen) {
+    for ty in terraform_types(text) {
+        let provider = terraform_provider(ty);
+        bump(&mut found.terraform_providers, provider, 1);
+        bump(&mut found.terraform_services, terraform_service(ty), 1);
+        let cloud = match provider {
+            TerraformProvider::Aws => Some(CloudKind::Aws),
+            TerraformProvider::Azure => Some(CloudKind::Azure),
+            TerraformProvider::Gcp => Some(CloudKind::Gcp),
+            TerraformProvider::Other => None,
+        };
+        if let Some(cloud) = cloud {
+            seen.use_of(Hit::Cloud(cloud));
+        }
+        let queue = match ty {
+            "aws_sqs_queue" => Some(QueueKind::Sqs),
+            "google_pubsub_topic" | "google_pubsub_subscription" => Some(QueueKind::GooglePubsub),
+            "azurerm_servicebus_queue" | "azurerm_servicebus_topic" => {
+                Some(QueueKind::AzureServiceBus)
+            }
+            _ => None,
+        };
+        if let Some(queue) = queue {
+            seen.use_of(Hit::Queue(queue));
+        }
+        let schedule = match ty {
+            "aws_cloudwatch_event_rule"
+            | "aws_cloudwatch_event_target"
+            | "aws_scheduler_schedule" => Some(ScheduleKind::AwsEventBridge),
+            "google_cloud_scheduler_job" => Some(ScheduleKind::GcpCloudScheduler),
+            "azurerm_automation_schedule" => Some(ScheduleKind::AzureAutomation),
+            _ => None,
+        };
+        if let Some(schedule) = schedule {
+            seen.use_of(Hit::Sched(schedule));
+        }
+    }
+}
+
+/// Commands in a CI job block that deploy: Terraform, Kubernetes, cloud
+/// deploy actions, platform CLIs and mobile store uploads.
+const DEPLOY_MARKERS: &[&str] = &[
+    "terraform apply",
+    "kubectl apply",
+    "cdk deploy",
+    "sam deploy",
+    "serverless deploy",
+    "firebase deploy",
+    "wrangler deploy",
+    "flyctl deploy",
+    "vercel deploy",
+    "amplify publish",
+    "eas submit",
+    "fastlane pilot",
+    "fastlane deliver",
+    "fastlane supply",
+    "fastlane release",
+    "upload-google-play",
+    "upload-testflight",
+    "app-store-connect",
+    "play-store-upload",
+    "google_play",
+];
+
+fn deploy_text(block: &str) -> bool {
+    block.lines().any(|line| {
+        let lower = line.to_ascii_lowercase();
+        if DEPLOY_MARKERS.iter().any(|marker| lower.contains(marker)) {
+            return true;
+        }
+        let trimmed = lower.trim_start().trim_start_matches("- ").trim_start();
+        (trimmed.starts_with("uses:") || trimmed.starts_with("task:")) && trimmed.contains("deploy")
+    })
+}
+
+fn indent_of(line: &str) -> usize {
+    line.len() - line.trim_start_matches(' ').len()
+}
+
+/// Blocks of the immediate children of a top-level YAML mapping `key:`.
+fn mapping_blocks(text: &str, key: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let header = format!("{key}:");
+    let Some(start) = lines
+        .iter()
+        .position(|line| indent_of(line) == 0 && line.trim_end() == header)
+        .map(|at| at + 1)
+    else {
+        return Vec::new();
+    };
+    let mut blocks = Vec::new();
+    let mut current: Option<String> = None;
+    let mut child_indent: Option<usize> = None;
+    for line in &lines[start..] {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            if let Some(block) = &mut current {
+                block.push_str(line);
+                block.push('\n');
+            }
+            continue;
+        }
+        let indent = indent_of(line);
+        if indent == 0 {
+            break;
+        }
+        if child_indent.is_none() {
+            child_indent = Some(indent);
+        }
+        if Some(indent) == child_indent && !trimmed.starts_with('-') && trimmed.contains(':') {
+            if let Some(block) = current.take() {
+                blocks.push(block);
+            }
+            current = Some(format!("{line}\n"));
+        } else if let Some(block) = &mut current {
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    if let Some(block) = current {
+        blocks.push(block);
+    }
+    blocks
+}
+
+/// GitLab CI jobs: top-level keys that are not reserved words and hold a
+/// `script:` or `run:`.
+fn gitlab_job_blocks(text: &str) -> Vec<String> {
+    const RESERVED: &[&str] = &[
+        "stages",
+        "variables",
+        "workflow",
+        "default",
+        "include",
+        "image",
+        "services",
+        "before_script",
+        "after_script",
+        "cache",
+        "types",
+        "spec",
+    ];
+    let is_job = |block: &str| {
+        let key = block
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches(':');
+        !key.is_empty()
+            && !key.starts_with('.')
+            && !RESERVED.contains(&key)
+            && block.lines().skip(1).any(|line| {
+                let trimmed = line.trim_start();
+                trimmed.starts_with("script:") || trimmed.starts_with("run:")
+            })
+    };
+    let mut blocks = Vec::new();
+    let mut current: Option<String> = None;
+    for line in text.lines() {
+        let starts_top = indent_of(line) == 0
+            && !line.trim().is_empty()
+            && !line.trim_start().starts_with('#')
+            && !line.trim_start().starts_with('-');
+        if starts_top {
+            if let Some(block) = current.take() {
+                if is_job(&block) {
+                    blocks.push(block);
+                }
+            }
+            current = Some(format!("{line}\n"));
+        } else if let Some(block) = &mut current {
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    if let Some(block) = current {
+        if is_job(&block) {
+            blocks.push(block);
+        }
+    }
+    blocks
+}
+
+/// Azure Pipelines `- job:` and `- deployment:` items.
+fn azure_job_blocks(text: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
+    let mut current: Option<(usize, String)> = None;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("- job:") || trimmed.starts_with("- deployment:") {
+            if let Some((_, block)) = current.take() {
+                blocks.push(block);
+            }
+            current = Some((indent_of(line), format!("{line}\n")));
+            continue;
+        }
+        if let Some((indent, block)) = &mut current {
+            if !trimmed.is_empty() && indent_of(line) <= *indent {
+                let (_, done) = current.take().unwrap();
+                blocks.push(done);
+                continue;
+            }
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    if let Some((_, block)) = current {
+        blocks.push(block);
+    }
+    blocks
+}
+
+/// Bitbucket Pipelines `- step:` items.
+fn bitbucket_blocks(text: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
+    let mut current: Option<(usize, String)> = None;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("- step:") {
+            if let Some((_, block)) = current.take() {
+                blocks.push(block);
+            }
+            current = Some((indent_of(line), format!("{line}\n")));
+            continue;
+        }
+        if let Some((indent, block)) = &mut current {
+            if !trimmed.is_empty() && indent_of(line) <= *indent {
+                let (_, done) = current.take().unwrap();
+                blocks.push(done);
+                continue;
+            }
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    if let Some((_, block)) = current {
+        blocks.push(block);
+    }
+    blocks
+}
+
+/// Jenkinsfile `stage(...) { ... }` blocks, matched by braces.
+fn jenkins_stage_blocks(text: &str) -> Vec<String> {
+    const KEYWORD: &[u8] = b"stage";
+    let bytes = text.as_bytes();
+    let mut blocks = Vec::new();
+    let mut i = 0;
+    while i + KEYWORD.len() <= bytes.len() {
+        if &bytes[i..i + KEYWORD.len()] == KEYWORD {
+            let before_ok =
+                i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let mut j = i + KEYWORD.len();
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'(' {
+                let mut depth = 0i32;
+                while j < bytes.len() {
+                    match bytes[j] {
+                        b'(' => depth += 1,
+                        b')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                j += 1;
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    j += 1;
+                }
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+            }
+            if before_ok && j < bytes.len() && bytes[j] == b'{' {
+                let mut depth = 0i32;
+                let mut k = j;
+                while k < bytes.len() {
+                    match bytes[k] {
+                        b'{' => depth += 1,
+                        b'}' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                k += 1;
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    k += 1;
+                }
+                if depth == 0 {
+                    if let Ok(block) = std::str::from_utf8(&bytes[i..k]) {
+                        blocks.push(block.to_string());
+                    }
+                    i = k;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    blocks
+}
+
+/// CI jobs that deploy in one CI config file.
+fn deploy_jobs(system: CiSystem, text: &str) -> u64 {
+    let blocks: Vec<String> = match system {
+        CiSystem::GithubActions | CiSystem::Circleci => mapping_blocks(text, "jobs"),
+        CiSystem::GitlabCi => gitlab_job_blocks(text),
+        CiSystem::AzurePipelines => azure_job_blocks(text),
+        CiSystem::Bitbucket => bitbucket_blocks(text),
+        CiSystem::Jenkins => jenkins_stage_blocks(text),
+    };
+    if blocks.is_empty() {
+        return u64::from(deploy_text(text));
+    }
+    blocks.iter().filter(|block| deploy_text(block)).count() as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::{dockerfile, image_family, kubernetes, Found};
@@ -502,5 +1043,126 @@ mod tests {
         assert_eq!(found.kubernetes_kinds.get(&K::Service), Some(&1));
         assert_eq!(found.kubernetes_kinds.values().sum::<u64>(), 2);
         assert_eq!(found.kubernetes_files, 1);
+    }
+
+    #[test]
+    fn terraform_resource_types_map_to_providers_services_and_touchpoints() {
+        use super::super::{names::Hit, Seen};
+        use super::terraform;
+        use crate::report::{
+            CloudKind, QueueKind, ScheduleKind, TerraformProvider, TerraformService,
+        };
+        let text = "resource \"aws_sqs_queue\" \"orders\" {}\n\
+                    resource \"google_cloud_scheduler_job\" \"nightly\" {\n  schedule = \"0 2 * * *\"\n}\n\
+                    data \"azurerm_servicebus_queue\" \"jobs\" {}\n\
+                    resource \"aws_cloudwatch_event_rule\" \"tick\" {}\n\
+                    resource \"google_pubsub_topic\" \"events\" {}\n\
+                    resource \"aws_db_instance\" \"db\" {}\n\
+                    resource \"random_pet\" \"name\" {}\n";
+        let mut found = Found::default();
+        let mut seen = Seen::default();
+        terraform(text, &mut found, &mut seen);
+        assert_eq!(found.terraform_providers[&TerraformProvider::Aws], 3);
+        assert_eq!(found.terraform_providers[&TerraformProvider::Gcp], 2);
+        assert_eq!(found.terraform_providers[&TerraformProvider::Azure], 1);
+        assert_eq!(found.terraform_providers[&TerraformProvider::Other], 1);
+        assert_eq!(found.terraform_services[&TerraformService::Queue], 3);
+        assert_eq!(found.terraform_services[&TerraformService::Scheduler], 2);
+        assert_eq!(found.terraform_services[&TerraformService::Database], 1);
+        assert_eq!(found.terraform_services[&TerraformService::Other], 1);
+        let hits = seen.evidence();
+        assert_eq!(hits[&Hit::Queue(QueueKind::Sqs)], 1);
+        assert_eq!(hits[&Hit::Queue(QueueKind::GooglePubsub)], 1);
+        assert_eq!(hits[&Hit::Queue(QueueKind::AzureServiceBus)], 1);
+        assert_eq!(hits[&Hit::Sched(ScheduleKind::AwsEventBridge)], 1);
+        assert_eq!(hits[&Hit::Sched(ScheduleKind::GcpCloudScheduler)], 1);
+        assert_eq!(hits[&Hit::Cloud(CloudKind::Aws)], 3);
+        assert_eq!(hits[&Hit::Cloud(CloudKind::Gcp)], 2);
+        assert_eq!(hits[&Hit::Cloud(CloudKind::Azure)], 1);
+    }
+
+    #[test]
+    fn ci_deploy_jobs_are_counted_per_job() {
+        use super::deploy_jobs;
+        use crate::report::CiSystem;
+        let gh = [
+            "name: ci",
+            "on: [push]",
+            "jobs:",
+            "  build:",
+            "    steps:",
+            "      - run: npm test",
+            "  deploy:",
+            "    steps:",
+            "      - uses: aws-actions/amazon-ecs-deploy-task-definition@v1",
+            "      - run: kubectl apply -f k8s/",
+            "  release:",
+            "    steps:",
+            "      - run: fastlane pilot upload",
+        ]
+        .join("\n");
+        assert_eq!(deploy_jobs(CiSystem::GithubActions, &gh), 2);
+        let gitlab = [
+            "stages: [build]",
+            "build:",
+            "  script:",
+            "    - mvn verify",
+            "deploy:",
+            "  script:",
+            "    - terraform apply -auto-approve",
+        ]
+        .join("\n");
+        assert_eq!(deploy_jobs(CiSystem::GitlabCi, &gitlab), 1);
+        let azure = [
+            "trigger: [main]",
+            "jobs:",
+            "- job: build",
+            "  steps:",
+            "  - script: dotnet build",
+            "- job: ship",
+            "  steps:",
+            "  - script: terraform apply",
+        ]
+        .join("\n");
+        assert_eq!(deploy_jobs(CiSystem::AzurePipelines, &azure), 1);
+        let bb = [
+            "pipelines:",
+            "  branches:",
+            "    main:",
+            "      - step:",
+            "          script:",
+            "            - mvn verify",
+            "      - step:",
+            "          script:",
+            "            - fastlane supply",
+        ]
+        .join("\n");
+        assert_eq!(deploy_jobs(CiSystem::Bitbucket, &bb), 1);
+        let circle = [
+            "version: 2.1",
+            "jobs:",
+            "  build:",
+            "    steps:",
+            "      - run: make",
+            "  deploy:",
+            "    steps:",
+            "      - run: ./x && kubectl apply -f y",
+        ]
+        .join("\n");
+        assert_eq!(deploy_jobs(CiSystem::Circleci, &circle), 1);
+        let jenkins = [
+            "pipeline {",
+            "  stages {",
+            "    stage('Build') {",
+            "      steps { sh 'mvn verify' }",
+            "    }",
+            "    stage('Deploy') {",
+            "      steps { sh 'kubectl apply -f k8s/' }",
+            "    }",
+            "  }",
+            "}",
+        ]
+        .join("\n");
+        assert_eq!(deploy_jobs(CiSystem::Jenkins, &jenkins), 1);
     }
 }

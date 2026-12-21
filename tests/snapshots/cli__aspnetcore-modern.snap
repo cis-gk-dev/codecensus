@@ -524,6 +524,7 @@ expression: report
     "application_platforms": {},
     "base_images": {},
     "ci": {},
+    "ci_deploy_jobs": 0,
     "compose_files": 0,
     "compose_images": {},
     "compose_services": 0,
@@ -532,7 +533,9 @@ expression: report
     "helm_charts": 0,
     "iac": {},
     "kubernetes_files": 0,
-    "kubernetes_kinds": {}
+    "kubernetes_kinds": {},
+    "terraform_providers": {},
+    "terraform_services": {}
   },
   "inventory": {
     "encodings": {
@@ -697,7 +700,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.33.0"
+    "schema_version": "0.34.0"
   },
   "metrics": {
     "functions": [
