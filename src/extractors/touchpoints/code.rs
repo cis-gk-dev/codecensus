@@ -70,6 +70,12 @@ const PHP_DRIVER_KEYS: &[&str] = &[
 #[derive(Default)]
 struct Signals {
     imports: Vec<String>,
+    /// Rust path heads (`Agenda` in `Agenda::new()`), kept apart from
+    /// `imports` until they are matched against the file's `use` roots.
+    rust_path_heads: Vec<String>,
+    /// Crates a Rust file names in `use` or `extern crate`, matched in
+    /// `finish` together with the scan's `Cargo.toml` crates.
+    rust_use_roots: BTreeSet<String>,
     /// Types, annotations and static call objects, by simple name.
     types: Vec<String>,
     /// Calls of a global function.
@@ -85,13 +91,22 @@ struct Signals {
     direct: Vec<Hit>,
 }
 
+/// What a Rust file contributes that needs scan-wide knowledge: the scoped
+/// path heads (`Agenda` in `Agenda::new()`). `finish` matches them against
+/// the crates the scan's `Cargo.toml` files declare; a head the file itself
+/// `use`s is already resolved in `read`.
+#[derive(Default)]
+pub(super) struct RustSignals {
+    pub(super) heads: BTreeSet<String>,
+}
+
 /// Reads one source file. True when the tree has error nodes.
 pub(super) fn read(
     lang: Lang,
     file: &FileInput,
     text: &str,
     seen: &mut Seen,
-) -> Result<bool, Failure> {
+) -> Result<(bool, RustSignals), Failure> {
     let grammar = match lang {
         Lang::Java => tree_sitter_java::LANGUAGE.into(),
         Lang::Csharp => tree_sitter_c_sharp::LANGUAGE.into(),
@@ -112,7 +127,23 @@ pub(super) fn read(
     let mut signals = Signals::default();
     walk(lang, root, text.as_bytes(), &mut signals);
     decide(lang, &signals, seen);
-    Ok(root.has_error())
+    let rust = if lang == Lang::Rust {
+        // A head the file also `use`s counts at once. The rest wait for
+        // `finish`, which knows the crates the scan's Cargo.toml files declare.
+        for head in &signals.rust_path_heads {
+            if signals.rust_use_roots.contains(head) {
+                for hit in name_hits(Lang::Rust, head) {
+                    seen.import_of(hit);
+                }
+            }
+        }
+        RustSignals {
+            heads: signals.rust_path_heads.into_iter().collect(),
+        }
+    } else {
+        RustSignals::default()
+    };
+    Ok((root.has_error(), rust))
 }
 
 fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
@@ -386,6 +417,7 @@ fn rust_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
                     if matches!(first.as_str(), "crate" | "self" | "super") {
                         continue;
                     }
+                    sig.rust_use_roots.insert(first.clone());
                     sig.imports.push(first.clone());
                     if let Some(second) = second {
                         sig.imports.push(format!("{first}::{second}"));
@@ -396,13 +428,15 @@ fn rust_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         }
         "extern_crate_declaration" => {
             if let Some(name) = node.child_by_field_name("name") {
-                sig.imports.push(text(name, source).to_string());
+                let name = text(name, source).to_string();
+                sig.rust_use_roots.insert(name.clone());
+                sig.imports.push(name);
             }
             true
         }
         "scoped_identifier" | "scoped_type_identifier" => {
             if let Some(name) = rust_crate_of(node, source) {
-                sig.imports.push(name);
+                sig.rust_path_heads.push(name);
             }
             true
         }

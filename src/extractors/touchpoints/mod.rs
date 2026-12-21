@@ -85,6 +85,10 @@ pub struct Partial {
     seen: Seen,
     infra: infra::Found,
     syntax_errors: bool,
+    /// Rust scoped path heads and the file's own `use` roots.
+    rust: code::RustSignals,
+    /// Crate names declared by this file when it is a `Cargo.toml`.
+    cargo_crates: Vec<String>,
 }
 
 impl Extractor for TouchpointsExtractor {
@@ -111,6 +115,8 @@ impl Extractor for TouchpointsExtractor {
             seen: Seen::default(),
             infra: infra::Found::default(),
             syntax_errors: false,
+            rust: code::RustSignals::default(),
+            cargo_crates: Vec::new(),
         };
         if file.has_extension("wsdl") {
             partial
@@ -127,13 +133,18 @@ impl Extractor for TouchpointsExtractor {
             return Ok(partial);
         };
         if let Some(lang) = code::lang(file) {
-            partial.syntax_errors = code::read(lang, file, text, &mut partial.seen)?;
+            let (errors, rust) = code::read(lang, file, text, &mut partial.seen)?;
+            partial.syntax_errors = errors;
+            partial.rust = rust;
         }
         if let Some(kind) = config::kind(file) {
             config::read(kind, text, &mut partial.seen);
         }
         if manifest::wants(file) {
             manifest::read(file, text, &mut partial.seen);
+            if file.has_name("Cargo.toml") {
+                partial.cargo_crates = manifest::cargo_crate_names(text);
+            }
         }
         infra::read(file, text, &mut partial.infra, &mut partial.seen);
         Ok(partial)
@@ -144,8 +155,25 @@ impl Extractor for TouchpointsExtractor {
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
+        // Crates the scan's Cargo.toml files declare. A Rust scoped path
+        // head only names an external crate when the file `use`s it (already
+        // in `seen`) or a manifest of the scan declares that crate.
+        let declared: BTreeSet<String> = partials
+            .iter()
+            .flat_map(|partial| partial.cargo_crates.iter().cloned())
+            .collect();
         for partial in partials {
-            fold(&partial.seen, report);
+            let mut seen = partial.seen;
+            if !declared.is_empty() {
+                for head in &partial.rust.heads {
+                    if declared.contains(head) {
+                        for hit in names::name_hits(names::Lang::Rust, head) {
+                            seen.import_of(hit);
+                        }
+                    }
+                }
+            }
+            fold(&seen, report);
             partial.infra.fold(report.infra);
         }
     }

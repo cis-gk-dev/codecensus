@@ -262,6 +262,30 @@ fn dart_imports_calls_strings_and_pubspec() {
 }
 
 #[test]
+fn rust_first_party_type_names_do_not_match_short_catalog_prefixes() {
+    // Local types whose names are catalog prefixes: Agenda, Pg, Soap, Quartz.
+    let src = "struct Agenda;\nimpl Agenda { fn new() -> Self { Agenda } }\n\
+               struct Pg;\nimpl Pg { fn connect() {} }\n\
+               struct Soap;\nimpl Soap { fn call(&self) {} }\n\
+               fn main() {\n    let _ = Agenda::new();\n    Pg::connect();\n    \
+               let _ = Soap::new();\n    Self::helper();\n}\n";
+    let found = evidence("src/agenda.rs", src);
+    assert!(
+        found.is_empty(),
+        "a first-party type is not a touchpoint: {found:?}"
+    );
+
+    // A crate the file does not `use` is not matched from a bare path either.
+    let found = evidence("src/http.rs", "fn f() { hyper::Client::new(); }\n");
+    assert!(!found.contains_key(&Hit::Http(H::RustHttp)));
+    let found = evidence(
+        "src/http.rs",
+        "use hyper::Client;\nfn f() { hyper::Client::new(); }\n",
+    );
+    assert_eq!(found[&Hit::Http(H::RustHttp)], 1);
+}
+
+#[test]
 fn rust_use_paths_calls_strings_and_cargo_toml() {
     let src = "use reqwest::Client;\nuse sqlx::{postgres::PgPool, Row};\nuse tokio_postgres::NoTls;\n\
                use aws_sdk_sqs::Client as Sqs;\nuse aws_sdk_s3 as s3;\nuse lapin::Connection;\n\
