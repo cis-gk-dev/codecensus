@@ -423,8 +423,62 @@ pub struct Secrets {
     /// `private_key_pem`, and the lines between its `BEGIN` line and its `END`
     /// line are not counted as `high_entropy_value`. A token or password
     /// inside a block still counts under its own kind. Distinct secrets on one
-    /// line count separately.
+    /// line count separately. A finding of an imported gitleaks rule that no
+    /// built-in kind covers counts under `gitleaks`; its rule id is in
+    /// `rules`.
     pub kinds: BTreeMap<SecretKind, SecretCount>,
+    /// Findings by the kind of path that holds them: `test`, `fixture`,
+    /// `example`, `config` or `source`. A kind with no finding is absent.
+    pub path_classes: BTreeMap<PathClass, SecretCount>,
+    /// Findings by the Shannon entropy of the secret value, in bits per
+    /// character: `low` below 3.0, `medium` from 3.0 to below 4.0, `high` at
+    /// 4.0 or more. A bucket with no finding is absent.
+    pub entropy: BTreeMap<EntropyBucket, SecretCount>,
+    /// Findings whose value looks like a placeholder (`changeme`, `xxx`,
+    /// `<token>`, `${VAR}`, `example`, `password`, a reference to an
+    /// environment variable, ...). Files and occurrences; absent when no
+    /// finding is a placeholder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub placeholders: Option<SecretCount>,
+    /// Findings by rule id: `builtin_<kind>` for each built-in detector and
+    /// the gitleaks rule id (pinned to v8.30.1) for an imported rule. A rule
+    /// with no finding is absent.
+    pub rules: BTreeMap<String, SecretCount>,
+}
+
+/// The kind of path a finding sits in, from the path only. Checked in order:
+/// test, fixture, example, config, source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PathClass {
+    /// Test code or test data: a `test`, `tests`, `__tests__` or `spec`
+    /// directory, or a file name containing `test` or `spec`.
+    Test,
+    /// Fixture data: a `fixture`, `fixtures`, `testdata` or `__fixtures__`
+    /// directory, or a file name containing `fixture`.
+    Fixture,
+    /// Example or sample material: an `example`, `examples`, `sample`,
+    /// `samples` or `demo` directory, or a file name containing `example`,
+    /// `sample` or `demo`.
+    Example,
+    /// Configuration: `.env*`, `.properties`, `.ini`, `.yml`, `.yaml`,
+    /// `.toml`, `.conf`, `.cfg`, `.json`, `.xml`, `.plist` or key files.
+    Config,
+    /// Any other first-party source or data file.
+    Source,
+}
+
+/// The Shannon entropy of a finding's secret value, in bits per character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EntropyBucket {
+    /// Below 3.0 bits per character.
+    Low,
+    /// From 3.0 to below 4.0 bits per character.
+    Medium,
+    /// 4.0 bits per character or more.
+    High,
 }
 
 /// Counts of the likely secrets of one kind.
@@ -480,6 +534,9 @@ pub enum SecretKind {
     StripeKey,
     /// `AIza` and 35 key characters.
     GoogleApiKey,
+    /// A finding of an imported gitleaks rule (pinned to v8.30.1) that no
+    /// other kind covers. The rule id is in `rules`.
+    Gitleaks,
     /// A password in a connection string (`Password=` next to `Server=` or
     /// `Host=`, or in a `jdbc:` line) or in the user-info of a database,
     /// queue, mail, FTP or LDAP URL.

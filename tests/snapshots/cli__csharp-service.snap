@@ -775,7 +775,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.37.0"
+    "schema_version": "0.38.0"
   },
   "metrics": {
     "functions": [
@@ -1269,9 +1269,12 @@ expression: report
     "targets": []
   },
   "secrets": {
+    "entropy": {},
     "files_scanned": 8,
     "files_with_secrets": 0,
     "kinds": {},
+    "path_classes": {},
+    "rules": {},
     "total": 0
   },
   "tests": {

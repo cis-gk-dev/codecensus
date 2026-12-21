@@ -393,3 +393,53 @@ fn the_check_can_fail() {
     let source = fs::read(root.join(fill("{t0}/.env"))).unwrap();
     assert!(pieces().iter().any(|p| contains(&source, p.as_bytes())));
 }
+
+#[test]
+fn secret_findings_carry_path_class_entropy_rule_and_placeholder_flag() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("src")).unwrap();
+    fs::create_dir_all(root.path().join("tests")).unwrap();
+    // A real-looking password in source and in a test file.
+    fs::write(
+        root.path().join("src/app.py"),
+        "password = \"Hunt3rTw0Qz\"\n",
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("tests/test_app.py"),
+        "password = \"Hunt3rTw0Qz\"\n",
+    )
+    .unwrap();
+    // A Terraform password that is a placeholder: matched by the imported
+    // hashicorp-tf-password gitleaks rule, flagged as a placeholder.
+    fs::write(root.path().join("src/app.tf"), "password: \"changeme\"\n").unwrap();
+    let (bytes, report) = scan(root.path(), "hashed");
+    let secrets = &report["secrets"];
+    assert!(
+        secrets["path_classes"]["test"]["occurrences"]
+            .as_u64()
+            .unwrap()
+            >= 1
+    );
+    assert!(
+        secrets["path_classes"]["source"]["occurrences"]
+            .as_u64()
+            .unwrap()
+            >= 1
+    );
+    assert!(!secrets["entropy"].as_object().unwrap().is_empty());
+    assert!(
+        secrets["rules"]["builtin_password_assignment"]["occurrences"]
+            .as_u64()
+            .unwrap()
+            >= 2
+    );
+    assert!(secrets["rules"]["hashicorp-tf-password"].is_object());
+    assert_eq!(secrets["placeholders"]["occurrences"], 1);
+    assert_eq!(secrets["placeholders"]["files"], 1);
+    // No value is written at any privacy level.
+    let text = String::from_utf8_lossy(&bytes);
+    for value in ["Hunt3rTw0Qz", "changeme"] {
+        assert!(!text.contains(value), "{value} leaked");
+    }
+}

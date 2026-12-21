@@ -989,7 +989,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.37.0"
+    "schema_version": "0.38.0"
   },
   "metrics": {
     "functions": [
@@ -1214,10 +1214,28 @@ expression: report
     ]
   },
   "secrets": {
+    "entropy": {
+      "low": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
     "files_scanned": 12,
     "files_with_secrets": 1,
     "kinds": {
       "connection_string_password": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "path_classes": {
+      "source": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "rules": {
+      "builtin_connection_string_password": {
         "files": 1,
         "occurrences": 1
       }

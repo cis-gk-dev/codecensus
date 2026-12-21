@@ -20,7 +20,7 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
-use crate::report::SecretKind;
+use crate::report::{EntropyBucket, SecretKind};
 
 /// Lines longer than this (minified code, data blobs) are searched for token
 /// formats only.
@@ -38,7 +38,70 @@ pub(super) enum Style {
     Config,
 }
 
-pub(super) type Hits = BTreeMap<SecretKind, u64>;
+/// Counts of one file's findings: by kind, rule id and entropy bucket, plus
+/// how many values look like placeholders. No value is kept.
+pub(super) struct Hits {
+    pub kinds: BTreeMap<SecretKind, u64>,
+    pub rules: BTreeMap<String, u64>,
+    pub entropy: BTreeMap<EntropyBucket, u64>,
+    pub placeholders: u64,
+}
+
+impl Hits {
+    pub(super) fn new() -> Self {
+        Self {
+            kinds: BTreeMap::new(),
+            rules: BTreeMap::new(),
+            entropy: BTreeMap::new(),
+            placeholders: 0,
+        }
+    }
+
+    pub(super) fn total(&self) -> u64 {
+        self.kinds.values().sum()
+    }
+
+    /// Records one finding of `kind` from `rule`, with the candidate `value`
+    /// read only for its entropy bucket and placeholder flag.
+    pub(super) fn find(&mut self, kind: SecretKind, rule: &str, value: &str, placeholder: bool) {
+        *self.kinds.entry(kind).or_default() += 1;
+        *self.rules.entry(rule.to_string()).or_default() += 1;
+        *self
+            .entropy
+            .entry(bucket_for(entropy_bits(value)))
+            .or_default() += 1;
+        if placeholder {
+            self.placeholders += 1;
+        }
+    }
+}
+
+fn bucket_for(bits: f64) -> EntropyBucket {
+    if bits < 3.0 {
+        EntropyBucket::Low
+    } else if bits < 4.0 {
+        EntropyBucket::Medium
+    } else {
+        EntropyBucket::High
+    }
+}
+
+/// The rule id of a built-in detector: `builtin_<kind>`.
+fn builtin_rule(kind: SecretKind) -> &'static str {
+    match kind {
+        SecretKind::AwsAccessKey => "builtin_aws_access_key",
+        SecretKind::PrivateKeyPem => "builtin_private_key_pem",
+        SecretKind::Jwt => "builtin_jwt",
+        SecretKind::GithubToken => "builtin_github_token",
+        SecretKind::SlackToken => "builtin_slack_token",
+        SecretKind::StripeKey => "builtin_stripe_key",
+        SecretKind::GoogleApiKey => "builtin_google_api_key",
+        SecretKind::ConnectionStringPassword => "builtin_connection_string_password",
+        SecretKind::PasswordAssignment => "builtin_password_assignment",
+        SecretKind::HighEntropyValue => "builtin_high_entropy_value",
+        SecretKind::Gitleaks => "gitleaks",
+    }
+}
 
 struct Rules {
     tokens: Vec<(SecretKind, Regex)>,
@@ -94,7 +157,17 @@ fn rules() -> &'static Rules {
 }
 
 /// Counts the likely secrets in one file's text, by kind.
+#[cfg(test)]
 pub(super) fn scan(text: &str, style: Style) -> Hits {
+    scan_in(text, style, "")
+}
+
+/// Like `scan`, with the lower-case file name for path-restricted rules.
+pub(super) fn scan_file(text: &str, style: Style, file_name: &str) -> Hits {
+    scan_in(text, style, &file_name.to_ascii_lowercase())
+}
+
+fn scan_in(text: &str, style: Style, file_name: &str) -> Hits {
     let mut hits = Hits::new();
     let inside_blocks = private_keys(text, &mut hits);
     for line in text.lines() {
@@ -108,12 +181,15 @@ pub(super) fn scan(text: &str, style: Style) -> Hits {
         if style == Style::Config && !in_block(&inside_blocks, &span(text, line)) {
             entropy(line, &taken, &mut hits);
         }
+        if !line.contains("-----BEGIN ") && !in_block(&inside_blocks, &span(text, line)) {
+            super::gitleaks::scan_line(line, file_name, &mut taken, &mut hits);
+        }
     }
     hits
 }
 
-fn hit(hits: &mut Hits, kind: SecretKind) {
-    *hits.entry(kind).or_default() += 1;
+fn hit(hits: &mut Hits, kind: SecretKind, value: &str, placeholder: bool) {
+    hits.find(kind, builtin_rule(kind), value, placeholder);
 }
 
 /// Where `part`, a subslice of `whole`, sits in it. Used to compare stretches,
@@ -166,7 +242,7 @@ fn tokens(line: &str, taken: &mut Vec<Range<usize>>, hits: &mut Hits) {
             }
             if distinct(value) >= MIN_DISTINCT {
                 taken.push(range);
-                hit(hits, *kind);
+                hit(hits, *kind, value, is_placeholder(value));
             }
         }
     }
@@ -211,7 +287,7 @@ fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
         if !body.lines().take(6).any(is_base64_line) {
             continue;
         }
-        hit(hits, SecretKind::PrivateKeyPem);
+        hit(hits, SecretKind::PrivateKeyPem, &body, false);
         let own = &after[..after.find(MARKER).unwrap_or(after.len())];
         let Some(newline) = own.find('\n') else {
             continue;
@@ -229,7 +305,7 @@ fn private_keys(text: &str, hits: &mut Hits) -> Vec<Range<usize>> {
 
 /// A password that no one chose: empty, a word that names the field, a
 /// template or a reference to a variable.
-fn is_placeholder(value: &str) -> bool {
+pub(super) fn is_placeholder(value: &str) -> bool {
     const WORDS: &[&str] = &[
         "password",
         "passwd",
@@ -255,6 +331,14 @@ fn is_placeholder(value: &str) -> bool {
         "dummy",
         "sample",
         "fake",
+        "changeme",
+        "change_me",
+        "change-me",
+        "change",
+        "xxx",
+        "xxxx",
+        "testing",
+        "test",
     ];
     const REFERENCES: &[&str] = &["process.env", "env(", "getenv", "os.environ", "system."];
     let lower = value.to_ascii_lowercase();
@@ -265,6 +349,9 @@ fn is_placeholder(value: &str) -> bool {
             .any(|m| value.contains(m))
         || WORDS.contains(&lower.as_str())
         || lower.starts_with("your")
+        || lower.starts_with("xxx")
+        || lower.contains("changeme")
+        || lower.contains("change_me")
         || REFERENCES.iter().any(|r| lower.starts_with(r))
         || distinct(value) < 2
         || value
@@ -281,7 +368,12 @@ fn connection(line: &str, taken: &mut Vec<Range<usize>>, hits: &mut Hits) {
                 let range = whole.range();
                 if !is_placeholder(value.as_str()) && !overlaps(taken, &range) {
                     taken.push(range);
-                    hit(hits, SecretKind::ConnectionStringPassword);
+                    hit(
+                        hits,
+                        SecretKind::ConnectionStringPassword,
+                        value.as_str(),
+                        false,
+                    );
                 }
             }
         }
@@ -291,7 +383,12 @@ fn connection(line: &str, taken: &mut Vec<Range<usize>>, hits: &mut Hits) {
             let range = whole.range();
             if !is_placeholder(value.as_str()) && !overlaps(taken, &range) {
                 taken.push(range);
-                hit(hits, SecretKind::ConnectionStringPassword);
+                hit(
+                    hits,
+                    SecretKind::ConnectionStringPassword,
+                    value.as_str(),
+                    false,
+                );
             }
         }
     }
@@ -321,7 +418,7 @@ fn password(line: &str, style: Style, taken: &mut Vec<Range<usize>>, hits: &mut 
             let range = whole.range();
             if !is_placeholder(value.as_str()) && !overlaps(taken, &range) {
                 taken.push(range);
-                hit(hits, SecretKind::PasswordAssignment);
+                hit(hits, SecretKind::PasswordAssignment, value.as_str(), false);
             }
         }
     }
@@ -334,8 +431,9 @@ fn password(line: &str, style: Style, taken: &mut Vec<Range<usize>>, hits: &mut 
             };
             let range = start..value.end;
             if !overlaps(taken, &range) {
+                let text = &line[value.clone()];
                 taken.push(range);
-                hit(hits, SecretKind::PasswordAssignment);
+                hit(hits, SecretKind::PasswordAssignment, text, false);
             }
         }
     }
@@ -499,6 +597,11 @@ fn entropy(line: &str, taken: &[Range<usize>], hits: &mut Hits) {
         && !value.contains("EXAMPLE")
         && entropy_bits(value) >= MIN_ENTROPY_BITS;
     if plausible && !overlaps(taken, &span(line, value)) {
-        hit(hits, SecretKind::HighEntropyValue);
+        hit(
+            hits,
+            SecretKind::HighEntropyValue,
+            value,
+            is_placeholder(value),
+        );
     }
 }

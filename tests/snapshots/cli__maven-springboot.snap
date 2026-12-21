@@ -980,7 +980,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.37.0"
+    "schema_version": "0.38.0"
   },
   "metrics": {
     "functions": [
@@ -1200,10 +1200,28 @@ expression: report
     ]
   },
   "secrets": {
+    "entropy": {
+      "medium": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
     "files_scanned": 7,
     "files_with_secrets": 1,
     "kinds": {
       "password_assignment": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "path_classes": {
+      "config": {
+        "files": 1,
+        "occurrences": 1
+      }
+    },
+    "rules": {
+      "builtin_password_assignment": {
         "files": 1,
         "occurrences": 1
       }
