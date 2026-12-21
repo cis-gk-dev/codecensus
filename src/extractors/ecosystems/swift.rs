@@ -12,7 +12,6 @@ use std::collections::BTreeMap;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::manifests;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{SwiftCount, SwiftFacts, SwiftIndicator};
@@ -132,8 +131,9 @@ fn is_force_try(node: Node<'_>, source: &[u8]) -> bool {
     found
 }
 
-fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "import_declaration" => import(node, source, found),
             "class_declaration" => {
@@ -171,14 +171,13 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                     found.count(SwiftCount::ObjcAttributes, 1);
                 }
             }
-            "comment" | "multiline_comment" => return,
+            "comment" | "multiline_comment" => continue,
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 #[cfg(test)]

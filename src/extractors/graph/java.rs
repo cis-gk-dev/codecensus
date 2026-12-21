@@ -54,7 +54,6 @@
 use tree_sitter::Node;
 
 use super::{Facts, FileInput, Index, Language, Reference, Resolution, Target, Use};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 
@@ -113,32 +112,47 @@ fn child_of_kind<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
 
 /// The names a type reference mentions. With `arguments`, type arguments
 /// count too; without, only the base type.
-fn type_names(node: Node<'_>, source: &[u8], arguments: bool, out: &mut Vec<String>) {
-    deeper(|| match node.kind() {
-        "type_identifier" | "scoped_type_identifier" => out.push(compact(node, source)),
-        "generic_type" => {
-            for child in children(node) {
-                match child.kind() {
-                    "type_identifier" | "scoped_type_identifier" => {
-                        out.push(compact(child, source));
+fn type_names(root: Node<'_>, source: &[u8], arguments: bool, out: &mut Vec<String>) {
+    enum Item<'t> {
+        Node(Node<'t>, bool),
+        Name(Node<'t>),
+    }
+    let mut stack = vec![Item::Node(root, arguments)];
+    while let Some(item) = stack.pop() {
+        let (node, arguments) = match item {
+            Item::Name(node) => {
+                out.push(compact(node, source));
+                continue;
+            }
+            Item::Node(node, arguments) => (node, arguments),
+        };
+        match node.kind() {
+            "type_identifier" | "scoped_type_identifier" => out.push(compact(node, source)),
+            "generic_type" => {
+                let kids = children(node);
+                for child in kids.into_iter().rev() {
+                    match child.kind() {
+                        "type_identifier" | "scoped_type_identifier" => {
+                            stack.push(Item::Name(child));
+                        }
+                        "type_arguments" if arguments => stack.push(Item::Node(child, true)),
+                        _ => {}
                     }
-                    "type_arguments" if arguments => type_names(child, source, true, out),
-                    _ => {}
                 }
             }
-        }
-        "array_type" => {
-            if let Some(element) = node.child_by_field_name("element") {
-                type_names(element, source, arguments, out);
+            "array_type" => {
+                if let Some(element) = node.child_by_field_name("element") {
+                    stack.push(Item::Node(element, arguments));
+                }
             }
-        }
-        "type_arguments" | "wildcard" if arguments => {
-            for child in children(node).into_iter().filter(Node::is_named) {
-                type_names(child, source, true, out);
+            "type_arguments" | "wildcard" if arguments => {
+                for child in children(node).into_iter().filter(Node::is_named).rev() {
+                    stack.push(Item::Node(child, true));
+                }
             }
+            _ => {}
         }
-        _ => {}
-    })
+    }
 }
 
 fn is_injection_marked(member: Node<'_>, source: &[u8]) -> bool {

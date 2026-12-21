@@ -5,7 +5,6 @@ use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{JavaAnnotation, JavaCount, JavaIndicator, JavaNamespace};
 
@@ -58,14 +57,15 @@ fn read_source(file: &FileInput, text: &str, found: &mut Found) -> Result<(), Fa
     Ok(())
 }
 
-fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "import_declaration" => {
                 if let Some(path) = import_path(node, source) {
                     import(&path, found);
                 }
-                return;
+                continue;
             }
             "marker_annotation" | "annotation" => {
                 if let Some(name) = node.child_by_field_name("name") {
@@ -76,10 +76,9 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 /// `a.b.C` from `import static a.b.C.*;`, whitespace and `static` removed.

@@ -12,7 +12,6 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::rust_use;
 use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
@@ -201,11 +200,12 @@ fn simple_type(raw: &str) -> String {
     last.trim().to_string()
 }
 
-fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
-    deeper(|| {
+fn walk(lang: Lang, root: Node<'_>, source: &[u8], sig: &mut Signals) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         let kind = node.kind();
         if matches!(kind, "comment" | "line_comment" | "block_comment") {
-            return;
+            continue;
         }
         let done = match lang {
             Lang::Java => java_node(node, source, sig),
@@ -219,7 +219,7 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
             Lang::Swift => swift_node(node, source, sig),
         };
         if done {
-            return;
+            continue;
         }
         if !matches!(lang, Lang::Php | Lang::Rust) {
             if let Some(ty) = node.child_by_field_name("type") {
@@ -230,10 +230,9 @@ fn walk(lang: Lang, node: Node<'_>, source: &[u8], sig: &mut Signals) {
             }
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(lang, child, source, sig);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 /// Handles the nodes with a meaning of their own. True when the node's
@@ -795,34 +794,45 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
 
 /// Only visit names introduced by a binding. A destructured property name,
 /// a default expression and the original name of an aliased import do not bind.
-fn js_binds_fetch(node: Node<'_>, source: &[u8]) -> bool {
-    deeper(|| {
-        let field = match node.kind() {
+fn js_binds_fetch(root: Node<'_>, source: &[u8]) -> bool {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        match node.kind() {
             "identifier" | "shorthand_property_identifier_pattern" => {
-                return text(node, source) == "fetch";
+                if text(node, source) == "fetch" {
+                    return true;
+                }
             }
-            "pair_pattern" => "value",
-            "assignment_pattern" | "object_assignment_pattern" => "left",
+            "pair_pattern" | "assignment_pattern" | "object_assignment_pattern" => {
+                let field = if node.kind() == "pair_pattern" {
+                    "value"
+                } else {
+                    "left"
+                };
+                if let Some(name) = node.child_by_field_name(field) {
+                    stack.push(name);
+                }
+            }
             "import_specifier" => {
-                return !has_type_keyword(node)
-                    && node
+                if !has_type_keyword(node) {
+                    if let Some(name) = node
                         .child_by_field_name("alias")
                         .or_else(|| node.child_by_field_name("name"))
-                        .is_some_and(|name| js_binds_fetch(name, source));
+                    {
+                        stack.push(name);
+                    }
+                }
             }
             "array_pattern" | "object_pattern" | "rest_pattern" | "import_statement"
             | "import_clause" | "named_imports" | "namespace_import" => {
                 let mut cursor = node.walk();
-                let found = node
-                    .named_children(&mut cursor)
-                    .any(|child| js_binds_fetch(child, source));
-                return found;
+                let children: Vec<Node<'_>> = node.named_children(&mut cursor).collect();
+                stack.extend(children.into_iter().rev());
             }
-            _ => return false,
-        };
-        node.child_by_field_name(field)
-            .is_some_and(|name| js_binds_fetch(name, source))
-    })
+            _ => {}
+        }
+    }
+    false
 }
 
 fn has_type_keyword(node: Node<'_>) -> bool {
@@ -975,20 +985,20 @@ fn php_config_pair(node: Node<'_>, source: &[u8], sig: &mut Signals) {
     }
 }
 
-fn collect_strings(node: Node<'_>, source: &[u8], out: &mut Vec<(String, u64)>) {
-    deeper(|| {
+fn collect_strings(root: Node<'_>, source: &[u8], out: &mut Vec<(String, u64)>) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         if matches!(node.kind(), "string" | "encapsed_string") {
             out.push((
                 unquote(text(node, source)),
                 line_at(source, node.start_byte()),
             ));
-            return;
+            continue;
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            collect_strings(child, source, out);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 fn first_argument_is_string(creation: Node<'_>) -> bool {

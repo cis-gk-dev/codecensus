@@ -64,7 +64,6 @@ use tree_sitter::Node;
 
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
 use crate::extract::PathOrder;
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::rust_use;
 use crate::report::EdgeKind;
@@ -426,37 +425,6 @@ impl Reader<'_> {
             .or_insert(path);
     }
 
-    fn visit(&mut self, node: Node<'_>, module_level: bool) {
-        deeper(|| {
-            let mut cursor = node.walk();
-            for child in node.children(&mut cursor) {
-                match child.kind() {
-                    "token_tree" => {}
-                    "use_declaration" => {
-                        if let Some(argument) = child.child_by_field_name("argument") {
-                            for leaf in rust_use::leaves(argument, self.source) {
-                                self.import(leaf);
-                            }
-                        }
-                    }
-                    "extern_crate_declaration" => self.extern_crate(child),
-                    "mod_item" if module_level => self.module(child),
-                    "function_item" | "struct_item" | "enum_item" | "union_item" | "trait_item"
-                    | "type_item" | "const_item" | "static_item" | "macro_definition" => {
-                        if module_level {
-                            if let Some(name) = child.child_by_field_name("name") {
-                                let name = text(name, self.source).to_string();
-                                self.bind(&name, None);
-                            }
-                        }
-                        self.visit(child, false);
-                    }
-                    _ => self.visit(child, false),
-                }
-            }
-        })
-    }
-
     fn extern_crate(&mut self, node: Node<'_>) {
         let Some(name) = node.child_by_field_name("name") else {
             return;
@@ -476,29 +444,88 @@ impl Reader<'_> {
         });
     }
 
-    fn module(&mut self, node: Node<'_>) {
-        let Some(name) = node.child_by_field_name("name") else {
-            return;
-        };
-        let name = text(name, self.source).to_string();
-        self.bind(&name, None);
-        let at = (scope_key(&self.scope), name.clone());
-        if let Some(body) = node.child_by_field_name("body") {
-            self.layout.mods.insert(at, ModTarget::Inline);
-            self.scope.push(name);
-            self.visit(body, true);
-            self.scope.pop();
-            return;
+    fn visit(&mut self, root: Node<'_>, module_level: bool) {
+        enum Task<'t> {
+            Visit(Node<'t>, bool),
+            Use(Node<'t>),
+            Extern(Node<'t>),
+            Named(Node<'t>),
+            Module(Node<'t>),
+            PopScope,
         }
-        match self.file_of(node, &name) {
-            Some(key) => {
-                self.layout.mods.insert(at, ModTarget::File(key));
-                self.layout.children.push((self.scope.clone(), key));
-                self.push(EdgeKind::Import, Reference::File(key));
-            }
-            None => {
-                self.layout.mods.insert(at, ModTarget::Missing);
-                self.push(EdgeKind::Import, Reference::Opaque);
+        let mut stack = vec![Task::Visit(root, module_level)];
+        while let Some(task) = stack.pop() {
+            let (node, module_level) = match task {
+                Task::PopScope => {
+                    self.scope.pop();
+                    continue;
+                }
+                Task::Use(node) => {
+                    if let Some(argument) = node.child_by_field_name("argument") {
+                        for leaf in rust_use::leaves(argument, self.source) {
+                            self.import(leaf);
+                        }
+                    }
+                    continue;
+                }
+                Task::Extern(node) => {
+                    self.extern_crate(node);
+                    continue;
+                }
+                Task::Named(node) => {
+                    if let Some(name) = node.child_by_field_name("name") {
+                        let name = text(name, self.source).to_string();
+                        self.bind(&name, None);
+                    }
+                    (node, false)
+                }
+                Task::Module(node) => {
+                    let Some(name) = node.child_by_field_name("name") else {
+                        continue;
+                    };
+                    let name = text(name, self.source).to_string();
+                    self.bind(&name, None);
+                    let at = (scope_key(&self.scope), name.clone());
+                    if let Some(body) = node.child_by_field_name("body") {
+                        self.layout.mods.insert(at, ModTarget::Inline);
+                        self.scope.push(name);
+                        stack.push(Task::PopScope);
+                        stack.push(Task::Visit(body, true));
+                        continue;
+                    }
+                    match self.file_of(node, &name) {
+                        Some(key) => {
+                            self.layout.mods.insert(at, ModTarget::File(key));
+                            self.layout.children.push((self.scope.clone(), key));
+                            self.push(EdgeKind::Import, Reference::File(key));
+                        }
+                        None => {
+                            self.layout.mods.insert(at, ModTarget::Missing);
+                            self.push(EdgeKind::Import, Reference::Opaque);
+                        }
+                    }
+                    continue;
+                }
+                Task::Visit(node, module_level) => (node, module_level),
+            };
+            let mut cursor = node.walk();
+            let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+            for child in children.into_iter().rev() {
+                match child.kind() {
+                    "token_tree" => {}
+                    "use_declaration" => stack.push(Task::Use(child)),
+                    "extern_crate_declaration" => stack.push(Task::Extern(child)),
+                    "mod_item" if module_level => stack.push(Task::Module(child)),
+                    "function_item" | "struct_item" | "enum_item" | "union_item" | "trait_item"
+                    | "type_item" | "const_item" | "static_item" | "macro_definition" => {
+                        if module_level && child.child_by_field_name("name").is_some() {
+                            stack.push(Task::Named(child));
+                        } else {
+                            stack.push(Task::Visit(child, false));
+                        }
+                    }
+                    _ => stack.push(Task::Visit(child, false)),
+                }
             }
         }
     }

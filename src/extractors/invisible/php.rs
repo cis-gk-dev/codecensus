@@ -12,7 +12,6 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic, QueryApi};
 
@@ -49,15 +48,16 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
 
-fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLogic) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "string" | "encapsed_string" => {
                 if looks_like_sql_node(node, source) {
                     out.literal(LANGUAGE);
                 }
                 if node.kind() == "string" {
-                    return;
+                    continue;
                 }
             }
             "heredoc" | "nowdoc" => {
@@ -111,10 +111,9 @@ fn walk(node: Node<'_>, source: &[u8], state: &mut State, out: &mut InvisibleLog
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, state, out);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 fn function_call(node: Node<'_>, source: &[u8], out: &mut InvisibleLogic) {

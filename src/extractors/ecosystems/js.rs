@@ -12,7 +12,6 @@ use serde_json::Value;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{JsCount, JsFacts, JsHook, JsIndicator, JsModule};
 
@@ -441,8 +440,9 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
-    fn visit(&mut self, node: Node<'_>, found: &mut Base) {
-        deeper(|| {
+    fn visit(&mut self, root: Node<'_>, found: &mut Base) {
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
             match node.kind() {
                 "import_statement" => {
                     self.esm = true;
@@ -451,7 +451,7 @@ impl Walk<'_> {
                     {
                         found.evidence(indicator, 1);
                     }
-                    return;
+                    continue;
                 }
                 "export_statement" => self.esm = true,
                 "call_expression" => self.call(node, found),
@@ -491,10 +491,9 @@ impl Walk<'_> {
                 _ => {}
             }
             let mut cursor = node.walk();
-            for child in node.children(&mut cursor) {
-                self.visit(child, found);
-            }
-        })
+            let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+            stack.extend(children.into_iter().rev());
+        }
     }
 
     fn call(&mut self, node: Node<'_>, found: &mut Base) {
@@ -604,29 +603,30 @@ impl Walk<'_> {
 
     /// The function a component is declared as: the value itself, or the first
     /// argument of `memo(...)` and `forwardRef(...)` (also `React.memo`).
-    fn component_function<'t>(&self, value: Node<'t>) -> Option<Node<'t>> {
-        deeper(|| match value.kind() {
-            "arrow_function" | "function_expression" | "function" => Some(value),
-            "call_expression" => {
-                let function = value.child_by_field_name("function")?;
-                let wrapper = match function.kind() {
-                    "identifier" => self.react.imported(text(function, self.source)),
-                    "member_expression" => {
-                        let object = function.child_by_field_name("object")?;
-                        (object.kind() == "identifier"
-                            && self.react.is_namespace(text(object, self.source)))
-                        .then(|| text_of_field(function, "property", self.source))
+    fn component_function<'t>(&self, mut value: Node<'t>) -> Option<Node<'t>> {
+        loop {
+            match value.kind() {
+                "arrow_function" | "function_expression" | "function" => return Some(value),
+                "call_expression" => {
+                    let function = value.child_by_field_name("function")?;
+                    let wrapper = match function.kind() {
+                        "identifier" => self.react.imported(text(function, self.source)),
+                        "member_expression" => {
+                            let object = function.child_by_field_name("object")?;
+                            (object.kind() == "identifier"
+                                && self.react.is_namespace(text(object, self.source)))
+                            .then(|| text_of_field(function, "property", self.source))
+                        }
+                        _ => None,
+                    };
+                    if !matches!(wrapper, Some("memo" | "forwardRef")) {
+                        return None;
                     }
-                    _ => None,
-                };
-                if !matches!(wrapper, Some("memo" | "forwardRef")) {
-                    return None;
+                    value = value.child_by_field_name("arguments")?.named_child(0)?;
                 }
-                let first = value.child_by_field_name("arguments")?.named_child(0)?;
-                self.component_function(first)
+                _ => return None,
             }
-            _ => None,
-        })
+        }
     }
 }
 
@@ -672,10 +672,12 @@ fn returns_jsx(function: Node<'_>) -> bool {
     is_jsx_value(body)
 }
 
-fn block_returns_jsx(node: Node<'_>) -> bool {
-    deeper(|| {
+fn block_returns_jsx(root: Node<'_>) -> bool {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        for child in children {
             match child.kind() {
                 "return_statement" => {
                     if child.named_child(0).is_some_and(is_jsx_value) {
@@ -691,29 +693,34 @@ fn block_returns_jsx(node: Node<'_>) -> bool {
                 | "class_declaration"
                 | "class"
                 | "method_definition" => {}
-                _ => {
-                    if block_returns_jsx(child) {
-                        return true;
+                _ => stack.push(child),
+            }
+        }
+    }
+    false
+}
+
+fn is_jsx_value(root: Node<'_>) -> bool {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        match node.kind() {
+            "jsx_element" | "jsx_self_closing_element" | "jsx_fragment" => return true,
+            "parenthesized_expression" => {
+                if let Some(child) = node.named_child(0) {
+                    stack.push(child);
+                }
+            }
+            "ternary_expression" | "binary_expression" => {
+                for field in ["consequence", "alternative", "left", "right"] {
+                    if let Some(child) = node.child_by_field_name(field) {
+                        stack.push(child);
                     }
                 }
             }
+            _ => {}
         }
-        false
-    })
-}
-
-fn is_jsx_value(node: Node<'_>) -> bool {
-    match node.kind() {
-        "jsx_element" | "jsx_self_closing_element" | "jsx_fragment" => true,
-        "parenthesized_expression" => node.named_child(0).is_some_and(is_jsx_value),
-        "ternary_expression" => ["consequence", "alternative"]
-            .iter()
-            .any(|f| node.child_by_field_name(f).is_some_and(is_jsx_value)),
-        "binary_expression" => ["left", "right"]
-            .iter()
-            .any(|f| node.child_by_field_name(f).is_some_and(is_jsx_value)),
-        _ => false,
     }
+    false
 }
 
 #[cfg(test)]

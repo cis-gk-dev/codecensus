@@ -12,7 +12,6 @@
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::manifests::gradle;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{KotlinCount, KotlinFacts, KotlinIndicator};
@@ -180,8 +179,9 @@ fn has_receiver(function: Node<'_>) -> bool {
     found
 }
 
-fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "import" => {
                 let raw = text(node, source)
@@ -194,7 +194,7 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                 for indicator in indicators_for_import(name.trim_end_matches(".*")) {
                     found.evidence(indicator, 1);
                 }
-                return;
+                continue;
             }
             "class_declaration" | "object_declaration" => found.count(KotlinCount::Types, 1),
             "function_declaration" if has_receiver(node) => {
@@ -211,10 +211,9 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 #[cfg(test)]

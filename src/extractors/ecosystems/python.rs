@@ -12,7 +12,6 @@ use std::collections::BTreeMap;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::manifests;
 use crate::extractors::parse::syntax_tree;
 use crate::report::{PythonCount, PythonFacts, PythonIndicator};
@@ -130,8 +129,9 @@ fn import_from(node: Node<'_>, source: &[u8], found: &mut Found) {
     }
 }
 
-fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "import_statement" => import_statement(node, source, found),
             "import_from_statement" => import_from(node, source, found),
@@ -162,15 +162,14 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                 if compact.starts_with("type:ignore") {
                     found.count(PythonCount::TypeIgnoreComments, 1);
                 }
-                return;
+                continue;
             }
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 #[cfg(test)]

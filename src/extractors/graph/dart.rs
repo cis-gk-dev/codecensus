@@ -80,7 +80,6 @@ use tree_sitter::Node;
 
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
 use crate::extract::PathOrder;
-use crate::extractors::deeper;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
 use crate::report::EdgeKind;
@@ -406,8 +405,23 @@ impl Reader<'_> {
     }
 
     /// The `extends`, `with`, `on` and `implements` types under `node`.
-    fn heritage(&mut self, node: Node<'_>, this: usize) {
-        deeper(|| {
+    fn heritage(&mut self, root: Node<'_>, this: usize) {
+        enum Item<'t> {
+            Visit(Node<'t>),
+            Type(Node<'t>, EdgeKind),
+        }
+        let mut stack = vec![Item::Visit(root)];
+        while let Some(item) = stack.pop() {
+            let node = match item {
+                Item::Type(part, edge) => {
+                    let name = type_name(part, self.source);
+                    if !name.is_empty() {
+                        self.push(Some(this), edge, Reference::Name(name));
+                    }
+                    continue;
+                }
+                Item::Visit(node) => node,
+            };
             let edge = match node.kind() {
                 "interfaces" => EdgeKind::Implements,
                 _ => EdgeKind::Extends,
@@ -416,23 +430,18 @@ impl Reader<'_> {
                 node.kind(),
                 "superclass" | "mixin_application" | "mixin_declaration" | "mixins" | "interfaces"
             );
-            for part in children(node) {
+            for part in children(node).into_iter().rev() {
                 match part.kind() {
-                    "type" if direct => {
-                        let name = type_name(part, self.source);
-                        if !name.is_empty() {
-                            self.push(Some(this), edge, Reference::Name(name));
-                        }
-                    }
+                    "type" if direct => stack.push(Item::Type(part, edge)),
                     "superclass"
                     | "mixins"
                     | "interfaces"
                     | "mixin_application"
-                    | "mixin_application_class" => self.heritage(part, this),
+                    | "mixin_application_class" => stack.push(Item::Visit(part)),
                     _ => {}
                 }
             }
-        })
+        }
     }
 }
 

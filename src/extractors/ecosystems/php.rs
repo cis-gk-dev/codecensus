@@ -13,7 +13,6 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::graph::php::{include_path, is_include};
 use crate::extractors::parse::syntax_tree;
 use crate::report::{PhpCount, PhpFacts, PhpIndicator, PhpRemovedApi, PhpSuperglobal};
@@ -80,22 +79,23 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
 }
 
 /// The lowercase names of the functions the file declares.
-fn declared_functions(node: Node<'_>, source: &[u8], names: &mut BTreeSet<String>) {
-    deeper(|| {
+fn declared_functions(root: Node<'_>, source: &[u8], names: &mut BTreeSet<String>) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         if node.kind() == "function_definition" {
             if let Some(name) = node.child_by_field_name("name") {
                 names.insert(text(name, source).to_ascii_lowercase());
             }
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            declared_functions(child, source, names);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
-fn walk(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "php_tag" if text(node, source) == "<?" => found.count(PhpCount::ShortOpenTags, 1),
             "function_definition" => found.count(PhpCount::ProceduralFunctions, 1),
@@ -123,7 +123,7 @@ fn walk(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut 
                         found.evidence(indicator, 1);
                     }
                 }
-                return;
+                continue;
             }
             "global_declaration" => found.count(PhpCount::GlobalStatements, 1),
             "variable_name" => {
@@ -147,10 +147,9 @@ fn walk(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut 
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, declared, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 fn call(node: Node<'_>, source: &[u8], declared: &BTreeSet<String>, found: &mut Found) {

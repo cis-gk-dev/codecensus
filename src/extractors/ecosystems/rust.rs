@@ -16,7 +16,6 @@
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
-use crate::extractors::deeper;
 use crate::extractors::manifests::cargo;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::rust_use;
@@ -103,8 +102,9 @@ fn has_keyword(node: Node<'_>, keyword: &str) -> bool {
     found
 }
 
-fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
-    deeper(|| {
+fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
         match node.kind() {
             "use_declaration" => {
                 if let Some(argument) = node.child_by_field_name("argument") {
@@ -116,7 +116,7 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                         }
                     }
                 }
-                return;
+                continue;
             }
             "extern_crate_declaration" => {
                 if let Some(indicator) = node
@@ -125,13 +125,13 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
                 {
                     found.evidence(indicator, 1);
                 }
-                return;
+                continue;
             }
             "scoped_identifier" | "scoped_type_identifier" => {
                 if let Some(indicator) = leftmost(node, source).and_then(|n| indicator_for(&n)) {
                     found.evidence(indicator, 1);
                 }
-                return;
+                continue;
             }
             "unsafe_block" => found.count(RustCount::UnsafeBlocks, 1),
             "function_item" => {
@@ -172,10 +172,9 @@ fn walk(node: Node<'_>, source: &[u8], found: &mut Found) {
             _ => {}
         }
         let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            walk(child, source, found);
-        }
-    })
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev());
+    }
 }
 
 #[cfg(test)]
