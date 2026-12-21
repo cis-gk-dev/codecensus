@@ -1,0 +1,10 @@
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+      - run: npm test
+      - run: codesign --verify app
+      - run: fastlane pilot upload

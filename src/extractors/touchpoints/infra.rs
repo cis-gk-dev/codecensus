@@ -13,10 +13,11 @@ use crate::extract::FileInput;
 use crate::extractors::manifests::{gradle, xml};
 use crate::report::{
     AppServer, BaseImageFamily as F, CiSystem, CloudKind, DeploymentKind, IacKind, Infra,
-    KubernetesKind as K, QueueKind, ScheduleKind, TerraformProvider, TerraformService,
+    KubernetesKind as K, OpsFacts, QueueKind, ScheduleKind, TerraformProvider, TerraformService,
 };
 
 use super::names::Hit;
+use super::ops;
 use super::Seen;
 use crate::extractors::yaml;
 
@@ -37,6 +38,7 @@ pub(super) struct Found {
     terraform_providers: BTreeMap<TerraformProvider, u64>,
     terraform_services: BTreeMap<TerraformService, u64>,
     ci_deploy_jobs: u64,
+    ops: OpsFacts,
 }
 
 fn bump<T: Ord>(map: &mut BTreeMap<T, u64>, key: T, n: u64) {
@@ -60,6 +62,7 @@ impl Found {
         merge(&mut infra.terraform_providers, self.terraform_providers);
         merge(&mut infra.terraform_services, self.terraform_services);
         infra.ci_deploy_jobs += self.ci_deploy_jobs;
+        infra.ops.add(&self.ops);
     }
 }
 
@@ -157,6 +160,7 @@ pub(super) fn wants_text(file: &FileInput) -> bool {
         || ["tf", "service", "timer", "json", "template", "cfn"]
             .iter()
             .any(|e| file.has_extension(e))
+        || ops::wants(file)
 }
 
 pub(super) fn read_binary(file: &FileInput, found: &mut Found) {
@@ -170,10 +174,12 @@ pub(super) fn read_binary(file: &FileInput, found: &mut Found) {
 
 pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut Seen) {
     let name = file.name_lowercase();
-    if let Some(ci) = ci_system(file) {
-        bump(&mut found.ci, ci, 1);
-        found.ci_deploy_jobs += deploy_jobs(ci, text);
+    let ci = ci_system(file);
+    if let Some(system) = ci {
+        bump(&mut found.ci, system, 1);
+        found.ci_deploy_jobs += deploy_jobs(system, text);
     }
+    ops::read(file, text, ci.is_some(), &mut found.ops);
     if is_dockerfile(file) {
         found.dockerfiles += 1;
         dockerfile(text, found);
@@ -293,6 +299,12 @@ fn dockerfile(text: &str, found: &mut Found) {
         };
         if !aliases.contains(&image.to_ascii_lowercase()) {
             bump(&mut found.base_images, image_family(image), 1);
+            match image_pin(image) {
+                Some(Pin::Latest) => found.ops.image_pinning.latest += 1,
+                Some(Pin::Tag) => found.ops.image_pinning.tag += 1,
+                Some(Pin::Digest) => found.ops.image_pinning.digest += 1,
+                None => {}
+            }
         }
         if let Some(alias) = alias {
             aliases.insert(alias);
@@ -305,6 +317,39 @@ fn strip_instruction<'a>(line: &'a str, instruction: &str) -> Option<&'a str> {
     let rest = line.get(instruction.len()..)?;
     (head.eq_ignore_ascii_case(instruction) && rest.starts_with(char::is_whitespace))
         .then(|| rest.trim())
+}
+
+/// How a Dockerfile base image is pinned.
+enum Pin {
+    Latest,
+    Tag,
+    Digest,
+}
+
+/// The pin of an image reference, or `None` for `scratch` and a `$VAR`
+/// reference that names no literal image. A digest wins over a tag.
+fn image_pin(image: &str) -> Option<Pin> {
+    let image = image.trim();
+    if image.contains('$') {
+        return None;
+    }
+    if image
+        .split_once('@')
+        .is_some_and(|(_, digest)| !digest.is_empty())
+    {
+        return Some(Pin::Digest);
+    }
+    let lower = image.to_ascii_lowercase();
+    if lower == "scratch" {
+        return None;
+    }
+    // The last path segment holds the tag; an earlier colon is a registry port.
+    let last = lower.rsplit('/').next().unwrap_or("");
+    match last.split_once(':') {
+        Some((_, "latest")) | None => Some(Pin::Latest),
+        Some((_, "")) => Some(Pin::Latest),
+        Some((_, _)) => Some(Pin::Tag),
+    }
 }
 
 /// The family of an image reference. The registry, namespace, name and tag are
