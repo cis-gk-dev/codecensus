@@ -471,6 +471,141 @@ pub struct Infra {
     /// `eas submit`). A CI file with no job blocks that runs a deploy command
     /// counts one.
     pub ci_deploy_jobs: u64,
+    /// Operations and build facts: observability, migrations, signing, lint
+    /// and format configs, toolchain pins, image pinning and CI test commands.
+    pub ops: OpsFacts,
+}
+
+/// Operations and build facts, each a count. Every field is present and 0
+/// when nothing was found.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct OpsFacts {
+    /// Observability libraries and configuration.
+    pub observability: ObservabilityFacts,
+    /// Database migration tools and migration files.
+    pub migrations: MigrationFacts,
+    /// Signing and mobile store upload settings in build files and CI.
+    pub signing: SigningFacts,
+    /// Count of lint and format configuration files (`.eslintrc*`,
+    /// `eslint.config.*`, `.prettierrc*`, `ruff.toml`, `.flake8`, `.golangci.yml`,
+    /// `.rubocop.yml`, `.clang-format`, `rustfmt.toml`, `checkstyle.xml`,
+    /// `.editorconfig`, and a `pyproject.toml` holding a `[tool.ruff]`,
+    /// `[tool.black]`, `[tool.isort]`, `[tool.mypy]` or `[tool.flake8]` table).
+    pub lint_format_configs: u64,
+    /// Count of toolchain pin files: `.nvmrc`, `.node-version`,
+    /// `.tool-versions`, `.mise.toml`, `rust-toolchain`, `rust-toolchain.toml`,
+    /// `.fvmrc`, `.flutter-version`, `global.json`, `.python-version`,
+    /// `.ruby-version`, `.java-version`, `.sdkmanrc`, `.go-version`.
+    pub toolchain_pins: u64,
+    /// Dockerfile base image pinning, one count per external `FROM` stage.
+    pub image_pinning: ImagePinning,
+    /// Count of test commands in CI configuration files: `npm test`,
+    /// `yarn test`, `pnpm test`, `vitest`, `jest`, `mocha`, `mvn test`,
+    /// `mvn verify`, `gradle test`, `gradlew test`, `pytest`, `tox`,
+    /// `go test`, `cargo test`, `dotnet test`, `phpunit`, `rspec`,
+    /// `flutter test`, `swift test`, `xcodebuild test`, `ctest`, `bazel test`,
+    /// `make test`, `just test`, `ng test`.
+    pub ci_test_commands: u64,
+}
+
+/// Observability evidence, a count per kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ObservabilityFacts {
+    /// Logging library evidence: log4j, logback, slf4j, winston, pino,
+    /// logrus, zap, zerolog, log4net, nlog, serilog, monolog, structlog,
+    /// loguru, env_logger, logging.
+    pub logging: u64,
+    /// Metrics library evidence: micrometer, prometheus, dropwizard
+    /// metrics, statsd, datadog, graphite, prom-client, newrelic, kamon.
+    pub metrics: u64,
+    /// Tracing library evidence: opentelemetry, otel, jaeger, zipkin,
+    /// sleuth, aws-xray, dd-trace, tracing-subscriber, tracing-opentelemetry.
+    pub tracing: u64,
+    /// Error reporting library evidence: sentry, rollbar, bugsnag,
+    /// airbrake, honeybadger, raygun, exceptionless, crashlytics, elmah.
+    pub error_reporting: u64,
+    /// Alerting library or configuration evidence: alertmanager, pagerduty,
+    /// opsgenie, grafana, victorops, alerta, oncall.
+    pub alerting: u64,
+    /// Observability configuration files: `log4j2.xml`, `log4j2.properties`,
+    /// `log4j.properties`, `logback.xml`, `logback-spring.xml`, `prometheus.yml`,
+    /// `prometheus.yaml`, `alertmanager.yml`, `alertmanager.yaml`,
+    /// `otel-collector.yaml`, `otel-collector-config.yaml`, `datadog.yaml`,
+    /// `fluentd.conf`, `fluent-bit.conf`, `vector.toml`, `filebeat.yml`,
+    /// `logstash.conf`.
+    pub config_files: u64,
+}
+
+/// Database migration evidence.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct MigrationFacts {
+    /// Migration tool evidence: flyway, liquibase, alembic, prisma migrate,
+    /// knex, typeorm, sequelize, django migrations, diesel_migrations,
+    /// sqlx migrate, refinery, goose, golang-migrate, entityframeworkcore
+    /// migrations, activerecord migrations, doctrine migrations.
+    pub tools: u64,
+    /// Migration files: a file under a `migrations`, `migrate` or `migration`
+    /// directory, a Flyway `V<number>__` name, or a Liquibase changelog under
+    /// `db/changelog`.
+    pub files: u64,
+}
+
+/// Signing and store upload evidence in build files and CI.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SigningFacts {
+    /// Android signing config occurrences (`signingConfigs` in Gradle files).
+    pub android_signing_configs: u64,
+    /// iOS export options: `ExportOptions*.plist` files and
+    /// `-exportOptionsPlist` flags.
+    pub ios_export_options: u64,
+    /// Fastlane files: `Fastfile`, `Appfile`, `Matchfile`, `Deliverfile`,
+    /// `Scanfile`, `Snapfile`, `Gymfile`, `Pilotfile`, and anything under
+    /// `fastlane/`.
+    pub fastlane_configs: u64,
+    /// Code-signing steps in build files and CI: `codesign`, `signtool`,
+    /// `jarsigner`, `apksigner`, `osslsigncode`.
+    pub code_signing_steps: u64,
+    /// Mobile store upload settings: `fastlane pilot`, `fastlane deliver`,
+    /// `fastlane supply`, `upload_to_play_store`, `upload_to_app_store`,
+    /// `upload-google-play`, `upload-testflight`, `app-store-connect`.
+    pub store_upload_settings: u64,
+}
+
+/// Dockerfile base image pinning: `latest`, a named or numeric tag, or a
+/// digest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ImagePinning {
+    /// Base images with no tag or the `latest` tag.
+    pub latest: u64,
+    /// Base images pinned to a named or numeric tag other than `latest`.
+    pub tag: u64,
+    /// Base images pinned to a digest (`@sha256:...`).
+    pub digest: u64,
+}
+
+impl OpsFacts {
+    /// Adds the counts of `other` into this one.
+    pub fn add(&mut self, other: &OpsFacts) {
+        self.observability.logging += other.observability.logging;
+        self.observability.metrics += other.observability.metrics;
+        self.observability.tracing += other.observability.tracing;
+        self.observability.error_reporting += other.observability.error_reporting;
+        self.observability.alerting += other.observability.alerting;
+        self.observability.config_files += other.observability.config_files;
+        self.migrations.tools += other.migrations.tools;
+        self.migrations.files += other.migrations.files;
+        self.signing.android_signing_configs += other.signing.android_signing_configs;
+        self.signing.ios_export_options += other.signing.ios_export_options;
+        self.signing.fastlane_configs += other.signing.fastlane_configs;
+        self.signing.code_signing_steps += other.signing.code_signing_steps;
+        self.signing.store_upload_settings += other.signing.store_upload_settings;
+        self.lint_format_configs += other.lint_format_configs;
+        self.toolchain_pins += other.toolchain_pins;
+        self.image_pinning.latest += other.image_pinning.latest;
+        self.image_pinning.tag += other.image_pinning.tag;
+        self.image_pinning.digest += other.image_pinning.digest;
+        self.ci_test_commands += other.ci_test_commands;
+    }
 }
 
 /// The family of a container image, read from a Dockerfile `FROM` or a compose

@@ -1,0 +1,913 @@
+---
+source: tests/cli.rs
+expression: report
+---
+{
+  "clones": {
+    "bucket_sizes": {
+      "count": 0,
+      "max": 0,
+      "min": 0,
+      "p50": 0,
+      "p90": 0,
+      "p99": 0,
+      "sum": 0
+    },
+    "buckets": [],
+    "buckets_total": 0,
+    "files": [],
+    "languages": {},
+    "parameters": {
+      "window_tokens": 50,
+      "winnow_window": 8
+    },
+    "totals": {
+      "cross_file_tokens": 0,
+      "duplicated_tokens": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "coverage": {
+    "counted_only": 11,
+    "failed": {},
+    "files": [
+      {
+        "id": "297a68f8235dec02",
+        "status": "counted_only"
+      },
+      {
+        "id": "8a0f549852383ccc",
+        "status": "counted_only"
+      },
+      {
+        "id": "233291d903a4f005",
+        "status": "counted_only"
+      },
+      {
+        "id": "b2ffe9df6c387752",
+        "status": "counted_only"
+      },
+      {
+        "id": "3a4b9afb7d643ec5",
+        "status": "counted_only"
+      },
+      {
+        "id": "de2f031910107c63",
+        "status": "parsed"
+      },
+      {
+        "id": "0e5a2b94513b3200",
+        "status": "counted_only"
+      },
+      {
+        "id": "a1ff92e6d42b3284",
+        "status": "counted_only"
+      },
+      {
+        "id": "925d549f014509c7",
+        "status": "counted_only"
+      },
+      {
+        "id": "4c567e6f33799495",
+        "status": "counted_only"
+      },
+      {
+        "id": "d8f086e4bad2af55",
+        "status": "counted_only"
+      },
+      {
+        "id": "c26bc838d10ef356",
+        "status": "parsed"
+      },
+      {
+        "id": "5d39f3603b15651d",
+        "status": "counted_only"
+      }
+    ],
+    "files_total": 13,
+    "files_with_syntax_errors": 0,
+    "git": {
+      "commits_analyzed": 0,
+      "commits_unreadable": 0,
+      "repositories_analyzed": 0,
+      "repositories_found": 0,
+      "shallow_repositories": 0,
+      "status": "no_repository"
+    },
+    "incomplete_first_party": 0,
+    "parsed": 2,
+    "skipped": {},
+    "unclassified_first_party": 5,
+    "unknown_extensions": {
+      "<none>": 2,
+      "<other>": 3
+    },
+    "unreadable_directories": 0
+  },
+  "dependencies": {
+    "artifacts": [],
+    "dependencies": [
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "java",
+          "system": "gradle_plugin",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "plugin",
+        "scope": "other",
+        "version": {
+          "status": "absent",
+          "value": null
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "logback-classic",
+          "namespace": "ch.qos.logback",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.5.0"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "micrometer-core",
+          "namespace": "io.micrometer",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.12.0"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "opentelemetry-api",
+          "namespace": "io.opentelemetry",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.35.0"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "sentry",
+          "namespace": "io.sentry",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "7.0.0"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "id": "0826535364a77e68",
+          "system": "maven",
+          "visibility": "not_public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "1.0.0"
+        }
+      },
+      {
+        "build_system": "gradle_groovy",
+        "coordinate": {
+          "name": "flyway-core",
+          "namespace": "org.flywaydb",
+          "system": "maven",
+          "visibility": "public"
+        },
+        "manifest": "de2f031910107c63",
+        "role": "dependency",
+        "scope": "compile",
+        "version": {
+          "status": "literal",
+          "value": "10.0.0"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "build_system": "gradle_groovy",
+        "children": 0,
+        "depth": 0,
+        "id": "de2f031910107c63",
+        "parent": null
+      }
+    ],
+    "registries": [],
+    "summary": {
+      "by_role": {
+        "dependency": 6,
+        "plugin": 1
+      },
+      "by_scope": {
+        "compile": 6
+      },
+      "by_version_status": {
+        "absent": 1,
+        "literal": 6
+      },
+      "by_visibility": {
+        "not_public": 1,
+        "public": 6
+      },
+      "lockfiles": {},
+      "manifests": {
+        "gradle_groovy": 1
+      },
+      "modules": {
+        "gradle_groovy": {
+          "children": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "depth": {
+            "count": 1,
+            "max": 0,
+            "min": 0,
+            "p50": 0,
+            "p90": 0,
+            "p99": 0,
+            "sum": 0
+          },
+          "max_depth": 0,
+          "projects": 1,
+          "references": 0,
+          "references_in_scan": 0,
+          "with_parent": 0
+        }
+      },
+      "private_dependency_indicators": {
+        "committed_dlls": 0,
+        "committed_jars": 0,
+        "committed_jars_with_version": 0,
+        "custom_registries": 0,
+        "declared_in_scan_dependencies": 0,
+        "local_file_dependencies": 0,
+        "not_public_dependencies": 1,
+        "not_public_namespaces": 1
+      },
+      "registries": {}
+    }
+  },
+  "ecosystems": {
+    "csharp": {
+      "attributes": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "dart": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "java": {
+      "annotations": {},
+      "counts": {},
+      "indicators": {},
+      "namespaces": {},
+      "source_files": 0
+    },
+    "js": {
+      "counts": {},
+      "hooks": {},
+      "indicators": {},
+      "modules": {},
+      "react_majors": {},
+      "source_files": 0
+    },
+    "kotlin": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "php": {
+      "counts": {},
+      "indicators": {},
+      "removed_apis": {},
+      "source_files": 0,
+      "superglobals": {}
+    },
+    "python": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "rust": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    },
+    "swift": {
+      "counts": {},
+      "indicators": {},
+      "source_files": 0
+    }
+  },
+  "git": {
+    "authors": {
+      "commits": [],
+      "count": 0,
+      "raw_count": 0
+    },
+    "authors_per_file": {},
+    "changes_to_unscanned_paths": 0,
+    "co_change": {
+      "bulk_commits_skipped": 0,
+      "max_files_per_commit": 100,
+      "min_support": 3,
+      "pairs": [],
+      "pairs_total": 0
+    },
+    "commits": 0,
+    "files": [],
+    "files_with_history": 0,
+    "first_commit_age_days": null,
+    "last_commit_age_days": null,
+    "merge_commits": 0,
+    "timeline": []
+  },
+  "graph": {
+    "edges": [],
+    "languages": {},
+    "nodes": []
+  },
+  "infra": {
+    "application_platforms": {},
+    "base_images": {
+      "alpine": 1,
+      "maven": 1,
+      "node": 2
+    },
+    "ci": {
+      "github_actions": 1
+    },
+    "ci_deploy_jobs": 1,
+    "compose_files": 0,
+    "compose_images": {},
+    "compose_services": 0,
+    "deployment": {},
+    "dockerfiles": 1,
+    "helm_charts": 0,
+    "iac": {},
+    "kubernetes_files": 0,
+    "kubernetes_kinds": {},
+    "ops": {
+      "ci_test_commands": 2,
+      "image_pinning": {
+        "digest": 1,
+        "latest": 2,
+        "tag": 1
+      },
+      "lint_format_configs": 2,
+      "migrations": {
+        "files": 1,
+        "tools": 2
+      },
+      "observability": {
+        "alerting": 1,
+        "config_files": 2,
+        "error_reporting": 2,
+        "logging": 2,
+        "metrics": 2,
+        "tracing": 2
+      },
+      "signing": {
+        "android_signing_configs": 1,
+        "code_signing_steps": 1,
+        "fastlane_configs": 1,
+        "ios_export_options": 1,
+        "store_upload_settings": 1
+      },
+      "toolchain_pins": 3
+    },
+    "terraform_providers": {},
+    "terraform_services": {}
+  },
+  "inventory": {
+    "encodings": {
+      "utf8": 13
+    },
+    "files": [
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "297a68f8235dec02",
+        "language": "JSON",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 3
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "8a0f549852383ccc",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 10,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 192
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "233291d903a4f005",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 3
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "b2ffe9df6c387752",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 8
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "3a4b9afb7d643ec5",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 134
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "de2f031910107c63",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 480
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "0e5a2b94513b3200",
+        "language": "XML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 32
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "a1ff92e6d42b3284",
+        "language": "YAML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 30
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "925d549f014509c7",
+        "language": "SQL",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 1,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 25
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "4c567e6f33799495",
+        "language": "Ruby",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 3,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 26
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "d8f086e4bad2af55",
+        "language": null,
+        "line_endings": "lf",
+        "lines": null,
+        "origin": "first_party",
+        "size_bytes": 16
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "c26bc838d10ef356",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 30
+      },
+      {
+        "encoding": "utf8",
+        "gitignored": false,
+        "id": "5d39f3603b15651d",
+        "language": "TOML",
+        "line_endings": "lf",
+        "lines": {
+          "blanks": 0,
+          "code": 2,
+          "comments": 0
+        },
+        "origin": "first_party",
+        "size_bytes": 31
+      }
+    ],
+    "generated": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    },
+    "gitignored_files": 0,
+    "kinds": {
+      "data": {
+        "blanks": 0,
+        "code": 18,
+        "comments": 0,
+        "files": 6
+      },
+      "programming": {
+        "blanks": 0,
+        "code": 4,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "languages": {
+      "JSON": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "Ruby": {
+        "blanks": 0,
+        "code": 3,
+        "comments": 0,
+        "files": 1
+      },
+      "SQL": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "TOML": {
+        "blanks": 0,
+        "code": 4,
+        "comments": 0,
+        "files": 2
+      },
+      "XML": {
+        "blanks": 0,
+        "code": 1,
+        "comments": 0,
+        "files": 1
+      },
+      "YAML": {
+        "blanks": 0,
+        "code": 12,
+        "comments": 0,
+        "files": 2
+      }
+    },
+    "line_endings": {
+      "lf": 13
+    },
+    "origins": {
+      "first_party": 13
+    },
+    "roots": [
+      "c6272202776c710d"
+    ],
+    "totals": {
+      "blanks": 0,
+      "code": 22,
+      "comments": 0,
+      "files": 8
+    },
+    "unrecognized_files": 5,
+    "vendored": {
+      "blanks": 0,
+      "code": 0,
+      "comments": 0,
+      "files": 0
+    }
+  },
+  "invisible_logic": {
+    "dynamic_code": {},
+    "embedded_sql": {},
+    "generators": {},
+    "orm_mappings": {},
+    "sql": {
+      "ddl": {
+        "create_table": 1
+      },
+      "files": 1,
+      "routines": {}
+    },
+    "templates": {},
+    "wiring": {}
+  },
+  "meta": {
+    "collector_version": "0.1.0",
+    "duration_ms": 0,
+    "generated_at": "2026-01-01T00:00:00Z",
+    "host_os_family": "<host>",
+    "options": {
+      "max_file_size_bytes": 2097152,
+      "root_count": 1
+    },
+    "privacy": "hashed",
+    "schema_version": "0.35.0"
+  },
+  "metrics": {
+    "functions": [],
+    "languages": {},
+    "types": []
+  },
+  "runtimes": {
+    "summary": {},
+    "targets": []
+  },
+  "secrets": {
+    "files_scanned": 13,
+    "files_with_secrets": 0,
+    "kinds": {},
+    "total": 0
+  },
+  "tests": {
+    "assertions": {},
+    "assertions_total": 0,
+    "e2e": {},
+    "frameworks": {},
+    "functions": {},
+    "languages": {},
+    "mocking": {},
+    "production_lines": 0,
+    "test_files": 0,
+    "test_functions": 0,
+    "test_lines": 0,
+    "test_to_production_permille": null
+  },
+  "text": {
+    "languages": {},
+    "shares": {
+      "comment_chars_japanese_permille": null,
+      "comment_chars_non_ascii_permille": null,
+      "comments_japanese_permille": null,
+      "comments_non_ascii_permille": null,
+      "identifiers_japanese_permille": null,
+      "identifiers_non_ascii_permille": null
+    },
+    "totals": {
+      "comment_chars": 0,
+      "comment_chars_japanese": 0,
+      "comment_chars_non_ascii": 0,
+      "comments": 0,
+      "comments_japanese": 0,
+      "comments_non_ascii": 0,
+      "files": 0,
+      "files_with_japanese_comments": 0,
+      "files_with_non_ascii_comments": 0,
+      "files_with_non_ascii_identifiers": 0,
+      "identifiers": 0,
+      "identifiers_japanese": 0,
+      "identifiers_non_ascii": 0
+    }
+  },
+  "tokens": {
+    "files": [
+      {
+        "bytes": 3,
+        "chars": 3,
+        "id": "297a68f8235dec02",
+        "tokens": 1
+      },
+      {
+        "bytes": 192,
+        "chars": 192,
+        "id": "8a0f549852383ccc",
+        "tokens": 60
+      },
+      {
+        "bytes": 3,
+        "chars": 3,
+        "id": "233291d903a4f005",
+        "tokens": 2
+      },
+      {
+        "bytes": 8,
+        "chars": 8,
+        "id": "b2ffe9df6c387752",
+        "tokens": 4
+      },
+      {
+        "bytes": 134,
+        "chars": 134,
+        "id": "3a4b9afb7d643ec5",
+        "tokens": 43
+      },
+      {
+        "bytes": 480,
+        "chars": 480,
+        "id": "de2f031910107c63",
+        "tokens": 143
+      },
+      {
+        "bytes": 32,
+        "chars": 32,
+        "id": "0e5a2b94513b3200",
+        "tokens": 5
+      },
+      {
+        "bytes": 30,
+        "chars": 30,
+        "id": "a1ff92e6d42b3284",
+        "tokens": 8
+      },
+      {
+        "bytes": 25,
+        "chars": 25,
+        "id": "925d549f014509c7",
+        "tokens": 7
+      },
+      {
+        "bytes": 26,
+        "chars": 26,
+        "id": "4c567e6f33799495",
+        "tokens": 10
+      },
+      {
+        "bytes": 16,
+        "chars": 16,
+        "id": "d8f086e4bad2af55",
+        "tokens": 5
+      },
+      {
+        "bytes": 30,
+        "chars": 30,
+        "id": "c26bc838d10ef356",
+        "tokens": 11
+      },
+      {
+        "bytes": 31,
+        "chars": 31,
+        "id": "5d39f3603b15651d",
+        "tokens": 9
+      }
+    ],
+    "generated": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    },
+    "languages": {
+      "JSON": {
+        "bytes": 3,
+        "chars": 3,
+        "files": 1,
+        "tokens": 1
+      },
+      "Ruby": {
+        "bytes": 26,
+        "chars": 26,
+        "files": 1,
+        "tokens": 10
+      },
+      "SQL": {
+        "bytes": 25,
+        "chars": 25,
+        "files": 1,
+        "tokens": 7
+      },
+      "TOML": {
+        "bytes": 61,
+        "chars": 61,
+        "files": 2,
+        "tokens": 20
+      },
+      "XML": {
+        "bytes": 32,
+        "chars": 32,
+        "files": 1,
+        "tokens": 5
+      },
+      "YAML": {
+        "bytes": 222,
+        "chars": 222,
+        "files": 2,
+        "tokens": 68
+      }
+    },
+    "tokenizer": "o200k_base",
+    "totals": {
+      "bytes": 1010,
+      "chars": 1010,
+      "files": 13,
+      "tokens": 308
+    },
+    "vendored": {
+      "bytes": 0,
+      "chars": 0,
+      "files": 0,
+      "tokens": 0
+    }
+  },
+  "touchpoints": {
+    "cloud": {},
+    "config_keys": {},
+    "databases": {},
+    "file_io": {
+      "evidence": 0,
+      "files": 0
+    },
+    "http_clients": {},
+    "protocols": {},
+    "queues": {},
+    "schedules": {},
+    "web_services": {}
+  }
+}

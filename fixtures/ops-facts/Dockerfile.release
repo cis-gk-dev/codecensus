@@ -1,0 +1,4 @@
+FROM node:20 AS build
+FROM node:latest
+FROM alpine@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+FROM maven

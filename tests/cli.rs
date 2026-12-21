@@ -142,6 +142,36 @@ fn committed_schema_matches_generated_schema() {
 }
 
 #[test]
+fn ops_and_build_facts_are_counted_for_the_ops_fixture() {
+    let report: Value =
+        serde_json::from_str(&scan_text(&fixtures_dir().join("ops-facts"))).unwrap();
+    let ops = &report["infra"]["ops"];
+    assert_eq!(ops["observability"]["logging"], 2);
+    assert_eq!(ops["observability"]["metrics"], 2);
+    assert_eq!(ops["observability"]["tracing"], 2);
+    assert_eq!(ops["observability"]["error_reporting"], 2);
+    assert_eq!(ops["observability"]["alerting"], 1);
+    assert_eq!(ops["observability"]["config_files"], 2);
+    assert_eq!(ops["migrations"]["tools"], 2);
+    assert_eq!(ops["migrations"]["files"], 1);
+    assert_eq!(ops["signing"]["android_signing_configs"], 1);
+    assert_eq!(ops["signing"]["ios_export_options"], 1);
+    assert_eq!(ops["signing"]["fastlane_configs"], 1);
+    assert_eq!(ops["signing"]["code_signing_steps"], 1);
+    assert_eq!(ops["signing"]["store_upload_settings"], 1);
+    assert_eq!(ops["lint_format_configs"], 2);
+    assert_eq!(ops["toolchain_pins"], 3);
+    assert_eq!(ops["image_pinning"]["latest"], 2);
+    assert_eq!(ops["image_pinning"]["tag"], 1);
+    assert_eq!(ops["image_pinning"]["digest"], 1);
+    assert_eq!(ops["ci_test_commands"], 2);
+    // A repository without any ops files reports zeros, not absent fields.
+    let empty: Value =
+        serde_json::from_str(&scan_text(&fixtures_dir().join("mixed-small"))).unwrap();
+    assert_eq!(empty["infra"]["ops"]["toolchain_pins"], 0);
+}
+
+#[test]
 fn committed_summary_schema_matches_generated_schema() {
     let output = codecensus().args(["schema", "--summary"]).output().unwrap();
     assert!(output.status.success());

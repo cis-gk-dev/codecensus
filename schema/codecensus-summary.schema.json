@@ -4609,6 +4609,35 @@
       "description": "An identifier: a salted hash (hashed) or a path relative to the scan root (plain).",
       "type": "string"
     },
+    "ImagePinning": {
+      "description": "Dockerfile base image pinning: `latest`, a named or numeric tag, or a\ndigest.",
+      "properties": {
+        "digest": {
+          "description": "Base images pinned to a digest (`@sha256:...`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latest": {
+          "description": "Base images with no tag or the `latest` tag.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tag": {
+          "description": "Base images pinned to a named or numeric tag other than `latest`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "latest",
+        "tag",
+        "digest"
+      ],
+      "type": "object"
+    },
     "Infra": {
       "description": "How first-party files build, package and ship the system: container,\nKubernetes, Helm, infrastructure-as-code, CI, deployment and server files.\nCounts are of files or declarations by closed kind. File names, image\nnames, registries, tags and service names are never recorded. A kind with\nno evidence is absent from its map. Privacy level does not change this\nsection.",
       "properties": {
@@ -5274,6 +5303,10 @@
           },
           "type": "object"
         },
+        "ops": {
+          "$ref": "#/$defs/OpsFacts",
+          "description": "Operations and build facts: observability, migrations, signing, lint\nand format configs, toolchain pins, image pinning and CI test commands."
+        },
         "terraform_providers": {
           "additionalProperties": false,
           "description": "Count of Terraform `resource` and `data` blocks in `.tf` files by\nprovider, from the first part of the type (`aws`, `azurerm`,\n`google`, ...; any other provider is `other`).",
@@ -5326,7 +5359,8 @@
         "application_platforms",
         "terraform_providers",
         "terraform_services",
-        "ci_deploy_jobs"
+        "ci_deploy_jobs",
+        "ops"
       ],
       "type": "object"
     },
@@ -8472,6 +8506,28 @@
       ],
       "type": "object"
     },
+    "MigrationFacts": {
+      "description": "Database migration evidence.",
+      "properties": {
+        "files": {
+          "description": "Migration files: a file under a `migrations`, `migrate` or `migration`\ndirectory, a Flyway `V<number>__` name, or a Liquibase changelog under\n`db/changelog`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tools": {
+          "description": "Migration tool evidence: flyway, liquibase, alembic, prisma migrate,\nknex, typeorm, sequelize, django migrations, diesel_migrations,\nsqlx migrate, refinery, goose, golang-migrate, entityframeworkcore\nmigrations, activerecord migrations, doctrine migrations.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tools",
+        "files"
+      ],
+      "type": "object"
+    },
     "ModuleStats": {
       "description": "Structure of the projects of one build system.",
       "properties": {
@@ -8575,6 +8631,105 @@
           "type": "string"
         }
       ]
+    },
+    "ObservabilityFacts": {
+      "description": "Observability evidence, a count per kind.",
+      "properties": {
+        "alerting": {
+          "description": "Alerting library or configuration evidence: alertmanager, pagerduty,\nopsgenie, grafana, victorops, alerta, oncall.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "config_files": {
+          "description": "Observability configuration files: `log4j2.xml`, `log4j2.properties`,\n`log4j.properties`, `logback.xml`, `logback-spring.xml`, `prometheus.yml`,\n`prometheus.yaml`, `alertmanager.yml`, `alertmanager.yaml`,\n`otel-collector.yaml`, `otel-collector-config.yaml`, `datadog.yaml`,\n`fluentd.conf`, `fluent-bit.conf`, `vector.toml`, `filebeat.yml`,\n`logstash.conf`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error_reporting": {
+          "description": "Error reporting library evidence: sentry, rollbar, bugsnag,\nairbrake, honeybadger, raygun, exceptionless, crashlytics, elmah.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "logging": {
+          "description": "Logging library evidence: log4j, logback, slf4j, winston, pino,\nlogrus, zap, zerolog, log4net, nlog, serilog, monolog, structlog,\nloguru, env_logger, logging.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metrics": {
+          "description": "Metrics library evidence: micrometer, prometheus, dropwizard\nmetrics, statsd, datadog, graphite, prom-client, newrelic, kamon.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tracing": {
+          "description": "Tracing library evidence: opentelemetry, otel, jaeger, zipkin,\nsleuth, aws-xray, dd-trace, tracing-subscriber, tracing-opentelemetry.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "logging",
+        "metrics",
+        "tracing",
+        "error_reporting",
+        "alerting",
+        "config_files"
+      ],
+      "type": "object"
+    },
+    "OpsFacts": {
+      "description": "Operations and build facts, each a count. Every field is present and 0\nwhen nothing was found.",
+      "properties": {
+        "ci_test_commands": {
+          "description": "Count of test commands in CI configuration files: `npm test`,\n`yarn test`, `pnpm test`, `vitest`, `jest`, `mocha`, `mvn test`,\n`mvn verify`, `gradle test`, `gradlew test`, `pytest`, `tox`,\n`go test`, `cargo test`, `dotnet test`, `phpunit`, `rspec`,\n`flutter test`, `swift test`, `xcodebuild test`, `ctest`, `bazel test`,\n`make test`, `just test`, `ng test`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "image_pinning": {
+          "$ref": "#/$defs/ImagePinning",
+          "description": "Dockerfile base image pinning, one count per external `FROM` stage."
+        },
+        "lint_format_configs": {
+          "description": "Count of lint and format configuration files (`.eslintrc*`,\n`eslint.config.*`, `.prettierrc*`, `ruff.toml`, `.flake8`, `.golangci.yml`,\n`.rubocop.yml`, `.clang-format`, `rustfmt.toml`, `checkstyle.xml`,\n`.editorconfig`, and a `pyproject.toml` holding a `[tool.ruff]`,\n`[tool.black]`, `[tool.isort]`, `[tool.mypy]` or `[tool.flake8]` table).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "migrations": {
+          "$ref": "#/$defs/MigrationFacts",
+          "description": "Database migration tools and migration files."
+        },
+        "observability": {
+          "$ref": "#/$defs/ObservabilityFacts",
+          "description": "Observability libraries and configuration."
+        },
+        "signing": {
+          "$ref": "#/$defs/SigningFacts",
+          "description": "Signing and mobile store upload settings in build files and CI."
+        },
+        "toolchain_pins": {
+          "description": "Count of toolchain pin files: `.nvmrc`, `.node-version`,\n`.tool-versions`, `.mise.toml`, `rust-toolchain`, `rust-toolchain.toml`,\n`.fvmrc`, `.flutter-version`, `global.json`, `.python-version`,\n`.ruby-version`, `.java-version`, `.sdkmanrc`, `.go-version`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observability",
+        "migrations",
+        "signing",
+        "lint_format_configs",
+        "toolchain_pins",
+        "image_pinning",
+        "ci_test_commands"
+      ],
+      "type": "object"
     },
     "Options": {
       "description": "Scan options recorded in the Report. Counts and limits only, no paths or\nother identifiers.",
@@ -9370,6 +9525,49 @@
         "files_with_secrets",
         "total",
         "kinds"
+      ],
+      "type": "object"
+    },
+    "SigningFacts": {
+      "description": "Signing and store upload evidence in build files and CI.",
+      "properties": {
+        "android_signing_configs": {
+          "description": "Android signing config occurrences (`signingConfigs` in Gradle files).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "code_signing_steps": {
+          "description": "Code-signing steps in build files and CI: `codesign`, `signtool`,\n`jarsigner`, `apksigner`, `osslsigncode`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fastlane_configs": {
+          "description": "Fastlane files: `Fastfile`, `Appfile`, `Matchfile`, `Deliverfile`,\n`Scanfile`, `Snapfile`, `Gymfile`, `Pilotfile`, and anything under\n`fastlane/`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ios_export_options": {
+          "description": "iOS export options: `ExportOptions*.plist` files and\n`-exportOptionsPlist` flags.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "store_upload_settings": {
+          "description": "Mobile store upload settings: `fastlane pilot`, `fastlane deliver`,\n`fastlane supply`, `upload_to_play_store`, `upload_to_app_store`,\n`upload-google-play`, `upload-testflight`, `app-store-connect`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "android_signing_configs",
+        "ios_export_options",
+        "fastlane_configs",
+        "code_signing_steps",
+        "store_upload_settings"
       ],
       "type": "object"
     },
@@ -11454,7 +11652,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.34.0/codecensus-summary.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.35.0/codecensus-summary.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

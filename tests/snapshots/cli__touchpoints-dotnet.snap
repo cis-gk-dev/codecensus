@@ -545,6 +545,35 @@ expression: report
     "iac": {},
     "kubernetes_files": 0,
     "kubernetes_kinds": {},
+    "ops": {
+      "ci_test_commands": 0,
+      "image_pinning": {
+        "digest": 0,
+        "latest": 0,
+        "tag": 0
+      },
+      "lint_format_configs": 0,
+      "migrations": {
+        "files": 0,
+        "tools": 0
+      },
+      "observability": {
+        "alerting": 0,
+        "config_files": 0,
+        "error_reporting": 0,
+        "logging": 0,
+        "metrics": 0,
+        "tracing": 0
+      },
+      "signing": {
+        "android_signing_configs": 0,
+        "code_signing_steps": 0,
+        "fastlane_configs": 0,
+        "ios_export_options": 0,
+        "store_upload_settings": 0
+      },
+      "toolchain_pins": 0
+    },
     "terraform_providers": {},
     "terraform_services": {}
   },
@@ -713,7 +742,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.34.0"
+    "schema_version": "0.35.0"
   },
   "metrics": {
     "functions": [
