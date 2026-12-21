@@ -255,6 +255,7 @@ expression: report
       "gitlab_ci": 1,
       "jenkins": 1
     },
+    "ci_deploy_jobs": 0,
     "compose_files": 1,
     "compose_images": {
       "mysql": 1,
@@ -279,6 +280,12 @@ expression: report
       "deployment": 2,
       "secret": 1,
       "service": 1
+    },
+    "terraform_providers": {
+      "aws": 1
+    },
+    "terraform_services": {
+      "database": 1
     }
   },
   "inventory": {
@@ -602,7 +609,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.33.0"
+    "schema_version": "0.34.0"
   },
   "metrics": {
     "functions": [],
@@ -820,7 +827,12 @@ expression: report
     }
   },
   "touchpoints": {
-    "cloud": {},
+    "cloud": {
+      "aws": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
     "config_keys": {},
     "databases": {
       "mysql": {

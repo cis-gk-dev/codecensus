@@ -61,7 +61,7 @@ mod verification;
 pub use touchpoints::{
     AppServer, BaseImageFamily, CiSystem, CloudKind, ConfigKey, DatabaseKind, DeploymentKind,
     HttpClientKind, IacKind, Infra, KubernetesKind, ProtocolKind, QueueKind, ScheduleKind,
-    Touchpoints, WebServiceKind,
+    TerraformProvider, TerraformService, Touchpoints, WebServiceKind,
 };
 
 pub use crate::engine::coords::{
@@ -74,7 +74,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.33.0";
+pub const SCHEMA_VERSION: &str = "0.34.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");

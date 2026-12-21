@@ -4975,6 +4975,12 @@
           },
           "type": "object"
         },
+        "ci_deploy_jobs": {
+          "description": "Count of CI jobs that deploy: one per GitHub Actions, GitLab CI,\nCircleCI or Azure Pipelines job, Bitbucket step, Azure `- job:` item\nor Jenkinsfile stage whose block runs `terraform apply`, `kubectl\napply`, a cloud deploy action (`uses:` or `task:` naming a deploy),\na `cdk`/`sam`/`serverless`/`firebase`/`wrangler`/`flyctl`/`vercel`/\n`amplify` deploy, or a mobile store upload (`fastlane pilot`/`deliver`/\n`supply`/`release`, `upload-google-play`, `upload-testflight`,\n`eas submit`). A CI file with no job blocks that runs a deploy command\ncounts one.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "compose_files": {
           "description": "Count of Docker Compose files: YAML files named `docker-compose*` or\n`compose.*`.",
           "format": "uint64",
@@ -5349,6 +5355,42 @@
             }
           },
           "type": "object"
+        },
+        "terraform_providers": {
+          "additionalProperties": false,
+          "description": "Count of Terraform `resource` and `data` blocks in `.tf` files by\nprovider, from the first part of the type (`aws`, `azurerm`,\n`google`, ...; any other provider is `other`).",
+          "properties": {
+            "aws": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "azure": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gcp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "other": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "terraform_services": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Count of Terraform `resource` and `data` blocks in `.tf` files by\nservice family, from the type (`queue` for `aws_sqs_queue`, `scheduler`\nfor `google_cloud_scheduler_job`, `other` outside the table). Resource\nnames are never read.",
+          "type": "object"
         }
       },
       "required": [
@@ -5363,7 +5405,10 @@
         "iac",
         "ci",
         "deployment",
-        "application_platforms"
+        "application_platforms",
+        "terraform_providers",
+        "terraform_services",
+        "ci_deploy_jobs"
       ],
       "type": "object"
     },
@@ -11527,7 +11572,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.33.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.34.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

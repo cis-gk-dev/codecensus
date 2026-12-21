@@ -269,6 +269,70 @@ pub enum ScheduleKind {
     WindowsTask,
     /// A systemd `.timer` unit.
     SystemdTimer,
+    /// An AWS EventBridge rule or schedule in Terraform (`aws_cloudwatch_event_rule`,
+    /// `aws_cloudwatch_event_target`, `aws_scheduler_schedule`).
+    AwsEventBridge,
+    /// A GCP Cloud Scheduler job in Terraform (`google_cloud_scheduler_job`).
+    GcpCloudScheduler,
+    /// An Azure Automation schedule in Terraform (`azurerm_automation_schedule`).
+    AzureAutomation,
+}
+
+/// The provider of a Terraform `resource` or `data` block, from the first
+/// part of its type: `aws` is `aws`, `azurerm`, `azuread` and `azuredevops`
+/// are `azure`, `google` is `gcp`, and every other provider is `other`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TerraformProvider {
+    Aws,
+    Azure,
+    Gcp,
+    Other,
+}
+
+/// The service family of a Terraform `resource` or `data` block, from an
+/// exact table on its type (`aws_sqs_queue` is `queue`,
+/// `google_cloud_scheduler_job` is `scheduler`, `aws_s3_bucket` is
+/// `storage`). A type outside the table is `other`. Resource names are never
+/// read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TerraformService {
+    /// Schedules and event rules (`aws_cloudwatch_event_rule`, `aws_scheduler_schedule`,
+    /// `google_cloud_scheduler_job`, `azurerm_automation_schedule`).
+    Scheduler,
+    /// Queues and messaging (`aws_sqs_queue`, `google_pubsub_topic`,
+    /// `azurerm_servicebus_queue`, `aws_sns_topic`, `aws_mq_broker`).
+    Queue,
+    /// Databases (`aws_db_instance`, `aws_dynamodb_table`, `google_sql_database_instance`,
+    /// `azurerm_mssql_server`).
+    Database,
+    /// In-memory caches (`aws_elasticache_cluster`, `azurerm_redis_cache`,
+    /// `google_redis_instance`).
+    Cache,
+    /// Virtual machines and functions (`aws_instance`, `aws_lambda_function`,
+    /// `azurerm_linux_virtual_machine`, `google_compute_instance`).
+    Compute,
+    /// Containers and orchestrators (`aws_ecs_service`, `aws_eks_cluster`,
+    /// `aws_ecr_repository`, `azurerm_kubernetes_cluster`, `google_cloud_run_service`).
+    Container,
+    /// Object, block and file storage (`aws_s3_bucket`, `aws_ebs_volume`,
+    /// `azurerm_storage_account`, `google_storage_bucket`).
+    Storage,
+    /// Networks, load balancers and DNS (`aws_vpc`, `aws_lb`, `azurerm_virtual_network`,
+    /// `google_compute_network`).
+    Network,
+    /// Roles, policies and service accounts (`aws_iam_role`, `azurerm_role_assignment`,
+    /// `google_service_account`).
+    Identity,
+    /// Metrics, alarms and log sinks (`aws_cloudwatch_metric_alarm`,
+    /// `azurerm_monitor_metric_alert`, `google_monitoring_alert_policy`).
+    Monitoring,
+    /// Secret stores and keys (`aws_secretsmanager_secret`, `azurerm_key_vault`,
+    /// `google_secret_manager_secret`).
+    Secret,
+    /// A resource type outside the table.
+    Other,
 }
 
 /// A cloud provider SDK family: `aws`, `azure` or `gcp`. Recognized from the
@@ -388,6 +452,25 @@ pub struct Infra {
     /// `context.xml` is `tomcat`, and a `server` root with a `featureManager`
     /// element is `liberty`. Any other `server.xml` is not counted.
     pub application_platforms: BTreeMap<AppServer, u64>,
+    /// Count of Terraform `resource` and `data` blocks in `.tf` files by
+    /// provider, from the first part of the type (`aws`, `azurerm`,
+    /// `google`, ...; any other provider is `other`).
+    pub terraform_providers: BTreeMap<TerraformProvider, u64>,
+    /// Count of Terraform `resource` and `data` blocks in `.tf` files by
+    /// service family, from the type (`queue` for `aws_sqs_queue`, `scheduler`
+    /// for `google_cloud_scheduler_job`, `other` outside the table). Resource
+    /// names are never read.
+    pub terraform_services: BTreeMap<TerraformService, u64>,
+    /// Count of CI jobs that deploy: one per GitHub Actions, GitLab CI,
+    /// CircleCI or Azure Pipelines job, Bitbucket step, Azure `- job:` item
+    /// or Jenkinsfile stage whose block runs `terraform apply`, `kubectl
+    /// apply`, a cloud deploy action (`uses:` or `task:` naming a deploy),
+    /// a `cdk`/`sam`/`serverless`/`firebase`/`wrangler`/`flyctl`/`vercel`/
+    /// `amplify` deploy, or a mobile store upload (`fastlane pilot`/`deliver`/
+    /// `supply`/`release`, `upload-google-play`, `upload-testflight`,
+    /// `eas submit`). A CI file with no job blocks that runs a deploy command
+    /// counts one.
+    pub ci_deploy_jobs: u64,
 }
 
 /// The family of a container image, read from a Dockerfile `FROM` or a compose
