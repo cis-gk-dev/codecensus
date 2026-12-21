@@ -42,31 +42,46 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
     let imports = read_imports(root, source, found);
     visit(root, |node| match node.kind() {
         "function_declaration" => {
-            if let Some(framework) = test_function(node, source, &imports) {
-                found.function(framework);
+            if let Some((framework, skipped)) = test_function(node, source, &imports) {
+                let body = node
+                    .child_by_field_name("body")
+                    .map_or_else(|| node.byte_range(), |b| b.byte_range());
+                if skipped {
+                    found.skipped_function(framework, body);
+                } else {
+                    found.function_at(framework, body);
+                }
             }
         }
         "call_expression" => {
             if let Some(framework) = spec_test(node, source, &imports) {
-                found.function(framework);
+                let raw: String = text(node, source)
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                if raw.contains("enabled=false") {
+                    found.skipped_function(framework, node.byte_range());
+                } else {
+                    found.function_at(framework, node.byte_range());
+                }
             }
             if let Some(name) = callee_name(node, source) {
                 if let Some(assertion) = assertion(name) {
-                    found.assertion(assertion);
+                    found.assertion_at(assertion, node.start_byte());
                 }
             }
         }
         "binary_expression" => {
             if let Some(name) = generic_lambda_call(node, source) {
                 if let Some(assertion) = assertion(name) {
-                    found.assertion(assertion);
+                    found.assertion_at(assertion, node.start_byte());
                 }
             }
         }
         "infix_expression" => {
             if let Some(name) = node.named_child(1).filter(|n| n.kind() == "identifier") {
                 if let Some(assertion) = infix_assertion(text(name, source)) {
-                    found.assertion(assertion);
+                    found.assertion_at(assertion, node.start_byte());
                 }
             }
         }
@@ -124,7 +139,11 @@ fn annotation_name(annotation: Node<'_>, source: &str) -> String {
 }
 
 /// The framework of a function that carries a test annotation.
-fn test_function(function: Node<'_>, source: &str, imports: &Imports) -> Option<TestFramework> {
+fn test_function(
+    function: Node<'_>,
+    source: &str,
+    imports: &Imports,
+) -> Option<(TestFramework, bool)> {
     let mut cursor = function.walk();
     let modifiers = function
         .children(&mut cursor)
@@ -138,17 +157,19 @@ fn test_function(function: Node<'_>, source: &str, imports: &Imports) -> Option<
     let annotation = names
         .iter()
         .find(|n| TEST_ANNOTATIONS.contains(&n.as_str()))?;
-    Some(
-        if imports.junit5 || JUNIT5_ANNOTATIONS.contains(&annotation.as_str()) {
-            TestFramework::Junit5
-        } else if imports.junit4 {
-            TestFramework::Junit4
-        } else if imports.kotlin_test {
-            TestFramework::KotlinTest
-        } else {
-            TestFramework::Other
-        },
-    )
+    let skipped = names
+        .iter()
+        .any(|n| matches!(n.as_str(), "Disabled" | "Ignore"));
+    let framework = if imports.junit5 || JUNIT5_ANNOTATIONS.contains(&annotation.as_str()) {
+        TestFramework::Junit5
+    } else if imports.junit4 {
+        TestFramework::Junit4
+    } else if imports.kotlin_test {
+        TestFramework::KotlinTest
+    } else {
+        TestFramework::Other
+    };
+    Some((framework, skipped))
 }
 
 /// A `test("title") { ... }` call of a Kotest or Spek spec, or Kotest's

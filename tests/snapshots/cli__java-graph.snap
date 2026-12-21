@@ -824,7 +824,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -1159,6 +1159,7 @@ expression: report
     "assertions": {},
     "assertions_total": 0,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {},
     "functions": {},
     "languages": {
@@ -1171,10 +1172,12 @@ expression: report
     },
     "mocking": {},
     "production_lines": 59,
+    "skipped_tests": 0,
     "test_files": 0,
     "test_functions": 0,
     "test_lines": 0,
-    "test_to_production_permille": 0
+    "test_to_production_permille": 0,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {

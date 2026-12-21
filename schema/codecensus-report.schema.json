@@ -9979,6 +9979,12 @@
           },
           "type": "object"
         },
+        "focused_tests": {
+          "description": "Count of focused test functions: JS `it.only`, `test.only`, `fit`\nand `ftest`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "frameworks": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
@@ -10045,6 +10051,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "skipped_tests": {
+          "description": "Count of test functions marked skipped or disabled: JUnit `@Disabled`\nor `@Ignore`, TestNG `@Test(enabled = false)`, xUnit `Fact`/`Theory`\nwith `Skip = ...`, NUnit or MSTest `[Ignore]`, JS `it.skip`,\n`test.skip`, `xit` or `xtest`, Dart `skip:`, PHPUnit `markTestSkipped`\nor `#[Ignore]`, Python `@pytest.mark.skip`, `skipif`, `@unittest.skip`\nor `skipTest(...)`, Rust `#[ignore]`, Kotlin `@Disabled` or `@Ignore`,\nSwift `XCTSkip` or `.disabled(...)`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "test_files": {
           "description": "Count of first-party source files that are test files by file-name or\ndirectory convention.",
           "format": "uint64",
@@ -10071,11 +10083,20 @@
             "integer",
             "null"
           ]
+        },
+        "tests_without_assertions": {
+          "description": "Count of test functions whose body holds no assertion call the\nextractor classifies, not counting skipped tests.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "test_files",
         "test_functions",
+        "skipped_tests",
+        "focused_tests",
+        "tests_without_assertions",
         "assertions_total",
         "test_lines",
         "production_lines",
@@ -11770,7 +11791,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.35.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.36.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

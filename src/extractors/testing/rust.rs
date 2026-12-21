@@ -45,6 +45,7 @@ pub(super) fn is_test_file(stem: &str, in_tests_dir: bool) -> bool {
 struct Attributes {
     cfg_test: bool,
     test: Option<TestFramework>,
+    ignore: bool,
     should_panic: bool,
 }
 
@@ -110,6 +111,7 @@ fn classify(attributes: &[Node<'_>], source: &str) -> Attributes {
             "tokio::test" => found.test = Some(TestFramework::TokioTest),
             "rstest" => found.test = Some(TestFramework::Rstest),
             "test_case" | "wasm_bindgen_test" => found.test = Some(TestFramework::RustTest),
+            "ignore" => found.ignore = true,
             "should_panic" => found.should_panic = true,
             other if other.ends_with("::test") => found.test = Some(TestFramework::RustTest),
             _ => {}
@@ -165,11 +167,11 @@ fn assertion_of(name: &str) -> Option<Assertion> {
 
 /// A macro call: its assertion when in test context, and the library its
 /// path or name shows.
-fn macro_call(path: &str, in_test: bool, found: &mut Found) {
+fn macro_call(path: &str, in_test: bool, found: &mut Found, offset: usize) {
     let name = path.rsplit("::").next().unwrap_or(path);
     if in_test {
         if let Some(assertion) = assertion_of(name) {
-            found.assertion(assertion);
+            found.assertion_at(assertion, offset);
         }
     }
     if let Some((root, _)) = path.split_once("::") {
@@ -206,7 +208,7 @@ pub(super) fn read<'t>(
             "macro_invocation" => {
                 if let Some(path) = node.child_by_field_name("macro") {
                     let path: String = text(path, source).split_whitespace().collect();
-                    macro_call(&path, in_test, found);
+                    macro_call(&path, in_test, found, node.start_byte());
                 }
             }
             "attribute_item" if text(node, source).contains("automock") => {
@@ -220,7 +222,12 @@ pub(super) fn read<'t>(
                         && window[1].kind() == "!"
                         && window[2].kind() == "token_tree"
                     {
-                        macro_call(text(window[0], source), in_test, found);
+                        macro_call(
+                            text(window[0], source),
+                            in_test,
+                            found,
+                            window[0].start_byte(),
+                        );
                     }
                 }
             }
@@ -246,12 +253,22 @@ pub(super) fn read<'t>(
                 child_test |= found_attributes.cfg_test;
                 if child.kind() == "function_item" {
                     if let Some(framework) = found_attributes.test {
-                        found.function(framework);
+                        let body = child
+                            .child_by_field_name("body")
+                            .map_or_else(|| child.byte_range(), |b| b.byte_range());
+                        if found_attributes.ignore {
+                            found.skipped_function(framework, body);
+                        } else {
+                            found.function_at(framework, body);
+                        }
                         child_test = true;
                     }
                 }
                 if found_attributes.should_panic && (child_test || in_test) {
-                    found.assertion(Assertion::Throws);
+                    let at = child
+                        .child_by_field_name("body")
+                        .map_or(child.start_byte(), |b| b.start_byte());
+                    found.assertion_at(Assertion::Throws, at);
                 }
             }
             if child_test && !in_test {

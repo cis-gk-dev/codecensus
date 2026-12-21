@@ -683,3 +683,68 @@ fn xctest_swift_testing_and_quick_are_told_apart() {
     assert_eq!(tests.frameworks[&TestFramework::Quick].files, 1);
     assert_eq!(tests.e2e[&E2eFramework::Xcuitest].files, 1);
 }
+
+#[test]
+fn skipped_focused_and_assertionless_tests_are_counted_per_framework() {
+    let files = [
+        (
+            "src/test/java/ATest.java",
+            "import org.junit.jupiter.api.Disabled;\nimport org.junit.jupiter.api.Test;\n\
+             class ATest {\n  @Disabled @Test void skipped() {}\n  @Test void noAssert() {}\n\
+             \x20 @Test void ok() { assertEquals(1, 1); }\n}\n",
+        ),
+        (
+            "OrdersTests.cs",
+            "using Xunit;\npublic class OrderTests {\n\
+             \x20 [Fact(Skip = \"later\")] public void Skipped() {}\n\
+             \x20 [Fact] public void NoAssert() {}\n\
+             \x20 [Fact] public void Ok() { Assert.Equal(1, 1); }\n}\n",
+        ),
+        (
+            "src/a.test.js",
+            "test.skip('a', () => {});\nit.only('b', () => { expect(1).toBe(1); });\n\
+             it('c', () => {});\nit('d', () => { expect(1).toBe(1); });\n",
+        ),
+        (
+            "test/a_test.dart",
+            "import 'package:test/test.dart';\nvoid main() {\n  test('a', () {}, skip: true);\n\
+             \x20 test('b', () {});\n  test('c', () { expect(1, 1); });\n}\n",
+        ),
+        (
+            "tests/OrderTest.php",
+            "<?php\nuse PHPUnit\\Framework\\TestCase;\nclass OrderTest extends TestCase {\n\
+             \x20 public function testSkipped() { $this->markTestSkipped(); }\n\
+             \x20 public function testNoAssert() {}\n\
+             \x20 public function testOk() { $this->assertEquals(1, 1); }\n}\n",
+        ),
+        (
+            "tests/test_a.py",
+            "import pytest\n\n@pytest.mark.skip\ndef test_a():\n    pass\n\n\
+             def test_b():\n    pass\n\ndef test_c():\n    assert 1 == 1\n",
+        ),
+        (
+            "tests/a_test.rs",
+            "#[test]\n#[ignore]\nfn skipped() {}\n\n#[test]\nfn no_assert() {}\n\n\
+             #[test]\nfn ok() {\n    assert_eq!(1, 1);\n}\n",
+        ),
+        (
+            "src/test/kotlin/ATest.kt",
+            "import org.junit.jupiter.api.Disabled\nimport org.junit.jupiter.api.Test\nclass ATest {\n\
+             \x20 @Disabled @Test fun skipped() {}\n  @Test fun noAssert() {}\n\
+             \x20 @Test fun ok() { assertEquals(1, 1) }\n}\n",
+        ),
+        (
+            "Tests/OrderTests.swift",
+            "import XCTest\nfinal class OrderTests: XCTestCase {\n\
+             \x20 func testSkipped() throws { throw XCTSkip(\"no\") }\n\
+             \x20 func testNoAssert() {}\n  func testOk() { XCTAssertEqual(1, 1) }\n}\n",
+        ),
+    ];
+    let tests = run(&files);
+    assert_eq!(tests.skipped_tests, 9, "one skipped per framework file");
+    assert_eq!(tests.focused_tests, 1, "it.only in JS");
+    assert_eq!(
+        tests.tests_without_assertions, 9,
+        "one assertionless per framework file"
+    );
+}

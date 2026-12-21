@@ -938,7 +938,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -1384,6 +1384,7 @@ expression: report
     },
     "assertions_total": 3,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {
       "swift_testing": {
         "evidence": 1,
@@ -1408,10 +1409,12 @@ expression: report
     },
     "mocking": {},
     "production_lines": 80,
+    "skipped_tests": 0,
     "test_files": 2,
     "test_functions": 3,
     "test_lines": 18,
-    "test_to_production_permille": 225
+    "test_to_production_permille": 225,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {

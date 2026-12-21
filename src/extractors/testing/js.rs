@@ -109,13 +109,26 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
         if node.kind() != "call_expression" {
             return;
         }
-        if is_test_call(node, source) {
-            found.function(framework);
+        if let Some(kind) = test_call_kind(node, source) {
+            let body = node.byte_range();
+            match kind {
+                TestCall::Normal => found.function_at(framework, body),
+                TestCall::Skipped => found.skipped_function(framework, body),
+                TestCall::Focused => found.focused_function(framework, body),
+            }
         }
         if let Some(assertion) = assertion(node, source) {
-            found.assertion(assertion);
+            found.assertion_at(assertion, node.start_byte());
         }
     });
+}
+
+/// How a JS/TS test call is marked.
+#[derive(Clone, Copy)]
+enum TestCall {
+    Normal,
+    Skipped,
+    Focused,
 }
 
 /// The text of a string literal without its quotes.
@@ -154,29 +167,39 @@ fn first_argument_is_title(call: Node<'_>) -> bool {
     })
 }
 
-/// `it('...', fn)`, `test('...', fn)`, `it.only(...)`, `test.skip(...)`,
-/// `it.concurrent(...)` and `it.each(table)('...', fn)`.
-fn is_test_call(call: Node<'_>, source: &str) -> bool {
-    let Some(function) = call.child_by_field_name("function") else {
-        return false;
-    };
+/// `it('...', fn)`, `test('...', fn)`, `xit(...)`, `it.only(...)`,
+/// `test.skip(...)`, `it.concurrent(...)` and `it.each(table)('...', fn)`.
+fn test_call_kind(call: Node<'_>, source: &str) -> Option<TestCall> {
+    let function = call.child_by_field_name("function")?;
     let is_runner = |name: &str| matches!(name, "it" | "test");
+    if !first_argument_is_title(call) {
+        return None;
+    }
     match function.kind() {
-        "identifier" => is_runner(text(function, source)) && first_argument_is_title(call),
+        "identifier" => match text(function, source) {
+            "it" | "test" => Some(TestCall::Normal),
+            "xit" | "xtest" => Some(TestCall::Skipped),
+            "fit" | "ftest" => Some(TestCall::Focused),
+            _ => None,
+        },
         "member_expression" => {
-            let object = function.child_by_field_name("object");
-            let property = function.child_by_field_name("property");
-            matches!((object, property), (Some(o), Some(p))
-                if o.kind() == "identifier"
-                    && is_runner(text(o, source))
-                    && matches!(text(p, source), "only" | "skip" | "concurrent" | "failing")
-                    && first_argument_is_title(call))
+            let object = function.child_by_field_name("object")?;
+            let property = function.child_by_field_name("property")?;
+            if object.kind() != "identifier" || !is_runner(text(object, source)) {
+                return None;
+            }
+            match text(property, source) {
+                "skip" => Some(TestCall::Skipped),
+                "only" => Some(TestCall::Focused),
+                "concurrent" | "failing" => Some(TestCall::Normal),
+                _ => None,
+            }
         }
         "call_expression" => {
             matches!(object_call(function, source), Some((o, "each")) if is_runner(o))
-                && first_argument_is_title(call)
+                .then_some(TestCall::Normal)
         }
-        _ => false,
+        _ => None,
     }
 }
 

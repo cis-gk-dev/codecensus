@@ -597,7 +597,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -898,6 +898,7 @@ expression: report
     },
     "assertions_total": 6,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {
       "nunit": {
         "evidence": 1,
@@ -927,10 +928,12 @@ expression: report
       }
     },
     "production_lines": 17,
+    "skipped_tests": 0,
     "test_files": 2,
     "test_functions": 6,
     "test_lines": 53,
-    "test_to_production_permille": 3117
+    "test_to_production_permille": 3117,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {

@@ -1064,7 +1064,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -1291,6 +1291,7 @@ expression: report
     },
     "assertions_total": 1,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {
       "xunit": {
         "evidence": 1,
@@ -1310,10 +1311,12 @@ expression: report
     },
     "mocking": {},
     "production_lines": 9,
+    "skipped_tests": 0,
     "test_files": 1,
     "test_functions": 1,
     "test_lines": 8,
-    "test_to_production_permille": 888
+    "test_to_production_permille": 888,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {

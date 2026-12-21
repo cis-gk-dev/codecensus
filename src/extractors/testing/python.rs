@@ -47,11 +47,19 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
                         .child_by_field_name("name")
                         .is_some_and(|n| text(n, source).starts_with("test"))
                 {
-                    found.function(if context.unittest_class {
+                    let framework = if context.unittest_class {
                         TestFramework::Unittest
                     } else {
                         TestFramework::Pytest
-                    });
+                    };
+                    let body = node
+                        .child_by_field_name("body")
+                        .map_or_else(|| node.byte_range(), |b| b.byte_range());
+                    if python_skipped(node, source) {
+                        found.skipped_function(framework, body);
+                    } else {
+                        found.function_at(framework, body);
+                    }
                 }
                 if has_mocker_parameter(node, source) {
                     found.mock(MockLibrary::PytestMock, 1);
@@ -60,12 +68,12 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
             }
             "assert_statement" => {
                 if let Some(assertion) = bare_assert(node) {
-                    found.assertion(assertion);
+                    found.assertion_at(assertion, node.start_byte());
                 }
             }
             "call" => {
                 if let Some(assertion) = call_assertion(node, source) {
-                    found.assertion(assertion);
+                    found.assertion_at(assertion, node.start_byte());
                 }
             }
             _ => {}
@@ -74,6 +82,25 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
         let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
         stack.extend(children.into_iter().rev().map(|c| (c, inner)));
     }
+}
+
+/// Whether decorators or the body skip a test: `@pytest.mark.skip`,
+/// `@pytest.mark.skipif`, `@unittest.skip`, or `skipTest(`/`pytest.skip(`.
+fn python_skipped(function: Node<'_>, source: &str) -> bool {
+    if let Some(parent) = function.parent() {
+        if parent.kind() == "decorated_definition" {
+            let mut cursor = parent.walk();
+            for child in parent.children(&mut cursor) {
+                if child.kind() == "decorator" && text(child, source).contains("skip") {
+                    return true;
+                }
+            }
+        }
+    }
+    let body = function
+        .child_by_field_name("body")
+        .map_or("", |b| text(b, source));
+    body.contains("skipTest(") || body.contains("pytest.skip(")
 }
 
 /// `module.name` of a `dotted_name` or the name an `aliased_import` imports.

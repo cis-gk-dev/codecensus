@@ -91,8 +91,17 @@ fn has_test_attribute(function: Node<'_>, source: &str) -> bool {
 }
 
 fn function(node: Node<'_>, source: &str, context: Context, found: &mut Found) {
+    let body = node
+        .child_by_field_name("body")
+        .map_or_else(|| node.byte_range(), |b| b.byte_range());
+    let raw = text(node, source);
+    let skips = raw.contains("XCTSkip");
     if has_test_attribute(node, source) {
-        found.function(TestFramework::SwiftTesting);
+        if raw.contains(".disabled(") || skips {
+            found.skipped_function(TestFramework::SwiftTesting, body);
+        } else {
+            found.function_at(TestFramework::SwiftTesting, body);
+        }
         return;
     }
     let named_test = node
@@ -101,7 +110,11 @@ fn function(node: Node<'_>, source: &str, context: Context, found: &mut Found) {
     let mut cursor = node.walk();
     let parameterless = !node.children(&mut cursor).any(|c| c.kind() == "parameter");
     if context.in_type_body && named_test && parameterless {
-        found.function(TestFramework::Xctest);
+        if skips {
+            found.skipped_function(TestFramework::Xctest, body);
+        } else {
+            found.function_at(TestFramework::Xctest, body);
+        }
     }
 }
 
@@ -139,17 +152,17 @@ fn call(node: Node<'_>, source: &str, found: &mut Found) {
             .and_then(|argument| argument.child_by_field_name("value"))
             .is_some_and(|value| value.kind() == "line_string_literal");
         if titled {
-            found.function(TestFramework::Quick);
+            found.function_at(TestFramework::Quick, node.byte_range());
         }
     } else if let Some(assertion) = assertion_of(name) {
-        found.assertion(assertion);
+        found.assertion_at(assertion, node.start_byte());
     }
 }
 
 fn macro_call(node: Node<'_>, source: &str, found: &mut Found) {
     let name = node.named_child(0).map_or("", |n| text(n, source));
     match name {
-        "expect" | "require" => found.assertion(Assertion::Fluent),
+        "expect" | "require" => found.assertion_at(Assertion::Fluent, node.start_byte()),
         _ => {}
     }
 }

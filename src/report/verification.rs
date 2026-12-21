@@ -54,6 +54,20 @@ pub struct Tests {
     /// functions with `#[test]` or a runtime's `::test` attribute (`#[tokio::test]`,
     /// `#[rstest]`). The sum of `functions`.
     pub test_functions: u64,
+    /// Count of test functions marked skipped or disabled: JUnit `@Disabled`
+    /// or `@Ignore`, TestNG `@Test(enabled = false)`, xUnit `Fact`/`Theory`
+    /// with `Skip = ...`, NUnit or MSTest `[Ignore]`, JS `it.skip`,
+    /// `test.skip`, `xit` or `xtest`, Dart `skip:`, PHPUnit `markTestSkipped`
+    /// or `#[Ignore]`, Python `@pytest.mark.skip`, `skipif`, `@unittest.skip`
+    /// or `skipTest(...)`, Rust `#[ignore]`, Kotlin `@Disabled` or `@Ignore`,
+    /// Swift `XCTSkip` or `.disabled(...)`.
+    pub skipped_tests: u64,
+    /// Count of focused test functions: JS `it.only`, `test.only`, `fit`
+    /// and `ftest`.
+    pub focused_tests: u64,
+    /// Count of test functions whose body holds no assertion call the
+    /// extractor classifies, not counting skipped tests.
+    pub tests_without_assertions: u64,
     /// Count of assertion calls in test files. The sum of `assertions`.
     pub assertions_total: u64,
     /// Count of lines with code (not blank, not only a comment) in test files.

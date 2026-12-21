@@ -794,7 +794,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -1126,6 +1126,7 @@ expression: report
         "files": 3
       }
     },
+    "focused_tests": 0,
     "frameworks": {
       "jest": {
         "evidence": 3,
@@ -1151,10 +1152,12 @@ expression: report
       }
     },
     "production_lines": 13,
+    "skipped_tests": 0,
     "test_files": 2,
     "test_functions": 5,
     "test_lines": 30,
-    "test_to_production_permille": 2307
+    "test_to_production_permille": 2307,
+    "tests_without_assertions": 1
   },
   "text": {
     "languages": {

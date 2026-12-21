@@ -567,7 +567,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.35.0"
+    "schema_version": "0.36.0"
   },
   "metrics": {
     "functions": [
@@ -843,6 +843,7 @@ expression: report
     },
     "assertions_total": 5,
     "e2e": {},
+    "focused_tests": 0,
     "frameworks": {
       "junit5": {
         "evidence": 7,
@@ -867,10 +868,12 @@ expression: report
       }
     },
     "production_lines": 14,
+    "skipped_tests": 0,
     "test_files": 1,
     "test_functions": 5,
     "test_lines": 37,
-    "test_to_production_permille": 2642
+    "test_to_production_permille": 2642,
+    "tests_without_assertions": 0
   },
   "text": {
     "languages": {
