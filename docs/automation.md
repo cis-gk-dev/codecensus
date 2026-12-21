@@ -54,7 +54,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.36.0",
+  "schema_version": "0.37.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -176,6 +176,10 @@ map field.
 The Report states facts: counts, versions and relationships. It holds no
 score or grade. The thresholds in it are scan settings it records, such as
 `meta.options.max_file_size_bytes` and `git.co_change.min_support`.
+
+## Locked package versions
+
+`dependencies.locked_packages` lists the packages lockfiles pin: one record per package with the lockfile `kind` (`npm`, `yarn_classic`, `yarn_berry`, `pnpm`, `composer`, `pub`, `cargo`, `poetry`, `uv`, `pipenv`, `swift_pm`, `gradle_lock`, `nuget_lock`), `purl` (package URL without version, e.g. `pkg:npm/lodash`), resolved `version`, `direct` (declared by a project manifest of the scan, or by the lockfile's own direct/transitive marker for pub and NuGet) and `lockfile` (absent in `aggregate`). A public registry package is named in clear in `purl`; private, workspace, path and git packages are salted identifiers in `hashed` and named only in `plain`; `aggregate` lists only packages named in clear. The summary report leaves `locked_packages` out.
 
 ## What stays stable
 

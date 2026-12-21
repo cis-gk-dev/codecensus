@@ -324,6 +324,22 @@ expression: report
         }
       }
     ],
+    "locked_packages": [
+      {
+        "direct": true,
+        "kind": "yarn_classic",
+        "lockfile": "350c43ccd9718ebe",
+        "purl": "pkg:npm/react",
+        "version": "18.2.0"
+      },
+      {
+        "direct": true,
+        "kind": "yarn_classic",
+        "lockfile": "350c43ccd9718ebe",
+        "purl": "pkg:npm/vite",
+        "version": "5.2.8"
+      }
+    ],
     "manifests": [
       {
         "build_system": "npm",
@@ -910,7 +926,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.36.0"
+    "schema_version": "0.37.0"
   },
   "metrics": {
     "functions": [

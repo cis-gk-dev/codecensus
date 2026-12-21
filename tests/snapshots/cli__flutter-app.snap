@@ -317,6 +317,22 @@ expression: report
         }
       }
     ],
+    "locked_packages": [
+      {
+        "direct": true,
+        "kind": "pub",
+        "lockfile": "d2ad4b355a42170e",
+        "purl": "pkg:pub/http",
+        "version": "1.1.0"
+      },
+      {
+        "direct": false,
+        "kind": "pub",
+        "lockfile": "d2ad4b355a42170e",
+        "purl": "pkg:pub/meta",
+        "version": "1.9.1"
+      }
+    ],
     "manifests": [
       {
         "build_system": "pub",
@@ -1213,7 +1229,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.36.0"
+    "schema_version": "0.37.0"
   },
   "metrics": {
     "functions": [

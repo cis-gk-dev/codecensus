@@ -1,0 +1,17 @@
+version = 1
+requires-python = ">=3.11"
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { virtual = "." }
+
+[[package]]
+name = "flask"
+version = "3.0.3"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "acme-private"
+version = "1.0.0"
+source = { registry = "https://pkgs.acme.internal/simple" }

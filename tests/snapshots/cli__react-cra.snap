@@ -175,6 +175,29 @@ expression: report
         }
       }
     ],
+    "locked_packages": [
+      {
+        "direct": true,
+        "kind": "npm",
+        "lockfile": "d2c37ad5dc08be8e",
+        "purl": "pkg:npm/429af257e8b93335",
+        "version": "18.2.0"
+      },
+      {
+        "direct": true,
+        "kind": "npm",
+        "lockfile": "d2c37ad5dc08be8e",
+        "purl": "pkg:npm/919684ac7180350f",
+        "version": "18.2.0"
+      },
+      {
+        "direct": true,
+        "kind": "npm",
+        "lockfile": "d2c37ad5dc08be8e",
+        "purl": "pkg:npm/3e2c6c32d3c2329f",
+        "version": "5.0.1"
+      }
+    ],
     "manifests": [
       {
         "build_system": "npm",
@@ -686,7 +709,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.36.0"
+    "schema_version": "0.37.0"
   },
   "metrics": {
     "functions": [

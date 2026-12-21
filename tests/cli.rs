@@ -172,6 +172,116 @@ fn ops_and_build_facts_are_counted_for_the_ops_fixture() {
 }
 
 #[test]
+fn locked_packages_cover_every_lockfile_kind_with_direct_transitive_and_privacy() {
+    let root = fixtures_dir().join("locked-packages");
+    let plain: Value = serde_json::from_str(&scan_with(
+        &root,
+        &["--privacy", "plain", "--confirm-plain"][..],
+    ))
+    .unwrap();
+    let locked = plain["dependencies"]["locked_packages"].as_array().unwrap();
+    assert_eq!(locked.len(), 39);
+    let kinds = [
+        ("npm", "pkg:npm/lodash", "pkg:npm/@acme/secret-lib"),
+        ("yarn_classic", "pkg:npm/lodash", "pkg:npm/@acme/widget"),
+        ("yarn_berry", "pkg:npm/lodash", "pkg:npm/@acme/widget"),
+        ("pnpm", "pkg:npm/lodash", "pkg:npm/@acme/private"),
+        (
+            "composer",
+            "pkg:composer/monolog/monolog",
+            "pkg:composer/acme/private-lib",
+        ),
+        ("pub", "pkg:pub/http", "pkg:pub/acme_private"),
+        ("cargo", "pkg:cargo/serde", "pkg:cargo/acme-internal"),
+        ("poetry", "pkg:pypi/django", "pkg:pypi/acme-private"),
+        ("uv", "pkg:pypi/flask", "pkg:pypi/acme-private"),
+        ("pipenv", "pkg:pypi/requests", "pkg:pypi/acme-private"),
+        (
+            "swift_pm",
+            "pkg:swift/apple/swift-nio",
+            "pkg:swift/acme-private",
+        ),
+        (
+            "gradle_lock",
+            "pkg:maven/com.google.guava/guava",
+            "pkg:maven/com.acme/internal-lib",
+        ),
+        (
+            "nuget_lock",
+            "pkg:nuget/Newtonsoft.Json",
+            "pkg:nuget/Acme.Internal",
+        ),
+    ];
+    for (kind, public, private) in kinds {
+        let direct = locked
+            .iter()
+            .find(|p| p["kind"] == kind && p["purl"] == public)
+            .unwrap_or_else(|| panic!("no public direct package for {kind}"));
+        assert_eq!(direct["direct"], true, "{kind} direct");
+        assert!(
+            direct.get("lockfile").is_some(),
+            "{kind} lockfile id in plain"
+        );
+        let private = locked
+            .iter()
+            .find(|p| p["kind"] == kind && p["purl"] == private)
+            .unwrap_or_else(|| panic!("no private package for {kind}"));
+        assert_eq!(private["direct"], false, "{kind} transitive");
+        let transitive = locked
+            .iter()
+            .filter(|p| p["kind"] == kind && p["direct"] == false)
+            .count();
+        assert!(transitive >= 1, "{kind} has a transitive package");
+    }
+
+    // Hashed: public packages keep clear names; private, workspace and path
+    // packages are salted identifiers and no private name appears.
+    let hashed_text = scan_with(&root, &[]);
+    let hashed: Value = serde_json::from_str(&hashed_text).unwrap();
+    assert!(
+        !hashed_text.to_ascii_lowercase().contains("acme"),
+        "private name leaked"
+    );
+    let records = hashed["dependencies"]["locked_packages"]
+        .as_array()
+        .unwrap();
+    let lodash = records
+        .iter()
+        .find(|p| p["kind"] == "npm" && p["purl"] == "pkg:npm/lodash")
+        .unwrap();
+    assert_eq!(lodash["direct"], true);
+    let hashed_purls = records
+        .iter()
+        .filter(|p| {
+            let purl = p["purl"].as_str().unwrap();
+            let last = purl.rsplit('/').next().unwrap();
+            last.len() == 16 && last.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+        .count();
+    assert_eq!(
+        hashed_purls, 15,
+        "private, workspace and path packages are hashed"
+    );
+
+    // Aggregate lists only the public packages: 24 of the 39.
+    let aggregate: Value =
+        serde_json::from_str(&scan_with(&root, &["--privacy", "aggregate"][..])).unwrap();
+    let listed = aggregate["dependencies"]["locked_packages"]
+        .as_array()
+        .unwrap();
+    assert_eq!(listed.len(), 24);
+    for package in listed {
+        assert!(
+            package.get("lockfile").is_none(),
+            "no lockfile id in aggregate"
+        );
+        let purl = package["purl"].as_str().unwrap();
+        let last = purl.rsplit('/').next().unwrap();
+        assert!(!(last.len() == 16 && last.bytes().all(|b| b.is_ascii_hexdigit())));
+    }
+}
+
+#[test]
 fn committed_summary_schema_matches_generated_schema() {
     let output = codecensus().args(["schema", "--summary"]).output().unwrap();
     assert!(output.status.success());

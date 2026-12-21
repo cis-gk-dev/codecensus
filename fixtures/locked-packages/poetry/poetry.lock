@@ -1,0 +1,12 @@
+[[package]]
+name = "django"
+version = "4.2.10"
+
+[[package]]
+name = "asgiref"
+version = "3.8.1"
+
+[[package]]
+name = "acme-private"
+version = "1.0.0"
+source = { type = "legacy", url = "https://pkgs.acme.internal/simple" }

@@ -89,7 +89,9 @@
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-pub use crate::engine::coords::{Coordinate, PackageSystem, RegistryKind, Version, Visibility};
+pub use crate::engine::coords::{
+    Coordinate, PackageSystem, Purl, RegistryKind, Version, Visibility,
+};
 pub use crate::engine::input::{FileInput, FileKey, PathOrder, ScanMinter};
 pub use crate::engine::privacy::{Ident, PrivacyLevel};
 pub use crate::engine::ranges::{target_framework, Bounds, Dialect, Framework, Spec};
@@ -179,6 +181,24 @@ impl Scan {
         name: &str,
     ) -> Coordinate {
         self.minter.foreign_coordinate(system, namespace, name)
+    }
+
+    /// Mints the [`Purl`] of a package a lockfile pins, with the same
+    /// visibility rules as `coordinate`: a public catalog package is named in
+    /// clear, `plain` names every package, `hashed` uses a salted identifier
+    /// for anything else (private, workspace and path packages), and
+    /// `aggregate` omits a package that is not public (`None`).
+    /// `declared_in_scan` and `foreign` can only hide the name.
+    pub fn purl(
+        &self,
+        system: PackageSystem,
+        namespace: Option<&str>,
+        name: &str,
+        declared_in_scan: bool,
+        foreign: bool,
+    ) -> Option<Purl> {
+        self.minter
+            .purl(system, namespace, name, declared_in_scan, foreign)
     }
 }
 

@@ -224,6 +224,43 @@ expression: report
         }
       }
     ],
+    "locked_packages": [
+      {
+        "direct": true,
+        "kind": "composer",
+        "lockfile": "aed1df61771dd8fa",
+        "purl": "pkg:composer/laravel/framework",
+        "version": "11.0.0"
+      },
+      {
+        "direct": true,
+        "kind": "composer",
+        "lockfile": "aed1df61771dd8fa",
+        "purl": "pkg:composer/guzzlehttp/guzzle",
+        "version": "7.8.1"
+      },
+      {
+        "direct": true,
+        "kind": "composer",
+        "lockfile": "aed1df61771dd8fa",
+        "purl": "pkg:composer/laravel/tinker",
+        "version": "2.9.0"
+      },
+      {
+        "direct": true,
+        "kind": "composer",
+        "lockfile": "aed1df61771dd8fa",
+        "purl": "pkg:composer/phpunit/phpunit",
+        "version": "10.5.0"
+      },
+      {
+        "direct": true,
+        "kind": "composer",
+        "lockfile": "aed1df61771dd8fa",
+        "purl": "pkg:composer/mockery/mockery",
+        "version": "1.6.9"
+      }
+    ],
     "manifests": [
       {
         "build_system": "composer",
@@ -768,7 +805,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.36.0"
+    "schema_version": "0.37.0"
   },
   "metrics": {
     "functions": [

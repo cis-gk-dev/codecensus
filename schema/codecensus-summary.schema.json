@@ -7297,6 +7297,45 @@
       ],
       "type": "object"
     },
+    "LockedPackage": {
+      "description": "One package a lockfile pins to an exact version.",
+      "properties": {
+        "direct": {
+          "description": "True when a project manifest of the scan declares this package\ndirectly; false for a package only reached through another package.",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/LockfileKind",
+          "description": "Which package manager wrote the lockfile."
+        },
+        "lockfile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Identifier of the lockfile that pins it. `None` in `aggregate`."
+        },
+        "purl": {
+          "$ref": "#/$defs/Purl",
+          "description": "Package URL without the version (`pkg:npm/lodash`,\n`pkg:composer/vendor/name`, `pkg:maven/group/artifact`,\n`pkg:nuget/Name`, `pkg:pub/name`, `pkg:cargo/name`,\n`pkg:pypi/django`, `pkg:swift/owner/repo`)."
+        },
+        "version": {
+          "$ref": "#/$defs/Version",
+          "description": "The resolved version the lockfile pins."
+        }
+      },
+      "required": [
+        "kind",
+        "purl",
+        "version",
+        "direct"
+      ],
+      "type": "object"
+    },
     "Lockfile": {
       "description": "A lockfile beside a manifest.",
       "properties": {
@@ -7373,6 +7412,16 @@
         {
           "const": "swift_pm",
           "description": "SwiftPM's `Package.resolved`.",
+          "type": "string"
+        },
+        {
+          "const": "gradle_lock",
+          "description": "Gradle's `gradle.lockfile`.",
+          "type": "string"
+        },
+        {
+          "const": "nuget_lock",
+          "description": "NuGet's `packages.lock.json`.",
           "type": "string"
         }
       ]
@@ -9043,6 +9092,10 @@
     },
     "PublicName": {
       "description": "A public coordinate part (group or artifact name), or any name in plain privacy.",
+      "type": "string"
+    },
+    "Purl": {
+      "description": "A package URL without its version (`pkg:npm/lodash`, `pkg:maven/group/artifact`). A public catalog package is named in clear; a private, workspace or path package is a salted hash in hashed privacy and named only in plain.",
       "type": "string"
     },
     "PythonFacts": {
@@ -11673,7 +11726,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.36.0/codecensus-summary.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.37.0/codecensus-summary.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
