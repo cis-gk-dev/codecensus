@@ -146,8 +146,20 @@ pub(crate) fn run(
     };
     // History reading is one thread of mostly I/O, so it runs beside the
     // extractors instead of after them.
+    let alias_path = settings.git.author_alias.as_deref();
+    let alias = match alias_path {
+        Some(path) if settings.git.enabled => git::load_alias(path)?,
+        _ => git::Mailmap::default(),
+    };
     let (mut processed, (history, coverage, source)) = rayon::join(extract, || {
-        git::collect(&roots, &scanned, &ids, &settings.git, settings.now_unix)
+        git::collect(
+            &roots,
+            &scanned,
+            &ids,
+            &settings.git,
+            settings.now_unix,
+            &alias,
+        )
     });
 
     account(report, &processed, walked.unreadable);

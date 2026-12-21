@@ -377,6 +377,96 @@ fn meta_source_is_absent_without_a_repository() {
     assert!(report["meta"].get("source").is_none());
 }
 
+const ALICE_OLD: Who = Who {
+    name: "Alice Anderson",
+    email: "alice.old@corp-example.test",
+};
+
+/// Two commits by Alice's old and new email variants and one by Bob, all
+/// touching `a.txt`. No `.mailmap` yet.
+fn split_author_repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("a.txt", "one\n");
+    let c1 = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.put("a.txt", "one\ntwo\n");
+    let c2 = repo.commit(&ALICE_OLD, day(1), "SECRETMSG two", &[c1]);
+    repo.put("a.txt", "one\ntwo\nthree\n");
+    let c3 = repo.commit(&BOB, day(2), "SECRETMSG three", &[c2]);
+    repo.set_branch("main", c3);
+    dir
+}
+
+#[test]
+fn a_mailmap_merges_two_email_variants_of_one_author() {
+    let dir = split_author_repo();
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    // Without a .mailmap the two variants count as two authors.
+    assert_eq!(report["git"]["authors"]["count"], 3);
+    assert_eq!(report["git"]["authors"]["raw_count"], 3);
+    assert_eq!(report["git"]["files"][0]["distinct_authors"], 3);
+    assert_eq!(report["git"]["files"][0]["raw_distinct_authors"], 3);
+
+    // The .mailmap maps the old email to the new one before hashing.
+    fs::write(
+        dir.path().join(".mailmap"),
+        "# comment line\n\nAlice Anderson <alice.anderson@corp-example.test> Alice Anderson <alice.old@corp-example.test>\n",
+    )
+    .unwrap();
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let authors = &report["git"]["authors"];
+    assert_eq!(authors["raw_count"], 3);
+    assert_eq!(authors["count"], 2, "the two Alice variants merge");
+    let commits: Vec<u64> = authors["commits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["commits"].as_u64().unwrap())
+        .collect();
+    assert_eq!(commits, [2, 1]);
+    let file = &report["git"]["files"][0];
+    assert_eq!(file["raw_distinct_authors"], 3);
+    assert_eq!(file["distinct_authors"], 2);
+    assert_eq!(file["authors"].as_array().unwrap().len(), 2);
+
+    // Neither the mailmap's names nor any email appear in the Report.
+    let text = scan_text(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    for needle in [
+        "alice.anderson@corp-example.test",
+        "alice.old@corp-example.test",
+        "Alice Anderson",
+    ] {
+        assert!(!text.contains(needle), "{needle} leaked");
+    }
+}
+
+#[test]
+fn an_author_alias_file_merges_authors_only_when_the_repository_has_no_mailmap() {
+    let dir = split_author_repo();
+    let alias = tempfile::NamedTempFile::new().unwrap();
+    fs::write(
+        alias.path(),
+        "<alice.anderson@corp-example.test> <alice.old@corp-example.test>\n",
+    )
+    .unwrap();
+    let alias_arg = alias.path().to_str().unwrap().to_string();
+    let report = scan(dir.path(), &["--author-alias", &alias_arg]);
+    assert_eq!(report["git"]["authors"]["raw_count"], 3);
+    assert_eq!(report["git"]["authors"]["count"], 2);
+    assert_eq!(report["git"]["files"][0]["distinct_authors"], 2);
+    assert_eq!(report["git"]["files"][0]["raw_distinct_authors"], 3);
+
+    // A repository with its own .mailmap uses that file instead.
+    fs::write(
+        dir.path().join(".mailmap"),
+        "# this repository keeps its variants apart\n",
+    )
+    .unwrap();
+    let report = scan(dir.path(), &["--author-alias", &alias_arg]);
+    assert_eq!(report["git"]["authors"]["raw_count"], 3);
+    assert_eq!(report["git"]["authors"]["count"], 3);
+}
+
 #[test]
 fn a_directory_without_a_repository_is_skipped_cleanly() {
     let dir = tempfile::tempdir().unwrap();

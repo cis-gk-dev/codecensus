@@ -23,7 +23,8 @@ expression: "serde_json::json!({\"git\": report[\"git\"], \"coverage\":\n    rep
           "id": "06d2a71d6806c59b"
         }
       ],
-      "count": 2
+      "count": 2,
+      "raw_count": 2
     },
     "authors_per_file": {
       "2": 3
@@ -61,7 +62,8 @@ expression: "serde_json::json!({\"git\": report[\"git\"], \"coverage\":\n    rep
         "id": "1bb7070f6f41da3b",
         "last_change_age_days": 305,
         "lines_added": 5,
-        "lines_removed": 1
+        "lines_removed": 1,
+        "raw_distinct_authors": 2
       },
       {
         "authors": [
@@ -80,7 +82,8 @@ expression: "serde_json::json!({\"git\": report[\"git\"], \"coverage\":\n    rep
         "id": "6b84b940899f27e1",
         "last_change_age_days": 305,
         "lines_added": 3,
-        "lines_removed": 0
+        "lines_removed": 0,
+        "raw_distinct_authors": 2
       },
       {
         "authors": [
@@ -99,7 +102,8 @@ expression: "serde_json::json!({\"git\": report[\"git\"], \"coverage\":\n    rep
         "id": "d161a436b02e3378",
         "last_change_age_days": 328,
         "lines_added": 2,
-        "lines_removed": 0
+        "lines_removed": 0,
+        "raw_distinct_authors": 2
       }
     ],
     "files_with_history": 3,

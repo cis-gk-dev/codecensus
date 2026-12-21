@@ -217,7 +217,8 @@ expression: report
   "git": {
     "authors": {
       "commits": [],
-      "count": 0
+      "count": 0,
+      "raw_count": 0
     },
     "authors_per_file": {},
     "changes_to_unscanned_paths": 0,
@@ -645,7 +646,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.32.0"
+    "schema_version": "0.33.0"
   },
   "metrics": {
     "functions": [
