@@ -118,8 +118,9 @@ expression: report
     "incomplete_first_party": 0,
     "parsed": 0,
     "skipped": {},
+    "unclassified_first_party": 6,
     "unknown_extensions": {
-      "<none>": 2,
+      "<none>": 1,
       "<other>": 4,
       "conf": 1
     },
@@ -340,9 +341,13 @@ expression: report
         "encoding": "utf8",
         "gitignored": false,
         "id": "92a4f4864234d5dc",
-        "language": null,
+        "language": "Groovy",
         "line_endings": "lf",
-        "lines": null,
+        "lines": {
+          "blanks": 0,
+          "code": 4,
+          "comments": 0
+        },
         "origin": "first_party",
         "size_bytes": 116
       },
@@ -525,12 +530,18 @@ expression: report
       },
       "programming": {
         "blanks": 0,
-        "code": 4,
+        "code": 8,
         "comments": 0,
-        "files": 1
+        "files": 2
       }
     },
     "languages": {
+      "Groovy": {
+        "blanks": 0,
+        "code": 4,
+        "comments": 0,
+        "files": 1
+      },
       "HCL": {
         "blanks": 0,
         "code": 4,
@@ -555,11 +566,11 @@ expression: report
     ],
     "totals": {
       "blanks": 0,
-      "code": 104,
+      "code": 108,
       "comments": 0,
-      "files": 11
+      "files": 12
     },
-    "unrecognized_files": 7,
+    "unrecognized_files": 6,
     "vendored": {
       "blanks": 0,
       "code": 0,
@@ -590,7 +601,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.31.0"
+    "schema_version": "0.32.0"
   },
   "metrics": {
     "functions": [],
@@ -774,6 +785,12 @@ expression: report
       "tokens": 0
     },
     "languages": {
+      "Groovy": {
+        "bytes": 116,
+        "chars": 116,
+        "files": 1,
+        "tokens": 35
+      },
       "HCL": {
         "bytes": 119,
         "chars": 119,

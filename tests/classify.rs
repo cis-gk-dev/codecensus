@@ -532,6 +532,52 @@ fn per_file_records_leak_nothing_in_hashed_and_aggregate() {
 }
 
 #[test]
+fn extensionless_files_are_classified_by_name_and_shebang() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("names");
+    write(&root, "Jenkinsfile", b"pipeline {\n  agent any\n}\n");
+    write(
+        &root,
+        "Gemfile",
+        b"source 'https://rubygems.org'\ngem 'rails'\n",
+    );
+    write(&root, "Podfile", b"platform :ios, '13.0'\n");
+    write(
+        &root,
+        "job-runner",
+        b"#!/usr/bin/env -S node --experimental\nconsole.log(1)\n",
+    );
+    write(&root, "deploy", b"#!/usr/local/bin/php8.2\n<?php echo 1;\n");
+    write(&root, "notes", b"just some notes\n");
+    write(&root, "web/app.js.map", b"{\"version\":3}\n");
+    write(&root, ".gitignore", b"ignored/\n");
+    write(
+        &root,
+        "ignored/runner",
+        b"#!/usr/bin/env python3\nprint(1)\n",
+    );
+    let report = plain(&root).report;
+    let languages = &report["inventory"]["languages"];
+    assert_eq!(languages["Groovy"]["files"], 1);
+    assert_eq!(languages["Ruby"]["files"], 2);
+    assert_eq!(languages["JavaScript"]["files"], 1);
+    assert_eq!(languages["PHP"]["files"], 1);
+    assert_eq!(file(&report, "Jenkinsfile")["language"], "Groovy");
+    assert_eq!(file(&report, "Gemfile")["language"], "Ruby");
+    assert_eq!(file(&report, "Podfile")["language"], "Ruby");
+    assert_eq!(file(&report, "job-runner")["language"], "JavaScript");
+    assert_eq!(file(&report, "deploy")["language"], "PHP");
+    assert_eq!(file(&report, "web/app.js.map")["origin"], "generated");
+    // An ignored script is not opened for its shebang.
+    assert_eq!(file(&report, "ignored/runner")["language"], Value::Null);
+    // Only unclassified first-party text files are counted: `.gitignore` and
+    // notes. The ignored script and the generated source map are not.
+    assert_eq!(report["coverage"]["unclassified_first_party"], 2);
+    assert_eq!(report["inventory"]["unrecognized_files"], 2);
+    assert_eq!(report["inventory"]["origins"]["generated"], 1);
+}
+
+#[test]
 fn classified_fixture_report_matches_its_snapshot() {
     let tmp = tempfile::tempdir().unwrap();
     let mut report = scan(&build_tree(tmp.path()), &[]).report;

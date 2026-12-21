@@ -1586,6 +1586,12 @@
           "description": "Files recorded but not counted or parsed, by reason (`binary`,\n`oversized`, `minified`, `symlink`, `special`, `excluded`). Only\nreasons that occurred appear.",
           "type": "object"
         },
+        "unclassified_first_party": {
+          "description": "First-party readable text files with no recognized language, by\nextension or by name and shebang for extensionless files. Ignored,\ngenerated and vendored files are not counted, and these files add no\nlines to `inventory.totals`. Same files as `inventory.unrecognized_files`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "unknown_extensions": {
           "additionalProperties": false,
           "description": "Files with no recognized language, by extension. Only well-known\nextensions appear by name; see `ExtensionToken`.",
@@ -2229,6 +2235,7 @@
         "failed",
         "unreadable_directories",
         "incomplete_first_party",
+        "unclassified_first_party",
         "unknown_extensions",
         "files",
         "git"
@@ -11506,7 +11513,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.31.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.32.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

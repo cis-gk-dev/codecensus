@@ -3,7 +3,99 @@
 //! Pure functions over a relative path and decoded text. No I/O, so each rule
 //! is unit-testable and cannot leak a path.
 
+use tokei::LanguageType;
+
 use super::vocab::{LineEnding, Origin};
+
+/// Extensionless file names (`Dockerfile`, `Jenkinsfile`, `Podfile` and the
+/// like) with a well-known language that tokei's name table does not know.
+/// Lower-case file names.
+const WELL_KNOWN_NAMES: &[(&str, LanguageType)] = &[
+    ("jenkinsfile", LanguageType::Groovy),
+    ("podfile", LanguageType::Ruby),
+    ("gemfile", LanguageType::Ruby),
+    ("vagrantfile", LanguageType::Ruby),
+    ("brewfile", LanguageType::Ruby),
+    ("capfile", LanguageType::Ruby),
+    ("fastfile", LanguageType::Ruby),
+    ("appfile", LanguageType::Ruby),
+    ("deliverfile", LanguageType::Ruby),
+    ("matchfile", LanguageType::Ruby),
+    ("scanfile", LanguageType::Ruby),
+    ("snapfile", LanguageType::Ruby),
+    ("dangerfile", LanguageType::Ruby),
+    ("guardfile", LanguageType::Ruby),
+    ("appraisals", LanguageType::Ruby),
+    ("berksfile", LanguageType::Ruby),
+    ("puppetfile", LanguageType::Ruby),
+    ("steepfile", LanguageType::Ruby),
+    ("thorfile", LanguageType::Ruby),
+    ("containerfile", LanguageType::Dockerfile),
+    ("pipfile", LanguageType::Toml),
+    ("tiltfile", LanguageType::Python),
+];
+
+/// The language of an extensionless file known by name alone, when tokei's
+/// own file-name table does not list it.
+pub(super) fn well_known_language(name: &str) -> Option<LanguageType> {
+    let lower = name.to_ascii_lowercase();
+    WELL_KNOWN_NAMES
+        .iter()
+        .find(|(known, _)| *known == lower)
+        .map(|(_, language)| *language)
+}
+
+/// The language an interpreter path or name runs: `python3.12`,
+/// `/usr/bin/node`, `bash`.
+fn interpreter_language(word: &str) -> Option<LanguageType> {
+    let base = word.rsplit('/').next().unwrap_or(word).to_ascii_lowercase();
+    let stem = base.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    Some(match stem {
+        "node" | "nodejs" | "bun" => LanguageType::JavaScript,
+        "ts-node" | "tsx" | "deno" => LanguageType::TypeScript,
+        "python" | "pypy" => LanguageType::Python,
+        "ruby" | "rake" | "jruby" => LanguageType::Ruby,
+        "perl" => LanguageType::Perl,
+        "php" => LanguageType::Php,
+        "lua" | "luajit" => LanguageType::Lua,
+        "bash" => LanguageType::Bash,
+        "sh" | "dash" | "ash" => LanguageType::Sh,
+        "zsh" => LanguageType::Zsh,
+        "ksh" => LanguageType::Ksh,
+        "csh" | "tcsh" => LanguageType::CShell,
+        "fish" => LanguageType::Fish,
+        "groovy" => LanguageType::Groovy,
+        "pwsh" | "powershell" => LanguageType::PowerShell,
+        "rscript" | "r" => LanguageType::R,
+        "scala" => LanguageType::Scala,
+        "swift" => LanguageType::Swift,
+        "dart" => LanguageType::Dart,
+        "elixir" | "escript" => LanguageType::Elixir,
+        "julia" => LanguageType::Julia,
+        "tclsh" | "wish" => LanguageType::Tcl,
+        "awk" | "gawk" | "mawk" => LanguageType::AWK,
+        "just" => LanguageType::Just,
+        "ocaml" | "ocamlrun" => LanguageType::OCaml,
+        "crystal" => LanguageType::Crystal,
+        _ => return None,
+    })
+}
+
+/// The language of a `#!` line's interpreter. Handles a direct path
+/// (`#!/usr/local/bin/node`), `env` (`#!/usr/bin/env python3`) and `env` with
+/// options or assignments (`#!/usr/bin/env -S node --flag`).
+pub(super) fn shebang_language(line: &str) -> Option<LanguageType> {
+    let rest = line.trim_end().strip_prefix("#!")?;
+    let mut words = rest.split_whitespace();
+    let first = words.next()?;
+    let base = first.rsplit('/').next().unwrap_or(first);
+    if base == "env" {
+        let word = words.find(|word| !word.starts_with('-') && !word.contains('='))?;
+        interpreter_language(word)
+    } else {
+        interpreter_language(first)
+    }
+}
 
 /// Directory names (any depth) whose content is third-party code.
 const VENDORED_DIRS: &[&str] = &[
@@ -38,6 +130,8 @@ const GENERATED_SUFFIXES: &[&str] = &[
     ".pb.h",
     "_pb2.py",
     "_pb2_grpc.py",
+    // Source maps: build output of a bundler or transpiler.
+    ".map",
 ];
 
 const GENERATED_NAMES: &[&str] = &[
@@ -198,8 +292,60 @@ mod tests {
         assert_eq!(origin("a/Form1.Designer.cs"), Origin::Generated);
         assert_eq!(origin("a/api.pb.go"), Origin::Generated);
         assert_eq!(origin("package-lock.json"), Origin::Generated);
+        assert_eq!(origin("web/app.js.map"), Origin::Generated);
         assert_eq!(origin("target/generated-sources/A.java"), Origin::Generated);
         assert_eq!(origin("src/Main.java"), Origin::FirstParty);
+    }
+
+    #[test]
+    fn well_known_extensionless_names_get_a_language() {
+        assert_eq!(
+            well_known_language("Jenkinsfile"),
+            Some(LanguageType::Groovy)
+        );
+        assert_eq!(well_known_language("Gemfile"), Some(LanguageType::Ruby));
+        assert_eq!(well_known_language("Podfile"), Some(LanguageType::Ruby));
+        assert_eq!(
+            well_known_language("Containerfile"),
+            Some(LanguageType::Dockerfile)
+        );
+        assert_eq!(well_known_language("Pipfile"), Some(LanguageType::Toml));
+        assert_eq!(well_known_language("notes"), None);
+    }
+
+    #[test]
+    fn shebang_lines_map_to_interpreters() {
+        assert_eq!(
+            shebang_language("#!/usr/bin/env node"),
+            Some(LanguageType::JavaScript)
+        );
+        assert_eq!(
+            shebang_language("#!/usr/bin/env -S node --experimental"),
+            Some(LanguageType::JavaScript)
+        );
+        assert_eq!(
+            shebang_language("#!/usr/local/bin/ts-node"),
+            Some(LanguageType::TypeScript)
+        );
+        assert_eq!(
+            shebang_language("#!/usr/bin/env ruby -w"),
+            Some(LanguageType::Ruby)
+        );
+        assert_eq!(
+            shebang_language("#!/usr/bin/php8.2"),
+            Some(LanguageType::Php)
+        );
+        assert_eq!(shebang_language("#!/bin/bash -e"), Some(LanguageType::Bash));
+        assert_eq!(
+            shebang_language("#!/usr/bin/env Rscript"),
+            Some(LanguageType::R)
+        );
+        assert_eq!(
+            shebang_language("#!/usr/bin/env FOO=1 node"),
+            Some(LanguageType::JavaScript)
+        );
+        assert_eq!(shebang_language("#!/usr/bin/env nonsense"), None);
+        assert_eq!(shebang_language("not a shebang"), None);
     }
 
     #[test]
