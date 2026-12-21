@@ -76,6 +76,8 @@ struct Processed {
     syntax_errors: bool,
     /// First-party and not `.gitignore`d: the files whose gaps matter.
     counts_toward_partial: bool,
+    /// First-party readable text with no recognized language.
+    unclassified_first_party: bool,
     extension: Option<ExtensionToken>,
     /// One slot per extractor, in registry order.
     partials: Vec<Partial>,
@@ -330,7 +332,7 @@ fn process(
     let order = input::PathOrder::new(rels.binary_search(&rel).unwrap_or_default());
     let id = ids.file(entry.root_index, &rel);
     let language = match entry.kind {
-        Kind::File => LanguageType::from_path(&entry.path, &Config::default()),
+        Kind::File => language_for(entry),
         _ => None,
     };
     let extension = (entry.kind == Kind::File && language.is_none())
@@ -366,6 +368,7 @@ fn process(
                 },
                 syntax_errors: false,
                 counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
+                unclassified_first_party: false,
                 extension,
                 partials: empty_slots(registry),
             };
@@ -391,9 +394,41 @@ fn process(
         status,
         syntax_errors,
         counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
+        unclassified_first_party: language.is_none()
+            && input.origin == Origin::FirstParty
+            && input.encoding.is_some(),
         extension,
         partials,
     }
+}
+
+/// The language of a file: a well-known extensionless name tokei does not
+/// list, otherwise tokei's own lookup by name and extension, with the
+/// shebang of an extensionless script when tokei's interpreter table has no
+/// row for it. A `.gitignore`d file is never opened for its shebang.
+fn language_for(entry: &Entry) -> Option<LanguageType> {
+    if let Some(language) = classify::well_known_language(&entry.name) {
+        return Some(language);
+    }
+    let extensionless = Path::new(&entry.name).extension().is_none();
+    if extensionless && entry.gitignored {
+        return None;
+    }
+    if let Some(language) = LanguageType::from_path(&entry.path, &Config::default()) {
+        return Some(language);
+    }
+    if extensionless {
+        return shebang_line(&entry.path).and_then(|line| classify::shebang_language(&line));
+    }
+    None
+}
+
+/// The first line of a script, at most 128 bytes read, for its `#!`.
+fn shebang_line(path: &Path) -> Option<String> {
+    let mut buf = [0u8; 128];
+    let len = fs::File::open(path).ok()?.read(&mut buf).ok()?;
+    let line = buf[..len].split(|byte| *byte == b'\n').next()?;
+    std::str::from_utf8(line).ok().map(str::to_string)
 }
 
 /// Reads at most `cap` bytes, so a file that grew since the walk cannot blow
@@ -465,6 +500,9 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_directories:
         );
         if gap && file.counts_toward_partial {
             coverage.incomplete_first_party += 1;
+        }
+        if file.unclassified_first_party {
+            coverage.unclassified_first_party += 1;
         }
         if let Some(extension) = file.extension {
             *coverage.unknown_extensions.entry(extension).or_default() += 1;

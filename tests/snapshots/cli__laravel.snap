@@ -29,14 +29,21 @@ expression: report
         "files": 1,
         "id": "70151f05d749af7b",
         "tokens": 49
+      },
+      {
+        "cross_file_tokens": 0,
+        "duplicated_tokens": 0,
+        "files": 1,
+        "id": "3ffe743d2707d82d",
+        "tokens": 17
       }
     ],
     "languages": {
       "PHP": {
         "cross_file_tokens": 0,
         "duplicated_tokens": 0,
-        "files": 2,
-        "tokens": 74
+        "files": 3,
+        "tokens": 91
       }
     },
     "parameters": {
@@ -46,12 +53,12 @@ expression: report
     "totals": {
       "cross_file_tokens": 0,
       "duplicated_tokens": 0,
-      "files": 2,
-      "tokens": 74
+      "files": 3,
+      "tokens": 91
     }
   },
   "coverage": {
-    "counted_only": 1,
+    "counted_only": 0,
     "failed": {},
     "files": [
       {
@@ -64,7 +71,7 @@ expression: report
       },
       {
         "id": "3ffe743d2707d82d",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "3f70ebf3d4b13ee9",
@@ -86,10 +93,10 @@ expression: report
       "status": "no_repository"
     },
     "incomplete_first_party": 0,
-    "parsed": 4,
+    "parsed": 5,
     "skipped": {},
+    "unclassified_first_party": 0,
     "unknown_extensions": {
-      "<none>": 1,
       "lock": 1
     },
     "unreadable_directories": 0
@@ -392,6 +399,12 @@ expression: report
         "kind": "extends",
         "status": "external",
         "to": "415682a86b1fe9b1"
+      },
+      {
+        "from": "3ffe743d2707d82d",
+        "kind": "import",
+        "status": "unresolved",
+        "to": null
       }
     ],
     "languages": {
@@ -406,19 +419,19 @@ expression: report
             "import": {
               "external": 1,
               "internal": 0,
-              "unresolved": 0
+              "unresolved": 1
             }
           },
           "by_status": {
             "external": 2,
             "internal": 0,
-            "unresolved": 0
+            "unresolved": 1
           },
-          "total": 2
+          "total": 3
         },
         "file_level": {
           "cycles": {
-            "components": 2,
+            "components": 3,
             "cyclic_components": 0,
             "cyclic_sizes": {
               "count": 0,
@@ -433,7 +446,7 @@ expression: report
           },
           "edges": 0,
           "in_degree": {
-            "count": 2,
+            "count": 3,
             "max": 0,
             "min": 0,
             "p50": 0,
@@ -441,9 +454,9 @@ expression: report
             "p99": 0,
             "sum": 0
           },
-          "nodes": 2,
+          "nodes": 3,
           "out_degree": {
-            "count": 2,
+            "count": 3,
             "max": 0,
             "min": 0,
             "p50": 0,
@@ -452,16 +465,16 @@ expression: report
             "sum": 0
           }
         },
-        "files": 2,
+        "files": 3,
         "nodes": {
           "external": 1,
-          "file": 2,
-          "package": 2,
+          "file": 3,
+          "package": 3,
           "type": 2
         },
         "package_level": {
           "cycles": {
-            "components": 2,
+            "components": 3,
             "cyclic_components": 0,
             "cyclic_sizes": {
               "count": 0,
@@ -476,7 +489,7 @@ expression: report
           },
           "edges": 0,
           "in_degree": {
-            "count": 2,
+            "count": 3,
             "max": 0,
             "min": 0,
             "p50": 0,
@@ -484,9 +497,9 @@ expression: report
             "p99": 0,
             "sum": 0
           },
-          "nodes": 2,
+          "nodes": 3,
           "out_degree": {
-            "count": 2,
+            "count": 3,
             "max": 0,
             "min": 0,
             "p50": 0,
@@ -511,6 +524,12 @@ expression: report
         "parent": "7f69de6702c8a86f"
       },
       {
+        "id": "3ffe743d2707d82d",
+        "kind": "file",
+        "language": "PHP",
+        "parent": "c0e200970a96cc3d"
+      },
+      {
         "id": "9ac251aa38a8e50d",
         "kind": "type",
         "language": "PHP",
@@ -530,6 +549,12 @@ expression: report
       },
       {
         "id": "7f69de6702c8a86f",
+        "kind": "package",
+        "language": "PHP",
+        "parent": null
+      },
+      {
+        "id": "c0e200970a96cc3d",
         "kind": "package",
         "language": "PHP",
         "parent": null
@@ -593,9 +618,13 @@ expression: report
         "encoding": "utf8",
         "gitignored": false,
         "id": "3ffe743d2707d82d",
-        "language": null,
+        "language": "PHP",
         "line_endings": "lf",
-        "lines": null,
+        "lines": {
+          "blanks": 2,
+          "code": 3,
+          "comments": 1
+        },
         "origin": "first_party",
         "size_bytes": 109
       },
@@ -639,10 +668,10 @@ expression: report
         "files": 1
       },
       "programming": {
-        "blanks": 6,
-        "code": 20,
-        "comments": 0,
-        "files": 2
+        "blanks": 8,
+        "code": 23,
+        "comments": 1,
+        "files": 3
       }
     },
     "languages": {
@@ -653,10 +682,10 @@ expression: report
         "files": 1
       },
       "PHP": {
-        "blanks": 6,
-        "code": 20,
-        "comments": 0,
-        "files": 2
+        "blanks": 8,
+        "code": 23,
+        "comments": 1,
+        "files": 3
       }
     },
     "line_endings": {
@@ -670,12 +699,12 @@ expression: report
       "dd308e43b7a7cfa7"
     ],
     "totals": {
-      "blanks": 6,
-      "code": 21,
-      "comments": 0,
-      "files": 3
+      "blanks": 8,
+      "code": 24,
+      "comments": 1,
+      "files": 4
     },
-    "unrecognized_files": 1,
+    "unrecognized_files": 0,
     "vendored": {
       "blanks": 0,
       "code": 0,
@@ -706,7 +735,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.31.0"
+    "schema_version": "0.32.0"
   },
   "metrics": {
     "functions": [
@@ -745,7 +774,7 @@ expression: report
     ],
     "languages": {
       "PHP": {
-        "files": 2,
+        "files": 3,
         "functions": {
           "cognitive": {
             "count": 2,
@@ -1025,10 +1054,10 @@ expression: report
         "tokens": 122
       },
       "PHP": {
-        "bytes": 374,
-        "chars": 374,
-        "files": 2,
-        "tokens": 80
+        "bytes": 483,
+        "chars": 483,
+        "files": 3,
+        "tokens": 109
       }
     },
     "tokenizer": "o200k_base",

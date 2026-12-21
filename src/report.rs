@@ -74,7 +74,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.31.0";
+pub const SCHEMA_VERSION: &str = "0.32.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -316,6 +316,11 @@ pub struct Coverage {
     /// skipped as `oversized`. A subset of `failed` and `skipped.oversized`.
     /// Non-zero (or non-zero `unreadable_directories`) means partial coverage.
     pub incomplete_first_party: u64,
+    /// First-party readable text files with no recognized language, by
+    /// extension or by name and shebang for extensionless files. Ignored,
+    /// generated and vendored files are not counted, and these files add no
+    /// lines to `inventory.totals`. Same files as `inventory.unrecognized_files`.
+    pub unclassified_first_party: u64,
     /// Files with no recognized language, by extension. Only well-known
     /// extensions appear by name; see `ExtensionToken`.
     pub unknown_extensions: BTreeMap<ExtensionToken, u64>,

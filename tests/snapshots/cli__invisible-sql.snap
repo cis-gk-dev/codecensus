@@ -66,6 +66,7 @@ expression: report
     "incomplete_first_party": 0,
     "parsed": 0,
     "skipped": {},
+    "unclassified_first_party": 0,
     "unknown_extensions": {},
     "unreadable_directories": 0
   },
@@ -364,7 +365,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.31.0"
+    "schema_version": "0.32.0"
   },
   "metrics": {
     "functions": [],

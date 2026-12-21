@@ -96,6 +96,7 @@ expression: report
     "incomplete_first_party": 0,
     "parsed": 7,
     "skipped": {},
+    "unclassified_first_party": 1,
     "unknown_extensions": {
       "<none>": 1,
       "lock": 1
@@ -876,7 +877,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.31.0"
+    "schema_version": "0.32.0"
   },
   "metrics": {
     "functions": [
