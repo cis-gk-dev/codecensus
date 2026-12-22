@@ -59,9 +59,11 @@ mod ecosystems_web;
 mod git;
 mod invisible;
 mod manifests;
+mod targets;
 mod touchpoints;
 mod verification;
 
+pub use targets::{ApplicationEvidence, ApplicationKind, ApplicationTarget, ApplicationVersion};
 pub use touchpoints::{
     AppServer, BaseImageFamily, BrowserToolKind, CiSystem, CloudKind, ConfigKey, DatabaseKind,
     DeploymentKind, HttpClientKind, IacKind, ImagePinning, Infra, KubernetesKind, MigrationFacts,
@@ -500,6 +502,12 @@ pub struct Inventory {
     /// inside a production file (a Rust `#[cfg(test)]` module) stays with its
     /// file; `tests.test_lines` counts it.
     pub roles: BTreeMap<CodeRole, RoleLines>,
+    /// What the tree builds, by kind: `android_app`, `ios_app`, `macos_app`,
+    /// `windows_desktop`, `desktop_app`, `browser_extension`,
+    /// `command_line_tool`, `web_app` and `web_service`. Every kind is present; one
+    /// with zero `files` was looked for and not found. Test, vendored,
+    /// generated and ignored files are not evidence.
+    pub application_targets: BTreeMap<ApplicationKind, ApplicationTarget>,
     /// The code inside component files (Vue, Svelte, Astro and HTML), keyed by
     /// the component's language. A format with no files is absent. MDX, Razor,
     /// JSP, Blade and other templates are not read as components.

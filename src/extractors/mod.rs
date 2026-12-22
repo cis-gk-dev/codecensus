@@ -21,6 +21,7 @@ mod parse;
 mod role;
 mod rust_use;
 pub mod secrets;
+pub mod targets;
 pub mod testing;
 pub mod text;
 pub mod tokens;
@@ -42,5 +43,6 @@ pub fn registry() -> Registry {
     registry.register(text::TextExtractor);
     registry.register(secrets::SecretsExtractor);
     registry.register(touchpoints::TouchpointsExtractor);
+    registry.register(targets::TargetsExtractor);
     registry
 }

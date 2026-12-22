@@ -148,6 +148,8 @@ mod tests {
     /// enum makes schemars write the enum as `oneOf` and silently opens the
     /// map, which a minor version may not do. This list only grows.
     const CLOSED_MAPS: &[&str] = &[
+        "ApplicationTarget/properties/evidence",
+        "ApplicationTarget/properties/versions",
         "Clones/properties/languages",
         "Coverage/properties/incomplete_by_extension",
         "Coverage/properties/unknown_extensions",
@@ -158,6 +160,7 @@ mod tests {
         "Infra/properties/compose_images",
         "Infra/properties/iac",
         "Infra/properties/kubernetes_kinds",
+        "Inventory/properties/application_targets",
         "Inventory/properties/components",
         "Inventory/properties/kinds",
         "Inventory/properties/languages",
