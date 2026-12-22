@@ -61,11 +61,11 @@ mod touchpoints;
 mod verification;
 
 pub use touchpoints::{
-    AppServer, BaseImageFamily, CiSystem, CloudKind, ConfigKey, DatabaseKind, DeploymentKind,
-    HttpClientKind, IacKind, ImagePinning, Infra, KubernetesKind, MigrationFacts,
-    ObservabilityFacts, OpsFacts, ProtocolKind, QueueKind, ScheduleKind, SigningFacts,
-    TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget, Touchpoints,
-    WebServiceKind,
+    AppServer, BaseImageFamily, BrowserToolKind, CiSystem, CloudKind, ConfigKey, DatabaseKind,
+    DeploymentKind, HttpClientKind, IacKind, ImagePinning, Infra, KubernetesKind, MigrationFacts,
+    ObservabilityFacts, OpsFacts, ProtocolKind, ProviderKind, QueueKind, ScheduleKind,
+    SigningFacts, TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget,
+    Touchpoints, WebServiceKind,
 };
 
 pub use crate::engine::coords::{
@@ -78,7 +78,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.39.0";
+pub const SCHEMA_VERSION: &str = "0.40.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -375,11 +375,34 @@ pub enum FileStatus {
     },
 }
 
+/// Coverage of one recognized lockfile or exact-version manifest format.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct VersionSources {
+    /// Files detected by name outside vendor and ignored directories.
+    pub detected: u64,
+    /// Unknown when source identifiers are unavailable.
+    pub contributing: Option<u64>,
+    // Internal join keys. Do not emit an additional per-file array.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub files: Vec<Ident>,
+}
+
 /// Files, line counts, encodings and origin. Counts in `totals`, `kinds` and
 /// `languages` cover first-party files only; generated and vendored files are
 /// counted in their own buckets.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Inventory {
+    /// Recognized version inventories, keyed by a normalized format identifier
+    /// such as `cargo_lock` or `packages_config`. Includes unsupported or
+    /// unreadable formats. A file contributes if it yielded at least one
+    /// version, not necessarily every version. The key identifies a format,
+    /// not a path.
+    pub version_sources: BTreeMap<String, VersionSources>,
+    /// First-party C# files absent from an explicit project compile list. This is not a build result.
+    pub unmatched_compile_count: u64,
+    /// File identifiers for the above count, omitted in aggregate mode.
+    pub unmatched_compile_files: Vec<Ident>,
     /// One identifier per scan root, in command-line order. Empty in `aggregate`.
     pub roots: Vec<Ident>,
     /// First-party files with a recognized language that were read: not

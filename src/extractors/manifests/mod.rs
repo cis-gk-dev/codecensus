@@ -5,10 +5,12 @@
 //! (`build.xml`), Ivy (`ivy.xml`, `ivysettings.xml`), .NET (`.csproj`,
 //! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
 //! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
-//! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
-//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), Rust (`Cargo.toml`),
-//! Python (`pyproject.toml`, `requirements*.txt`, `setup.cfg`, `Pipfile`),
-//! lockfiles (counted) and committed jars and DLLs. It
+//! (`package.json`, Bun `bun.lock`, `.npmrc`, `.yarnrc.yml`,
+//! `pnpm-workspace.yaml`), composer (`composer.json`), Dart and Flutter
+//! (`pubspec.yaml`), Rust (`Cargo.toml`), Python (`pyproject.toml`,
+//! `requirements*.txt`, `setup.cfg`, `Pipfile`), lockfiles (counted and read
+//! for exact pins, as are exact literal `packages.config` versions) and
+//! committed jars and DLLs. It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
 //! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
 //! `report::manifests` types document the output.
@@ -721,6 +723,41 @@ impl<'a> Builder<'a> {
                         purl,
                         version,
                         direct,
+                    });
+            }
+        }
+        // Legacy `packages.config` is a manifest with exact literal versions,
+        // not a lockfile: its pins have their own kind and are not counted in
+        // `summary.lockfiles`.
+        for partial in self.partials {
+            let Body::Project(project) = &partial.body else {
+                continue;
+            };
+            if project.system != BuildSystem::PackagesConfig {
+                continue;
+            }
+            for raw in lock::packages_config_locked(project) {
+                let Some(version) = Version::parse(&raw.version) else {
+                    continue;
+                };
+                let own = self.declared_in_scan(raw.system, raw.namespace.as_deref(), &raw.name);
+                let Some(purl) = self.scan.purl(
+                    raw.system,
+                    raw.namespace.as_deref(),
+                    &raw.name,
+                    own,
+                    raw.foreign,
+                ) else {
+                    continue;
+                };
+                dependencies
+                    .locked_packages
+                    .push(crate::report::LockedPackage {
+                        lockfile: partial.id.clone(),
+                        kind: crate::report::LockfileKind::PackagesConfig,
+                        purl,
+                        version,
+                        direct: raw.direct.unwrap_or(true),
                     });
             }
         }

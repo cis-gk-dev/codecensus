@@ -235,6 +235,8 @@ fn target_of(hit: Hit) -> TouchpointTarget {
         Hit::Proto(kind) => TouchpointTarget::Protocol { kind },
         Hit::Sched(kind) => TouchpointTarget::Schedule { kind },
         Hit::Cloud(kind) => TouchpointTarget::Cloud { kind },
+        Hit::Provider(kind) => TouchpointTarget::Provider { kind },
+        Hit::Browser(kind) => TouchpointTarget::BrowserAutomation { kind },
         Hit::FileIo => TouchpointTarget::FileIo,
     }
 }
@@ -252,6 +254,8 @@ fn fold(seen: &Seen, file: Option<&Ident>, plain: bool, report: &mut Sections) {
             Hit::Proto(k) => add(section.protocols.entry(k).or_default(), n),
             Hit::Sched(k) => add(section.schedules.entry(k).or_default(), n),
             Hit::Cloud(k) => add(section.cloud.entry(k).or_default(), n),
+            Hit::Provider(k) => add(section.providers.entry(k).or_default(), n),
+            Hit::Browser(k) => add(section.browser_automation.entry(k).or_default(), n),
             Hit::FileIo => add(&mut section.file_io, n),
         }
     }

@@ -20,6 +20,7 @@ pub struct InventoryExtractor;
 
 /// What one file contributes to the inventory.
 pub struct Facts {
+    version_source: Option<&'static str>,
     id: Option<Ident>,
     language: Option<LanguageType>,
     origin: Origin,
@@ -62,6 +63,38 @@ fn collect_blobs(
     }
 }
 
+// Count candidate inputs independently from successful manifest parsing.
+fn version_source(file: &FileInput) -> Option<&'static str> {
+    if file.is_gitignored() || file.origin() == Origin::Vendored {
+        return None;
+    }
+    let filename = file.name_lowercase();
+    [
+        "bun.lock",
+        "bun.lockb",
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "pnpm-lock.yaml",
+        "yarn.lock",
+        "cargo.lock",
+        "pubspec.lock",
+        "packages.config",
+        "packages.lock.json",
+        "package.resolved",
+        "podfile.lock",
+        "composer.lock",
+        "poetry.lock",
+        "pdm.lock",
+        "pipfile.lock",
+        "uv.lock",
+        "gradle.lockfile",
+        "go.sum",
+        "gemfile.lock",
+    ]
+    .into_iter()
+    .find(|name| filename == *name)
+}
+
 impl Extractor for InventoryExtractor {
     type Partial = Facts;
 
@@ -93,6 +126,7 @@ impl Extractor for InventoryExtractor {
             _ => None,
         };
         Ok(Facts {
+            version_source: version_source(file),
             id: file.id().cloned(),
             language: file.language(),
             origin: file.origin(),
@@ -109,6 +143,16 @@ impl Extractor for InventoryExtractor {
         let inventory = &mut report.inventory;
         inventory.roots = scan.roots.clone();
         for facts in partials {
+            if let Some(kind) = facts.version_source {
+                let source = inventory
+                    .version_sources
+                    .entry(kind.replace(['.', '-'], "_"))
+                    .or_default();
+                source.detected += 1;
+                if let Some(id) = &facts.id {
+                    source.files.push(id.clone());
+                }
+            }
             *inventory.origins.entry(facts.origin).or_default() += 1;
             inventory.gitignored_files += u64::from(facts.gitignored);
             if let Some(encoding) = facts.encoding {

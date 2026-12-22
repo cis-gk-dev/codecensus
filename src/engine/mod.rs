@@ -31,6 +31,7 @@ pub mod vocab;
 mod walk;
 
 use std::any::Any;
+use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -39,6 +40,7 @@ use std::sync::Arc;
 use rayon::prelude::*;
 use tokei::{Config, LanguageType};
 
+use crate::build_scope::{self, BuildScope};
 use crate::extract::{Depth, Registry, Scan};
 use crate::report::{FailureKind, FileCoverage, FileStatus, Report, SkipReason};
 use decode::Decoded;
@@ -78,6 +80,8 @@ struct Processed {
     counts_toward_partial: bool,
     /// First-party readable text with no recognized language.
     unclassified_first_party: bool,
+    /// First-party C# file outside a trusted explicit legacy compile list.
+    unmatched_compile: bool,
     extension: Option<ExtensionToken>,
     /// One slot per extractor, in registry order.
     partials: Vec<Partial>,
@@ -107,6 +111,7 @@ pub(crate) fn run(
     if let Some(progress) = &settings.progress {
         progress.set_total(walked.entries.len() as u64);
     }
+    let scope = compute_build_scope(&walked.entries, settings);
 
     let mut rels: Vec<String> = walked.entries.iter().map(|e| e.rel()).collect();
     rels.sort_unstable();
@@ -129,6 +134,11 @@ pub(crate) fn run(
             rel: e.rel(),
         })
         .collect();
+    let lookup = ScanLookup {
+        rels: &rels,
+        table: &table,
+        scope: &scope,
+    };
     let extract = || -> Vec<Processed> {
         walked
             .entries
@@ -136,7 +146,7 @@ pub(crate) fn run(
             .enumerate()
             .map(|(index, entry)| {
                 let key = FileKey::new(index);
-                let done = process(entry, key, settings, &ids, registry, &rels, &table);
+                let done = process(entry, key, settings, &ids, registry, &lookup);
                 if let Some(progress) = &settings.progress {
                     progress.file_done();
                 }
@@ -151,8 +161,8 @@ pub(crate) fn run(
         Some(path) if settings.git.enabled => git::load_alias(path)?,
         _ => git::Mailmap::default(),
     };
-    let (mut processed, (history, coverage, source)) = rayon::join(extract, || {
-        git::collect(
+    let (mut processed, (history, coverage, source, membership)) = rayon::join(extract, || {
+        git::collect_with_membership(
             &roots,
             &scanned,
             &ids,
@@ -163,6 +173,18 @@ pub(crate) fn run(
     });
 
     account(report, &processed, walked.unreadable);
+    let mut unmatched_compile_count = 0u64;
+    let mut unmatched_compile_files = Vec::new();
+    for file in &processed {
+        if file.unmatched_compile {
+            unmatched_compile_count += 1;
+            if let Some(id) = &file.id {
+                unmatched_compile_files.push(id.clone());
+            }
+        }
+    }
+    report.inventory.unmatched_compile_count = unmatched_compile_count;
+    report.inventory.unmatched_compile_files = unmatched_compile_files;
     report.git = history;
     report.coverage.git = coverage;
     report.meta.source = source;
@@ -182,7 +204,76 @@ pub(crate) fn run(
             .collect();
         extractor.finish(partials, &scan, &mut report.sections());
     }
+    git::apply_secret_tracking(&membership, &mut report.secrets, &walked.entries);
     Ok(())
+}
+
+fn name_extension_is(name: &str, extension: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(stem, ext)| !stem.is_empty() && ext.eq_ignore_ascii_case(extension))
+}
+
+/// Reads every `.csproj` entry before the parallel pass and builds the
+/// conservative C# compile scope. Unreadable, symlinked, excluded, ignored or
+/// oversized project files still act as a barrier for the files below them,
+/// but contribute no exclusion.
+fn compute_build_scope(entries: &[Entry], settings: &Settings) -> BuildScope {
+    let mut directory_build = HashSet::new();
+    for entry in entries {
+        let name = entry.name.to_ascii_lowercase();
+        if name == "directory.build.props" || name == "directory.build.targets" {
+            directory_build.insert((entry.root_index, entry.rel().to_ascii_lowercase()));
+        }
+    }
+    let has_directory_build = |entry: &Entry| -> bool {
+        let names = ["directory.build.props", "directory.build.targets"];
+        if names
+            .iter()
+            .any(|name| directory_build.contains(&(entry.root_index, (*name).to_string())))
+        {
+            return true;
+        }
+        (1..=entry.dirs.len()).any(|depth| {
+            let prefix = entry.dirs[..depth].join("/").to_ascii_lowercase();
+            names.iter().any(|name| {
+                directory_build.contains(&(entry.root_index, format!("{prefix}/{name}")))
+            })
+        })
+    };
+
+    let mut scope = BuildScope::default();
+    for entry in entries {
+        if !name_extension_is(&entry.name, "csproj") {
+            continue;
+        }
+        let dir = entry.dirs.join("/");
+        let parsed = if entry.kind == Kind::File
+            && !entry.excluded
+            && !entry.gitignored
+            && entry.size <= settings.max_file_size
+        {
+            read_bounded(&entry.path, settings.max_file_size)
+                .ok()
+                .and_then(|bytes| match decode::decode(&bytes) {
+                    Decoded::Text { text, .. } => Some(build_scope::parse_project(
+                        &text,
+                        &dir,
+                        has_directory_build(entry),
+                    )),
+                    Decoded::Binary => None,
+                })
+        } else {
+            None
+        }
+        .unwrap_or_else(build_scope::ParsedProject::open);
+        scope.add_project(build_scope::Project {
+            root_index: entry.root_index,
+            dir,
+            explicit: parsed.explicit,
+            trusted: parsed.trusted,
+        });
+    }
+    scope
 }
 
 fn canonical_roots(paths: &[PathBuf]) -> Result<Vec<Root>, String> {
@@ -333,27 +424,38 @@ fn read(entry: &Entry, max_file_size: u64) -> Fetched {
     }
 }
 
+struct ScanLookup<'a> {
+    rels: &'a [String],
+    table: &'a Arc<FileTable>,
+    scope: &'a BuildScope,
+}
+
 fn process(
     entry: &Entry,
     key: FileKey,
     settings: &Settings,
     ids: &Arc<Identifiers>,
     registry: &Registry,
-    rels: &[String],
-    table: &Arc<FileTable>,
+    lookup: &ScanLookup<'_>,
 ) -> Processed {
     let rel = entry.rel();
-    let order = input::PathOrder::new(rels.binary_search(&rel).unwrap_or_default());
+    let order = input::PathOrder::new(lookup.rels.binary_search(&rel).unwrap_or_default());
     let id = ids.file(entry.root_index, &rel);
     let language = match entry.kind {
         Kind::File => language_for(entry),
         _ => None,
     };
+    let in_build_scope = lookup.scope.in_scope(
+        entry.root_index,
+        &entry.dirs,
+        &rel,
+        name_extension_is(&entry.name, "cs"),
+    );
     let extension = (entry.kind == Kind::File && language.is_none())
         .then(|| ExtensionToken::from_file_name(&entry.name));
 
     let mut input = FileInput {
-        table: Arc::clone(table),
+        table: Arc::clone(lookup.table),
         key,
         minter: input::Minter {
             ids: Arc::clone(ids),
@@ -369,6 +471,7 @@ fn process(
         line_endings: None,
         origin: classify::origin_from_path(&entry.dirs, &entry.name),
         gitignored: entry.gitignored,
+        in_build_scope,
         size_bytes: entry.size,
         content: Content::Skipped(SkipReason::Special),
         syntax: Default::default(),
@@ -383,6 +486,7 @@ fn process(
                 syntax_errors: false,
                 counts_toward_partial: input.origin == Origin::FirstParty && !input.gitignored,
                 unclassified_first_party: false,
+                unmatched_compile: false,
                 extension,
                 partials: empty_slots(registry),
             };
@@ -391,7 +495,9 @@ fn process(
         Fetched::Text { encoding, text } => {
             input.encoding = Some(encoding);
             input.line_endings = Some(classify::line_ending(&text));
-            if input.origin == Origin::FirstParty && classify::has_generated_header(&text) {
+            if input.origin == Origin::FirstParty
+                && classify::has_generated_header(&entry.name, &text)
+            {
                 input.origin = Origin::Generated;
             }
             input.content = if classify::is_minified(&entry.name, &text) {
@@ -402,6 +508,10 @@ fn process(
         }
     }
 
+    let unmatched_compile = !in_build_scope
+        && language == Some(LanguageType::CSharp)
+        && input.origin == Origin::FirstParty
+        && input.encoding.is_some();
     let (status, syntax_errors, partials) = run_extractors(&input, registry);
     Processed {
         id,
@@ -411,6 +521,7 @@ fn process(
         unclassified_first_party: language.is_none()
             && input.origin == Origin::FirstParty
             && input.encoding.is_some(),
+        unmatched_compile,
         extension,
         partials,
     }

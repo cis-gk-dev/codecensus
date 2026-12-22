@@ -194,6 +194,7 @@ impl ScanSummary {
 pub const OMITTED_FIELDS: &[(&str, &str)] = &[
     ("coverage", "files"),
     ("inventory", "files"),
+    ("inventory", "unmatched_compile_files"),
     ("tokens", "files"),
     ("metrics", "functions"),
     ("metrics", "types"),

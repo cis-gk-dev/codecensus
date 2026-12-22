@@ -90,12 +90,32 @@ pub struct Touchpoints {
     /// `*.cron` or `*.crontab` file or a `.timer` unit. Each value is the files
     /// and evidence showing that mechanism.
     pub schedules: BTreeMap<ScheduleKind, Tally>,
-    /// Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence
-    /// is the package or namespace prefix of an import, of a package a
-    /// manifest declares, or of a `class` attribute in XML configuration (a
-    /// Spring bean, for example). Each value is the files and evidence
-    /// showing that family.
+    /// Cloud SDK families in use, keyed by `aws`, `azure`, `gcp` or
+    /// `cloudflare`. Evidence is the package or namespace prefix of an import,
+    /// of a package a manifest declares, or of a `class` attribute in XML
+    /// configuration (a Spring bean, for example). `cloudflare` covers the
+    /// `cloudflare`, `@cloudflare`, `wrangler`, `partyserver` and `cf/config`
+    /// names and the `cloudflare:workers` runtime module. Each value is the
+    /// files and evidence showing that family.
     pub cloud: BTreeMap<CloudKind, Tally>,
+    /// External API and application-service providers in use, keyed by
+    /// provider (`apify`, `google_gemini`, `browserbase`, `browserless`,
+    /// `scrapingbee`, `scraperapi`, `brightdata`, `zenrows`). Evidence is a
+    /// package an import names, a package a manifest declares, or a created
+    /// type (`ApifyClient`, `GoogleGenerativeAI`, `GoogleGenAI`). Browser
+    /// automation libraries are tools, not external providers, and are counted
+    /// under `browser_automation`. Names, accounts, actor ids and credentials
+    /// are never recorded. Each value is the files and evidence showing that
+    /// provider.
+    pub providers: BTreeMap<ProviderKind, Tally>,
+    /// Browser automation tools in use, keyed by tool (`playwright`,
+    /// `puppeteer`, `selenium`, `webdriverio`, `cypress`, `nightwatch`,
+    /// `stagehand`). Evidence is a package an import names, a package a
+    /// manifest declares, or a constructed tool (`Stagehand`). These are tools
+    /// and not external service providers; providers such as `browserbase` are
+    /// under `providers`. Each value is the files and evidence showing that
+    /// tool.
+    pub browser_automation: BTreeMap<BrowserToolKind, Tally>,
     /// Occurrences of allowlisted configuration keys, keyed by a fixed
     /// vocabulary (for example `database_url`, `database_password`,
     /// `server_port`, `broker_url`). Each value is the number of times that
@@ -170,6 +190,16 @@ pub enum TouchpointTarget {
     Cloud {
         #[schemars(description = "The cloud provider SDK family.")]
         kind: CloudKind,
+    },
+    /// An external API or application-service provider.
+    Provider {
+        #[schemars(description = "The external provider kind.")]
+        kind: ProviderKind,
+    },
+    /// A browser automation tool.
+    BrowserAutomation {
+        #[schemars(description = "The browser automation tool kind.")]
+        kind: BrowserToolKind,
     },
     /// File system read or write calls.
     FileIo,
@@ -403,16 +433,52 @@ pub enum TerraformService {
     Other,
 }
 
-/// A cloud provider SDK family: `aws`, `azure` or `gcp`. Recognized from the
-/// package or namespace prefix of an import, of a package a manifest
-/// declares, or of a `class` attribute in XML configuration, such as
-/// `com.amazonaws`, `@azure` or `google.cloud`.
+/// A cloud provider SDK family: `aws`, `azure`, `gcp` or `cloudflare`.
+/// Recognized from the package or namespace prefix of an import, of a package
+/// a manifest declares, or of a `class` attribute in XML configuration, such
+/// as `com.amazonaws`, `@azure`, `google.cloud`, `cloudflare`, `@cloudflare`,
+/// `wrangler`, `partyserver` or `cf/config`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CloudKind {
     Aws,
     Azure,
     Gcp,
+    Cloudflare,
+}
+
+/// An external API or application-service provider: `apify`,
+/// `google_gemini`, `browserbase`, `browserless`, `scrapingbee`,
+/// `scraperapi`, `brightdata` or `zenrows`. Recognized from package imports,
+/// manifest packages and created client types. Browser automation libraries
+/// are tools and are counted under `browser_automation`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderKind {
+    Apify,
+    GoogleGemini,
+    Browserbase,
+    Browserless,
+    Scrapingbee,
+    Scraperapi,
+    Brightdata,
+    Zenrows,
+}
+
+/// A browser automation tool: `playwright`, `puppeteer`, `selenium`,
+/// `webdriverio`, `cypress`, `nightwatch` or `stagehand`. Recognized from
+/// package imports, manifest packages and a constructed `Stagehand` client. A
+/// tool is kept apart from external providers, which are under `providers`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BrowserToolKind {
+    Playwright,
+    Puppeteer,
+    Selenium,
+    Webdriverio,
+    Cypress,
+    Nightwatch,
+    Stagehand,
 }
 
 /// The closed list of configuration key names the report may count: database
@@ -504,13 +570,22 @@ pub struct Infra {
     /// or `.yaml`; `azure-pipelines.yml` or `.yaml`; `bitbucket-pipelines.yml`;
     /// and `Jenkinsfile`, `Jenkinsfile.*` or `*.jenkinsfile`.
     pub ci: BTreeMap<CiSystem, u64>,
-    /// Count of packaging and deployment descriptors, keyed by `war`, `ear`,
-    /// `iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per
-    /// file. `war` and `ear` count each binary `.war` or `.ear` file, each
-    /// `pom.xml` with that `<packaging>`, and each `build.gradle` or
-    /// `build.gradle.kts` that applies the Gradle plugin of that name: in a
-    /// `plugins` block on one line or many, or with `apply plugin:`. A plugin
-    /// declared `apply false` is not counted.
+    /// Files with deployment, packaging or platform-marker evidence, keyed
+    /// by `war`, `ear`, `iis_config`, `procfile`, `systemd_service`,
+    /// `systemd_timer`, `cloudflare_wrangler`, `cloudflare_durable_objects`,
+    /// `windows_win_exe`, `windows_library`, `windows_installer` or
+    /// `windows_installer_artifact`. These are file observations, not proof
+    /// that a deployment exists or works. `war` and `ear` count each binary
+    /// `.war` or `.ear` file, each `pom.xml` with that `<packaging>`, and each
+    /// `build.gradle` or `build.gradle.kts` that applies the Gradle plugin of
+    /// that name: in a `plugins` block on one line or many, or with
+    /// `apply plugin:`. A plugin declared `apply false` is not counted.
+    /// `cloudflare_wrangler` counts Wrangler and Cloudflare Worker config
+    /// files. `cloudflare_durable_objects` counts files with Durable Objects
+    /// bindings, migrations or source types. `windows_win_exe` and
+    /// `windows_library` count Windows project files by `OutputType`;
+    /// `windows_installer` counts installer projects and scripts, and
+    /// `windows_installer_artifact` counts built packages separately.
     pub deployment: BTreeMap<DeploymentKind, u64>,
     /// Count of application and web server configuration or descriptor files,
     /// keyed by server (`tomcat`, `jetty`, `wildfly`, `weblogic`, `websphere`,
@@ -542,6 +617,18 @@ pub struct Infra {
     /// Operations and build facts: observability, migrations, signing, lint
     /// and format configs, toolchain pins, image pinning and CI test commands.
     pub ops: OpsFacts,
+    /// Node.js versions declared in Dockerfiles and version files, keyed by
+    /// source and numeric version: `docker_final:<version>` for a Node `FROM`
+    /// stage that is the last stage (the final image), `docker_build:<version>`
+    /// for a Node `FROM` stage before the last stage, and
+    /// `version_file:<version>` for the first numeric version in a `.nvmrc`
+    /// or `.node-version` file. The value is the count of stages or files.
+    /// Versions are numeric only: a leading `v` is dropped and an image tag
+    /// keeps only its leading numeric version (`node:22-bookworm` gives `22`,
+    /// `node:20.11.0-alpine` gives `20.11.0`). A stage alias resolves to the
+    /// stage it names. A non-numeric value (`latest`, `lts`, `current`,
+    /// `lts/*`, `22.x`) is not counted.
+    pub node_versions: BTreeMap<String, u64>,
 }
 
 /// Operations and build facts, each a count. Every field is present and 0
@@ -803,6 +890,28 @@ pub enum DeploymentKind {
     Procfile,
     SystemdService,
     SystemdTimer,
+    /// A Wrangler or Cloudflare Worker configuration file: `wrangler.toml`,
+    /// `wrangler.json`, `wrangler.jsonc`, `wrangler.<name>.toml`/`.json`/
+    /// `.jsonc`, `wrangler.config.*` or `cloudflare.config.*`. One per file.
+    CloudflareWrangler,
+    /// A file with Durable Objects evidence, counted once per file: a Wrangler
+    /// or Cloudflare config that names `durable_objects`, `durableObject`,
+    /// `new_classes` or `new_sqlite_classes`, or a first-party source file
+    /// that names `DurableObject`/`durableObject` types or bindings or
+    /// references `partyserver`.
+    CloudflareDurableObjects,
+    /// A `.csproj`, `.vbproj` or `.fsproj` project whose `OutputType` is
+    /// `WinExe`: a Windows GUI executable. One per project file.
+    WindowsWinExe,
+    /// A Windows-targeted `.csproj`, `.vbproj` or `.fsproj` project whose
+    /// `OutputType` is `Library`: a legacy non-SDK .NET Framework project, a
+    /// project whose target framework contains `-windows`, or one that uses
+    /// WPF, Windows Forms, WinUI or the Windows App SDK. One per project file.
+    WindowsLibrary,
+    /// A Windows installer file: `.vdproj`, `.wixproj`, `.wxs`, `.iss`,
+    /// `.nsi`, `.aip`, `.msi`, `.msix` or `.msixbundle`. One per file.
+    WindowsInstaller,
+    WindowsInstallerArtifact,
 }
 
 /// An application or web server, recognized from the name of a configuration

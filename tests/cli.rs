@@ -172,6 +172,36 @@ fn ops_and_build_facts_are_counted_for_the_ops_fixture() {
 }
 
 #[test]
+fn version_source_coverage_includes_unparsed_inputs_without_disclosing_paths() {
+    let root = tempfile::tempdir().unwrap();
+    let sub = root.path().join("sensitive-project-name");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("bun.lockb"), b"\0\0\0").unwrap();
+    fs::write(sub.join("Cargo.lock"), "version = 3\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n").unwrap();
+    for mode in ["plain", "hashed", "aggregate"] {
+        let mut args = vec!["--privacy", mode];
+        if mode == "plain" {
+            args.push("--confirm-plain");
+        }
+        let raw = scan_with(root.path(), &args);
+        let report = json(&raw);
+        let sources = &report["inventory"]["version_sources"];
+        assert_eq!(sources["bun_lockb"]["detected"], 1);
+        assert_eq!(sources["cargo_lock"]["detected"], 1);
+        if mode != "plain" {
+            assert!(!raw.contains("sensitive-project-name"));
+        }
+        if mode == "aggregate" {
+            assert!(sources["bun_lockb"]["contributing"].is_null());
+            assert!(sources["cargo_lock"].get("files").is_none());
+        } else {
+            assert_eq!(sources["bun_lockb"]["contributing"], 0);
+            assert_eq!(sources["cargo_lock"]["contributing"], 1);
+        }
+    }
+}
+
+#[test]
 fn locked_packages_cover_every_lockfile_kind_with_direct_transitive_and_privacy() {
     let root = fixtures_dir().join("locked-packages");
     let plain: Value = serde_json::from_str(&scan_with(

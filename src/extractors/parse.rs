@@ -3,7 +3,7 @@
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use tree_sitter::{Node, ParseOptions, Parser, Tree};
+use tree_sitter::{Node, ParseOptions, Parser, Range, Tree};
 
 use crate::extract::FileInput;
 use crate::report::SourceLanguage;
@@ -89,14 +89,55 @@ pub(crate) fn syntax_tree(file: &FileInput, grammar: &tree_sitter::Language) -> 
     file.syntax_tree(grammar, parse)
 }
 
+/// A shared time budget for parsing several regions of one file. Component
+/// extractors parse each script block on its own, and the budget keeps the
+/// total for the file under the same bound as one parse.
+pub(super) struct ParseSession {
+    started: Instant,
+}
+
+impl ParseSession {
+    pub(super) fn new() -> Self {
+        Self {
+            started: Instant::now(),
+        }
+    }
+
+    /// Parses only `range` of `source` with `grammar`. Node byte offsets and
+    /// points stay in `source` coordinates, so the script's original lines
+    /// and whitespace are kept without copying or rewriting its text.
+    pub(super) fn parse_range(
+        &self,
+        grammar: &tree_sitter::Language,
+        source: &str,
+        range: Range,
+    ) -> Option<Tree> {
+        parse_with_budget(grammar, source, &[range], self.started)
+    }
+}
+
 /// Parses `source` with `grammar`. Extractors call [`syntax_tree`], which
 /// parses a file once; only tests reach this directly. `None` when the parser gives up (budget
 /// exhausted), which the caller records as a parse failure.
 fn parse(grammar: &tree_sitter::Language, source: &str) -> Option<Tree> {
+    parse_with_budget(grammar, source, &[], Instant::now())
+}
+
+fn parse_with_budget(
+    grammar: &tree_sitter::Language,
+    source: &str,
+    ranges: &[Range],
+    started: Instant,
+) -> Option<Tree> {
+    if started.elapsed() > PARSE_BUDGET {
+        return None;
+    }
     let mut parser = Parser::new();
     parser.set_language(grammar).ok()?;
+    if !ranges.is_empty() {
+        parser.set_included_ranges(ranges).ok()?;
+    }
     let bytes = source.as_bytes();
-    let started = Instant::now();
     let mut over_budget = |_: &tree_sitter::ParseState| {
         if started.elapsed() > PARSE_BUDGET {
             ControlFlow::Break(())

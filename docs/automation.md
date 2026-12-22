@@ -22,7 +22,7 @@ codecensus scan <path>... --out <dir> --summary-json
 - `--summary-only` writes `codecensus-summary.json` instead of the full report
   and HTML. It has the same sections and fields, except that the unbounded
   arrays of records are left out: `coverage.files`, `inventory.files`,
-  `tokens.files`, `metrics.functions`, `metrics.types`, `graph.nodes`,
+  `inventory.unmatched_compile_files`, `tokens.files`, `metrics.functions`, `metrics.types`, `graph.nodes`,
   `graph.edges`, `clones.buckets`, `clones.files`, `git.files`,
   `git.co_change.pairs`, `dependencies.manifests`, `dependencies.dependencies`,
   `dependencies.registries`, `dependencies.artifacts` and `runtimes.targets`.
@@ -54,7 +54,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.39.0",
+  "schema_version": "0.40.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -179,7 +179,13 @@ score or grade. The thresholds in it are scan settings it records, such as
 
 ## Locked package versions
 
-`dependencies.locked_packages` lists the packages lockfiles pin: one record per package with the lockfile `kind` (`npm`, `yarn_classic`, `yarn_berry`, `pnpm`, `composer`, `pub`, `cargo`, `poetry`, `uv`, `pipenv`, `swift_pm`, `gradle_lock`, `nuget_lock`), `purl` (package URL without version, e.g. `pkg:npm/lodash`), resolved `version`, `direct` (declared by a project manifest of the scan, or by the lockfile's own direct/transitive marker for pub and NuGet) and `lockfile` (absent in `aggregate`). A public registry package is named in clear in `purl`; private, workspace, path and git packages are salted identifiers in `hashed` and named only in `plain`; `aggregate` lists only packages named in clear. The summary report leaves `locked_packages` out.
+`dependencies.locked_packages` lists exact package versions: one record per package with the source `kind` (`npm`, `bun`, `yarn_classic`, `yarn_berry`, `pnpm`, `composer`, `pub`, `cargo`, `poetry`, `uv`, `pipenv`, `swift_pm`, `gradle_lock`, `nuget_lock`, `packages_config`), `purl` (package URL without version, e.g. `pkg:npm/lodash`), resolved `version`, `direct` (declared by a project manifest of the scan, or by the lockfile's own direct/transitive marker for pub and NuGet) and `lockfile` (absent in `aggregate`). `packages_config` is a legacy manifest declaration, not a lockfile pin; its flat list does not establish dependency depth, and it is not counted in `summary.lockfiles`. A public registry package is named in clear in `purl`; private, workspace, path and git packages are salted identifiers in `hashed` and named only in `plain`; `aggregate` lists only packages named in clear. The summary report leaves `locked_packages` out.
+
+`inventory.version_sources` reports extraction denominators independently of successful parsing. Keys are normalized format identifiers such as `cargo_lock`, `bun_lock` or `packages_config`; `detected` counts matching candidate files, and `contributing` counts files that supplied at least one package version. `contributing` is absent in `aggregate` because file identifiers are absent. A file that contributes at least one version can still contain unparsed entries. Unsupported candidates such as `bun.lockb` remain visible with zero contributing files. `inventory.unmatched_compile_count` and `inventory.unmatched_compile_files` identify first-party C# files outside explicit legacy project compile lists; the list is omitted in `aggregate` and summary output.
+
+`secrets.tracking` counts pattern matches by Git path membership at `HEAD` (`present_at_head`, `absent_at_head`, `unknown`). It is a path check only and makes no claim that a matched value was committed.
+
+`touchpoints.providers` and `touchpoints.browser_automation` separate service SDK or API evidence from browser automation tooling. Release-related file observations in `infra.deployment` (Cloudflare Wrangler configs and Durable Objects markers, Windows project types and installers) and `infra.node_versions` (Docker stages and version files) are paths and counts, not proof of deployments or builds.
 
 ## Findings with line ranges
 

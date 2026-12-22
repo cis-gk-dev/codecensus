@@ -124,6 +124,23 @@ pub fn scan(options: ScanOptions) -> Result<Report, Box<dyn Error + Send + Sync>
             .install(|| engine::run(&settings, options.privacy, &registry(), &mut report))?,
     }
 
+    let contributing: std::collections::BTreeSet<_> = report
+        .dependencies
+        .locked_packages
+        .iter()
+        .filter_map(|p| p.lockfile.as_ref())
+        .collect();
+    for source in report.inventory.version_sources.values_mut() {
+        if source.files.len() as u64 == source.detected {
+            source.contributing = Some(
+                source
+                    .files
+                    .iter()
+                    .filter(|id| contributing.contains(*id))
+                    .count() as u64,
+            );
+        }
+    }
     if options.fixed_clock.is_none() {
         report.meta.duration_ms = started.elapsed().as_millis() as u64;
     }

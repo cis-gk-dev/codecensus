@@ -3,13 +3,16 @@
 //! The count says how many packages a lockfile pins. The listed packages
 //! carry a package URL, the resolved version and whether a manifest of the
 //! scan declares them directly; no other field of the lockfile leaves this
-//! module, and a resource name or integrity hash is never read.
+//! module, and a resource name or integrity hash is never read. Bun's text
+//! `bun.lock` is read as JSONC for npm packages, and a legacy NuGet
+//! `packages.config` manifest contributes exact literal pins with kind
+//! `packages_config` (not counted as a lockfile).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use serde_json::Value;
 
-use crate::extract::{FileInput, PackageSystem};
+use crate::extract::{FileInput, PackageSystem, Version};
 use crate::report::{Lockfile, LockfileKind};
 
 /// One package a lockfile pins, before the privacy layer and version grammar.
@@ -50,6 +53,8 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
     }
     if file.has_name("package-lock.json") || file.has_name("npm-shrinkwrap.json") {
         Some(LockfileKind::Npm)
+    } else if file.has_name("bun.lock") {
+        Some(LockfileKind::Bun)
     } else if file.has_name("pnpm-lock.yaml") {
         Some(LockfileKind::Pnpm)
     } else if file.has_name("composer.lock") {
@@ -89,6 +94,11 @@ pub(super) fn read(kind: LockfileKind, text: Option<&str>) -> Parsed {
     };
     let (kind, packages, locked) = match kind {
         LockfileKind::Npm => (kind, npm(text), npm_locked(text)),
+        LockfileKind::Bun => {
+            let (count, pins) = bun_locked(text);
+            (kind, count, pins)
+        }
+        LockfileKind::PackagesConfig => (kind, 0, Vec::new()),
         LockfileKind::Composer => (kind, composer(text), composer_locked(text)),
         LockfileKind::Cargo => (kind, cargo(text), cargo_locked(text)),
         LockfileKind::Pnpm => (kind, pnpm(text), pnpm_locked(text, "packages:")),
@@ -368,6 +378,207 @@ fn npm_v1(deps: &serde_json::Map<String, Value>, out: &mut Vec<RawLocked>, depth
             npm_v1(inner, out, depth + 1);
         }
     }
+}
+
+/// `bun.lock` is JSONC: comments and trailing commas are allowed.
+fn strip_jsonc(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut without_comments = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    let mut in_string = false;
+    let mut escaped = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_string {
+            without_comments.push(b);
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_string = true;
+            without_comments.push(b);
+            i += 1;
+        } else if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+            without_comments.push(b' ');
+        } else {
+            without_comments.push(b);
+            i += 1;
+        }
+    }
+    let mut out = Vec::with_capacity(without_comments.len());
+    let mut i = 0;
+    let mut in_string = false;
+    let mut escaped = false;
+    while i < without_comments.len() {
+        let b = without_comments[i];
+        if in_string {
+            out.push(b);
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_string = true;
+            out.push(b);
+            i += 1;
+            continue;
+        }
+        if b == b',' {
+            let mut j = i + 1;
+            while j < without_comments.len() && without_comments[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if without_comments
+                .get(j)
+                .is_some_and(|&next| next == b'}' || next == b']')
+            {
+                i += 1;
+                continue;
+            }
+        }
+        out.push(b);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_default()
+}
+
+fn parse_bun_json(text: &str) -> Option<serde_json::Map<String, Value>> {
+    let stripped = strip_jsonc(text.trim_start_matches('\u{feff}'));
+    let Value::Object(root) = serde_json::from_str(&stripped).ok()? else {
+        return None;
+    };
+    Some(root)
+}
+
+fn bun_direct_names(root: &serde_json::Map<String, Value>) -> Option<HashSet<String>> {
+    let Value::Object(workspaces) = root.get("workspaces")? else {
+        return None;
+    };
+    let mut names = HashSet::new();
+    for workspace in workspaces.values().filter_map(Value::as_object) {
+        for section in [
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+            "peerDependencies",
+        ] {
+            if let Some(deps) = workspace.get(section).and_then(Value::as_object) {
+                names.extend(deps.keys().cloned());
+            }
+        }
+    }
+    Some(names)
+}
+
+/// `name@version` or `@scope/name@version` from the first element of a Bun
+/// package entry. An alias or a malformed identity is left out.
+fn split_bun_package(identity: &str) -> Option<(String, String)> {
+    let identity = identity.trim();
+    let at = identity.rfind('@')?;
+    if at == 0 {
+        return None;
+    }
+    let name = &identity[..at];
+    let version = &identity[at + 1..];
+    if name.is_empty() || version.is_empty() {
+        return None;
+    }
+    if name.starts_with('@') {
+        let (scope, bare) = name.split_once('/')?;
+        if scope.len() < 2 || bare.is_empty() || bare.contains('@') {
+            return None;
+        }
+    } else if name.contains('@') {
+        return None;
+    }
+    Some((name.to_string(), version.to_string()))
+}
+
+fn bun_foreign(version: &str, registry: &str) -> bool {
+    let protocol = |text: &str, list: &[&str]| list.iter().any(|p| text.starts_with(p));
+    protocol(version, &["file:", "link:", "workspace:", "portal:"])
+        || protocol(version, &["git+", "github:", "git:", "http:", "https:"])
+        || protocol(registry, &["file:", "link:", "workspace:", "portal:"])
+}
+
+fn bun_locked(text: &str) -> (u64, Vec<RawLocked>) {
+    let Some(root) = parse_bun_json(text) else {
+        return (0, Vec::new());
+    };
+    let direct_names = bun_direct_names(&root);
+    let Some(Value::Object(packages)) = root.get("packages") else {
+        return (0, Vec::new());
+    };
+    let mut out = Vec::new();
+    for (key, entry) in packages {
+        let Some(fields) = entry.as_array() else {
+            continue;
+        };
+        let Some(identity) = fields.first().and_then(Value::as_str) else {
+            continue;
+        };
+        let Some((full, version)) = split_bun_package(identity) else {
+            continue;
+        };
+        let registry = fields.get(1).and_then(Value::as_str).unwrap_or("");
+        let foreign = bun_foreign(&version, registry);
+        let direct = direct_names
+            .as_ref()
+            .map(|names| names.contains(&full) && key.as_str() == full);
+        let (namespace, name) = split_npm(&full);
+        out.push(RawLocked {
+            system: PackageSystem::Npm,
+            namespace,
+            name,
+            version,
+            foreign,
+            direct,
+        });
+    }
+    (packages.len() as u64, out)
+}
+
+/// Exact literal versions a legacy `packages.config` declares. The file is a
+/// manifest, not a lockfile; its pins keep a distinct kind in the report.
+pub(super) fn packages_config_locked(project: &super::model::Project) -> Vec<RawLocked> {
+    project
+        .deps
+        .iter()
+        .filter_map(|dep| {
+            let version = dep.version.as_deref()?;
+            Version::parse(version)?;
+            Some(RawLocked {
+                system: PackageSystem::Nuget,
+                namespace: None,
+                name: dep.name.clone(),
+                version: version.to_string(),
+                foreign: false,
+                direct: Some(true),
+            })
+        })
+        .collect()
 }
 
 fn composer_locked(text: &str) -> Vec<RawLocked> {

@@ -98,6 +98,10 @@ impl std::fmt::Debug for PathOrder {
 pub struct FileKey(usize);
 
 impl FileKey {
+    pub(in crate::engine) fn index(self) -> usize {
+        self.0
+    }
+
     pub(in crate::engine) fn new(index: usize) -> Self {
         Self(index)
     }
@@ -256,6 +260,7 @@ pub struct FileInput {
     pub(in crate::engine) line_endings: Option<LineEnding>,
     pub(in crate::engine) origin: Origin,
     pub(in crate::engine) gitignored: bool,
+    pub(in crate::engine) in_build_scope: bool,
     pub(in crate::engine) size_bytes: u64,
     pub(in crate::engine) content: Content,
     pub(in crate::engine) syntax: SyntaxCache,
@@ -330,6 +335,15 @@ impl FileInput {
     /// Listed in a `.gitignore`. Marked, never skipped.
     pub fn is_gitignored(&self) -> bool {
         self.gitignored
+    }
+
+    /// False when the engine's prepass found this C# file under an explicit,
+    /// unconditional legacy project compile list that omits it. True for every
+    /// other file, including SDK projects, conditional or wildcard lists and
+    /// missing or incomplete project data. A scope hint, never a verified
+    /// build result.
+    pub fn in_build_scope(&self) -> bool {
+        self.in_build_scope
     }
 
     pub fn size_bytes(&self) -> u64 {
@@ -530,6 +544,7 @@ impl FileInput {
             line_endings: Some(super::classify::line_ending(text)),
             origin: Origin::FirstParty,
             gitignored: false,
+            in_build_scope: true,
             size_bytes: text.len() as u64,
             content: Content::Text(text.to_string()),
             syntax: SyntaxCache::default(),

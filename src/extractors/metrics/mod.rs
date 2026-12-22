@@ -26,8 +26,14 @@
 //! (Halstead operators and operands, McCabe cyclomatic) and write the walk
 //! against `tree-sitter` directly. No source from it is copied, so no MPL-2.0
 //! file enters the tree.
+//!
+//! Vue SFCs, Svelte components and HTML files are measured only in their
+//! supported JavaScript or TypeScript `<script>` blocks. Markup, templates,
+//! inert data scripts, external scripts and unsupported script languages are
+//! not parsed. Each script block is read in the original file's coordinates,
+//! so function records keep the component file and its lines.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use tokei::LanguageType;
 
@@ -38,6 +44,7 @@ use crate::report::{
 };
 
 mod common;
+mod component;
 mod csharp;
 pub(in crate::extractors) mod dart;
 mod ecma;
@@ -49,7 +56,7 @@ pub(in crate::extractors) mod python;
 mod rust;
 pub(in crate::extractors) mod swift;
 
-use crate::extractors::parse::syntax_tree;
+use crate::extractors::parse::{syntax_tree, ParseSession};
 use measure::{FunctionMeasure, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
@@ -72,6 +79,16 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
         LanguageType::Rust => Some(&rust::Rust),
         LanguageType::Python => Some(&python::Python),
         LanguageType::Swift => Some(&swift::Swift),
+        _ => None,
+    }
+}
+
+/// The component format for a file language, if it embedded scripts.
+fn component_kind(language: LanguageType) -> Option<component::ComponentKind> {
+    match language {
+        LanguageType::Vue => Some(component::ComponentKind::Vue),
+        LanguageType::Svelte => Some(component::ComponentKind::Svelte),
+        LanguageType::Html => Some(component::ComponentKind::Html),
         _ => None,
     }
 }
@@ -136,16 +153,33 @@ impl Extractor for MetricsExtractor {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        file.text().is_some()
-            && file.origin() == crate::report::Origin::FirstParty
+        if file.text().is_none()
+            || !file.in_build_scope()
+            || file.origin() != crate::report::Origin::FirstParty
             // TypeScript declaration files hold no bodies; some TS 5.x
             // syntax in them is newer than the grammar.
-            && !file.name_lowercase().ends_with(".d.ts")
-            && file.language().and_then(syntax_for).is_some()
+            || file.name_lowercase().ends_with(".d.ts")
+        {
+            return false;
+        }
+        let Some(language) = file.language() else {
+            return false;
+        };
+        if syntax_for(language).is_some() {
+            return true;
+        }
+        let Some(kind) = component_kind(language) else {
+            return false;
+        };
+        file.text()
+            .is_some_and(|text| component::has_script(kind, text))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Parsed, Failure> {
         let language = file.language().ok_or_else(Failure::internal)?;
+        if let Some(kind) = component_kind(language) {
+            return extract_component(file, language, kind);
+        }
         let syntax = syntax_for(language).ok_or_else(Failure::internal)?;
         let text = file.text().ok_or_else(Failure::internal)?;
         let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
@@ -212,6 +246,91 @@ impl Extractor for MetricsExtractor {
     }
 }
 
+/// Parses each supported script block of a Vue, Svelte or HTML file in its
+/// original source coordinates and merges the measurements under the file's
+/// primary language.
+fn extract_component(
+    file: &FileInput,
+    language: LanguageType,
+    kind: component::ComponentKind,
+) -> Result<Parsed, Failure> {
+    let text = file.text().ok_or_else(Failure::internal)?;
+    let blocks = component::scripts(kind, text);
+    let session = ParseSession::new();
+    let mut functions = Vec::new();
+    let mut types = Vec::new();
+    let mut function_names = HashSet::new();
+    let mut type_names = HashSet::new();
+    let mut syntax_errors = false;
+
+    for block in blocks {
+        let body = text
+            .get(block.range.start_byte..block.range.end_byte)
+            .ok_or_else(Failure::internal)?;
+        if body.trim().is_empty() {
+            continue;
+        }
+        let syntax: &'static dyn Syntax = match block.language {
+            component::ScriptLanguage::JavaScript => &JAVASCRIPT,
+            component::ScriptLanguage::TypeScript => &TYPESCRIPT,
+            component::ScriptLanguage::Tsx => &TSX,
+        };
+        let grammar = syntax.grammar();
+        let tree = session
+            .parse_range(&grammar, text, block.range)
+            .ok_or_else(Failure::parse)?;
+        let measured = measure::measure_tree(syntax, &tree, text);
+        syntax_errors |= measured.syntax_errors;
+        for mut function in measured.functions {
+            function.name = unique_name(&mut function_names, function.name);
+            functions.push(function);
+        }
+        for mut type_ in measured.types {
+            type_.name = unique_name(&mut type_names, type_.name);
+            types.push(type_);
+        }
+    }
+
+    Ok(Parsed {
+        file: file.id().cloned(),
+        language: language.into(),
+        syntax_errors,
+        functions: functions
+            .into_iter()
+            .map(|f| (file.entity_id(EntityKind::Function, &f.name), f))
+            .collect(),
+        types: types
+            .into_iter()
+            .map(|t| (file.entity_id(EntityKind::Type, &t.name), t))
+            .collect(),
+    })
+}
+
+/// Keeps names unique among the blocks of one component file, using the same
+/// `#2`, `#3` suffix convention as the measuring walk uses within one tree.
+fn unique_name(seen: &mut HashSet<String>, name: String) -> String {
+    if seen.insert(name.clone()) {
+        return name;
+    }
+    let (base, start) = split_suffix(&name).unwrap_or((name.as_str(), 2));
+    let mut suffix = start;
+    loop {
+        let candidate = format!("{base}#{suffix}");
+        if seen.insert(candidate.clone()) {
+            return candidate;
+        }
+        suffix += 1;
+    }
+}
+
+fn split_suffix(name: &str) -> Option<(&str, u64)> {
+    let (base, digits) = name.rsplit_once('#')?;
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some((base, digits.parse::<u64>().ok()?.max(2)))
+}
+
 /// Every value of one language, kept until the distributions are computed.
 #[derive(Default)]
 struct Values {
@@ -276,6 +395,8 @@ impl Values {
     }
 }
 
+#[cfg(test)]
+mod component_tests;
 #[cfg(test)]
 mod csharp_tests;
 #[cfg(test)]

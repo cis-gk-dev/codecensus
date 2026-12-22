@@ -211,7 +211,36 @@ expression: report
         }
       }
     ],
-    "locked_packages": [],
+    "locked_packages": [
+      {
+        "direct": true,
+        "kind": "packages_config",
+        "lockfile": "64ba8b93846ec91e",
+        "purl": "pkg:nuget/Newtonsoft.Json",
+        "version": "9.0.1"
+      },
+      {
+        "direct": true,
+        "kind": "packages_config",
+        "lockfile": "64ba8b93846ec91e",
+        "purl": "pkg:nuget/Microsoft.AspNet.WebPages",
+        "version": "3.2.3"
+      },
+      {
+        "direct": true,
+        "kind": "packages_config",
+        "lockfile": "64ba8b93846ec91e",
+        "purl": "pkg:nuget/6bfc168d0f6151b6",
+        "version": "2.4.0"
+      },
+      {
+        "direct": true,
+        "kind": "packages_config",
+        "lockfile": "64ba8b93846ec91e",
+        "purl": "pkg:nuget/Microsoft.Net.Compilers",
+        "version": "1.3.2"
+      }
+    ],
     "manifests": [
       {
         "build_system": "dotnet_legacy",
@@ -677,13 +706,15 @@ expression: report
     "compose_images": {},
     "compose_services": 0,
     "deployment": {
-      "iis_config": 1
+      "iis_config": 1,
+      "windows_library": 2
     },
     "dockerfiles": 0,
     "helm_charts": 0,
     "iac": {},
     "kubernetes_files": 0,
     "kubernetes_kinds": {},
+    "node_versions": {},
     "ops": {
       "ci_test_commands": 0,
       "image_pinning": {
@@ -958,12 +989,20 @@ expression: report
       "comments": 1,
       "files": 9
     },
+    "unmatched_compile_count": 0,
+    "unmatched_compile_files": [],
     "unrecognized_files": 3,
     "vendored": {
       "blanks": 0,
       "code": 0,
       "comments": 0,
       "files": 0
+    },
+    "version_sources": {
+      "packages_config": {
+        "contributing": 1,
+        "detected": 1
+      }
     }
   },
   "invisible_logic": {
@@ -989,7 +1028,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.39.0"
+    "schema_version": "0.40.0"
   },
   "metrics": {
     "functions": [
@@ -1240,7 +1279,13 @@ expression: report
         "occurrences": 1
       }
     },
-    "total": 1
+    "total": 1,
+    "tracking": {
+      "unknown": {
+        "files": 1,
+        "occurrences": 1
+      }
+    }
   },
   "tests": {
     "assertions": {},
@@ -1442,6 +1487,7 @@ expression: report
     }
   },
   "touchpoints": {
+    "browser_automation": {},
     "cloud": {},
     "config_keys": {
       "connection_string": 1
@@ -1458,6 +1504,7 @@ expression: report
     },
     "http_clients": {},
     "protocols": {},
+    "providers": {},
     "queues": {},
     "schedules": {},
     "web_services": {}

@@ -11,6 +11,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems::Tally;
+use crate::extract::FileKey;
 use crate::privacy::Ident;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
@@ -412,6 +413,17 @@ pub struct Secrets {
     /// Count of likely secrets of all kinds. The sum of
     /// `kinds[..].occurrences`.
     pub total: u64,
+    /// Findings by whether the file that holds them has a file at its
+    /// relative path in the `HEAD` tree, with fixed keys `present_at_head`,
+    /// `absent_at_head` and `unknown`. `present_at_head` means `HEAD`'s tree
+    /// holds a blob or symlink at the path; the working file may differ from
+    /// `HEAD`. `absent_at_head` means `HEAD` was read and has no file at the
+    /// path, so the file is untracked or staged only. `unknown` means
+    /// `--no-git`, no repository at the scan root, or `HEAD` or its tree
+    /// could not be read. A key with no finding is absent. The sums of
+    /// `files` and `occurrences` equal `files_with_secrets` and `total`. Only
+    /// counts; no path is kept. The same at every privacy level.
+    pub tracking: BTreeMap<String, SecretCount>,
     /// Files and occurrences by secret kind: `aws_access_key`,
     /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
     /// `google_api_key`, `connection_string_password`, `password_assignment`
@@ -452,6 +464,50 @@ pub struct Secrets {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schemars(default)]
     pub findings: Vec<SecretFinding>,
+    /// Per-file hit counts for the engine's Git membership join. Never
+    /// serialized or described in the schema.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) file_hits: BTreeMap<FileKey, u64>,
+}
+
+impl Secrets {
+    /// Records one file's likely-secret count for the engine's Git `HEAD`
+    /// membership join. Never serialized.
+    pub(crate) fn record_file_hits(&mut self, file: FileKey, occurrences: u64) {
+        if occurrences > 0 {
+            self.file_hits.insert(file, occurrences);
+        }
+    }
+
+    /// Folds the recorded per-file hit counts into `tracking`.
+    /// `in_head(file)` is `Some(true)` when the file is present in the `HEAD`
+    /// tree, `Some(false)` when `HEAD` was read and the file is absent, and
+    /// `None` when membership is unknown.
+    pub(crate) fn track_file_hits(&mut self, in_head: impl Fn(FileKey) -> Option<bool>) {
+        let hits = std::mem::take(&mut self.file_hits);
+        for (file, occurrences) in hits {
+            self.add_tracking(in_head(file), occurrences);
+        }
+    }
+
+    /// Adds one file with `occurrences` findings to the fixed tracking key
+    /// for `in_head`: `Some(true)` is `present_at_head`, `Some(false)` is
+    /// `absent_at_head`, and `None` is `unknown`.
+    pub(crate) fn add_tracking(&mut self, in_head: Option<bool>, occurrences: u64) {
+        if occurrences == 0 {
+            return;
+        }
+        let key = match in_head {
+            Some(true) => "present_at_head",
+            Some(false) => "absent_at_head",
+            None => "unknown",
+        };
+        self.tracking
+            .entry(key.to_string())
+            .or_default()
+            .add_file(occurrences);
+    }
 }
 
 /// One likely secret finding at a location, written in `plain` privacy only.
@@ -578,4 +634,61 @@ pub enum SecretKind {
 /// `numerator * 1000 / denominator`, or `None` for a zero denominator.
 pub(crate) fn permille(numerator: u64, denominator: u64) -> Option<u64> {
     (denominator > 0).then(|| numerator.saturating_mul(1000) / denominator)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tracking_uses_only_fixed_keys_and_counts() {
+        let mut secrets = Secrets::default();
+        secrets.add_tracking(Some(true), 2);
+        secrets.add_tracking(Some(true), 1);
+        secrets.add_tracking(Some(false), 3);
+        secrets.add_tracking(None, 4);
+        secrets.add_tracking(None, 0);
+
+        let keys: Vec<&str> = secrets.tracking.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["absent_at_head", "present_at_head", "unknown"]);
+        assert_eq!(
+            secrets.tracking["present_at_head"],
+            SecretCount {
+                files: 2,
+                occurrences: 3
+            }
+        );
+        assert_eq!(
+            secrets.tracking["absent_at_head"],
+            SecretCount {
+                files: 1,
+                occurrences: 3
+            }
+        );
+        assert_eq!(
+            secrets.tracking["unknown"],
+            SecretCount {
+                files: 1,
+                occurrences: 4
+            }
+        );
+
+        let value = serde_json::to_value(&secrets).unwrap();
+        assert!(value.get("file_hits").is_none());
+        for entry in value["tracking"].as_object().unwrap().values() {
+            let entry = entry.as_object().unwrap();
+            assert!(entry
+                .keys()
+                .all(|key| key == "files" || key == "occurrences"));
+        }
+    }
+
+    #[test]
+    fn tracking_omits_empty_buckets_and_is_serialized_when_empty() {
+        let mut secrets = Secrets::default();
+        secrets.add_tracking(Some(false), 0);
+        assert!(secrets.tracking.is_empty());
+        let value = serde_json::to_value(&secrets).unwrap();
+        assert_eq!(value["tracking"], serde_json::json!({}));
+    }
 }

@@ -184,7 +184,8 @@ impl Extractor for ClonesExtractor {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        file.text().is_some()
+        file.in_build_scope()
+            && file.text().is_some()
             && file.origin() == crate::report::Origin::FirstParty
             && file.language().is_some_and(is_parsed)
     }

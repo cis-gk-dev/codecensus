@@ -117,6 +117,19 @@
       ],
       "type": "object"
     },
+    "BrowserToolKind": {
+      "description": "A browser automation tool: `playwright`, `puppeteer`, `selenium`,\n`webdriverio`, `cypress`, `nightwatch` or `stagehand`. Recognized from\npackage imports, manifest packages and a constructed `Stagehand` client. A\ntool is kept apart from external providers, which are under `providers`.",
+      "enum": [
+        "playwright",
+        "puppeteer",
+        "selenium",
+        "webdriverio",
+        "cypress",
+        "nightwatch",
+        "stagehand"
+      ],
+      "type": "string"
+    },
     "BuildSystem": {
       "description": "A build or dependency-management system, told apart by the file it reads.",
       "oneOf": [
@@ -1412,11 +1425,12 @@
       "type": "object"
     },
     "CloudKind": {
-      "description": "A cloud provider SDK family: `aws`, `azure` or `gcp`. Recognized from the\npackage or namespace prefix of an import, of a package a manifest\ndeclares, or of a `class` attribute in XML configuration, such as\n`com.amazonaws`, `@azure` or `google.cloud`.",
+      "description": "A cloud provider SDK family: `aws`, `azure`, `gcp` or `cloudflare`.\nRecognized from the package or namespace prefix of an import, of a package\na manifest declares, or of a `class` attribute in XML configuration, such\nas `com.amazonaws`, `@azure`, `google.cloud`, `cloudflare`, `@cloudflare`,\n`wrangler`, `partyserver` or `cf/config`.",
       "enum": [
         "aws",
         "azure",
-        "gcp"
+        "gcp",
+        "cloudflare"
       ],
       "type": "string"
     },
@@ -2511,7 +2525,7 @@
           "type": "array"
         },
         "locked_packages": {
-          "description": "Packages lockfiles pin to a resolved version, in file order of the\nlockfiles. A public registry package is named in clear in its `purl`;\nprivate, workspace and path packages are salted identifiers in `hashed`\nand named only in `plain`. A package whose version does not parse as a\n`Version` is omitted. In `aggregate` only packages named in clear are\nlisted.",
+          "description": "Packages lockfiles pin to a resolved version, and exact literal legacy\n`packages.config` entries, in file order of the lockfiles. A public\nregistry package is named in clear in its `purl`; private, workspace\nand path packages are salted identifiers in `hashed` and named only in\n`plain`. A package whose version does not parse as a `Version` is\nomitted. In `aggregate` only packages named in clear are listed.",
           "items": {
             "$ref": "#/$defs/LockedPackage"
           },
@@ -5360,7 +5374,7 @@
             "minimum": 0,
             "type": "integer"
           },
-          "description": "Count of packaging and deployment descriptors, keyed by `war`, `ear`,\n`iis_config`, `procfile`, `systemd_service` or `systemd_timer`, one per\nfile. `war` and `ear` count each binary `.war` or `.ear` file, each\n`pom.xml` with that `<packaging>`, and each `build.gradle` or\n`build.gradle.kts` that applies the Gradle plugin of that name: in a\n`plugins` block on one line or many, or with `apply plugin:`. A plugin\ndeclared `apply false` is not counted.",
+          "description": "Files with deployment, packaging or platform-marker evidence, keyed\nby `war`, `ear`, `iis_config`, `procfile`, `systemd_service`,\n`systemd_timer`, `cloudflare_wrangler`, `cloudflare_durable_objects`,\n`windows_win_exe`, `windows_library`, `windows_installer` or\n`windows_installer_artifact`. These are file observations, not proof\nthat a deployment exists or works. `war` and `ear` count each binary\n`.war` or `.ear` file, each `pom.xml` with that `<packaging>`, and each\n`build.gradle` or `build.gradle.kts` that applies the Gradle plugin of\nthat name: in a `plugins` block on one line or many, or with\n`apply plugin:`. A plugin declared `apply false` is not counted.\n`cloudflare_wrangler` counts Wrangler and Cloudflare Worker config\nfiles. `cloudflare_durable_objects` counts files with Durable Objects\nbindings, migrations or source types. `windows_win_exe` and\n`windows_library` count Windows project files by `OutputType`;\n`windows_installer` counts installer projects and scripts, and\n`windows_installer_artifact` counts built packages separately.",
           "type": "object"
         },
         "dockerfiles": {
@@ -5530,6 +5544,15 @@
           },
           "type": "object"
         },
+        "node_versions": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Node.js versions declared in Dockerfiles and version files, keyed by\nsource and numeric version: `docker_final:<version>` for a Node `FROM`\nstage that is the last stage (the final image), `docker_build:<version>`\nfor a Node `FROM` stage before the last stage, and\n`version_file:<version>` for the first numeric version in a `.nvmrc`\nor `.node-version` file. The value is the count of stages or files.\nVersions are numeric only: a leading `v` is dropped and an image tag\nkeeps only its leading numeric version (`node:22-bookworm` gives `22`,\n`node:20.11.0-alpine` gives `20.11.0`). A stage alias resolves to the\nstage it names. A non-numeric value (`latest`, `lts`, `current`,\n`lts/*`, `22.x`) is not counted.",
+          "type": "object"
+        },
         "ops": {
           "$ref": "#/$defs/OpsFacts",
           "description": "Operations and build facts: observability, migrations, signing, lint\nand format configs, toolchain pins, image pinning and CI test commands."
@@ -5587,7 +5610,8 @@
         "terraform_providers",
         "terraform_services",
         "ci_deploy_jobs",
-        "ops"
+        "ops",
+        "node_versions"
       ],
       "type": "object"
     },
@@ -6674,6 +6698,19 @@
           "$ref": "#/$defs/LineCounts",
           "description": "First-party files with a recognized language that were read: not\nskipped (minified or oversized, for example) and not failed. Every\nrecognized language counts here, so `code` includes the lines of data\nfiles such as JSON and YAML and `comments` includes the text of prose\nsuch as Markdown. `kinds` splits these counts by kind; its\n`programming` entry is the measure of code."
         },
+        "unmatched_compile_count": {
+          "description": "First-party C# files absent from an explicit project compile list. This is not a build result.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unmatched_compile_files": {
+          "description": "File identifiers for the above count, omitted in aggregate mode.",
+          "items": {
+            "$ref": "#/$defs/Ident"
+          },
+          "type": "array"
+        },
         "unrecognized_files": {
           "description": "First-party readable text files with no recognized language.",
           "format": "uint64",
@@ -6683,9 +6720,19 @@
         "vendored": {
           "$ref": "#/$defs/LineCounts",
           "description": "Vendored files with a recognized language that were read, as for\n`totals`. A file that a `.gitignore` matches, such as an installed\n`node_modules` package, is not read (`gitignored` in\n`coverage.skipped`) and is not counted here."
+        },
+        "version_sources": {
+          "additionalProperties": {
+            "$ref": "#/$defs/VersionSources"
+          },
+          "description": "Recognized version inventories, keyed by a normalized format identifier\nsuch as `cargo_lock` or `packages_config`. Includes unsupported or\nunreadable formats. A file contributes if it yielded at least one\nversion, not necessarily every version. The key identifies a format,\nnot a path.",
+          "type": "object"
         }
       },
       "required": [
+        "version_sources",
+        "unmatched_compile_count",
+        "unmatched_compile_files",
         "roots",
         "totals",
         "kinds",
@@ -7532,15 +7579,15 @@
       "type": "object"
     },
     "LockedPackage": {
-      "description": "One package a lockfile pins to an exact version.",
+      "description": "One package a lockfile pins, or a legacy `packages.config` declares, to an\nexact version.",
       "properties": {
         "direct": {
-          "description": "True when a project manifest of the scan declares this package\ndirectly; false for a package only reached through another package.",
+          "description": "True when a project manifest of the scan declares this package\ndirectly, or the package is a top-level `packages.config` entry; false\nfor a package seen only as a dependency of another package. A flat\n`packages.config` list does not establish dependency depth.",
           "type": "boolean"
         },
         "kind": {
           "$ref": "#/$defs/LockfileKind",
-          "description": "Which package manager wrote the lockfile."
+          "description": "Which package manager wrote the lockfile, or `packages_config` for an\nexact literal version declared by a legacy `packages.config`."
         },
         "lockfile": {
           "anyOf": [
@@ -7551,7 +7598,7 @@
               "type": "null"
             }
           ],
-          "description": "Identifier of the lockfile that pins it. `None` in `aggregate`."
+          "description": "Identifier of the source file that pins it: a lockfile, or a\n`packages.config` manifest. `None` in `aggregate`."
         },
         "purl": {
           "$ref": "#/$defs/Purl",
@@ -7559,7 +7606,7 @@
         },
         "version": {
           "$ref": "#/$defs/Version",
-          "description": "The resolved version the lockfile pins."
+          "description": "The resolved version the lockfile pins, or the exact literal version\ndeclared by a legacy `packages.config`."
         }
       },
       "required": [
@@ -7591,7 +7638,7 @@
       "type": "object"
     },
     "LockfileKind": {
-      "description": "A lockfile kind, told apart by the file it reads.",
+      "description": "A lockfile kind, told apart by the file it reads, plus legacy\n`packages.config` as an exact-pin source.",
       "oneOf": [
         {
           "const": "npm",
@@ -7611,6 +7658,11 @@
         {
           "const": "pnpm",
           "description": "`pnpm-lock.yaml`.",
+          "type": "string"
+        },
+        {
+          "const": "bun",
+          "description": "Bun's text `bun.lock` (JSONC).",
           "type": "string"
         },
         {
@@ -7656,6 +7708,11 @@
         {
           "const": "nuget_lock",
           "description": "NuGet's `packages.lock.json`.",
+          "type": "string"
+        },
+        {
+          "const": "packages_config",
+          "description": "A legacy `packages.config` manifest with exact literal versions. It is\ncounted in `manifests`, not in `summary.lockfiles`.",
           "type": "string"
         }
       ]
@@ -9349,6 +9406,20 @@
       ],
       "type": "string"
     },
+    "ProviderKind": {
+      "description": "An external API or application-service provider: `apify`,\n`google_gemini`, `browserbase`, `browserless`, `scrapingbee`,\n`scraperapi`, `brightdata` or `zenrows`. Recognized from package imports,\nmanifest packages and created client types. Browser automation libraries\nare tools and are counted under `browser_automation`.",
+      "enum": [
+        "apify",
+        "google_gemini",
+        "browserbase",
+        "browserless",
+        "scrapingbee",
+        "scraperapi",
+        "brightdata",
+        "zenrows"
+      ],
+      "type": "string"
+    },
     "PublicName": {
       "description": "A public coordinate part (group or artifact name), or any name in plain privacy.",
       "type": "string"
@@ -10047,12 +10118,20 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "tracking": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretCount"
+          },
+          "description": "Findings by whether the file that holds them has a file at its\nrelative path in the `HEAD` tree, with fixed keys `present_at_head`,\n`absent_at_head` and `unknown`. `present_at_head` means `HEAD`'s tree\nholds a blob or symlink at the path; the working file may differ from\n`HEAD`. `absent_at_head` means `HEAD` was read and has no file at the\npath, so the file is untracked or staged only. `unknown` means\n`--no-git`, no repository at the scan root, or `HEAD` or its tree\ncould not be read. A key with no finding is absent. The sums of\n`files` and `occurrences` equal `files_with_secrets` and `total`. Only\ncounts; no path is kept. The same at every privacy level.",
+          "type": "object"
         }
       },
       "required": [
         "files_scanned",
         "files_with_secrets",
         "total",
+        "tracking",
         "kinds",
         "path_classes",
         "entropy",
@@ -11996,6 +12075,42 @@
           "type": "object"
         },
         {
+          "description": "An external API or application-service provider.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/ProviderKind",
+              "description": "The external provider kind."
+            },
+            "type": {
+              "const": "provider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A browser automation tool.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/BrowserToolKind",
+              "description": "The browser automation tool kind."
+            },
+            "type": {
+              "const": "browser_automation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
           "description": "File system read or write calls.",
           "properties": {
             "type": {
@@ -12031,14 +12146,45 @@
     "Touchpoints": {
       "description": "What the code and configuration of first-party files reach out to. Each\nmap is keyed by a closed kind and holds a `Tally` of `files` and\n`evidence`: a file that only imports a library adds one to `evidence` for\nthat kind, and a file with uses of it (a created or declared type, a call,\na connection string, a configuration entry) adds one per use. A `class`\nattribute in an XML configuration file (a Spring bean, for example) is\nevidence for the kind its class name maps to. The\nevidence lists below name the main sources; the full rules are in\n`src/extractors/touchpoints/`. Names, hosts and credentials are not\nrecorded, only the kind. A kind with no evidence is absent from its map.\nPrivacy level does not change this section.",
       "properties": {
+        "browser_automation": {
+          "additionalProperties": false,
+          "description": "Browser automation tools in use, keyed by tool (`playwright`,\n`puppeteer`, `selenium`, `webdriverio`, `cypress`, `nightwatch`,\n`stagehand`). Evidence is a package an import names, a package a\nmanifest declares, or a constructed tool (`Stagehand`). These are tools\nand not external service providers; providers such as `browserbase` are\nunder `providers`. Each value is the files and evidence showing that\ntool.",
+          "properties": {
+            "cypress": {
+              "$ref": "#/$defs/Tally"
+            },
+            "nightwatch": {
+              "$ref": "#/$defs/Tally"
+            },
+            "playwright": {
+              "$ref": "#/$defs/Tally"
+            },
+            "puppeteer": {
+              "$ref": "#/$defs/Tally"
+            },
+            "selenium": {
+              "$ref": "#/$defs/Tally"
+            },
+            "stagehand": {
+              "$ref": "#/$defs/Tally"
+            },
+            "webdriverio": {
+              "$ref": "#/$defs/Tally"
+            }
+          },
+          "type": "object"
+        },
         "cloud": {
           "additionalProperties": false,
-          "description": "Cloud SDK families in use, keyed by `aws`, `azure` or `gcp`. Evidence\nis the package or namespace prefix of an import, of a package a\nmanifest declares, or of a `class` attribute in XML configuration (a\nSpring bean, for example). Each value is the files and evidence\nshowing that family.",
+          "description": "Cloud SDK families in use, keyed by `aws`, `azure`, `gcp` or\n`cloudflare`. Evidence is the package or namespace prefix of an import,\nof a package a manifest declares, or of a `class` attribute in XML\nconfiguration (a Spring bean, for example). `cloudflare` covers the\n`cloudflare`, `@cloudflare`, `wrangler`, `partyserver` and `cf/config`\nnames and the `cloudflare:workers` runtime module. Each value is the\nfiles and evidence showing that family.",
           "properties": {
             "aws": {
               "$ref": "#/$defs/Tally"
             },
             "azure": {
+              "$ref": "#/$defs/Tally"
+            },
+            "cloudflare": {
               "$ref": "#/$defs/Tally"
             },
             "gcp": {
@@ -12218,6 +12364,37 @@
           },
           "type": "object"
         },
+        "providers": {
+          "additionalProperties": false,
+          "description": "External API and application-service providers in use, keyed by\nprovider (`apify`, `google_gemini`, `browserbase`, `browserless`,\n`scrapingbee`, `scraperapi`, `brightdata`, `zenrows`). Evidence is a\npackage an import names, a package a manifest declares, or a created\ntype (`ApifyClient`, `GoogleGenerativeAI`, `GoogleGenAI`). Browser\nautomation libraries are tools, not external providers, and are counted\nunder `browser_automation`. Names, accounts, actor ids and credentials\nare never recorded. Each value is the files and evidence showing that\nprovider.",
+          "properties": {
+            "apify": {
+              "$ref": "#/$defs/Tally"
+            },
+            "brightdata": {
+              "$ref": "#/$defs/Tally"
+            },
+            "browserbase": {
+              "$ref": "#/$defs/Tally"
+            },
+            "browserless": {
+              "$ref": "#/$defs/Tally"
+            },
+            "google_gemini": {
+              "$ref": "#/$defs/Tally"
+            },
+            "scraperapi": {
+              "$ref": "#/$defs/Tally"
+            },
+            "scrapingbee": {
+              "$ref": "#/$defs/Tally"
+            },
+            "zenrows": {
+              "$ref": "#/$defs/Tally"
+            }
+          },
+          "type": "object"
+        },
         "queues": {
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
@@ -12249,6 +12426,8 @@
         "file_io",
         "schedules",
         "cloud",
+        "providers",
+        "browser_automation",
         "config_keys"
       ],
       "type": "object"
@@ -12347,6 +12526,30 @@
       "description": "A version: numbers and a closed list of qualifiers (SNAPSHOT, RELEASE, rc, ...), separated by . - _ or +.",
       "type": "string"
     },
+    "VersionSources": {
+      "description": "Coverage of one recognized lockfile or exact-version manifest format.",
+      "properties": {
+        "contributing": {
+          "description": "Unknown when source identifiers are unavailable.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "detected": {
+          "description": "Files detected by name outside vendor and ignored directories.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "detected"
+      ],
+      "type": "object"
+    },
     "VersionStatus": {
       "description": "How a version was stated, and whether it could be read.",
       "oneOf": [
@@ -12433,7 +12636,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.39.0/codecensus-report.schema.json",
+  "$id": "https://github.com/rafazafar/codecensus/schemas/0.40.0/codecensus-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {
