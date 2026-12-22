@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
+use crate::extractors::component;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::rust_use;
 use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
@@ -179,6 +180,28 @@ pub(super) fn read(
         RustSignals::default()
     };
     Ok((root.has_error(), rust))
+}
+
+/// Reads the JavaScript and TypeScript inside a component file as one module.
+/// True when a script has error nodes.
+pub(super) fn read_component(
+    file: &FileInput,
+    text: &str,
+    seen: &mut Seen,
+) -> Result<bool, Failure> {
+    let scripts = component::scripts_of(file)?;
+    let mut signals = Signals::default();
+    prepare_lines(text.as_bytes());
+    for script in &scripts.trees {
+        walk(
+            Lang::Js,
+            script.tree.root_node(),
+            text.as_bytes(),
+            &mut signals,
+        );
+    }
+    decide(Lang::Js, &signals, seen);
+    Ok(scripts.syntax_errors)
 }
 
 fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {

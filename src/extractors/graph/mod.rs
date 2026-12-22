@@ -40,6 +40,7 @@ use crate::extract::{
     Depth, EntityKind, Extractor, Failure, FileInput, FileKey, Ident, PathOrder, Scan,
     ScanEntityKind,
 };
+use crate::extractors::component;
 use crate::report::{
     EdgeKind, EdgeSummary, GraphEdge, GraphNode, LanguageGraph, LanguageKey, NodeKind, Origin,
     ResolutionStatus, Sections,
@@ -184,14 +185,20 @@ fn language_for(language: LanguageType) -> Option<&'static dyn Language> {
     }
 }
 
-/// The language a file's graph is kept under: the JavaScript family is one.
-fn graph_language(language: LanguageType) -> LanguageType {
-    match language {
+/// The language a file's graph is kept under, for a file the graph reads. The
+/// JavaScript family is one, with the components that hold code of it.
+fn graph_language(file: &FileInput) -> Option<LanguageType> {
+    if component::holds_code(file) {
+        return Some(LanguageType::JavaScript);
+    }
+    let language = file.language()?;
+    language_for(language)?;
+    Some(match language {
         LanguageType::Jsx | LanguageType::TypeScript | LanguageType::Tsx => {
             LanguageType::JavaScript
         }
         other => other,
-    }
+    })
 }
 
 /// What one file contributes: code, or the configuration that resolves it.
@@ -414,7 +421,7 @@ impl Extractor for GraphExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (file.language().and_then(language_for).is_some()
+            && (graph_language(file).is_some()
                 || js_config::is_config(file)
                 || dart::is_pubspec(file)
                 || rust::is_cargo(file))
@@ -422,7 +429,7 @@ impl Extractor for GraphExtractor {
 
     fn extract(&self, file: &FileInput) -> Result<Part, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
-        let Some(language) = file.language().filter(|l| language_for(*l).is_some()) else {
+        let Some(language) = graph_language(file) else {
             if dart::is_pubspec(file) {
                 return Ok(Part::Pubspec(dart::Pubspec::read(file, text)));
             }
@@ -441,7 +448,7 @@ impl Extractor for GraphExtractor {
         Ok(Part::Source(FileGraph {
             file: file.id().cloned(),
             key: file.key(),
-            language: graph_language(language),
+            language,
             root: file.root_index(),
             order: file.path_order(),
             facts,

@@ -2,9 +2,9 @@
 
 use tokei::LanguageType;
 
-use super::component::{self, ComponentKind, ScriptLanguage};
 use super::{MetricsExtractor, Parsed};
 use crate::extract::{Extractor, FileInput};
+use crate::extractors::component::{self, ComponentKind, RegionKind, ScriptLanguage};
 use crate::report::LanguageKey;
 
 fn blocks(kind: ComponentKind, source: &str) -> Vec<(ScriptLanguage, &str)> {
@@ -355,5 +355,83 @@ fn malformed_script_reports_syntax_errors_without_mixing_markup() {
             .iter()
             .all(|(_, function)| function.name != "broken"),
         "the invalid declaration is not silently measured as a valid function"
+    );
+}
+
+#[test]
+fn an_astro_file_gives_frontmatter_scripts_and_expressions() {
+    let source = "---\nimport Card from './Card.astro';\nconst items: string[] = [];\n---\n\
+        <style>a { color: red }</style>\n<p title=\"{no}\">Don't {items.length} http://a</p>\n\
+        <ul class={items.map((i) => i > 'a')}>{items.map((i) => <li>{i}</li>)}</ul>\n\
+        <Card {...items} style={{ a: 1 }} />{/* note */}\n\
+        <script>const a: number = 1;</script>\n<script is:inline>var b;</script>\n\
+        <script type=\"application/ld+json\">{\"a\": 1}</script>\n";
+    use {RegionKind::*, ScriptLanguage::*};
+    let found: Vec<_> = component::scripts(ComponentKind::Astro, source)
+        .into_iter()
+        .map(|b| {
+            (
+                b.kind,
+                b.language,
+                source[b.range.start_byte..b.range.end_byte].trim(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                Script,
+                TypeScript,
+                "import Card from './Card.astro';\nconst items: string[] = [];"
+            ),
+            (Expression, Tsx, "items.length"),
+            (Expression, Tsx, "items.map((i) => i > 'a')"),
+            (Expression, Tsx, "items.map((i) => <li>{i}</li>)"),
+            (Script, TypeScript, "const a: number = 1;"),
+            (Script, JavaScript, "var b;"),
+        ]
+    );
+}
+
+#[test]
+fn an_astro_file_without_frontmatter_or_with_an_open_one_has_no_frontmatter() {
+    assert!(component::scripts(ComponentKind::Astro, "<h1>a</h1>\n---\nb\n---\n").is_empty());
+    assert!(component::scripts(ComponentKind::Astro, "---\nconst a = 1;\n").is_empty());
+}
+
+#[test]
+fn an_expression_the_grammar_rejects_is_counted_and_not_an_error() {
+    let source = "---\nconst a = 1;\n---\n{a && <!-- note --> <p>x</p>}\n{a}\n";
+    let file = FileInput::for_test("a.astro", source);
+    let scripts = component::scripts_of(&file).expect("parses");
+    assert_eq!(scripts.unread_expressions, 1);
+    assert_eq!(scripts.trees.len(), 2);
+    assert!(!scripts.syntax_errors);
+}
+
+#[test]
+fn many_open_braces_in_an_astro_file_scan_in_linear_time() {
+    let source = "{ a ".repeat(200_000);
+    let started = std::time::Instant::now();
+    component::scripts(ComponentKind::Astro, &source);
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn a_name_inside_an_attribute_expression_is_not_an_attribute() {
+    let source = "<script define:vars={{ src, lang }}>var a = src;</script>\n";
+    assert_eq!(
+        blocks(ComponentKind::Astro, source),
+        [(ScriptLanguage::JavaScript, "var a = src;")]
+    );
+}
+
+#[test]
+fn an_arrow_in_a_svelte_attribute_does_not_end_the_tag() {
+    let source = "<button on:click={() => go('</b>')}>x</button>\n<script>const a = 1;</script>\n";
+    assert_eq!(
+        blocks(ComponentKind::Svelte, source),
+        [(ScriptLanguage::JavaScript, "const a = 1;")]
     );
 }

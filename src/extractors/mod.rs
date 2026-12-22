@@ -10,6 +10,7 @@
 use crate::extract::Registry;
 
 pub mod clones;
+mod component;
 pub mod ecosystems;
 pub mod graph;
 pub mod inventory;

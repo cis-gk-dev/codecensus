@@ -150,14 +150,12 @@ pub(super) fn read(
     if file.has_extension("cs") {
         return csharp::read(file, text, out);
     }
-    if js::wants(file) {
-        return js::read(file, text, out);
-    }
     if is_php(file) {
         return php_file(file, text, &name, out);
     }
+    let syntax_errors = js::wants(file) && js::read(file, text, out)?;
     other(file, text, &name, out);
-    Ok(false)
+    Ok(syntax_errors)
 }
 
 fn php_file(

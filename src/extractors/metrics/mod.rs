@@ -27,11 +27,11 @@
 //! against `tree-sitter` directly. No source from it is copied, so no MPL-2.0
 //! file enters the tree.
 //!
-//! Vue SFCs, Svelte components and HTML files are measured only in their
-//! supported JavaScript or TypeScript `<script>` blocks. Markup, templates,
-//! inert data scripts, external scripts and unsupported script languages are
-//! not parsed. Each script block is read in the original file's coordinates,
-//! so function records keep the component file and its lines.
+//! Vue, Svelte and Astro components and HTML files are measured only in the
+//! regions `extractors::component` finds: supported `<script>` blocks, and
+//! Astro's frontmatter and expressions. Each region is read in the original
+//! file's coordinates, so function records keep the component file and its
+//! lines.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -44,7 +44,6 @@ use crate::report::{
 };
 
 mod common;
-mod component;
 mod csharp;
 pub(in crate::extractors) mod dart;
 mod ecma;
@@ -56,8 +55,9 @@ pub(in crate::extractors) mod python;
 mod rust;
 pub(in crate::extractors) mod swift;
 
-use crate::extractors::parse::{syntax_tree, ParseSession};
-use measure::{FunctionMeasure, Syntax, TypeMeasure};
+use crate::extractors::component::{self, ScriptLanguage, Scripts};
+use crate::extractors::parse::syntax_tree;
+use measure::{FunctionMeasure, Measured, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
 
@@ -83,13 +83,12 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
     }
 }
 
-/// The component format for a file language, if it embedded scripts.
-fn component_kind(language: LanguageType) -> Option<component::ComponentKind> {
+/// The syntax for one region of a component file.
+fn script_syntax(language: ScriptLanguage) -> &'static dyn Syntax {
     match language {
-        LanguageType::Vue => Some(component::ComponentKind::Vue),
-        LanguageType::Svelte => Some(component::ComponentKind::Svelte),
-        LanguageType::Html => Some(component::ComponentKind::Html),
-        _ => None,
+        ScriptLanguage::JavaScript => &JAVASCRIPT,
+        ScriptLanguage::TypeScript => &TYPESCRIPT,
+        ScriptLanguage::Tsx => &TSX,
     }
 }
 
@@ -104,17 +103,32 @@ pub(crate) struct FunctionSpan {
 /// A parsed source file and its functions, named as the metrics extractor
 /// names them so identifiers minted from `name` match.
 pub(crate) struct ParsedFile {
-    pub tree: tree_sitter::Tree,
+    /// One tree for a source file, one per region for a component.
+    pub trees: Vec<tree_sitter::Tree>,
     pub functions: Vec<FunctionSpan>,
+    /// The JavaScript-family language of a component's code.
+    pub(in crate::extractors) script: Option<ScriptLanguage>,
+    pub syntax_errors: bool,
 }
 
-/// The file's tree and functions. `None` when we do not measure the file's
+/// The file's trees and functions. `None` when we do not measure the file's
 /// language, it has no text, or the parser gives up.
 pub(crate) fn parse_file(file: &FileInput) -> Option<ParsedFile> {
-    let syntax = syntax_for(file.language()?)?;
     let source = file.text()?;
-    let tree = syntax_tree(file, &syntax.grammar())?;
-    let measured = measure::measure_tree(syntax, &tree, source);
+    let (trees, measured, script) = match syntax_for(file.language()?) {
+        Some(syntax) => {
+            let tree = syntax_tree(file, &syntax.grammar())?;
+            let measured = measure::measure_tree(syntax, &tree, source);
+            (vec![tree], measured, None)
+        }
+        None => {
+            let scripts = component::scripts_of(file).ok()?;
+            let measured = measure_scripts(&scripts, source);
+            let script = component::main_language(&scripts.trees);
+            let trees = scripts.trees.into_iter().map(|t| t.tree).collect();
+            (trees, measured, script)
+        }
+    };
     let functions = measured
         .functions
         .into_iter()
@@ -124,12 +138,17 @@ pub(crate) fn parse_file(file: &FileInput) -> Option<ParsedFile> {
             end_byte: f.span.1,
         })
         .collect();
-    Some(ParsedFile { tree, functions })
+    Some(ParsedFile {
+        trees,
+        functions,
+        script,
+        syntax_errors: measured.syntax_errors,
+    })
 }
 
-/// Languages we parse, for other extractors that walk the same trees.
-pub(crate) fn is_parsed(language: LanguageType) -> bool {
-    syntax_for(language).is_some()
+/// Files we parse, for other extractors that walk the same trees.
+pub(crate) fn is_parsed(file: &FileInput) -> bool {
+    file.language().and_then(syntax_for).is_some() || component::holds_code(file)
 }
 
 /// What one file contributes.
@@ -162,28 +181,19 @@ impl Extractor for MetricsExtractor {
         {
             return false;
         }
-        let Some(language) = file.language() else {
-            return false;
-        };
-        if syntax_for(language).is_some() {
-            return true;
-        }
-        let Some(kind) = component_kind(language) else {
-            return false;
-        };
-        file.text()
-            .is_some_and(|text| component::has_script(kind, text))
+        is_parsed(file)
     }
 
     fn extract(&self, file: &FileInput) -> Result<Parsed, Failure> {
         let language = file.language().ok_or_else(Failure::internal)?;
-        if let Some(kind) = component_kind(language) {
-            return extract_component(file, language, kind);
-        }
-        let syntax = syntax_for(language).ok_or_else(Failure::internal)?;
         let text = file.text().ok_or_else(Failure::internal)?;
-        let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
-        let measured = measure::measure_tree(syntax, &tree, text);
+        let measured = match syntax_for(language) {
+            Some(syntax) => {
+                let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
+                measure::measure_tree(syntax, &tree, text)
+            }
+            None => measure_scripts(&component::scripts_of(file)?, text),
+        };
         Ok(Parsed {
             file: file.id().cloned(),
             language: language.into(),
@@ -246,64 +256,28 @@ impl Extractor for MetricsExtractor {
     }
 }
 
-/// Parses each supported script block of a Vue, Svelte or HTML file in its
-/// original source coordinates and merges the measurements under the file's
-/// primary language.
-fn extract_component(
-    file: &FileInput,
-    language: LanguageType,
-    kind: component::ComponentKind,
-) -> Result<Parsed, Failure> {
-    let text = file.text().ok_or_else(Failure::internal)?;
-    let blocks = component::scripts(kind, text);
-    let session = ParseSession::new();
-    let mut functions = Vec::new();
-    let mut types = Vec::new();
+/// Measures every region of a component and merges the measurements, which
+/// count under the file's primary language.
+fn measure_scripts(scripts: &Scripts, text: &str) -> Measured {
+    let mut all = Measured {
+        functions: Vec::new(),
+        types: Vec::new(),
+        syntax_errors: scripts.syntax_errors,
+    };
     let mut function_names = HashSet::new();
     let mut type_names = HashSet::new();
-    let mut syntax_errors = false;
-
-    for block in blocks {
-        let body = text
-            .get(block.range.start_byte..block.range.end_byte)
-            .ok_or_else(Failure::internal)?;
-        if body.trim().is_empty() {
-            continue;
-        }
-        let syntax: &'static dyn Syntax = match block.language {
-            component::ScriptLanguage::JavaScript => &JAVASCRIPT,
-            component::ScriptLanguage::TypeScript => &TYPESCRIPT,
-            component::ScriptLanguage::Tsx => &TSX,
-        };
-        let grammar = syntax.grammar();
-        let tree = session
-            .parse_range(&grammar, text, block.range)
-            .ok_or_else(Failure::parse)?;
-        let measured = measure::measure_tree(syntax, &tree, text);
-        syntax_errors |= measured.syntax_errors;
+    for script in &scripts.trees {
+        let measured = measure::measure_tree(script_syntax(script.language), &script.tree, text);
         for mut function in measured.functions {
             function.name = unique_name(&mut function_names, function.name);
-            functions.push(function);
+            all.functions.push(function);
         }
         for mut type_ in measured.types {
             type_.name = unique_name(&mut type_names, type_.name);
-            types.push(type_);
+            all.types.push(type_);
         }
     }
-
-    Ok(Parsed {
-        file: file.id().cloned(),
-        language: language.into(),
-        syntax_errors,
-        functions: functions
-            .into_iter()
-            .map(|f| (file.entity_id(EntityKind::Function, &f.name), f))
-            .collect(),
-        types: types
-            .into_iter()
-            .map(|t| (file.entity_id(EntityKind::Type, &t.name), t))
-            .collect(),
-    })
+    all
 }
 
 /// Keeps names unique among the blocks of one component file, using the same

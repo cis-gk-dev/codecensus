@@ -34,6 +34,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan};
+use crate::extractors::component;
 use crate::report::{ConfigKey, Origin, Sections, Tally, TouchpointFinding, TouchpointTarget};
 
 mod code;
@@ -145,6 +146,7 @@ impl Extractor for TouchpointsExtractor {
         file.origin() == Origin::FirstParty
             && (file.text().is_some()
                 && (code::lang(file).is_some()
+                    || component::holds_code(file)
                     || config::kind(file).is_some()
                     || manifest::wants(file)
                     || infra::wants_text(file))
@@ -180,6 +182,8 @@ impl Extractor for TouchpointsExtractor {
             let (errors, rust) = code::read(lang, file, text, &mut partial.seen)?;
             partial.syntax_errors = errors;
             partial.rust = rust;
+        } else if component::holds_code(file) {
+            partial.syntax_errors = code::read_component(file, text, &mut partial.seen)?;
         }
         if let Some(kind) = config::kind(file) {
             config::read(kind, text, &mut partial.seen);

@@ -11,6 +11,10 @@
 //!   read when it is a string literal or a template literal with no
 //!   substitution. Any other argument to `require` or `import(...)` is never
 //!   evaluated: the edge is `unresolved`.
+//! - A Vue, Svelte, Astro or HTML file with script in it is a module like any
+//!   other: its regions (`extractors::component`) are read as one file, and an
+//!   import of it is an internal edge. Components a framework registers without
+//!   an import, and `<script src>`, give no edge.
 //! - Classes (abstract ones included), interfaces and enums declared at the
 //!   top of a file, with or without `export`, are types, named as the metrics
 //!   extractor names them. `extends` and `implements` give edges from the
@@ -66,10 +70,11 @@
 
 use std::collections::HashMap;
 
-use tree_sitter::Node;
+use tree_sitter::{Node, Tree};
 
 use super::js_config::{probe, resolve_specifier};
 use super::{Facts, FileInput, FileKey, Index, Language, Reference, Resolution, Target, Use};
+use crate::extractors::component::{self, ScriptLanguage};
 use crate::extractors::parse::syntax_tree;
 use crate::report::EdgeKind;
 use tokei::LanguageType;
@@ -490,12 +495,19 @@ fn governing_configs(file: &FileInput) -> Vec<FileKey> {
     found
 }
 
-fn grammar(language: LanguageType) -> tree_sitter::Language {
-    match language {
-        LanguageType::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-        LanguageType::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
-        _ => tree_sitter_javascript::LANGUAGE.into(),
+/// The file's trees: one for a source file, one per region for a component.
+fn trees(file: &FileInput) -> Option<Vec<Tree>> {
+    let grammar = match file.language()? {
+        LanguageType::TypeScript => ScriptLanguage::TypeScript,
+        LanguageType::Tsx => ScriptLanguage::Tsx,
+        LanguageType::JavaScript | LanguageType::Jsx => ScriptLanguage::JavaScript,
+        _ => {
+            let scripts = component::scripts_of(file).ok()?;
+            return Some(scripts.trees.into_iter().map(|t| t.tree).collect());
+        }
     }
+    .grammar();
+    Some(vec![syntax_tree(file, &grammar)?])
 }
 
 impl Language for Js {
@@ -504,23 +516,24 @@ impl Language for Js {
     }
 
     fn facts(&self, file: &FileInput, text: &str) -> Option<Facts> {
-        let language = file.language()?;
-        let tree = syntax_tree(file, &grammar(language))?;
-        let root = tree.root_node();
+        let trees = trees(file)?;
         let mut reader = Reader {
             source: text.as_bytes(),
             file,
             facts: Facts {
-                syntax_errors: root.has_error(),
+                syntax_errors: trees.iter().any(|t| t.root_node().has_error()),
                 configs: governing_configs(file),
                 ..Facts::default()
             },
             bindings: HashMap::new(),
         };
-        reader.imports(root);
+        // The regions of a component share one module scope.
+        for tree in &trees {
+            reader.imports(tree.root_node());
+        }
 
         let mut declarations: Vec<Node<'_>> = Vec::new();
-        for node in children(root) {
+        for node in trees.iter().flat_map(|t| children(t.root_node())) {
             if is_type_declaration(node.kind()) {
                 declarations.push(node);
             } else if node.kind() == "export_statement" {

@@ -5,11 +5,10 @@ use std::time::{Duration, Instant};
 
 use tree_sitter::{Node, ParseOptions, Parser, Range, Tree};
 
-use crate::extract::FileInput;
+use super::component::{self, RegionKind, ScriptLanguage};
+use crate::extract::{Failure, FileInput};
 use crate::report::SourceLanguage;
 
-const JS_EXTENSIONS: &[&str] = &["js", "jsx", "mjs", "cjs"];
-const TS_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
 const KOTLIN_EXTENSIONS: &[&str] = &["kt", "kts"];
 const PYTHON_EXTENSIONS: &[&str] = &["py", "pyw", "pyi"];
 const PHP_EXTENSIONS: &[&str] = &["php", "phtml", "php3", "php4", "php5", "php7"];
@@ -23,21 +22,8 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
         Some((SourceLanguage::Java, tree_sitter_java::LANGUAGE.into()))
     } else if file.has_extension("cs") {
         Some((SourceLanguage::Csharp, tree_sitter_c_sharp::LANGUAGE.into()))
-    } else if file.has_extension("tsx") {
-        Some((
-            SourceLanguage::Typescript,
-            tree_sitter_typescript::LANGUAGE_TSX.into(),
-        ))
-    } else if any(TS_EXTENSIONS) {
-        Some((
-            SourceLanguage::Typescript,
-            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-        ))
-    } else if any(JS_EXTENSIONS) {
-        Some((
-            SourceLanguage::Javascript,
-            tree_sitter_javascript::LANGUAGE.into(),
-        ))
+    } else if let Some(script) = ScriptLanguage::of_file(file) {
+        Some((script.source_language(), script.grammar()))
     } else if any(PHP_EXTENSIONS) {
         Some((SourceLanguage::Php, tree_sitter_php::LANGUAGE_PHP.into()))
     } else if file.has_extension("dart") {
@@ -56,6 +42,47 @@ pub(super) fn source_language(file: &FileInput) -> Option<(SourceLanguage, tree_
     } else {
         None
     }
+}
+
+/// True when [`source_trees`] has something to read in the file.
+pub(super) fn is_source(file: &FileInput) -> bool {
+    source_language(file).is_some() || component::holds_code(file)
+}
+
+/// A file's code: its language, its trees and whether any has error nodes.
+pub(super) struct SourceTrees {
+    pub language: SourceLanguage,
+    pub trees: Vec<Tree>,
+    pub syntax_errors: bool,
+}
+
+/// The syntax trees of a source file, or of the scripts of a component file.
+/// A component counts under the language of its first script. The expressions
+/// of its markup are not here: their lines are markup lines. `None` when the
+/// file holds no source.
+pub(super) fn source_trees(file: &FileInput) -> Result<Option<SourceTrees>, Failure> {
+    if let Some((language, grammar)) = source_language(file) {
+        let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
+        let syntax_errors = tree.root_node().has_error();
+        return Ok(Some(SourceTrees {
+            language,
+            trees: vec![tree],
+            syntax_errors,
+        }));
+    }
+    if !component::holds_code(file) {
+        return Ok(None);
+    }
+    let mut scripts = component::scripts_of(file)?;
+    scripts.trees.retain(|t| t.kind == RegionKind::Script);
+    let Some(language) = component::main_language(&scripts.trees) else {
+        return Ok(None);
+    };
+    Ok(Some(SourceTrees {
+        language: language.source_language(),
+        trees: scripts.trees.into_iter().map(|t| t.tree).collect(),
+        syntax_errors: scripts.syntax_errors,
+    }))
 }
 
 /// The rows (0-based lines) that hold a token of `root` outside a comment.
@@ -114,6 +141,15 @@ impl ParseSession {
     ) -> Option<Tree> {
         parse_with_budget(grammar, source, &[range], self.started)
     }
+}
+
+/// Parses only `ranges` of `source`, under a budget of its own.
+pub(super) fn parse_ranges(
+    grammar: &tree_sitter::Language,
+    source: &str,
+    ranges: &[Range],
+) -> Option<Tree> {
+    parse_with_budget(grammar, source, ranges, Instant::now())
 }
 
 /// Parses `source` with `grammar`. Extractors call [`syntax_tree`], which
