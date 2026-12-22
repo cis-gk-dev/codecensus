@@ -16,6 +16,7 @@
 use tokei::{Config, LanguageType};
 
 use super::component::{self, ComponentKind, RegionKind, ScriptLanguage};
+use super::locales;
 use super::role::role_of;
 use crate::extract::{Extractor, Failure, FileInput, Ident, Scan};
 use crate::extractors::manifests::python::is_requirements_lock;
@@ -43,6 +44,7 @@ pub struct Facts {
     role: CodeRole,
     component: Option<ComponentCode>,
     domain: Option<DomainFormat>,
+    locale: Option<locales::Text>,
 }
 
 fn lines_of(code: usize, comments: usize, blanks: usize) -> Lines {
@@ -318,11 +320,14 @@ impl Extractor for InventoryExtractor {
             role: role_of(file),
             component,
             domain: domain_format(file),
+            locale: locales::read(file),
         })
     }
 
     fn finish(&self, partials: Vec<Facts>, scan: &Scan, report: &mut Sections) {
         let inventory = &mut report.inventory;
+        inventory.content_locales =
+            locales::count(partials.iter().filter_map(|f| f.locale.as_ref()));
         inventory.roots = scan.roots.clone();
         for role in CodeRole::ALL {
             inventory.roles.entry(role).or_default();

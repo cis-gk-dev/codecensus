@@ -151,6 +151,7 @@ mod tests {
         "ApplicationTarget/properties/evidence",
         "ApplicationTarget/properties/versions",
         "Clones/properties/languages",
+        "ContentLocales/properties/lines",
         "Coverage/properties/incomplete_by_extension",
         "Coverage/properties/unknown_extensions",
         "Graph/properties/languages",

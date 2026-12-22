@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use clones::{CloneBucket, CloneLocation, CloneParameters, CloneStats, Clones, FileClones};
-pub use composition::{CodeRole, ComponentCode, DomainFormat, RoleLines};
+pub use composition::{
+    CodeRole, ComponentCode, ContentLanguage, ContentLocales, DomainFormat, RoleLines,
+};
 pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
@@ -577,6 +579,13 @@ pub struct Inventory {
     /// counted. A file can be a test sample or an asset: the count says that the
     /// format is there, not that the software reads it.
     pub domain_files: BTreeMap<DomainFormat, u64>,
+    /// Languages of the content: folders and files named by a language code below
+    /// a content, documentation, page or translation directory (`content/ja/`,
+    /// `locales/en.json`, `app_ja.arb`, `ja.lproj`, `values-ja`), when the same
+    /// place holds at least two of them. Test, vendored, generated and ignored
+    /// files are not counted, and neither is a database or a remote service that
+    /// holds texts.
+    pub content_locales: ContentLocales,
     /// Files matched by a `.gitignore` that git does not track. They are listed
     /// and not read.
     pub gitignored_files: u64,

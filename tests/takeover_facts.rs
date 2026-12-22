@@ -842,3 +842,47 @@ fn migrations_that_alter_drop_or_change_data() {
     assert_eq!(code["dropping"], 1);
     assert_eq!(code["changing_data"], 1);
 }
+
+#[test]
+fn languages_of_the_content_are_counted_with_their_lines() {
+    let locales = |files: &[(&str, &str)]| plain(files)["inventory"]["content_locales"].clone();
+    assert_eq!(
+        locales(&[
+            ("src/content/lessons/en/one/a.mdx", "# A\n\ntext\n"),
+            ("src/content/lessons/ja/one/a.mdx", "# A\n\ntext\nmore\n"),
+            ("i18n/locales/en.json", "{\n  \"a\": \"b\"\n}\n"),
+            ("i18n/locales/pt-BR.json", "{ \"a\": \"b\" }\n"),
+            ("src/lib/en/a.ts", "x;\n"),
+            ("src/lib/ja/a.ts", "x;\n"),
+            ("README.ja.md", "a\n"),
+        ]),
+        json!({"locales": 3, "files": 4, "lines": {"en": 5, "ja": 3, "pt": 1}})
+    );
+    assert_eq!(
+        locales(&[
+            ("lib/l10n/app_en.arb", "{}\n"),
+            ("lib/l10n/app_ja.arb", "{}\n"),
+            ("app/src/main/res/values/strings.xml", "<resources/>\n"),
+            ("app/src/main/res/values-ko/strings.xml", "<resources/>\n"),
+            ("ios/ja.lproj/Localizable.strings", "\"a\" = \"b\";\n"),
+            ("ios/en.lproj/Localizable.strings", "\"a\" = \"b\";\n"),
+            ("src/messages.properties", "a=b\n"),
+            ("src/messages_fr.properties", "a=b\n"),
+        ]),
+        json!({
+            "locales": 5,
+            "files": 8,
+            "lines": {"default": 2, "en": 2, "fr": 1, "ja": 2, "ko": 1}
+        })
+    );
+    assert_eq!(
+        locales(&[
+            ("content/id/a.md", "a\n"),
+            ("content/users/a.md", "a\n"),
+            ("i18n/index.ts", "x;\n"),
+            ("tests/locales/en.json", "{}\n"),
+            ("tests/locales/ja.json", "{}\n"),
+        ]),
+        json!({"locales": 0, "files": 0, "lines": {}})
+    );
+}

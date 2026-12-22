@@ -65,6 +65,78 @@ impl DomainFormat {
     ];
 }
 
+/// The languages that the content and the texts of the interface are written
+/// in, from the places that hold one version per language. No name of a file or
+/// folder is recorded.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ContentLocales {
+    /// Distinct locales: `en`, `ja`, `pt-BR` and `pt-PT` are four. Files that hold
+    /// the default texts beside translated ones and name no language add one. 0
+    /// when no place holds two versions, so content in one language is 0.
+    pub locales: u64,
+    /// Files of those locales.
+    pub files: u64,
+    /// Lines that are not blank in those files, by language without the region.
+    /// `default` is the default texts of formats that name only the
+    /// translations. A language outside the list is not recognized.
+    pub lines: BTreeMap<ContentLanguage, u64>,
+}
+
+/// A language by its ISO 639-1 code, or `default` for texts whose place names no
+/// language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContentLanguage {
+    Ar,
+    Bg,
+    Bn,
+    Ca,
+    Cs,
+    Da,
+    De,
+    El,
+    En,
+    Es,
+    Et,
+    Fa,
+    Fi,
+    Fr,
+    He,
+    Hi,
+    Hr,
+    Hu,
+    Id,
+    It,
+    Ja,
+    Ko,
+    Lt,
+    Lv,
+    Ms,
+    My,
+    Nb,
+    Ne,
+    Nl,
+    No,
+    Pl,
+    Pt,
+    Ro,
+    Ru,
+    Sk,
+    Sl,
+    Sr,
+    Sv,
+    Ta,
+    Te,
+    Th,
+    Tl,
+    Tr,
+    Uk,
+    Ur,
+    Vi,
+    Zh,
+    Default,
+}
+
 /// Line counts of the files with one role.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct RoleLines {

@@ -18,6 +18,7 @@ mod growth_tests;
 pub mod inventory;
 pub mod invisible;
 mod jsonc;
+mod locales;
 pub mod manifests;
 pub mod metrics;
 mod parse;
