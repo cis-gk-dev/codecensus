@@ -191,7 +191,10 @@ fn pages_with_no_server_are_static() {
     let web = |files: &[(&str, &str)]| {
         let report = plain(files);
         let target = target(&report, "web_app");
-        (target["files"].clone(), target["static_files"].clone())
+        (
+            target["files"].clone(),
+            target["without_backend_files"].clone(),
+        )
     };
     let vite = ("package.json", r#"{"devDependencies":{"vite":"7"}}"#);
     assert_eq!(
@@ -212,7 +215,7 @@ fn pages_with_no_server_are_static() {
         (json!(1), json!(1))
     );
     let own = plain(&[("package.json", r#"{"dependencies":{"express":"4"}}"#)]);
-    assert_eq!(target(&own, "web_service")["static_files"], 0);
+    assert_eq!(target(&own, "web_service")["without_backend_files"], 0);
 }
 
 #[test]

@@ -19,7 +19,7 @@ pub struct ApplicationTarget {
     /// with `output: "export"`, Gatsby, Create React App, Angular without its
     /// server package). When it equals `files`, nothing here answers a request;
     /// a static host still serves the pages. 0 for every kind but `web_app`.
-    pub static_files: u64,
+    pub without_backend_files: u64,
     /// Count of files that show it only as the desktop part of a Flutter
     /// project's template: no CI file or script of the root builds that
     /// platform, nothing signs it, and its runner is as Flutter generated it.

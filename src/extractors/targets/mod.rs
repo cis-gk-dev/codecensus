@@ -347,7 +347,7 @@ fn fold(mut partials: Vec<Partial>, targets: &mut BTreeMap<K, ApplicationTarget>
             if last != Some(kind) {
                 target.files += 1;
                 let is_static = evidence == E::StaticPage || serves_files;
-                target.static_files += u64::from(kind == K::WebApp && is_static);
+                target.without_backend_files += u64::from(kind == K::WebApp && is_static);
             }
             last = Some(kind);
             *target.evidence.entry(evidence).or_default() += n;
