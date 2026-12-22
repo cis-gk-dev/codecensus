@@ -60,8 +60,33 @@ fn format_of(file: &FileInput) -> Option<ModelFormat> {
     })
 }
 
+/// Directories that a package manager or a build fills.
+const FILLED_DIRS: &[&str] = &[
+    ".venv",
+    "venv",
+    "site-packages",
+    "node_modules",
+    "__pycache__",
+    ".tox",
+    ".cache",
+    ".build",
+    ".next",
+    ".gradle",
+    "DerivedData",
+    "Pods",
+    "build",
+    "dist",
+    "out",
+    "target",
+];
+
+/// An ignored copy that an install or a build puts back.
+fn is_restored(file: &FileInput) -> bool {
+    file.is_gitignored() && FILLED_DIRS.iter().any(|dir| file.in_dir(dir))
+}
+
 pub(super) fn read_model(file: &FileInput) -> Option<Model> {
-    if file.origin() == Origin::Vendored {
+    if file.origin() == Origin::Vendored || is_restored(file) {
         return None;
     }
     let (format, counts) = match core_ml_package(file) {

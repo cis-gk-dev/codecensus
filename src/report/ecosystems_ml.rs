@@ -39,8 +39,10 @@ pub struct ModelFiles {
     pub bytes: u64,
     /// Of `files`, those that are a Git LFS pointer in place of the model.
     pub lfs_pointers: u64,
-    /// Count of files a `.gitignore` matches, such as downloaded models and
-    /// samples of installed packages. They are not in `files` or `bytes`, and
+    /// Count of files a `.gitignore` matches, such as downloaded models. Files
+    /// of installed packages and build output (`.venv`, `site-packages`,
+    /// `node_modules`, `dist`, `build`, `target`, ...) are left out: the project
+    /// does not miss them. They are not in `files` or `bytes`, and
     /// PyTorch checkpoints are left out because an ignored file is not read.
     pub gitignored: u64,
 }
