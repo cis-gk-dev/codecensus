@@ -117,7 +117,7 @@
               <li>Extractors never receive paths or raw file names. The engine's privacy layer alone mints identifiers, and a test fails if extractor source imports <code>std::fs</code>, <code>std::path</code>, or the engine.</li>
               <li>Public package coordinates are named in clear only when they match an exact row in the embedded catalog; a public-looking group or scope does not vouch for anything. Everything else is a salted identifier in <code>hashed</code> and only counted in <code>aggregate</code>.</li>
               <li>Git metadata comes from local config and refs only; a scan never fetches. Author names, emails, and mailmap lines are never written to the report. A repository <code>.mailmap</code> or <code>--author-alias</code> file merges identities before hashing.</li>
-              <li>For an isolated run, the README explains how to scan in Docker with <code>--network none</code> or in a virtual machine with the network adapter disconnected. <a href="https://github.com/cis-gk-dev/codecensus#privacy-and-identifiers">Read Privacy and identifiers <span class="ext" aria-hidden="true">&nearr;</span></a></li>
+              <li>For an isolated run, <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/verify-before-you-run.md#run-in-isolation">Verify before you run</a> explains how to scan in Docker with <code>--network none</code> or in a virtual machine with the network adapter disconnected. <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/privacy.md">Read Privacy and identifiers <span class="ext" aria-hidden="true">&nearr;</span></a></li>
             </ul>
           </div>
         </div>
