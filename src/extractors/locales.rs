@@ -18,6 +18,8 @@ pub(super) struct Text {
     language: L,
     /// The code with its region, in lower case. Empty for the default.
     locale: String,
+    /// Where a folder or a name of this shape means a language and nothing else.
+    certain: bool,
     lines: u64,
 }
 
@@ -73,6 +75,7 @@ const LANGUAGES: &[(&str, L)] = &[
 
 /// Directories that hold one file or folder per language.
 const TRANSLATIONS: &[&str] = &[
+    "_locales",
     "locales",
     "locale",
     "i18n",
@@ -81,6 +84,14 @@ const TRANSLATIONS: &[&str] = &[
     "lang",
     "langs",
     "messages",
+];
+
+/// Codes that are also a word or an abbreviation in names: `pages/id`,
+/// `docs/no`, `policy-hr.md`, `setup-cs.md`. Outside a directory for
+/// translations they count beside another language only.
+const WORDS: &[&str] = &[
+    "bg", "ca", "cs", "da", "el", "et", "he", "hi", "hr", "id", "it", "lt", "ms", "my", "ne", "no",
+    "pl", "sk", "sl", "sr", "ta", "te", "tl", "tr", "vi",
 ];
 
 /// Directories that hold text for readers.
@@ -113,8 +124,16 @@ fn code(text: &str) -> Option<Code> {
 /// A language, and its code with the region in lower case.
 type Code = (L, String);
 
-/// The place and the language of a file. No language is the default one.
-fn place(file: &FileInput) -> Option<(Vec<String>, Option<Code>)> {
+/// Where the texts of one name differ by language.
+struct Place {
+    path: Vec<String>,
+    /// None is the default one.
+    code: Option<Code>,
+    certain: bool,
+}
+
+/// The place and the language of a file.
+fn place(file: &FileInput) -> Option<Place> {
     let dirs = file.dir_names();
     let below = |names: &[&str], end: usize| {
         dirs[..end]
@@ -131,16 +150,28 @@ fn place(file: &FileInput) -> Option<(Vec<String>, Option<Code>)> {
             if dir.starts_with("values-") {
                 place.push("values".to_string());
             }
-            return Some((place, Some(found)));
+            return Some(Place {
+                path: place,
+                code: Some(found),
+                certain: native.is_some() || below(TRANSLATIONS, at),
+            });
         }
     }
     if file.has_name("strings.xml") && dirs.last().is_some_and(|dir| dir == "values") {
-        return Some((dirs.to_vec(), None));
+        return Some(Place {
+            path: dirs.to_vec(),
+            code: None,
+            certain: true,
+        });
     }
     let stem = file.file_stem();
     let translated = below(TRANSLATIONS, dirs.len());
     if let Some(found) = code(stem).filter(|_| translated) {
-        return Some((dirs.to_vec(), Some(found)));
+        return Some(Place {
+            path: dirs.to_vec(),
+            code: Some(found),
+            certain: true,
+        });
     }
     let any = |extensions: &[&str]| extensions.iter().any(|e| file.has_extension(e));
     let resource = any(&["arb", "properties", "resx", "xlf"]);
@@ -149,15 +180,22 @@ fn place(file: &FileInput) -> Option<(Vec<String>, Option<Code>)> {
         return None;
     }
     let mut place = dirs.to_vec();
+    // `application-it.properties` is a profile of Spring: a bundle has a `_`.
+    let separators: &[char] = if any(&["properties"]) {
+        &['_']
+    } else {
+        &['.', '_', '-']
+    };
     // The code is the last part of the name, and can hold a `_` of its own.
-    for (at, _) in stem.match_indices(['.', '_', '-']) {
-        if let Some(found) = code(&stem[at + 1..]) {
-            place.push(stem[..at].to_string());
-            return Some((place, Some(found)));
-        }
-    }
-    place.push(stem.to_string());
-    any(&["properties", "resx"]).then_some((place, None))
+    let found = stem
+        .match_indices(separators)
+        .find_map(|(at, _)| Some((at, code(&stem[at + 1..])?)));
+    place.push(stem[..found.as_ref().map_or(stem.len(), |(at, _)| *at)].to_string());
+    Some(Place {
+        path: place,
+        code: found.map(|(_, code)| code),
+        certain: resource || translated,
+    })
 }
 
 pub(super) fn read(file: &FileInput) -> Option<Text> {
@@ -165,24 +203,30 @@ pub(super) fn read(file: &FileInput) -> Option<Text> {
         return None;
     }
     let text = file.text()?;
-    let (place, found) = place(file)?;
-    let (language, locale) = found.unwrap_or((L::Default, String::new()));
+    let place = place(file)?;
+    let (language, locale) = place.code.unwrap_or((L::Default, String::new()));
     Some(Text {
-        place: (file.root_index(), place),
+        place: (file.root_index(), place.path),
         language,
         locale,
+        certain: place.certain,
         lines: text.lines().filter(|line| !line.trim().is_empty()).count() as u64,
     })
 }
 
 pub(super) fn count<'a>(texts: impl Iterator<Item = &'a Text> + Clone) -> ContentLocales {
-    let mut places: BTreeMap<_, BTreeSet<&str>> = BTreeMap::new();
+    let mut places: BTreeMap<_, (BTreeSet<&str>, bool)> = BTreeMap::new();
     for text in texts.clone() {
-        places.entry(&text.place).or_default().insert(&text.locale);
+        let (locales, certain) = places.entry(&text.place).or_default();
+        locales.insert(&text.locale);
+        *certain |= text.certain || !(text.locale.is_empty() || WORDS.contains(&&*text.locale));
     }
     let mut counted = ContentLocales::default();
     let mut locales = BTreeSet::new();
-    for text in texts.filter(|text| places[&text.place].len() > 1) {
+    for text in texts.filter(|text| {
+        let (locales, certain) = &places[&text.place];
+        locales.len() > 1 && *certain
+    }) {
         locales.insert(&text.locale);
         counted.files += 1;
         *counted.lines.entry(text.language).or_default() += text.lines;

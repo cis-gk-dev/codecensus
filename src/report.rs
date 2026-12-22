@@ -551,7 +551,9 @@ pub struct Inventory {
     /// `email`, `scheduled`, `queue`, `tail`): the file that `main` of a Wrangler
     /// file names. Every handler is present. An entry whose default export is
     /// not an object or a class in the file itself, such as a framework's
-    /// application, is not counted.
+    /// application, or takes a part of itself from elsewhere (a spread, a base
+    /// class other than `WorkerEntrypoint`, a computed name) is not counted, and
+    /// is a `web_service`.
     pub worker_handlers: BTreeMap<WorkerHandler, u64>,
     /// The code inside component files (Vue, Svelte, Astro and HTML), keyed by
     /// the component's language. A format with no files is absent. MDX, Razor,
@@ -581,8 +583,10 @@ pub struct Inventory {
     pub domain_files: BTreeMap<DomainFormat, u64>,
     /// Languages of the content: folders and files named by a language code below
     /// a content, documentation, page or translation directory (`content/ja/`,
-    /// `locales/en.json`, `app_ja.arb`, `ja.lproj`, `values-ja`), when the same
-    /// place holds at least two of them. Test, vendored, generated and ignored
+    /// `locales/en.json`, `_locales/ja/`, `app_ja.arb`, `a.ja.md` beside `a.md`,
+    /// `ja.lproj`, `values-ja`), when the same place holds at least two of them.
+    /// In content and page directories a code that is also a common word (`id`,
+    /// `no`, `it`) counts only beside one that is not. Test, vendored, generated and ignored
     /// files are not counted, and neither is a database or a remote service that
     /// holds texts.
     pub content_locales: ContentLocales,
