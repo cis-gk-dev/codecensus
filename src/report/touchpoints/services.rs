@@ -17,8 +17,9 @@ use crate::report::ecosystems::Tally;
 /// an import names, a package a manifest declares, a created client type, or
 /// an `http`, `https`, `ws` or `wss` URL whose host is the provider's API host
 /// or a subdomain of it, in a string literal or a configuration value of a
-/// file; or a token variable of the provider (`GITHUB_TOKEN`) together with a
-/// host of its domain (`https://github.com/...`); or its command line tool (`gh pr
+/// file; or a token variable of the provider (`GITHUB_TOKEN`), in the product or
+/// in the same part of the repository, together with a host of its domain
+/// (`https://github.com/...`); or its command line tool (`gh pr
 /// create`) in code that starts a program, a script or a Dockerfile, but not in
 /// CI. A vendor name in prose, a comment or a string
 /// that is not such a URL is not evidence. Browser automation libraries are
@@ -453,7 +454,8 @@ pub enum RouteFramework {
     /// A path the code compares by hand (`url.pathname === '/x'`), as a Worker
     /// or a bare HTTP server does. One per distinct path in a file. Astro
     /// frontmatter counts; a comparison in markup or in the script of a page
-    /// picks what to show and does not, and one in a middleware is under
+    /// picks what to show and does not, and one in a middleware that passes
+    /// requests on is under
     /// `middleware_paths`.
     PathComparison,
 }
@@ -523,7 +525,10 @@ pub struct HttpSurface {
     /// Distinct paths that each middleware file compares by hand (`middleware.*`,
     /// `hooks.server.*`, `proxy.*` at the top of the source, and files in a
     /// `middleware` directory): rules in front of the routes, such as who may
-    /// enter. They are not handlers and are not in `routes`.
+    /// enter. They are not handlers and are not in `routes`. A file with such a
+    /// name that answers requests and shows no sign of passing them on (a call of
+    /// `next`, `nextUrl`, an export called `middleware`, `proxy`, `handle`,
+    /// `onRequest` or `config`) is a router: its paths are `path_comparison` routes.
     pub middleware_paths: u64,
     /// Evidence of authentication, by kind, from imports, manifest packages,
     /// guards and header reads. It shows that a mechanism is in use, not that
@@ -569,7 +574,7 @@ pub enum EvidenceRole {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct ExternalHosts {
     /// Hosts that a table maps to a provider, cloud, store or queue kind, and
-    /// other hosts of a domain whose provider is in `providers`.
+    /// other hosts of a domain whose provider is in `providers_by_role`.
     pub recognized: u64,
     /// Hosts no table maps: systems the report cannot name. Some can be plain
     /// links the code prints.

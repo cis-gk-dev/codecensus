@@ -101,6 +101,8 @@ struct Walk<'a> {
     server_marker: bool,
     ui_marker: bool,
     serves_http: bool,
+    /// The file passes a request on to what stands behind it.
+    hands_on: bool,
     whole_env: bool,
     schema_keys: BTreeSet<String>,
     exported_verbs: BTreeSet<String>,
@@ -149,6 +151,7 @@ pub(super) fn read<'a>(
         server_marker: false,
         ui_marker: false,
         serves_http: false,
+        hands_on: false,
         whole_env: false,
         schema_keys: BTreeSet::new(),
         exported_verbs: BTreeSet::new(),
@@ -896,7 +899,8 @@ impl<'a> Walk<'a> {
         if ROUTERS.contains(&router) {
             return;
         }
-        let sends = SENDERS.contains(&last)
+        let requests = SENDERS.contains(&last);
+        let sends = requests
             || words_of(last).first().is_some_and(|word| {
                 matches!(word.as_str(), "SEND" | "POST" | "NOTIFY" | "DELIVER")
             });
@@ -909,9 +913,10 @@ impl<'a> Walk<'a> {
             text.split(['{', '$', '\\'])
                 .skip(1)
                 .filter_map(|part| part.split(['}', '/', '?']).next())
-                .any(names_webhook_address)
+                .any(|part| names_webhook_address(part, requests))
         } else {
-            !matches!(address.kind(), "object" | "dictionary") && names_webhook_address(&text)
+            !matches!(address.kind(), "object" | "dictionary")
+                && names_webhook_address(&text, requests)
         };
         self.facts.outbound_webhooks += u64::from(named);
     }
@@ -999,6 +1004,7 @@ impl<'a> Walk<'a> {
             self.event_handler = true;
         }
         match callee {
+            "next" | "NextResponse.next" | "context.next" | "ctx.next" => self.hands_on = true,
             "setInterval" | "globalThis.setInterval" => {
                 let line = node.start_position().row as u64 + 1;
                 self.timers.push((self.side, line));
@@ -1477,6 +1483,8 @@ impl<'a> Walk<'a> {
         };
         let object = self.compact(object);
         let property = self.text(property);
+        // Only the middleware of Next.js gets this address.
+        self.hands_on |= property == "nextUrl";
         match object.as_str() {
             "process" => {
                 self.server_marker = true;
@@ -1623,6 +1631,10 @@ impl<'a> Walk<'a> {
             }
             for name in names {
                 let name = self.text(name);
+                self.hands_on |= matches!(
+                    name,
+                    "middleware" | "proxy" | "handle" | "onRequest" | "config"
+                );
                 if name == name.to_ascii_uppercase()
                     && VERBS.contains(&name.to_ascii_lowercase().as_str())
                 {
@@ -1848,7 +1860,8 @@ impl<'a> Walk<'a> {
             facts.routes.remove(&R::JaxRs);
             facts.webhooks = 0;
         }
-        if is_middleware(file) {
+        let answers = self.serves_http && !self.hands_on && !self.event_handler;
+        if is_middleware(file) && !answers {
             facts.middleware_paths += self.compared.len() as u64;
         } else if self.serves_http && !self.compared.is_empty() {
             *facts.routes.entry(R::PathComparison).or_default() += self.compared.len() as u64;
@@ -1880,7 +1893,8 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// A file that runs in front of the routes, by the names that frameworks give it.
+/// The name or place of a file that runs in front of the routes. A router of
+/// its own can have one too: that one answers and passes nothing on.
 fn is_middleware(file: &FileInput) -> bool {
     let stem = file.file_stem().to_ascii_lowercase();
     let top = matches!(
@@ -2019,17 +2033,33 @@ const NOT_AN_ADDRESS: &[&str] = &[
     "HANDLER",
 ];
 
-fn names_webhook_address(name: &str) -> bool {
+/// Words that, after `webhook`, name what arrived there: `webhookEvent`.
+const ARRIVED: &[&str] = &[
+    "BODY", "DATA", "EVENT", "EVENTS", "MESSAGE", "OBJECT", "PAYLOAD", "REQUEST", "RESPONSE",
+    "RESULT", "TYPE",
+];
+
+/// True for the name of an address to send a webhook to. A request goes to an
+/// address, so `webhook` alone is one there; for any other call it can be the
+/// webhook that arrived.
+fn names_webhook_address(name: &str, requested: bool) -> bool {
     if name.len() > 200 {
         return false;
     }
     let words = words_of(name);
-    words
-        .iter()
-        .any(|word| word == "WEBHOOK" || word == "WEBHOOKS")
-        && !words
-            .iter()
-            .any(|word| NOT_AN_ADDRESS.contains(&word.as_str()))
+    let any =
+        |words: &[String], list: &[&str]| words.iter().any(|word| list.contains(&word.as_str()));
+    let webhook = |word: &String| word == "WEBHOOK" || word == "WEBHOOKS";
+    let Some(at) = words.iter().position(webhook) else {
+        return false;
+    };
+    let after = &words[at + 1..];
+    let alone = after.iter().all(|word| word.is_empty() || webhook(word));
+    !any(&words, NOT_AN_ADDRESS)
+        && !any(after, ARRIVED)
+        && (any(&words, &["URL", "URLS", "URI", "ENDPOINT", "ADDRESS"])
+            || any(&words, RECEIVERS)
+            || (requested && alone))
 }
 
 /// Services that give an address to post messages to.
@@ -2054,7 +2084,7 @@ fn is_receiver_variable(name: &str) -> bool {
     let words = words_of(name);
     let any = |list: &[&str]| words.iter().any(|word| list.contains(&word.as_str()));
     let prefixed = any(&["URL", "URLS"]) && !words[0].starts_with("WEBHOOK") && !any(OWN_END);
-    names_webhook_address(name) && (any(RECEIVERS) || prefixed)
+    names_webhook_address(name, false) && (any(RECEIVERS) || prefixed)
 }
 
 /// True when a variable name marks its value as a credential.

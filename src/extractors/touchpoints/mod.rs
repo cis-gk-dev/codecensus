@@ -553,22 +553,31 @@ impl Extractor for TouchpointsExtractor {
 }
 
 /// A host of a provider's domain is a plain link until a credential of that
-/// provider is read somewhere too. Then each file with such a host uses it.
+/// provider is read too, by the product or by the same part of the repository:
+/// the token of a release script says nothing about a link in the product.
 fn name_by_token(partials: &mut [Partial]) {
-    let tokens: BTreeSet<ProviderKind> = partials
+    let tokens: BTreeSet<(EvidenceRole, ProviderKind)> = partials
         .iter()
-        .flat_map(|partial| partial.seen.tokens.iter().copied())
+        .flat_map(|partial| {
+            let tokens = partial.seen.tokens.iter();
+            tokens.map(|provider| (partial.role, *provider))
+        })
         .collect();
     if tokens.is_empty() {
         return;
     }
     for partial in partials {
+        let read = |provider| {
+            [EvidenceRole::Product, partial.role]
+                .iter()
+                .any(|role| tokens.contains(&(*role, provider)))
+        };
         let seen = &mut partial.seen;
         let mut named: BTreeMap<ProviderKind, u64> = BTreeMap::new();
         for (host, (known, line)) in &mut seen.hosts {
             for hit in hosts::siblings(host) {
                 if let Hit::Provider(provider) = hit {
-                    if !*known && tokens.contains(&provider) {
+                    if !*known && read(provider) {
                         named.entry(provider).or_insert(*line);
                     }
                 }

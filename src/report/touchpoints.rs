@@ -176,12 +176,13 @@ pub struct Touchpoints {
     /// Session replay in analytics libraries. Zeros when none is turned on.
     pub session_replay: SessionReplay,
     /// Files and evidence that code outside tests sends messages to a webhook
-    /// address it is given: a request, or a call named `send...`, `post...` or
-    /// `notify...`, whose address is a variable or setting with the word
-    /// `webhook`; a webhook client of a chat library; or a setting that names a
+    /// address it is given: a request whose address is a variable or setting that
+    /// is a webhook by its name (`hooks.webhook`) or the address of one
+    /// (`webhookUrl`), or a call named `send...`, `post...`, `deliver...` or
+    /// `notify...` with the latter; a webhook client of a chat library; or a setting that names a
     /// chat service or another receiver and a webhook (`SLACK_WEBHOOK`,
-    /// `ALERT_WEBHOOK_URL`). `WEBHOOK_URL` alone, and a name for a secret, key or
-    /// path, are not evidence. Zeros when none is found.
+    /// `ALERT_WEBHOOK_URL`). `WEBHOOK_URL` alone, a name for a secret, key or
+    /// path, and a name for what arrived (`webhookEvent`) are not evidence. Zeros when none is found.
     pub outbound_webhooks: Tally,
     /// Crawling frameworks and proxy setup, by kind. Each value is the files
     /// and evidence showing that kind.
