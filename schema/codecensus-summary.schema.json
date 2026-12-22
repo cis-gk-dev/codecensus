@@ -12295,7 +12295,7 @@
       ]
     }
   },
-  "$id": "https://github.com/rafazafar/codecensus/schemas/0.39.0/codecensus-summary.schema.json",
+  "$id": "https://github.com/cis-gk-dev/codecensus/schemas/0.39.0/codecensus-summary.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A codecensus Report. New sections are added as fields; each section is\nfilled by one or more extractors.",
   "properties": {

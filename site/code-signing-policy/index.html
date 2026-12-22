@@ -29,7 +29,7 @@
           <li><a href="/download/">Download</a></li>
           <li><a href="/privacy/">Privacy</a></li>
           <li><a href="/code-signing-policy/" aria-current="page">Code signing</a></li>
-          <li><a class="nav-github" href="https://github.com/rafazafar/codecensus">GitHub <span class="ext" aria-hidden="true">&nearr;</span></a></li>
+          <li><a class="nav-github" href="https://github.com/cis-gk-dev/codecensus">GitHub <span class="ext" aria-hidden="true">&nearr;</span></a></li>
         </ul>
       </nav>
     </div>
@@ -66,7 +66,7 @@
               <li><code>codecensus_desktop.exe</code>, the desktop app,</li>
               <li><code>codecensus-desktop-setup-&lt;version&gt;-x64.exe</code>, the installer. It carries the signed app and the signed scanner.</li>
             </ul>
-            <p>The Visual C++ runtime DLLs in the installer keep Microsoft's own signature. The uninstaller and the Flutter engine DLLs are not signed by this project. macOS and Linux releases are not signed by SignPath. See <a href="https://github.com/rafazafar/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a> for how those are checked.</p>
+            <p>The Visual C++ runtime DLLs in the installer keep Microsoft's own signature. The uninstaller and the Flutter engine DLLs are not signed by this project. macOS and Linux releases are not signed by SignPath. See <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a> for how those are checked.</p>
           </div>
         </div>
       </section>
@@ -76,12 +76,12 @@
           <div class="column prose">
             <h2 id="how-signed">How a binary gets signed</h2>
             <ol>
-              <li>A maintainer pushes a version tag on a commit that is on <code>main</code>. The <a href="https://github.com/rafazafar/codecensus/blob/main/.github/workflows/release.yml">release workflow <span class="ext" aria-hidden="true">&nearr;</span></a> builds the binaries on GitHub-hosted runners from the tagged commit, with no cache from an earlier run for the app build. Nothing is signed from a branch, a pull request, a fork, or a manual run. The workflow signs only a <code>push</code> of a tag, and it stops, instead of releasing unsigned, when that commit is not on <code>main</code>.</li>
+              <li>A maintainer pushes a version tag on a commit that is on <code>main</code>. The <a href="https://github.com/cis-gk-dev/codecensus/blob/main/.github/workflows/release.yml">release workflow <span class="ext" aria-hidden="true">&nearr;</span></a> builds the binaries on GitHub-hosted runners from the tagged commit, with no cache from an earlier run for the app build. Nothing is signed from a branch, a pull request, a fork, or a manual run. The workflow signs only a <code>push</code> of a tag, and it stops, instead of releasing unsigned, when that commit is not on <code>main</code>.</li>
               <li>The workflow uploads the unsigned binary as a GitHub Actions artifact and submits it to SignPath with the <a href="https://github.com/SignPath/github-action-submit-signing-request">SignPath GitHub Action <span class="ext" aria-hidden="true">&nearr;</span></a>. SignPath checks that the artifact came from this repository's workflow run, from the allowed branch and commit.</li>
               <li>A team member with the approver role approves the signing request in SignPath. Nobody else can release a signed binary.</li>
               <li>The workflow downloads the signed binary, checks that <code class="nowrap">Get-AuthenticodeSignature</code> reports <code>Valid</code> with SignPath Foundation as the publisher, and only then puts it into the release archive and the installer. It does not publish a binary that failed that check.</li>
             </ol>
-            <p>The artifact configuration is <a href="https://github.com/rafazafar/codecensus/blob/main/.signpath/artifact-configuration.xml"><code>.signpath/artifact-configuration.xml</code> <span class="ext" aria-hidden="true">&nearr;</span></a>. It lists the files that may be signed and enforces the metadata that SignPath Foundation requires on every signed file. The product name is <code>Codecensus</code>. The product version is the <code>version</code> in <code>Cargo.toml</code>, the same in all three files, and the workflow passes it with each signing request. Before it submits anything, the workflow reads both values back from each built file (<code>(Get-Item codecensus.exe).VersionInfo</code>) and fails when they differ.</p>
+            <p>The artifact configuration is <a href="https://github.com/cis-gk-dev/codecensus/blob/main/.signpath/artifact-configuration.xml"><code>.signpath/artifact-configuration.xml</code> <span class="ext" aria-hidden="true">&nearr;</span></a>. It lists the files that may be signed and enforces the metadata that SignPath Foundation requires on every signed file. The product name is <code>Codecensus</code>. The product version is the <code>version</code> in <code>Cargo.toml</code>, the same in all three files, and the workflow passes it with each signing request. Before it submits anything, the workflow reads both values back from each built file (<code>(Get-Item codecensus.exe).VersionInfo</code>) and fails when they differ.</p>
           </div>
         </div>
       </section>
@@ -118,7 +118,7 @@
                 </tbody>
               </table>
             </div>
-            <p>The project has one maintainer today, so one person holds all three roles. The member names above are public GitHub handles. When someone else joins, this table lists them under their role before they can approve a request. If the repository moves to a GitHub organization, the roles link to its members team and its owners.</p>
+            <p>The repository is owned by the <a href="https://github.com/cis-gk-dev">cis-gk-dev organization <span class="ext" aria-hidden="true">&nearr;</span></a>. The project has one maintainer today, so one person holds all three roles. The member names above are public GitHub handles. The organization's members and owners are listed on the <a href="https://github.com/orgs/cis-gk-dev/people">organization people page <span class="ext" aria-hidden="true">&nearr;</span></a>. When someone else joins, this table lists them under their role before they can approve a request.</p>
             <p>Everyone in these roles uses multi-factor authentication for both SignPath and GitHub.</p>
           </div>
         </div>
@@ -129,7 +129,7 @@
           <div class="column prose">
             <h2 id="privacy-policy">Privacy policy</h2>
             <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
-            <p>codecensus scans a folder on the user's own machine and writes a report there. The scanner and the app do not open network connections, and a CI test blocks and audits outbound traffic to show it (see <a href="https://github.com/rafazafar/codecensus/blob/main/docs/desktop-windows-installer.md">Windows installer <span class="ext" aria-hidden="true">&nearr;</span></a>). The <a href="/privacy/">privacy notes</a> describe the scanner, privacy levels, and this website. The <a href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">security policy <span class="ext" aria-hidden="true">&nearr;</span></a> explains how to report a problem privately.</p>
+            <p>codecensus scans a folder on the user's own machine and writes a report there. The scanner and the app do not open network connections, and a CI test blocks and audits outbound traffic to show it (see <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/desktop-windows-installer.md">Windows installer <span class="ext" aria-hidden="true">&nearr;</span></a>). The <a href="/privacy/">privacy notes</a> describe the scanner, privacy levels, and this website. The <a href="https://github.com/cis-gk-dev/codecensus/blob/main/SECURITY.md">security policy <span class="ext" aria-hidden="true">&nearr;</span></a> explains how to report a problem privately.</p>
           </div>
         </div>
       </section>
@@ -139,7 +139,7 @@
           <div class="column prose">
             <h2 id="verify-signature">Verify a signature</h2>
             <pre class="code-block"><code>Get-AuthenticodeSignature .\codecensus.exe | Format-List Status,SignerCertificate</code></pre>
-            <p><code>Status</code> must be <code>Valid</code> and the signer certificate's subject must name SignPath Foundation. Also compare the SHA-256 and the build attestation as described in <a href="https://github.com/rafazafar/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a>.</p>
+            <p><code>Status</code> must be <code>Valid</code> and the signer certificate's subject must name SignPath Foundation. Also compare the SHA-256 and the build attestation as described in <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a>.</p>
           </div>
         </div>
       </section>
@@ -184,7 +184,7 @@
               </table>
             </div>
 
-            <p>In SignPath, set the artifact configuration of the project to <a href="https://github.com/rafazafar/codecensus/blob/main/.signpath/artifact-configuration.xml"><code>.signpath/artifact-configuration.xml</code> <span class="ext" aria-hidden="true">&nearr;</span></a> and make it the default. Add the GitHub.com trusted build system to the organization and link it to the project. Require origin verification and restrict the signing policy to the release branch.</p>
+            <p>In SignPath, set the artifact configuration of the project to <a href="https://github.com/cis-gk-dev/codecensus/blob/main/.signpath/artifact-configuration.xml"><code>.signpath/artifact-configuration.xml</code> <span class="ext" aria-hidden="true">&nearr;</span></a> and make it the default. Add the GitHub.com trusted build system to the organization and link it to the project. Require origin verification and restrict the signing policy to the release branch.</p>
 
             <p>Set the signing policy for the release as follows. These are the settings that the release workflow depends on.</p>
 
@@ -239,8 +239,8 @@
             <h2 class="footer-heading">Product</h2>
             <ul>
               <li><a href="/download/">Download</a></li>
-              <li><a href="https://github.com/rafazafar/codecensus">GitHub</a></li>
-              <li><a href="https://github.com/rafazafar/codecensus/blob/main/LICENSE">License (Apache-2.0)</a></li>
+              <li><a href="https://github.com/cis-gk-dev/codecensus">GitHub</a></li>
+              <li><a href="https://github.com/cis-gk-dev/codecensus/blob/main/LICENSE">License (Apache-2.0)</a></li>
             </ul>
           </div>
           <div>
@@ -248,7 +248,7 @@
             <ul>
               <li><a href="/privacy/">Privacy</a></li>
               <li><a href="/code-signing-policy/">Code signing policy</a></li>
-              <li><a href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">Security policy</a></li>
+              <li><a href="https://github.com/cis-gk-dev/codecensus/blob/main/SECURITY.md">Security policy</a></li>
             </ul>
           </div>
         </nav>

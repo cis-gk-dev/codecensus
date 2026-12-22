@@ -33,7 +33,7 @@ The artifact configuration is [`.signpath/artifact-configuration.xml`](../.signp
 | Reviewer | Review every pull request from anyone who is not a committer before it merges | [`rafazafar`](https://github.com/rafazafar) |
 | Approver | Approve each signing request in SignPath, and decide whether a release is signed | [`rafazafar`](https://github.com/rafazafar) |
 
-The project has one maintainer today, so one person holds all three roles. The member names above are public GitHub handles. When someone else joins, this table lists them under their role before they can approve a request. If the repository moves to a GitHub organization, the roles link to its members team and its owners.
+The repository is owned by the [cis-gk-dev organization](https://github.com/cis-gk-dev). The project has one maintainer today, so one person holds all three roles. The member names above are public GitHub handles. The organization's members and owners are listed on the [organization people page](https://github.com/orgs/cis-gk-dev/people). When someone else joins, this table lists them under their role before they can approve a request.
 
 Everyone in these roles uses multi-factor authentication for both SignPath and GitHub.
 

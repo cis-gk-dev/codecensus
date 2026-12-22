@@ -25,7 +25,7 @@ Get-Content .\codecensus-desktop-setup-0.1.0-x64.exe.sha256
 
 ## Signing status
 
-The installer, the app (`codecensus_desktop.exe`) and the scanner (`codecensus.exe`) are signed by SignPath Foundation when the release workflow is configured for it. The [code signing policy](code-signing-policy.md) says how, and which settings turn it on. Signing identities are tracked in [#28](https://github.com/rafazafar/codecensus/issues/28), and the free SignPath Foundation route in [#94](https://github.com/rafazafar/codecensus/issues/94). A release made without those settings is **unsigned**. Check which one you have:
+The installer, the app (`codecensus_desktop.exe`) and the scanner (`codecensus.exe`) are signed by SignPath Foundation when the release workflow is configured for it. The [code signing policy](code-signing-policy.md) says how, and which settings turn it on. Signing identities are tracked in [#28](https://github.com/cis-gk-dev/codecensus/issues/28), and the free SignPath Foundation route in [#94](https://github.com/cis-gk-dev/codecensus/issues/94). A release made without those settings is **unsigned**. Check which one you have:
 
 ```powershell
 Get-AuthenticodeSignature .\codecensus-desktop-setup-0.1.0-x64.exe | Format-List Status,SignerCertificate

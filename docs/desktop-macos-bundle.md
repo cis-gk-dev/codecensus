@@ -17,7 +17,7 @@ cat codecensus-desktop-0.1.0-macos-universal.dmg.sha256
 
 ## Signing and notarization status
 
-Nothing is signed with a company identity yet, and nothing is notarized. Signing waits for the Apple Developer ID in [#28](https://github.com/rafazafar/codecensus/issues/28); the owner deferred Apple signing and notarization until budget is available.
+Nothing is signed with a company identity yet, and nothing is notarized. Signing waits for the Apple Developer ID in [#28](https://github.com/cis-gk-dev/codecensus/issues/28); the owner deferred Apple signing and notarization until budget is available.
 
 | Part | State |
 | --- | --- |
