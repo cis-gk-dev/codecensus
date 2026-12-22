@@ -149,3 +149,68 @@ fn lockfile_entries_that_name_a_package_with_many_versions() {
         packages(n, "dependencies = [{ name = \"b\" }]")
     });
 }
+
+#[test]
+fn markup_with_tags_that_never_close() {
+    for tag in ["<img src='", "<script>", "<!-- ", "<a b=\"c\" ", "<%", "</"] {
+        assert_linear("index.html", 2_000, |n| tag.repeat(n));
+    }
+}
+
+#[test]
+fn a_page_of_scripts() {
+    assert_linear("index.html", 1_000, |n| {
+        "<script src=\"https://a.co/x\">a < b;</script>\n".repeat(n)
+    });
+}
+
+#[test]
+fn addresses_in_json() {
+    assert_linear("config/a.json", 1_000, |n| {
+        let items: Vec<String> = (0..n).map(|i| format!("\"https://a{i}.co/x\"")).collect();
+        format!("[{}]", items.join(",\n"))
+    });
+}
+
+#[test]
+fn commands_of_a_dockerfile() {
+    assert_linear("Dockerfile", 1_000, |n| {
+        format!("FROM a\nRUN {}\n", "gh api https://a.co/x && ".repeat(n))
+    });
+}
+
+#[test]
+fn statements_of_a_migration() {
+    for statement in [
+        "CREATE TABLE a (b int);\n",
+        "CREATE GLOBAL ",
+        "ALTER TABLE a RENAME TO b;\n",
+        "CREATE TABLE \"",
+        "CREATE TRIGGER a BEGIN $$ ",
+    ] {
+        assert_linear("migrations/1.sql", 1_000, |n| statement.repeat(n));
+    }
+}
+
+#[test]
+fn tables_in_strings_of_code() {
+    assert_linear("src/a.ts", 500, |n| {
+        format!("db.exec(`{}`);\n", "CREATE TABLE a (b int); ".repeat(n))
+    });
+    assert_linear("src/a.ts", 100, |n| {
+        format!(
+            "x = {}`create`{};\n",
+            "`create ${".repeat(n),
+            "}`".repeat(n)
+        )
+    });
+}
+
+#[test]
+fn path_comparisons_of_a_middleware() {
+    assert_linear("src/middleware.ts", 300, |n| {
+        (0..n)
+            .map(|i| format!("if (pathname === '/a{i}') fetch(hooks.webhookUrl);\n"))
+            .collect()
+    });
+}
