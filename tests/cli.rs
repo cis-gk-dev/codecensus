@@ -152,7 +152,8 @@ fn ops_and_build_facts_are_counted_for_the_ops_fixture() {
     assert_eq!(ops["observability"]["error_reporting"], 2);
     assert_eq!(ops["observability"]["alerting"], 1);
     assert_eq!(ops["observability"]["config_files"], 2);
-    assert_eq!(ops["migrations"]["tools"], 2);
+    assert_eq!(ops["migrations"]["tools"], 3, "two words and a Flyway file");
+    assert_eq!(report["infra"]["migration_tools"]["flyway"], 1);
     assert_eq!(ops["migrations"]["files"], 1);
     assert_eq!(ops["signing"]["android_signing_configs"], 1);
     assert_eq!(ops["signing"]["ios_export_options"], 1);
