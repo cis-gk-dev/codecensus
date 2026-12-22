@@ -25,6 +25,7 @@ mod decode;
 mod git;
 pub mod input;
 mod language_kind;
+mod ownership;
 pub mod privacy;
 pub mod ranges;
 pub mod vocab;
@@ -76,13 +77,15 @@ struct Processed {
     status: FileStatus,
     /// A parsing extractor found error nodes in the file's syntax tree.
     syntax_errors: bool,
-    /// First-party and not `.gitignore`d: the files whose gaps matter.
+    /// First-party and not ignored: the files whose gaps matter.
     counts_toward_partial: bool,
     /// First-party readable text with no recognized language.
     unclassified_first_party: bool,
     /// First-party C# file outside a trusted explicit legacy compile list.
     unmatched_compile: bool,
-    extension: Option<ExtensionToken>,
+    extension: ExtensionToken,
+    /// The language of the file is not recognized.
+    unknown_language: bool,
     /// One slot per extractor, in registry order.
     partials: Vec<Partial>,
 }
@@ -172,7 +175,7 @@ pub(crate) fn run(
         )
     });
 
-    account(report, &processed, walked.unreadable);
+    account(report, &processed, &walked);
     let mut unmatched_compile_count = 0u64;
     let mut unmatched_compile_files = Vec::new();
     for file in &processed {
@@ -250,6 +253,7 @@ fn compute_build_scope(entries: &[Entry], settings: &Settings) -> BuildScope {
         let parsed = if entry.kind == Kind::File
             && !entry.excluded
             && !entry.gitignored
+            && !entry.nested
             && entry.size <= settings.max_file_size
         {
             read_bounded(&entry.path, settings.max_file_size)
@@ -397,6 +401,10 @@ fn resolve_lenient(path: &Path) -> PathBuf {
     }
 }
 
+/// How much of a file over the size limit is read, to tell a binary (no gap)
+/// from text that the scan misses.
+const PROBE_BYTES: u64 = decode::BINARY_PROBE as u64;
+
 /// What reading one entry gave.
 enum Fetched {
     Failed,
@@ -411,9 +419,16 @@ fn read(entry: &Entry, max_file_size: u64) -> Fetched {
     match entry.kind {
         _ if entry.excluded => Fetched::Skipped(SkipReason::Excluded),
         Kind::File if entry.gitignored => Fetched::Skipped(SkipReason::Gitignored),
+        _ if entry.nested => Fetched::Skipped(SkipReason::NestedRepository),
         Kind::Symlink => Fetched::Skipped(SkipReason::Symlink),
         Kind::Special => Fetched::Skipped(SkipReason::Special),
-        Kind::File if entry.size > max_file_size => Fetched::Skipped(SkipReason::Oversized),
+        Kind::File if entry.size > max_file_size => match read_bounded(&entry.path, PROBE_BYTES) {
+            Err(_) => Fetched::Failed,
+            Ok(start) => Fetched::Skipped(match decode::decode(&start) {
+                Decoded::Binary => SkipReason::Binary,
+                Decoded::Text { .. } => SkipReason::Oversized,
+            }),
+        },
         Kind::File => match read_bounded(&entry.path, max_file_size) {
             Err(_) => Fetched::Failed,
             Ok(bytes) => match decode::decode(&bytes) {
@@ -451,8 +466,8 @@ fn process(
         &rel,
         name_extension_is(&entry.name, "cs"),
     );
-    let extension = (entry.kind == Kind::File && language.is_none())
-        .then(|| ExtensionToken::from_file_name(&entry.name));
+    let extension = ExtensionToken::from_file_name(&entry.name);
+    let unknown_language = entry.kind == Kind::File && language.is_none();
 
     let mut input = FileInput {
         table: Arc::clone(lookup.table),
@@ -471,6 +486,7 @@ fn process(
         line_endings: None,
         origin: classify::origin_from_path(&entry.dirs, &entry.name),
         gitignored: entry.gitignored,
+        nested: entry.nested,
         in_build_scope,
         size_bytes: entry.size,
         content: Content::Skipped(SkipReason::Special),
@@ -488,6 +504,7 @@ fn process(
                 unclassified_first_party: false,
                 unmatched_compile: false,
                 extension,
+                unknown_language,
                 partials: empty_slots(registry),
             };
         }
@@ -523,6 +540,7 @@ fn process(
             && input.encoding.is_some(),
         unmatched_compile,
         extension,
+        unknown_language,
         partials,
     }
 }
@@ -530,13 +548,14 @@ fn process(
 /// The language of a file: a well-known extensionless name tokei does not
 /// list, otherwise tokei's own lookup by name and extension, with the
 /// shebang of an extensionless script when tokei's interpreter table has no
-/// row for it. A `.gitignore`d file is never opened for its shebang.
+/// row for it. A file that is not the repository's own is never opened for its
+/// shebang.
 fn language_for(entry: &Entry) -> Option<LanguageType> {
     if let Some(language) = classify::well_known_language(&entry.name) {
         return Some(language);
     }
     let extensionless = Path::new(&entry.name).extension().is_none();
-    if extensionless && entry.gitignored {
+    if extensionless && (entry.gitignored || entry.nested) {
         return None;
     }
     if let Some(language) = LanguageType::from_path(&entry.path, &Config::default()) {
@@ -603,7 +622,7 @@ fn run_extractors(input: &FileInput, registry: &Registry) -> (FileStatus, bool, 
 }
 
 /// Fills the `coverage` section: each file once, by status.
-fn account(report: &mut Report, processed: &[Processed], unreadable_directories: u64) {
+fn account(report: &mut Report, processed: &[Processed], walked: &walk::Walked) {
     let coverage = &mut report.coverage;
     for file in processed {
         coverage.files_total += 1;
@@ -625,12 +644,19 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_directories:
         );
         if gap && file.counts_toward_partial {
             coverage.incomplete_first_party += 1;
+            *coverage
+                .incomplete_by_extension
+                .entry(file.extension)
+                .or_default() += 1;
         }
         if file.unclassified_first_party {
             coverage.unclassified_first_party += 1;
         }
-        if let Some(extension) = file.extension {
-            *coverage.unknown_extensions.entry(extension).or_default() += 1;
+        if file.unknown_language {
+            *coverage
+                .unknown_extensions
+                .entry(file.extension)
+                .or_default() += 1;
         }
         if let Some(id) = &file.id {
             coverage.files.push(FileCoverage {
@@ -641,5 +667,12 @@ fn account(report: &mut Report, processed: &[Processed], unreadable_directories:
         }
     }
     // Directories the walker could not list are not files: counted apart.
-    coverage.unreadable_directories = unreadable_directories;
+    coverage.unreadable_directories = walked.unreadable;
+    let repositories = &walked.repositories;
+    coverage.tracked_ignored_files = repositories.tracked_ignored;
+    coverage.nested_repositories = repositories.nested;
+    coverage.ignored_nested_repositories = repositories.ignored_nested;
+    coverage.submodules = repositories.submodules;
+    coverage.submodules_missing = repositories.submodules_missing;
+    coverage.unreadable_indexes = repositories.unreadable_indexes;
 }

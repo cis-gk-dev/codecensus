@@ -158,12 +158,12 @@ pub fn to_json(report: &Report) -> Result<String, serde_json::Error> {
 /// success cases; a failure writes nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// Every directory was listed, and every first-party file not matched by
-    /// a `.gitignore` was read or deliberately skipped (binary, minified,
-    /// links, excluded).
+    /// Every directory was listed, and every first-party file that git does
+    /// not ignore was read or deliberately skipped (binary, minified, links,
+    /// excluded, another project's repository).
     Complete,
-    /// A first-party file not matched by a `.gitignore` failed or was too
-    /// large to read, or a directory could not be listed, so facts are
+    /// A first-party file that git does not ignore failed or is text over
+    /// the size limit, or a directory could not be listed, so facts are
     /// missing. A directory counts whether a `.gitignore` matches it or not.
     PartialCoverage,
 }
@@ -174,8 +174,8 @@ impl Outcome {
     /// Code 2 is left to clap's usage errors.
     pub const EXIT_PARTIAL_COVERAGE: u8 = 3;
 
-    /// A failed or oversized file that is vendored, generated or matched by a
-    /// `.gitignore` is recorded but does not make a scan partial: only
+    /// A failed or oversized file that is vendored, generated or ignored by
+    /// git is recorded but does not make a scan partial: only
     /// first-party gaps and directories that could not be listed do.
     pub fn of(report: &Report) -> Self {
         let coverage = &report.coverage;

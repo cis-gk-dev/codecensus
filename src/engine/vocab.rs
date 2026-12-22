@@ -55,8 +55,11 @@ pub enum Origin {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SkipReason {
+    /// The content is not text. A file over the `--max-file-size` cap is
+    /// `binary` when its first 8 KiB are.
     Binary,
-    /// Larger than the `--max-file-size` cap. Not read at all.
+    /// Text larger than the `--max-file-size` cap. Only its first 8 KiB are
+    /// read, to tell it from a binary.
     Oversized,
     Minified,
     /// Symlinks are never followed.
@@ -66,10 +69,14 @@ pub enum SkipReason {
     /// Left out by `--include` / `--exclude`. Not read at all.
     Excluded,
     /// A file that a `.gitignore` inside the root, or the root repository's
-    /// `.git/info/exclude`, matches: build output, installed packages, local
-    /// copies of the tree. It is not part of the
-    /// repository. Listed and sized, not read at all.
+    /// `.git/info/exclude`, matches and that the git index does not hold:
+    /// build output, installed packages, local copies of the tree. It is not
+    /// part of the repository. Listed and sized, not read at all.
     Gitignored,
+    /// A file inside a directory that has its own `.git` and that the
+    /// repository around it neither tracks nor names as a submodule: a clone
+    /// of another project. Listed and sized, not read at all. Not a gap.
+    NestedRepository,
 }
 
 /// Type of error that made a file fail. Messages are never recorded: they can
@@ -313,8 +320,8 @@ impl JsonSchema for ExtensionToken {
 }
 
 /// Extensions the Report may name. Lower case. Covers common binary, archive,
-/// media, document and config types, plus the legacy artifacts of the target
-/// stacks. Extend by adding to this list; a rename of an entry is a schema
+/// media, document and config types, the legacy artifacts of the target
+/// stacks, and common source and data formats. Extend by adding to this list; a rename of an entry is a schema
 /// change.
 pub const WELL_KNOWN_EXTENSIONS: &[&str] = &[
     "7z",
@@ -439,4 +446,82 @@ pub const WELL_KNOWN_EXTENSIONS: &[&str] = &[
     "xslt",
     "xz",
     "zip",
+    // Source, markup, text and data formats, for files the scan could not read.
+    "bat",
+    "c",
+    "cc",
+    "cjs",
+    "cpp",
+    "cs",
+    "cshtml",
+    "css",
+    "csv",
+    "cts",
+    "dart",
+    "dwg",
+    "dxf",
+    "ex",
+    "go",
+    "graphql",
+    "groovy",
+    "h",
+    "hpp",
+    "htm",
+    "html",
+    "ipynb",
+    "java",
+    "js",
+    "json",
+    "jsonl",
+    "jsp",
+    "jsx",
+    "jww",
+    "kt",
+    "kts",
+    "less",
+    "lua",
+    "m",
+    "md",
+    "mjs",
+    "mm",
+    "mts",
+    "ndjson",
+    "onnx",
+    "parquet",
+    "pas",
+    "pbxproj",
+    "php",
+    "pl",
+    "plist",
+    "proto",
+    "ps1",
+    "pt",
+    "py",
+    "r",
+    "razor",
+    "rb",
+    "rs",
+    "safetensors",
+    "sass",
+    "scala",
+    "scss",
+    "sfc",
+    "sh",
+    "sql",
+    "svelte",
+    "svg",
+    "swift",
+    "tf",
+    "toml",
+    "ts",
+    "tsv",
+    "tsx",
+    "txt",
+    "vb",
+    "vbs",
+    "vue",
+    "wasm",
+    "xml",
+    "yaml",
+    "yml",
 ];

@@ -38,6 +38,7 @@ void main() {
       'special',
       'excluded',
       'gitignored',
+      'nested_repository',
     });
     expect(failure, {'io', 'parse', 'internal'});
     expect(knownReasons, {

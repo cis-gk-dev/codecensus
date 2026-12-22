@@ -103,10 +103,10 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded or gitignored (a file that a `.gitignore` inside the root or the root's `.git/info/exclude` matches, such as build output or an installed `node_modules` package). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
+| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded, gitignored (a file that a `.gitignore` inside the root or the root's `.git/info/exclude` matches and git does not track, such as build output or an installed `node_modules` package) or in a nested repository (a clone of another project inside the root). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
-| `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |
+| `incomplete_first_party` | First-party files, not ignored by git, that failed or are text over `--max-file-size`. Above zero gives exit code 3. |
 
 The summary holds counts and the paths of the files you asked for. It holds no
 identifier that the Report at the same privacy level does not hold. For the
@@ -126,19 +126,19 @@ codecensus schema --summary > summary.schema.json
 
 | Code | Meaning | Stdout | What to do |
 | ---- | ------- | ------ | ---------- |
-| 0 | Scan complete. Every first-party file not matched by a `.gitignore` was read or skipped by design. | The summary, with `--summary-json`. | Read the report. |
+| 0 | Scan complete. Every first-party file that git does not ignore was read or skipped by design. | The summary, with `--summary-json`. | Read the report. |
 | 1 | Failure. No report is written, except the reports of earlier roots in a `--per-root` run. Causes include a missing scan path, a bad glob, `--privacy plain` without `--confirm-plain`, an `--out` inside a scan root that already holds other files, and an output file that cannot be written. | Nothing. | Read the `error:` line on stderr. Fix the input. Do not retry unchanged. |
 | 2 | Usage error: a flag or argument is missing, unknown, or has an invalid value. | Nothing. | Read the `error:` message on stderr. |
-| 3 | Report written, partial coverage. A first-party file not matched by a `.gitignore` failed or was over `--max-file-size`, or a directory was unreadable. With `--per-root`, any partial root gives 3. | The summary, with `outcome` set to `partial`. | Use the report with care. `coverage.incomplete_first_party` and `coverage.unreadable_directories` count the gaps. Raise `--max-file-size` or fix permissions and run again. |
+| 3 | Report written, partial coverage. A first-party file that git does not ignore failed or is text over `--max-file-size`, or a directory was unreadable. With `--per-root`, any partial root gives 3. | The summary, with `outcome` set to `partial`. | Use the report with care. `coverage.incomplete_first_party` and `coverage.unreadable_directories` count the gaps, and `coverage.incomplete_by_extension` in the report names their extensions. Raise `--max-file-size` or fix permissions and run again. |
 
 Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
 
 A scan that exits 0 can still have skipped files: binary, minified, symlinked,
-special, excluded and gitignored files are not gaps. They are counted in `coverage.skipped`.
-A file over `--max-file-size` is also counted there, and a first-party one
-that no `.gitignore` matches makes the exit code 3. Generated and vendored
-files are not gaps either. A file that a `.gitignore` matches, such as an
+special, excluded, gitignored and nested repository files are not gaps. They are counted in `coverage.skipped`.
+A text file over `--max-file-size` is also counted there, and a first-party one
+that git does not ignore makes the exit code 3. Generated and vendored
+files are not gaps either. A file that a `.gitignore` matches and git does not track, such as an
 installed `node_modules` package, is not read and is skipped as
 `gitignored`. The others are read and count as `parsed` or
 `counted_only`, but a binary, minified or oversized one is skipped like any

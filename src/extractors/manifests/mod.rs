@@ -137,7 +137,7 @@ const DLL_SKIP_DIRS: &[&str] = &["obj", ".vs", "node_modules", "target", ".git"]
 fn is_committed_dll(file: &FileInput) -> bool {
     file.has_extension("dll")
         && !DLL_SKIP_DIRS.iter().any(|dir| file.in_dir(dir))
-        && !file.is_gitignored()
+        && !file.is_foreign()
         && file.origin() != Origin::Generated
 }
 

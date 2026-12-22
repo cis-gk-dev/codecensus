@@ -373,6 +373,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The content was not read because .gitignore excludes the file, such as build output or node_modules.';
 
   @override
+  String get skipNestedRepositoryLabel => 'Another project\'s repository';
+
+  @override
+  String get skipNestedRepositoryExplanation =>
+      'The content was not read because the file is in a clone of another project inside this folder.';
+
+  @override
   String get failIoLabel => 'Failed to read';
 
   @override

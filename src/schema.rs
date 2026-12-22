@@ -149,6 +149,7 @@ mod tests {
     /// map, which a minor version may not do. This list only grows.
     const CLOSED_MAPS: &[&str] = &[
         "Clones/properties/languages",
+        "Coverage/properties/incomplete_by_extension",
         "Coverage/properties/unknown_extensions",
         "Graph/properties/languages",
         "Infra/properties/application_platforms",

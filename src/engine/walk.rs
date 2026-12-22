@@ -3,7 +3,9 @@
 //! - Parallel (`ignore`'s parallel walker).
 //! - Never follows a symlink: a link is listed as a link and skipped later.
 //! - Does not honor ignore files for what it lists. `.gitignore`d files are
-//!   listed and marked (`gitignored`), not dropped.
+//!   listed and marked (`gitignored`), not dropped. A file in the git index is
+//!   the repository's own file, so no pattern marks it.
+//! - Marks the files of another project's repository inside a root (`nested`).
 //! - Excludes `.git` at any depth, and the `--out` directory when it sits
 //!   inside a root.
 //! - `--include` / `--exclude` globs (gitignore syntax, relative to the root)
@@ -11,13 +13,15 @@
 //! - Output is sorted by (root, relative path), so everything built from it is
 //!   deterministic however the threads interleaved.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, Mutex};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::{WalkBuilder, WalkState};
+
+use super::ownership::Ownership;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -37,6 +41,8 @@ pub(super) struct Entry {
     pub kind: Kind,
     pub size: u64,
     pub gitignored: bool,
+    /// Inside another project's repository. Listed, never read.
+    pub nested: bool,
     /// Left out by `--include` / `--exclude`. Listed, never read.
     pub excluded: bool,
 }
@@ -54,6 +60,29 @@ pub(super) struct Walked {
     pub entries: Vec<Entry>,
     /// Directories the walker could not list.
     pub unreadable: u64,
+    pub repositories: Repositories,
+}
+
+/// What the git indexes said about the roots, summed over them.
+#[derive(Default)]
+pub(super) struct Repositories {
+    /// Entries a `.gitignore` matches that the index holds, so not ignored.
+    pub tracked_ignored: u64,
+    pub nested: u64,
+    pub ignored_nested: u64,
+    pub submodules: u64,
+    pub submodules_missing: u64,
+    pub unreadable_indexes: u64,
+}
+
+impl Repositories {
+    fn add(&mut self, ownership: &Ownership) {
+        self.nested += ownership.nested_repositories;
+        self.ignored_nested += ownership.ignored_nested_repositories;
+        self.submodules += ownership.submodules;
+        self.submodules_missing += ownership.submodules_missing;
+        self.unreadable_indexes += ownership.unreadable_indexes;
+    }
 }
 
 /// A scan root, canonicalized once so every entry path shares its prefix.
@@ -88,7 +117,7 @@ impl Filters {
         })
     }
 
-    fn excludes(&self, rel: &Path) -> bool {
+    pub fn excludes(&self, rel: &Path) -> bool {
         let hit = |matcher: &Gitignore| matcher.matched_path_or_any_parents(rel, false).is_ignore();
         self.exclude.as_ref().is_some_and(hit) || self.include.as_ref().is_some_and(|m| !hit(m))
     }
@@ -106,10 +135,21 @@ pub(super) fn walk(roots: &[Root], options: &WalkOptions) -> Result<Walked, Stri
     let threads = options.threads;
     let mut entries = Vec::new();
     let mut unreadable = 0;
+    let mut repositories = Repositories::default();
     for root in roots {
         let filters = Filters::new(&root.path, options.include, options.exclude_globs)?;
         let kept = non_ignored_files(&root.path, exclude, threads);
-        let (found, errors) = list(root, exclude, &kept, &filters, threads);
+        let (mut found, git_dirs, errors) = list(root, exclude, &kept, &filters, threads);
+        let ownership = Ownership::of_root(&root.path, git_dirs);
+        for entry in &mut found {
+            let rel = entry.rel();
+            if entry.gitignored && ownership.is_tracked(&rel) {
+                entry.gitignored = false;
+                repositories.tracked_ignored += 1;
+            }
+            entry.nested = ownership.is_nested(&rel);
+        }
+        repositories.add(&ownership);
         entries.extend(found);
         unreadable += errors;
     }
@@ -117,10 +157,19 @@ pub(super) fn walk(roots: &[Root], options: &WalkOptions) -> Result<Walked, Stri
     Ok(Walked {
         entries,
         unreadable,
+        repositories,
     })
 }
 
-fn builder(root: &Path, exclude: Option<&Path>, threads: Option<usize>) -> WalkBuilder {
+/// Directories below a root where the walk saw a `.git`.
+type GitDirs = Arc<Mutex<Vec<PathBuf>>>;
+
+fn builder(
+    root: &Path,
+    exclude: Option<&Path>,
+    threads: Option<usize>,
+    git_dirs: Option<GitDirs>,
+) -> WalkBuilder {
     let exclude = exclude.map(Path::to_path_buf);
     let mut builder = WalkBuilder::new(root);
     builder
@@ -129,13 +178,22 @@ fn builder(root: &Path, exclude: Option<&Path>, threads: Option<usize>) -> WalkB
         .follow_links(false)
         .threads(threads.unwrap_or(0))
         .filter_entry(move |entry| {
-            entry.file_name() != ".git" && exclude.as_deref() != Some(entry.path())
+            if entry.file_name() == ".git" {
+                if let (Some(found), Some(dir)) = (&git_dirs, entry.path().parent()) {
+                    found
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(dir.to_path_buf());
+                }
+                return false;
+            }
+            exclude.as_deref() != Some(entry.path())
         });
     builder
 }
 
 /// Paths a `.gitignore`-honoring walk would have listed. The difference
-/// against the full listing is the set of ignored files. The `.gitignore`
+/// against the full listing is the set of files that match an ignore pattern. The `.gitignore`
 /// files inside the root count, and so does the root repository's
 /// `.git/info/exclude`, where tools such as Claude Code exclude their local
 /// worktree copies. Global and parent ignore files live outside the scan root
@@ -146,7 +204,7 @@ fn non_ignored_files(
     threads: Option<usize>,
 ) -> HashSet<PathBuf> {
     let (tx, rx) = mpsc::channel();
-    builder(root, exclude, threads)
+    builder(root, exclude, threads, None)
         .git_ignore(true)
         .git_exclude(true)
         .require_git(false)
@@ -171,10 +229,11 @@ fn list(
     kept: &HashSet<PathBuf>,
     filters: &Filters,
     threads: Option<usize>,
-) -> (Vec<Entry>, u64) {
+) -> (Vec<Entry>, BTreeMap<String, bool>, u64) {
     let (tx, rx) = mpsc::channel();
     let errors = AtomicU64::new(0);
-    builder(&root.path, exclude, threads)
+    let git_dirs = GitDirs::default();
+    builder(&root.path, exclude, threads, Some(Arc::clone(&git_dirs)))
         .build_parallel()
         .run(|| {
             let tx = tx.clone();
@@ -194,7 +253,20 @@ fn list(
             })
         });
     drop(tx);
-    (rx.into_iter().collect(), errors.into_inner())
+    let found = git_dirs.lock().unwrap_or_else(|e| e.into_inner());
+    let git_dirs = found
+        .iter()
+        .filter_map(|dir| Some((dir, dir.strip_prefix(&root.path).ok()?)))
+        .filter(|(_, rel)| !rel.as_os_str().is_empty())
+        .map(|(dir, rel)| {
+            let parts: Vec<_> = rel
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect();
+            (parts.join("/"), !kept.contains(dir))
+        })
+        .collect();
+    (rx.into_iter().collect(), git_dirs, errors.into_inner())
 }
 
 fn to_entry(
@@ -244,6 +316,7 @@ fn to_entry(
         kind,
         size,
         gitignored: !kept.contains(path),
+        nested: false,
         excluded,
     })
 }

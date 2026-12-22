@@ -260,6 +260,7 @@ pub struct FileInput {
     pub(in crate::engine) line_endings: Option<LineEnding>,
     pub(in crate::engine) origin: Origin,
     pub(in crate::engine) gitignored: bool,
+    pub(in crate::engine) nested: bool,
     pub(in crate::engine) in_build_scope: bool,
     pub(in crate::engine) size_bytes: u64,
     pub(in crate::engine) content: Content,
@@ -332,9 +333,15 @@ impl FileInput {
         self.origin
     }
 
-    /// Listed in a `.gitignore`. Marked, never skipped.
+    /// A `.gitignore` matches the file and git does not track it.
     pub fn is_gitignored(&self) -> bool {
         self.gitignored
+    }
+
+    /// Not one of the scanned repository's own files: ignored, or inside
+    /// another project's repository. Listed, never read.
+    pub fn is_foreign(&self) -> bool {
+        self.gitignored || self.nested
     }
 
     /// False when the engine's prepass found this C# file under an explicit,
@@ -544,6 +551,7 @@ impl FileInput {
             line_endings: Some(super::classify::line_ending(text)),
             origin: Origin::FirstParty,
             gitignored: false,
+            nested: false,
             in_build_scope: true,
             size_bytes: text.len() as u64,
             content: Content::Text(text.to_string()),

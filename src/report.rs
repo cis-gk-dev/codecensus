@@ -286,7 +286,7 @@ impl HostOsFamily {
 pub struct Options {
     /// Number of scan roots. The roots themselves are identifiers and are not recorded.
     pub root_count: u64,
-    /// Files larger than this many bytes are skipped as `oversized`.
+    /// Text files larger than this many bytes are skipped as `oversized`.
     pub max_file_size_bytes: u64,
 }
 
@@ -311,8 +311,8 @@ pub struct Coverage {
     /// Read and counted (lines, encoding), but no extractor parsed it.
     pub counted_only: u64,
     /// Files recorded but not counted or parsed, by reason (`binary`,
-    /// `oversized`, `minified`, `symlink`, `special`, `excluded`). Only
-    /// reasons that occurred appear.
+    /// `oversized`, `minified`, `symlink`, `special`, `excluded`,
+    /// `gitignored`, `nested_repository`). Only reasons that occurred appear.
     pub skipped: BTreeMap<SkipReason, u64>,
     /// Files that failed, by error kind (`io`, `parse`, `internal`). Only
     /// kinds that occurred appear.
@@ -320,10 +320,42 @@ pub struct Coverage {
     /// Directories that could not be listed. Their contents are unknown, so
     /// they are counted here and in no per-file field.
     pub unreadable_directories: u64,
-    /// First-party files, not matched by a `.gitignore`, that failed or were
-    /// skipped as `oversized`. A subset of `failed` and `skipped.oversized`.
+    /// First-party files, not ignored by git, that failed or were skipped as
+    /// `oversized`. A subset of `failed` and `skipped.oversized`.
     /// Non-zero (or non-zero `unreadable_directories`) means partial coverage.
     pub incomplete_first_party: u64,
+    /// The files of `incomplete_first_party` by extension, whether or not the
+    /// language is recognized, so the values sum to it. Only well-known
+    /// extensions appear by name; see `ExtensionToken`. Empty when no file is
+    /// missing.
+    pub incomplete_by_extension: BTreeMap<ExtensionToken, u64>,
+    /// Files that a `.gitignore` matches and the git index holds. Git tracks
+    /// them, so they are the repository's own files: read like any other, and
+    /// in no `gitignored` count. The index is read with `--no-git` too.
+    pub tracked_ignored_files: u64,
+    /// Clones of other projects inside a scanned repository: directories with
+    /// their own `.git` that the repository around them neither tracks nor
+    /// names as a submodule and that no `.gitignore` matches, outermost only.
+    /// Their files are skipped as `nested_repository`. Linked worktrees of the
+    /// scanned repository are skipped too and not counted. A scan root with
+    /// no `.git` of its own is a folder of projects: the repositories directly
+    /// inside it are scanned and not counted here.
+    pub nested_repositories: u64,
+    /// The same, for clones that a `.gitignore` matches: package checkouts and
+    /// caches, or the parts of a project that keeps each part in a repository
+    /// of its own. Their files are skipped as `gitignored`.
+    pub ignored_nested_repositories: u64,
+    /// Submodules that the indexes under the scan roots name, those of
+    /// submodules included. The files of a checked-out submodule are read as
+    /// part of the repository that pins it; its own history is not.
+    pub submodules: u64,
+    /// Submodules whose directory is missing or empty: their code is not in
+    /// the scan. A subset of `submodules`. Does not make a scan partial.
+    pub submodules_missing: u64,
+    /// Repositories whose index exists and could not be read. For these,
+    /// tracked files that a `.gitignore` matches are skipped as `gitignored`,
+    /// and nested repositories and submodules are not recognized.
+    pub unreadable_indexes: u64,
     /// First-party readable text files with no recognized language, by
     /// extension or by name and shebang for extensionless files. Ignored,
     /// generated and vendored files are not counted, and these files add no
@@ -434,7 +466,8 @@ pub struct Inventory {
     pub line_endings: BTreeMap<LineEnding, u64>,
     /// First-party readable text files with no recognized language.
     pub unrecognized_files: u64,
-    /// Files matched by a `.gitignore`. They are counted like any other file.
+    /// Files matched by a `.gitignore` that git does not track. They are listed
+    /// and not read.
     pub gitignored_files: u64,
     /// One record per file. Empty in `aggregate`.
     pub files: Vec<FileFacts>,
@@ -450,7 +483,7 @@ pub struct FileFacts {
     pub language: Option<LanguageKey>,
     /// Whether the file is first-party, generated or vendored.
     pub origin: Origin,
-    /// Whether a `.gitignore` matches the file.
+    /// Whether a `.gitignore` matches the file and git does not track it.
     pub gitignored: bool,
     /// File size in bytes on disk.
     pub size_bytes: u64,
@@ -459,7 +492,7 @@ pub struct FileFacts {
     /// Line ending style of the file. `null` when the file was not read.
     pub line_endings: Option<LineEnding>,
     /// Line counts. `null` when the file has no recognized language or was
-    /// skipped. A binary or oversized file is not read at all; a minified
+    /// skipped. A binary or oversized file is not counted; a minified
     /// file is read to detect it, so it has `encoding` and `line_endings`,
     /// but is not counted.
     pub lines: Option<Lines>,

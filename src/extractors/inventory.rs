@@ -65,7 +65,7 @@ fn collect_blobs(
 
 // Count candidate inputs independently from successful manifest parsing.
 fn version_source(file: &FileInput) -> Option<&'static str> {
-    if file.is_gitignored() || file.origin() == Origin::Vendored {
+    if file.is_foreign() || file.origin() == Origin::Vendored {
         return None;
     }
     let filename = file.name_lowercase();

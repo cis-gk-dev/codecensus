@@ -402,7 +402,7 @@ impl GitCoverage {
 
 /// The git directory of a repository whose `.git` is directly under `root`: a
 /// directory, or a `gitdir:` file (a submodule or a linked worktree).
-fn git_dir_of(root: &Path) -> Option<PathBuf> {
+pub(super) fn git_dir_of(root: &Path) -> Option<PathBuf> {
     let dot_git = root.join(".git");
     let meta = fs::symlink_metadata(&dot_git).ok()?;
     if meta.is_dir() {
@@ -419,6 +419,22 @@ fn git_dir_of(root: &Path) -> Option<PathBuf> {
     } else {
         root.join(target)
     })
+}
+
+/// The directory that holds a git directory's shared objects, refs and config:
+/// the one `commondir` names for a linked worktree, else `git_dir` itself.
+/// `None` when `commondir` exists and cannot be read.
+pub(super) fn common_dir_of(git_dir: &Path) -> Option<PathBuf> {
+    let path = git_dir.join("commondir");
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => {
+            let text = fs::read_to_string(path).ok()?;
+            let common = text.trim_end_matches(['\r', '\n']);
+            (!common.is_empty()).then(|| git_dir.join(common))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(git_dir.to_path_buf()),
+        _ => None,
+    }
 }
 
 struct Unreadable;
@@ -458,24 +474,11 @@ fn read_repository(
     if !git_dir.join("HEAD").is_file() {
         return Err(Unreadable);
     }
-    let common_path = git_dir.join("commondir");
-    let store = match fs::symlink_metadata(&common_path) {
-        Ok(meta) if meta.is_file() => {
-            let common = fs::read_to_string(common_path).map_err(|_| Unreadable)?;
-            let common = common.trim_end_matches(['\r', '\n']);
-            if common.is_empty() {
-                return Err(Unreadable);
-            }
-            gix_ref::file::Store::for_linked_worktree(
-                git_dir.to_path_buf(),
-                git_dir.join(common),
-                hash,
-            )
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            gix_ref::file::Store::at(git_dir.to_path_buf(), hash)
-        }
-        _ => return Err(Unreadable),
+    let common = common_dir_of(git_dir).ok_or(Unreadable)?;
+    let store = if common == git_dir {
+        gix_ref::file::Store::at(git_dir.to_path_buf(), hash)
+    } else {
+        gix_ref::file::Store::for_linked_worktree(git_dir.to_path_buf(), common, hash)
     };
     let common = store.common_dir_resolved();
     let odb = gix_odb::at(common.join("objects"), hash).map_err(|_| Unreadable)?;
@@ -1311,6 +1314,7 @@ mod tests {
             kind: super::super::walk::Kind::File,
             size: 1,
             gitignored: false,
+            nested: false,
             excluded: false,
         }
     }
