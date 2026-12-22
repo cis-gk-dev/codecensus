@@ -242,6 +242,8 @@ pub(super) fn maven_settings(text: &str) -> Option<Links> {
         repos: maven_repos(root, RegistrySource::Settings),
         root: None,
         children: Vec::new(),
+        scopes: Vec::new(),
+        runtimes: Vec::new(),
     })
 }
 
@@ -321,6 +323,8 @@ pub(super) fn ivy_settings(text: &str) -> Option<Links> {
         repos,
         root: None,
         children: Vec::new(),
+        scopes: Vec::new(),
+        runtimes: Vec::new(),
     })
 }
 

@@ -251,8 +251,6 @@ struct Reader {
     /// Plugin ids applied to this build: in `plugins { ... }` without
     /// `apply false`, or with `apply plugin:`.
     applied: BTreeSet<String>,
-    /// A Kotlin plugin version was already recorded as the Kotlin version.
-    kotlin_version_seen: bool,
 }
 
 impl Reader {
@@ -341,6 +339,9 @@ impl Reader {
                 .next()
                 .map(|v| v.split('@').next().unwrap_or(v).to_string())
                 .filter(|v| !v.is_empty());
+            if (group, name) == ("com.android.tools.build", "gradle") {
+                self.plugin_version(Some(RuntimeKind::AndroidGradlePlugin), version.as_deref());
+            }
             self.project.deps.push(RawDep {
                 features: 0,
                 system: PackageSystem::Maven,
@@ -380,15 +381,13 @@ impl Reader {
                 Some(Tok::Str(v)) => v.clone(),
                 _ => "$unresolved".to_string(),
             });
-        if let (true, Some(literal)) = (kotlin_plugin, version.as_deref()) {
-            if !literal.starts_with('$') && !self.kotlin_version_seen {
-                self.kotlin_version_seen = true;
-                self.project.runtimes.push(RawRuntime {
-                    kind: RuntimeKind::KotlinVersion,
-                    value: literal.to_string(),
-                });
-            }
-        }
+        let kind = if kotlin_plugin {
+            Some(RuntimeKind::KotlinVersion)
+        } else {
+            name.starts_with("com.android.")
+                .then_some(RuntimeKind::AndroidGradlePlugin)
+        };
+        self.plugin_version(kind, version.as_deref());
         self.project.deps.push(RawDep {
             features: 0,
             system: PackageSystem::GradlePlugin,
@@ -398,6 +397,20 @@ impl Reader {
             name,
             version,
         });
+    }
+
+    /// The first literal version of the Kotlin and of the Android plugin.
+    fn plugin_version(&mut self, kind: Option<RuntimeKind>, version: Option<&str>) {
+        let (Some(kind), Some(version)) = (kind, version) else {
+            return;
+        };
+        let runtimes = &mut self.project.runtimes;
+        if !version.contains('$') && !runtimes.iter().any(|r| r.kind == kind) {
+            runtimes.push(RawRuntime {
+                kind,
+                value: version.to_string(),
+            });
+        }
     }
 
     fn repository(&mut self, tokens: &[Tok]) {
@@ -565,7 +578,6 @@ fn read(system: BuildSystem, is_settings: bool, text: &str) -> Reader {
         repo_open: false,
         included: Vec::new(),
         applied: BTreeSet::new(),
-        kotlin_version_seen: false,
     };
     walk(&tokenize(text), &mut reader);
     reader
@@ -581,6 +593,9 @@ pub(super) fn build(file: &FileInput, kotlin: bool, text: &str) -> Project {
     let mut project = read(system, false, text).project;
     project.props_file = file.resolve_relative("gradle.properties");
     project
+        .locks
+        .extend(file.resolve_relative("gradle.lockfile"));
+    project
 }
 
 /// The plugin ids a `build.gradle` or `build.gradle.kts` applies to itself,
@@ -591,8 +606,8 @@ pub(in crate::extractors) fn applied_plugins(text: &str) -> BTreeSet<String> {
     read(BuildSystem::GradleGroovy, false, text).applied
 }
 
-/// A `settings.gradle` or `settings.gradle.kts`: the projects it includes and
-/// its repositories.
+/// A `settings.gradle` or `settings.gradle.kts`: the projects it includes, its
+/// repositories, and the Kotlin and Android plugin versions it sets.
 pub(super) fn settings(file: &FileInput, kotlin: bool, text: &str) -> Links {
     let system = if kotlin {
         BuildSystem::GradleKotlin
@@ -622,6 +637,8 @@ pub(super) fn settings(file: &FileInput, kotlin: bool, text: &str) -> Links {
         repos: reader.project.repos,
         root: build_in(""),
         children,
+        scopes: Vec::new(),
+        runtimes: reader.project.runtimes,
     }
 }
 

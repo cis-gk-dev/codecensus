@@ -41,15 +41,11 @@ use toml::{Table, Value};
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind};
 use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, Scope};
 
-use super::model::{Project, RawDep, RawEngine, RawRepo};
+use super::model::{marker, Project, RawDep, RawEngine, RawRepo, GIT, LOCAL};
 
 /// Most dependencies and workspace patterns read from one file.
 const MAX_ENTRIES: usize = 20_000;
 const MAX_PATTERNS: usize = 256;
-
-/// Versions `Spec::parse` reads as a local and as an external source.
-const LOCAL: &str = "file:";
-const EXTERNAL: &str = "git+https:";
 
 const SECTIONS: &[(&str, Scope)] = &[
     ("dependencies", Scope::Compile),
@@ -132,11 +128,11 @@ fn dependency(
         source = if spec.contains_key("path") {
             (Some(LOCAL.to_string()), repo(RegistryKind::Local))
         } else if spec.contains_key("git") {
-            (Some(EXTERNAL.to_string()), repo(RegistryKind::Vcs))
+            (Some(GIT.to_string()), repo(RegistryKind::Vcs))
         } else if let Some(registry) = spec.get("registry").and_then(Value::as_str) {
             match registry_kind(registries, registry) {
                 RegistryKind::CratesIo => (None, repo(RegistryKind::CratesIo)),
-                kind => (Some(EXTERNAL.to_string()), repo(kind)),
+                kind => (Some(marker(kind).to_string()), repo(kind)),
             }
         } else {
             (None, None)

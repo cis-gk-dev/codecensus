@@ -5,13 +5,15 @@
 //!   `peerDependencies` and `optionalDependencies`. A version is kept as
 //!   written in the partial and read by `Spec` in `finish`, so only numbers
 //!   reach the Report.
-//! - `engines.node` is a constraint, read the same way.
+//! - `engines` of Node and the package managers are constraints, read the same
+//!   way. `packageManager` and `volta` are pinned versions: see `pins.rs`.
 //! - `workspaces` (an array, or an object with `packages`) and
 //!   `pnpm-workspace.yaml` list patterns that `FileInput::resolve_pattern`
 //!   turns into the `package.json` files that exist: the children of the
 //!   workspace root.
 //! - `.npmrc` and `.yarnrc.yml` are read for registry URLs only, reduced to a
-//!   `RegistryKind`. Auth tokens, scopes and everything else are dropped.
+//!   `RegistryKind`, and for the scopes sent to another registry than npmjs.
+//!   Auth tokens and everything else are dropped, and no scope is reported.
 
 use serde_json::Value;
 
@@ -19,6 +21,7 @@ use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind};
 use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, Scope};
 
 use super::model::{Links, Project, RawDep, RawEngine, RawRepo};
+use super::pins;
 
 /// Most dependencies read from one section, and workspace patterns followed.
 const MAX_ENTRIES: usize = 20_000;
@@ -93,18 +96,23 @@ pub(super) fn package(file: &FileInput, text: &str) -> Option<Project> {
             });
         }
     }
-    if let Some(node) = object
-        .get("engines")
-        .and_then(Value::as_object)
-        .and_then(|engines| engines.get("node"))
-        .and_then(Value::as_str)
-    {
-        project.engines.push(RawEngine {
-            platform: Platform::Node,
-            dialect: Dialect::Npm,
-            value: node.to_string(),
-        });
+    for (name, platform) in [
+        ("node", Platform::Node),
+        ("npm", Platform::Npm),
+        ("pnpm", Platform::Pnpm),
+        ("yarn", Platform::Yarn),
+        ("bun", Platform::Bun),
+    ] {
+        let range = object.get("engines").and_then(|all| all.get(name));
+        if let Some(value) = range.and_then(Value::as_str) {
+            project.engines.push(RawEngine {
+                platform,
+                dialect: Dialect::Npm,
+                value: value.to_string(),
+            });
+        }
     }
+    project.pins = pins::of_package_json(object);
     if let Some(url) = object
         .get("publishConfig")
         .and_then(Value::as_object)
@@ -136,28 +144,44 @@ pub(super) fn package(file: &FileInput, text: &str) -> Option<Project> {
 pub(super) fn config(file: &FileInput, text: &str) -> Links {
     let yarn = file.has_name(".yarnrc.yml");
     let mut repos = Vec::new();
+    let mut scopes = Vec::new();
+    // The `npmScopes:` entry the lines below belong to.
+    let mut yarn_scope = None;
     for line in text.lines().take(10_000) {
+        let indent = line.len() - line.trim_start().len();
         let line = line.trim();
         if line.starts_with(['#', ';']) || line.is_empty() {
             continue;
         }
-        let url = if yarn {
-            yarn_registry(line)
+        let (scope, url) = if yarn {
+            match (indent, line.strip_suffix(':')) {
+                (0, _) => yarn_scope = None,
+                (1..=2, Some(name)) => yarn_scope = Some(format!("@{}", unquote(name))),
+                _ => {}
+            }
+            (yarn_scope.clone(), yarn_registry(line))
         } else {
-            npmrc_registry(line)
+            let scope = line.split_once(":registry").map(|(s, _)| s.to_string());
+            (scope, npmrc_registry(line))
         };
         if let Some(url) = url {
+            let kind = RegistryKind::from_url(&url);
             repos.push(RawRepo {
-                kind: RegistryKind::from_url(&url),
+                kind,
                 source: RegistrySource::Settings,
             });
+            if kind != RegistryKind::Npmjs {
+                scopes.extend(scope);
+            }
         }
     }
     Links {
         system: BuildSystem::NpmConfig,
         repos,
-        root: None,
+        root: file.resolve_relative("package.json"),
         children: Vec::new(),
+        scopes,
+        runtimes: Vec::new(),
     }
 }
 
@@ -226,5 +250,7 @@ pub(super) fn pnpm_workspace(file: &FileInput, text: &str) -> Links {
         repos: Vec::new(),
         root: file.resolve_relative("package.json"),
         children,
+        scopes: Vec::new(),
+        runtimes: Vec::new(),
     }
 }

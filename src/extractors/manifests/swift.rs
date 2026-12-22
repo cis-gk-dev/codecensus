@@ -29,13 +29,10 @@
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind};
 use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, Scope};
 
-use super::model::{Project, RawDep, RawEngine, RawRepo};
+use super::model::{Project, RawDep, RawEngine, RawRepo, LOCAL};
 
 /// Most dependencies read from one file.
 const MAX_ENTRIES: usize = 20_000;
-
-/// A version `Spec::parse` reads as a local source.
-const LOCAL: &str = "file:";
 
 /// `Package.swift`, or a version-specific `Package@swift-5.9.swift`.
 pub(in crate::extractors) fn is_manifest(file: &FileInput) -> bool {
@@ -416,7 +413,7 @@ fn package_name(code: &str) -> Option<String> {
 }
 
 /// A `Package.swift`, or `None` when it names no package.
-pub(super) fn manifest(_: &FileInput, text: &str) -> Option<Project> {
+pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
     let code = strip_comments(text);
     let name = package_name(&code)?;
     let mut project = Project::new(BuildSystem::SwiftPm);
@@ -430,6 +427,9 @@ pub(super) fn manifest(_: &FileInput, text: &str) -> Option<Project> {
     }
     project.engines.extend(platforms(&code));
     (project.deps, project.repos) = dependencies(&code);
+    project
+        .locks
+        .extend(file.resolve_relative("Package.resolved"));
     Some(project)
 }
 

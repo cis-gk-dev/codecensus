@@ -70,16 +70,13 @@ use toml::{Table, Value};
 use std::collections::HashMap;
 
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind};
-use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, Scope};
+use crate::report::{BuildSystem, DependencyRole, OtherSource, Platform, RegistrySource, Scope};
 
-use super::model::{Project, RawDep, RawEngine, RawRepo};
+use super::lock::RawLocked;
+use super::model::{marker, url_source, Project, RawDep, RawEngine, RawRepo, GIT, LOCAL, URL};
 
 /// Most dependencies read from one file.
 const MAX_ENTRIES: usize = 20_000;
-
-/// Versions `Spec::parse` reads as a local and as an external source.
-const LOCAL: &str = "file:";
-const EXTERNAL: &str = "git+https:";
 
 /// The normal form of a project name (PEP 503).
 pub(in crate::extractors) fn normalize(name: &str) -> String {
@@ -115,6 +112,33 @@ fn is_requirements(file: &FileInput) -> bool {
         || (file.has_extension("txt") && file.in_dir("requirements"))
 }
 
+/// `requirements.lock`, `requirements-dev.lock`: a requirements file a tool
+/// wrote as a lockfile. Takes a lower case file name.
+pub(in crate::extractors) fn is_requirements_lock(name: &str) -> bool {
+    name.strip_suffix(".lock")
+        .is_some_and(|stem| stem.starts_with("requirements") || stem.ends_with("requirements"))
+}
+
+/// The `name==version` lines of a requirements lockfile. Any other version
+/// gives an entry without one. A `requirements-dev.lock` usually lists the
+/// shipped packages too, so its name says nothing about each of them.
+pub(super) fn requirements_locked(text: &str) -> Vec<RawLocked> {
+    requirements(Scope::Compile, text)
+        .deps
+        .into_iter()
+        .map(|dep| {
+            let source = dep.other_source();
+            let version = dep.version.unwrap_or_default();
+            let version = version.strip_prefix("==").unwrap_or("");
+            RawLocked {
+                foreign: source.is_some(),
+                source,
+                ..RawLocked::new(PackageSystem::Pypi, dep.name, version.trim().to_string())
+            }
+        })
+        .collect()
+}
+
 /// A manifest of any of the four kinds, or `None` when it names no package and
 /// declares no dependency.
 pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
@@ -125,7 +149,7 @@ pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
     } else if file.has_name("Pipfile") {
         pipfile(file, text)
     } else {
-        Some(requirements(file, text))
+        Some(requirements(requirements_scope(file), text))
     }?;
     (project.artifact.is_some() || !project.deps.is_empty() || !project.repos.is_empty())
         .then_some(project)
@@ -140,6 +164,17 @@ pub(in crate::extractors) fn dependency_names(file: &FileInput, text: &str) -> V
     manifest(file, text)
         .map(|p| p.deps.into_iter().map(|d| d.name).collect())
         .unwrap_or_default()
+}
+
+/// The marker of a direct reference (`https://...`, `git+...`, `file:...`).
+fn reference(url: &str) -> &'static str {
+    if url.starts_with("file:") {
+        LOCAL
+    } else if url_source(url) == OtherSource::Url {
+        URL
+    } else {
+        GIT
+    }
 }
 
 /// A requirement as PEP 508 writes it: `name[extra] (>=1.0) ; marker`, or
@@ -162,12 +197,7 @@ fn requirement(raw: &str) -> Option<(String, Option<String>)> {
         rest = rest.split_once(']')?.1.trim_start();
     }
     let version = if let Some(url) = rest.strip_prefix('@') {
-        let marker = if url.trim_start().starts_with("file:") {
-            LOCAL
-        } else {
-            EXTERNAL
-        };
-        Some(marker.to_string())
+        Some(reference(url.trim_start()).to_string())
     } else {
         let spec = rest
             .trim_start_matches('(')
@@ -199,7 +229,7 @@ fn repo(kind: RegistryKind) -> RawRepo {
 }
 
 /// The scope a dependency group or extra of this name is for.
-fn group_scope(name: &str, default: Scope) -> Scope {
+pub(super) fn group_scope(name: &str, default: Scope) -> Scope {
     match normalize(name).as_str() {
         "test" | "tests" | "testing" => Scope::Test,
         "dev" | "develop" | "development" => Scope::Dev,
@@ -251,10 +281,10 @@ fn add_poetry(out: &mut Project, table: Option<&Value>, scope: Scope) {
                     version = Some(LOCAL.to_string());
                     out.repos.push(repo(RegistryKind::Local));
                 } else if spec.contains_key("git") {
-                    version = Some(EXTERNAL.to_string());
+                    version = Some(GIT.to_string());
                     out.repos.push(repo(RegistryKind::Vcs));
                 } else if let Some(url) = spec.get("url").and_then(Value::as_str) {
-                    version = Some(EXTERNAL.to_string());
+                    version = Some(URL.to_string());
                     out.repos.push(repo(RegistryKind::from_url(url)));
                 }
                 if spec.get("optional").and_then(Value::as_bool) == Some(true) {
@@ -425,13 +455,13 @@ fn apply_uv_sources(
             continue;
         };
         let (version, kind) = if source.contains_key("git") {
-            (EXTERNAL, RegistryKind::Vcs)
+            (GIT, RegistryKind::Vcs)
         } else if source.contains_key("path")
             || source.get("workspace").and_then(Value::as_bool) == Some(true)
         {
             (LOCAL, RegistryKind::Local)
         } else if let Some(url) = source.get("url").and_then(Value::as_str) {
-            (EXTERNAL, RegistryKind::from_url(url))
+            (URL, RegistryKind::from_url(url))
         } else if let Some(index) = source.get("index").and_then(Value::as_str) {
             match index_kinds
                 .get(index)
@@ -441,7 +471,7 @@ fn apply_uv_sources(
                 // A source on the public PyPI index stays public; any other
                 // named index, or one the scan does not define, is private.
                 RegistryKind::Pypi => continue,
-                kind => (EXTERNAL, kind),
+                kind => (marker(kind), kind),
             }
         } else {
             continue;
@@ -492,8 +522,7 @@ fn is_path(line: &str) -> bool {
     line.starts_with(['.', '/', '~']) || line.starts_with("file:")
 }
 
-fn requirements(file: &FileInput, text: &str) -> Project {
-    let scope = requirements_scope(file);
+fn requirements(scope: Scope, text: &str) -> Project {
     let mut project = Project::new(BuildSystem::Requirements);
     let mut joined = String::new();
     for physical in text.lines() {
@@ -549,7 +578,7 @@ fn requirement_line(project: &mut Project, line: &str, scope: Scope) {
     if let Some((name, version)) = requirement(line) {
         let (version, repo_kind) = match version.as_deref() {
             Some(v) if v == LOCAL => (version.clone(), Some(RegistryKind::Local)),
-            Some(v) if v == EXTERNAL => (version.clone(), Some(RegistryKind::Vcs)),
+            Some(v) if v == GIT || v == URL => (version.clone(), Some(RegistryKind::Vcs)),
             _ => (version, None),
         };
         project
@@ -570,9 +599,9 @@ fn direct_reference(project: &mut Project, line: &str, scope: Scope) {
     let (version, kind) = if local {
         (LOCAL, RegistryKind::Local)
     } else if line.starts_with("git+") {
-        (EXTERNAL, RegistryKind::Vcs)
+        (GIT, RegistryKind::Vcs)
     } else {
-        (EXTERNAL, RegistryKind::from_url(line))
+        (reference(line), RegistryKind::from_url(line))
     };
     if !local {
         project.repos.push(repo(kind));
@@ -704,7 +733,7 @@ fn pipfile(file: &FileInput, text: &str) -> Option<Project> {
                         version = Some(LOCAL.to_string());
                         repo_kind = Some(RegistryKind::Local);
                     } else if spec.contains_key("git") {
-                        version = Some(EXTERNAL.to_string());
+                        version = Some(GIT.to_string());
                         repo_kind = Some(RegistryKind::Vcs);
                     } else if let Some(index) = spec.get("index").and_then(Value::as_str) {
                         // A named index other than the public PyPI one, or
@@ -714,7 +743,7 @@ fn pipfile(file: &FileInput, text: &str) -> Option<Project> {
                             .copied()
                             .unwrap_or(RegistryKind::Custom);
                         if kind != RegistryKind::Pypi {
-                            version = Some(EXTERNAL.to_string());
+                            version = Some(marker(kind).to_string());
                             repo_kind = Some(kind);
                         }
                     }

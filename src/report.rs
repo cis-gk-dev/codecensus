@@ -35,9 +35,9 @@ pub use invisible::{
 };
 pub use manifests::{
     Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
-    DependencySummary, LockedPackage, Lockfile, LockfileKind, Manifest, ModuleStats, Platform,
-    PrivateIndicators, Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope,
-    VersionStatus,
+    DependencySummary, LockedNaming, LockedPackage, Lockfile, LockfileKind, LockfileResults,
+    Manifest, ModuleStats, OtherSource, OtherSources, Platform, PrivateIndicators, Registry,
+    RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, SourceCounts, VersionStatus,
 };
 pub(crate) use verification::permille;
 pub use verification::{

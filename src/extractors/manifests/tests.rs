@@ -6,7 +6,7 @@ use super::model::{Project, RawDep};
 use super::resolve::Projects;
 use super::{cargo, composer, dotnet, gradle, lock, npm, pubspec, python, split_jar_name, xml};
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind, Spec};
-use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
+use crate::report::{BuildSystem, DependencyRole, Platform, RuntimeKind, Scope, VersionStatus};
 
 fn dep<'a>(project: &'a Project, name: &str) -> &'a RawDep {
     project
@@ -726,8 +726,18 @@ fn pubspec_reads_the_project_and_the_sdk_constraint_and_relates_the_lock() {
         (project.artifact.as_deref(), project.version.as_deref()),
         (Some("app"), Some("1.2.3+4"))
     );
-    assert_eq!(project.engines.len(), 1, "only the Dart SDK counts");
-    assert_eq!(project.engines[0].value, ">=3.0.0 <4.0.0");
+    let engines: Vec<_> = project
+        .engines
+        .iter()
+        .map(|e| (e.platform, e.value.as_str()))
+        .collect();
+    assert_eq!(
+        engines,
+        [
+            (Platform::Dart, ">=3.0.0 <4.0.0"),
+            (Platform::Flutter, ">=3.10.0")
+        ]
+    );
     assert_eq!(project.locks, [key_of(&tree, "pubspec.lock")]);
     assert!(pubspec::manifest(&file_in(&tree, "pubspec.yaml", "x: 1\n"), "x: 1\n").is_none());
 }
@@ -824,12 +834,15 @@ fn pubspec_reads_dependencies_scopes_and_every_source() {
     for (name, text) in [
         ("remote", "git+https:"),
         ("shorthand", "git+https:"),
-        ("internal", "git+https:"),
+        ("internal", "registry+https://"),
         ("core", "file:"),
     ] {
         assert_eq!(version(name), Some(text), "{name}");
     }
     assert_eq!(Spec::parse(Dialect::Npm, "git+https:"), Spec::External);
+    for marker in ["registry+https://", "https://"] {
+        assert_eq!(Spec::parse(Dialect::Npm, marker), Spec::External);
+    }
     assert_eq!(Spec::parse(Dialect::Npm, "file:"), Spec::Local);
 
     let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
@@ -1049,7 +1062,7 @@ fn cargo_reads_dependencies_scopes_sources_and_features() {
     );
     assert_eq!(
         dep(&project, "private").version.as_deref(),
-        Some("git+https:"),
+        Some("registry+https://"),
         "a custom registry holds no public crate"
     );
     assert_eq!(dep(&project, "shared").version, None);
@@ -1328,7 +1341,7 @@ fn a_dependency_pinned_to_a_private_index_moves_off_the_public_registry() {
     let project = python_project(&["pyproject.toml"], "pyproject.toml", pyproject).unwrap();
     assert_eq!(
         dep(&project, "django").version.as_deref(),
-        Some("git+https:")
+        Some("registry+https://")
     );
     // A source on the public PyPI index stays public.
     assert_eq!(dep(&project, "flask").version, None);
@@ -1341,14 +1354,14 @@ django = {index = \"missing-from-sources\"}\n";
     let project = python_project(&["Pipfile"], "Pipfile", pipfile).unwrap();
     assert_eq!(
         dep(&project, "requests").version.as_deref(),
-        Some("git+https:")
+        Some("registry+https://")
     );
     // On the public index the declared version is kept.
     assert_eq!(dep(&project, "flask").version.as_deref(), Some(">=2"));
     // An index name the Pipfile does not define counts as private.
     assert_eq!(
         dep(&project, "django").version.as_deref(),
-        Some("git+https:")
+        Some("registry+https://")
     );
 }
 

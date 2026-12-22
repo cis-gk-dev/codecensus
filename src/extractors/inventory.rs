@@ -12,6 +12,7 @@
 use tokei::{Config, LanguageType};
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, Scan};
+use crate::extractors::manifests::python::is_requirements_lock;
 use crate::report::{
     Encoding, FileFacts, LanguageKey, LineCounts, LineEnding, Lines, Origin, Sections,
 };
@@ -93,6 +94,7 @@ fn version_source(file: &FileInput) -> Option<&'static str> {
     ]
     .into_iter()
     .find(|name| filename == *name)
+    .or_else(|| is_requirements_lock(&filename).then_some("requirements.lock"))
 }
 
 impl Extractor for InventoryExtractor {

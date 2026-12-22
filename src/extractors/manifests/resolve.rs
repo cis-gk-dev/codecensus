@@ -97,7 +97,7 @@ impl<'a> Projects<'a> {
     }
 
     /// `start` and then each ancestor, nearest first.
-    fn chain(&self, start: usize) -> impl Iterator<Item = usize> + '_ {
+    pub fn chain(&self, start: usize) -> impl Iterator<Item = usize> + '_ {
         let mut next = Some(start);
         let mut steps = 0;
         std::iter::from_fn(move || {
