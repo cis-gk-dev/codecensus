@@ -91,27 +91,38 @@ expression: report
       "shallow_repositories": 0,
       "status": "no_repository"
     },
+    "ignored_nested_repositories": 0,
+    "incomplete_by_extension": {},
     "incomplete_first_party": 0,
+    "nested_repositories": 0,
     "parsed": 3,
     "skipped": {},
+    "submodules": 0,
+    "submodules_missing": 0,
+    "tracked_ignored_files": 0,
     "unclassified_first_party": 0,
     "unknown_extensions": {},
-    "unreadable_directories": 0
+    "unreadable_directories": 0,
+    "unreadable_indexes": 0
   },
   "dependencies": {
     "artifacts": [],
     "dependencies": [],
     "locked_packages": [],
     "manifests": [],
+    "public_catalog": "<public catalog>",
     "registries": [],
     "summary": {
       "by_role": {},
       "by_scope": {},
       "by_version_status": {},
       "by_visibility": {},
+      "locked_naming": {},
+      "lockfile_results": {},
       "lockfiles": {},
       "manifests": {},
       "modules": {},
+      "other_sources": {},
       "private_dependency_indicators": {
         "committed_dlls": 0,
         "committed_jars": 0,
@@ -170,6 +181,12 @@ expression: report
       "indicators": {},
       "source_files": 0
     },
+    "machine_learning": {
+      "formats": {},
+      "frameworks": {},
+      "model_bytes": 0,
+      "model_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},
@@ -194,10 +211,12 @@ expression: report
     }
   },
   "git": {
+    "areas": [],
     "authors": {
       "commits": [],
       "count": 0,
-      "raw_count": 0
+      "raw_count": 0,
+      "recent_count": 0
     },
     "authors_per_file": {},
     "changes_to_unscanned_paths": 0,
@@ -389,6 +408,9 @@ expression: report
     "base_images": {},
     "ci": {},
     "ci_deploy_jobs": 0,
+    "ci_disabled_jobs": 0,
+    "ci_release_jobs": 0,
+    "ci_runners": {},
     "compose_files": 0,
     "compose_images": {},
     "compose_services": 0,
@@ -428,10 +450,65 @@ expression: report
       },
       "toolchain_pins": 0
     },
+    "release_channels": {},
+    "scripts": {
+      "deploy_commands": 0,
+      "files": 0,
+      "packaging_commands": 0,
+      "signing_commands": 0
+    },
     "terraform_providers": {},
     "terraform_services": {}
   },
   "inventory": {
+    "application_targets": {
+      "android_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "browser_extension": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "command_line_tool": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "desktop_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "ios_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "macos_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "web_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "web_service": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "windows_desktop": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      }
+    },
+    "components": {},
     "encodings": {
       "utf8": 3
     },
@@ -448,6 +525,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 59
       },
       {
@@ -462,6 +540,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 678
       },
       {
@@ -476,6 +555,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 1048
       }
     ],
@@ -513,6 +593,78 @@ expression: report
     },
     "origins": {
       "first_party": 3
+    },
+    "roles": {
+      "content": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "generated": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "product": {
+        "kinds": {
+          "programming": {
+            "blanks": 15,
+            "code": 69,
+            "comments": 0,
+            "files": 3
+          }
+        },
+        "languages": {
+          "JSX": {
+            "blanks": 6,
+            "code": 23,
+            "comments": 0,
+            "files": 1
+          },
+          "JavaScript": {
+            "blanks": 9,
+            "code": 46,
+            "comments": 0,
+            "files": 2
+          }
+        },
+        "totals": {
+          "blanks": 15,
+          "code": 69,
+          "comments": 0,
+          "files": 3
+        }
+      },
+      "test": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "tooling": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      }
     },
     "roots": [
       "13c4db66a86313d9"
@@ -557,7 +709,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.40.0"
+    "schema_version": "0.41.0"
   },
   "metrics": {
     "functions": [
@@ -575,7 +727,8 @@ expression: report
         "kind": "function",
         "length_lines": 3,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -591,7 +744,8 @@ expression: report
         "kind": "constructor",
         "length_lines": 4,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -607,7 +761,8 @@ expression: report
         "kind": "accessor",
         "length_lines": 3,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -623,7 +778,8 @@ expression: report
         "kind": "method",
         "length_lines": 3,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 1,
@@ -639,7 +795,8 @@ expression: report
         "kind": "method",
         "length_lines": 8,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 1,
@@ -655,7 +812,8 @@ expression: report
         "kind": "function",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 6,
@@ -671,7 +829,8 @@ expression: report
         "kind": "function",
         "length_lines": 11,
         "max_nesting": 1,
-        "parameters": 2
+        "parameters": 2,
+        "role": "product"
       },
       {
         "cognitive": 2,
@@ -687,7 +846,8 @@ expression: report
         "kind": "function",
         "length_lines": 9,
         "max_nesting": 1,
-        "parameters": 2
+        "parameters": 2,
+        "role": "product"
       },
       {
         "cognitive": 1,
@@ -703,7 +863,8 @@ expression: report
         "kind": "function",
         "length_lines": 4,
         "max_nesting": 0,
-        "parameters": 2
+        "parameters": 2,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -719,7 +880,8 @@ expression: report
         "kind": "function",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 6,
@@ -735,7 +897,8 @@ expression: report
         "kind": "function",
         "length_lines": 11,
         "max_nesting": 3,
-        "parameters": 2
+        "parameters": 2,
+        "role": "product"
       }
     ],
     "languages": {
@@ -825,6 +988,246 @@ expression: report
             "p90": 1,
             "p99": 1,
             "sum": 3
+          }
+        },
+        "roles": {
+          "product": {
+            "files": 1,
+            "functions": {
+              "cognitive": {
+                "count": 5,
+                "max": 1,
+                "min": 0,
+                "p50": 0,
+                "p90": 1,
+                "p99": 1,
+                "sum": 2
+              },
+              "count": 5,
+              "cyclomatic": {
+                "count": 5,
+                "max": 2,
+                "min": 1,
+                "p50": 1,
+                "p90": 2,
+                "p99": 2,
+                "sum": 7
+              },
+              "halstead": {
+                "distinct_operands": {
+                  "count": 5,
+                  "max": 13,
+                  "min": 6,
+                  "p50": 7,
+                  "p90": 13,
+                  "p99": 13,
+                  "sum": 40
+                },
+                "distinct_operators": {
+                  "count": 5,
+                  "max": 12,
+                  "min": 5,
+                  "p50": 7,
+                  "p90": 12,
+                  "p99": 12,
+                  "sum": 39
+                },
+                "total_operands": {
+                  "count": 5,
+                  "max": 22,
+                  "min": 7,
+                  "p50": 9,
+                  "p90": 22,
+                  "p99": 22,
+                  "sum": 57
+                },
+                "total_operators": {
+                  "count": 5,
+                  "max": 34,
+                  "min": 7,
+                  "p50": 13,
+                  "p90": 34,
+                  "p99": 34,
+                  "sum": 77
+                }
+              },
+              "length_lines": {
+                "count": 5,
+                "max": 8,
+                "min": 1,
+                "p50": 3,
+                "p90": 8,
+                "p99": 8,
+                "sum": 19
+              },
+              "max_nesting": {
+                "count": 5,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "parameters": {
+                "count": 5,
+                "max": 1,
+                "min": 0,
+                "p50": 1,
+                "p90": 1,
+                "p99": 1,
+                "sum": 3
+              }
+            },
+            "types": {
+              "count": 1,
+              "fields": {
+                "count": 1,
+                "max": 1,
+                "min": 1,
+                "p50": 1,
+                "p90": 1,
+                "p99": 1,
+                "sum": 1
+              },
+              "length_lines": {
+                "count": 1,
+                "max": 25,
+                "min": 25,
+                "p50": 25,
+                "p90": 25,
+                "p99": 25,
+                "sum": 25
+              },
+              "methods": {
+                "count": 1,
+                "max": 3,
+                "min": 3,
+                "p50": 3,
+                "p90": 3,
+                "p99": 3,
+                "sum": 3
+              }
+            }
+          },
+          "test": {
+            "files": 0,
+            "functions": {
+              "cognitive": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "count": 0,
+              "cyclomatic": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "halstead": {
+                "distinct_operands": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                },
+                "distinct_operators": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                },
+                "total_operands": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                },
+                "total_operators": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                }
+              },
+              "length_lines": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "max_nesting": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "parameters": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            },
+            "types": {
+              "count": 0,
+              "fields": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "length_lines": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "methods": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            }
           }
         },
         "types": {
@@ -946,6 +1349,246 @@ expression: report
             "sum": 9
           }
         },
+        "roles": {
+          "product": {
+            "files": 2,
+            "functions": {
+              "cognitive": {
+                "count": 6,
+                "max": 6,
+                "min": 0,
+                "p50": 1,
+                "p90": 6,
+                "p99": 6,
+                "sum": 15
+              },
+              "count": 6,
+              "cyclomatic": {
+                "count": 6,
+                "max": 7,
+                "min": 1,
+                "p50": 2,
+                "p90": 7,
+                "p99": 7,
+                "sum": 18
+              },
+              "halstead": {
+                "distinct_operands": {
+                  "count": 6,
+                  "max": 15,
+                  "min": 2,
+                  "p50": 7,
+                  "p90": 15,
+                  "p99": 15,
+                  "sum": 53
+                },
+                "distinct_operators": {
+                  "count": 6,
+                  "max": 15,
+                  "min": 4,
+                  "p50": 9,
+                  "p90": 15,
+                  "p99": 15,
+                  "sum": 57
+                },
+                "total_operands": {
+                  "count": 6,
+                  "max": 24,
+                  "min": 2,
+                  "p50": 14,
+                  "p90": 24,
+                  "p99": 24,
+                  "sum": 85
+                },
+                "total_operators": {
+                  "count": 6,
+                  "max": 31,
+                  "min": 4,
+                  "p50": 16,
+                  "p90": 31,
+                  "p99": 31,
+                  "sum": 111
+                }
+              },
+              "length_lines": {
+                "count": 6,
+                "max": 11,
+                "min": 1,
+                "p50": 4,
+                "p90": 11,
+                "p99": 11,
+                "sum": 39
+              },
+              "max_nesting": {
+                "count": 6,
+                "max": 3,
+                "min": 0,
+                "p50": 0,
+                "p90": 3,
+                "p99": 3,
+                "sum": 5
+              },
+              "parameters": {
+                "count": 6,
+                "max": 2,
+                "min": 0,
+                "p50": 2,
+                "p90": 2,
+                "p99": 2,
+                "sum": 9
+              }
+            },
+            "types": {
+              "count": 0,
+              "fields": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "length_lines": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "methods": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            }
+          },
+          "test": {
+            "files": 0,
+            "functions": {
+              "cognitive": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "count": 0,
+              "cyclomatic": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "halstead": {
+                "distinct_operands": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                },
+                "distinct_operators": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                },
+                "total_operands": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                },
+                "total_operators": {
+                  "count": 0,
+                  "max": 0,
+                  "min": 0,
+                  "p50": 0,
+                  "p90": 0,
+                  "p99": 0,
+                  "sum": 0
+                }
+              },
+              "length_lines": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "max_nesting": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "parameters": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            },
+            "types": {
+              "count": 0,
+              "fields": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "length_lines": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "methods": {
+                "count": 0,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            }
+          }
+        },
         "types": {
           "count": 0,
           "fields": {
@@ -985,7 +1628,8 @@ expression: report
         "id": "e23f37527cc2a49a",
         "kind": "class",
         "length_lines": 25,
-        "methods": 3
+        "methods": 3,
+        "role": "product"
       }
     ]
   },
@@ -997,6 +1641,17 @@ expression: report
     "entropy": {},
     "files_scanned": 3,
     "files_with_secrets": 0,
+    "history": {
+      "blobs": 0,
+      "blobs_skipped": 0,
+      "bytes": 0,
+      "commits": 0,
+      "kinds": {},
+      "path_classes": {},
+      "placeholders": 0,
+      "scanned": false,
+      "total": 0
+    },
     "kinds": {},
     "path_classes": {},
     "rules": {},
@@ -1006,6 +1661,8 @@ expression: report
   "tests": {
     "assertions": {},
     "assertions_total": 0,
+    "conditional_skips": 0,
+    "conditionally_skipped_tests": 0,
     "e2e": {},
     "focused_tests": 0,
     "frameworks": {},
@@ -1015,6 +1672,7 @@ expression: report
         "production_files": 3,
         "production_lines": 69,
         "test_files": 0,
+        "test_files_without_tests": 0,
         "test_lines": 0
       }
     },
@@ -1022,6 +1680,7 @@ expression: report
     "production_lines": 69,
     "skipped_tests": 0,
     "test_files": 0,
+    "test_files_without_tests": 0,
     "test_functions": 0,
     "test_lines": 0,
     "test_to_production_permille": 0,
@@ -1127,17 +1786,57 @@ expression: report
   "touchpoints": {
     "browser_automation": {},
     "cloud": {},
+    "cloudflare_bindings": {},
     "config_keys": {},
     "databases": {},
+    "devices": {},
+    "environment_variables": {
+      "credential_like": 0,
+      "names": 0
+    },
+    "external_hosts": {
+      "recognized": 0,
+      "unrecognized": 0
+    },
     "file_io": {
       "evidence": 0,
       "files": 0
     },
     "http_clients": {},
+    "http_surface": {
+      "authentication": {},
+      "pages": {},
+      "routes": {
+        "express": 2
+      },
+      "webhook_handlers": 0,
+      "webhook_signature_checks": 0
+    },
     "protocols": {},
     "providers": {},
+    "providers_by_category": {
+      "ai": 0,
+      "analytics": 0,
+      "authentication": 0,
+      "backend_platform": 0,
+      "business_data": 0,
+      "chat": 0,
+      "maps": 0,
+      "messaging": 0,
+      "monitoring": 0,
+      "payments": 0,
+      "search": 0,
+      "vector_store": 0,
+      "web_scraping": 0
+    },
     "queues": {},
+    "runtime_dependencies": {
+      "classified": 0,
+      "unclassified": 0
+    },
     "schedules": {},
+    "storage": {},
+    "web_scraping": {},
     "web_services": {}
   }
 }

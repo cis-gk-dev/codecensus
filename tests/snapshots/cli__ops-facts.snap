@@ -29,7 +29,7 @@ expression: report
     }
   },
   "coverage": {
-    "counted_only": 11,
+    "counted_only": 7,
     "failed": {},
     "files": [
       {
@@ -38,15 +38,15 @@ expression: report
       },
       {
         "id": "8a0f549852383ccc",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "233291d903a4f005",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "b2ffe9df6c387752",
-        "status": "counted_only"
+        "status": "parsed"
       },
       {
         "id": "3a4b9afb7d643ec5",
@@ -82,7 +82,7 @@ expression: report
       },
       {
         "id": "5d39f3603b15651d",
-        "status": "counted_only"
+        "status": "parsed"
       }
     ],
     "files_total": 13,
@@ -95,15 +95,23 @@ expression: report
       "shallow_repositories": 0,
       "status": "no_repository"
     },
+    "ignored_nested_repositories": 0,
+    "incomplete_by_extension": {},
     "incomplete_first_party": 0,
-    "parsed": 2,
+    "nested_repositories": 0,
+    "parsed": 6,
     "skipped": {},
+    "submodules": 0,
+    "submodules_missing": 0,
+    "tracked_ignored_files": 0,
     "unclassified_first_party": 5,
     "unknown_extensions": {
       "<none>": 2,
-      "<other>": 3
+      "<other>": 2,
+      "plist": 1
     },
-    "unreadable_directories": 0
+    "unreadable_directories": 0,
+    "unreadable_indexes": 0
   },
   "dependencies": {
     "artifacts": [],
@@ -229,6 +237,7 @@ expression: report
         "parent": null
       }
     ],
+    "public_catalog": "<public catalog>",
     "registries": [],
     "summary": {
       "by_role": {
@@ -246,6 +255,8 @@ expression: report
         "not_public": 1,
         "public": 6
       },
+      "locked_naming": {},
+      "lockfile_results": {},
       "lockfiles": {},
       "manifests": {
         "gradle_groovy": 1
@@ -275,6 +286,36 @@ expression: report
           "references": 0,
           "references_in_scan": 0,
           "with_parent": 0
+        }
+      },
+      "other_sources": {
+        "gradle_plugin": {
+          "declared": {
+            "git": 0,
+            "local": 0,
+            "other_registry": 0,
+            "url": 0
+          },
+          "locked": {
+            "git": 0,
+            "local": 0,
+            "other_registry": 0,
+            "url": 0
+          }
+        },
+        "maven": {
+          "declared": {
+            "git": 0,
+            "local": 0,
+            "other_registry": 0,
+            "url": 0
+          },
+          "locked": {
+            "git": 0,
+            "local": 0,
+            "other_registry": 0,
+            "url": 0
+          }
         }
       },
       "private_dependency_indicators": {
@@ -323,6 +364,12 @@ expression: report
       "indicators": {},
       "source_files": 0
     },
+    "machine_learning": {
+      "formats": {},
+      "frameworks": {},
+      "model_bytes": 0,
+      "model_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},
@@ -347,10 +394,12 @@ expression: report
     }
   },
   "git": {
+    "areas": [],
     "authors": {
       "commits": [],
       "count": 0,
-      "raw_count": 0
+      "raw_count": 0,
+      "recent_count": 0
     },
     "authors_per_file": {},
     "changes_to_unscanned_paths": 0,
@@ -385,6 +434,11 @@ expression: report
       "github_actions": 1
     },
     "ci_deploy_jobs": 1,
+    "ci_disabled_jobs": 0,
+    "ci_release_jobs": 1,
+    "ci_runners": {
+      "github_hosted": 1
+    },
     "compose_files": 0,
     "compose_images": {},
     "compose_services": 0,
@@ -427,10 +481,67 @@ expression: report
       },
       "toolchain_pins": 3
     },
+    "release_channels": {
+      "app_store": 1
+    },
+    "scripts": {
+      "deploy_commands": 0,
+      "files": 0,
+      "packaging_commands": 0,
+      "signing_commands": 0
+    },
     "terraform_providers": {},
     "terraform_services": {}
   },
   "inventory": {
+    "application_targets": {
+      "android_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "browser_extension": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "command_line_tool": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "desktop_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "ios_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "macos_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "web_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "web_service": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "windows_desktop": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      }
+    },
+    "components": {},
     "encodings": {
       "utf8": 13
     },
@@ -447,6 +558,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "tooling",
         "size_bytes": 3
       },
       {
@@ -461,6 +573,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "tooling",
         "size_bytes": 192
       },
       {
@@ -471,6 +584,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 3
       },
       {
@@ -481,6 +595,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 8
       },
       {
@@ -491,6 +606,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 134
       },
       {
@@ -501,6 +617,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "tooling",
         "size_bytes": 480
       },
       {
@@ -515,6 +632,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 32
       },
       {
@@ -529,6 +647,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 30
       },
       {
@@ -543,6 +662,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 25
       },
       {
@@ -557,6 +677,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 26
       },
       {
@@ -567,6 +688,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 16
       },
       {
@@ -581,6 +703,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 30
       },
       {
@@ -595,6 +718,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 31
       }
     ],
@@ -663,6 +787,122 @@ expression: report
     "origins": {
       "first_party": 13
     },
+    "roles": {
+      "content": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "generated": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "product": {
+        "kinds": {
+          "data": {
+            "blanks": 0,
+            "code": 7,
+            "comments": 0,
+            "files": 4
+          },
+          "programming": {
+            "blanks": 0,
+            "code": 4,
+            "comments": 0,
+            "files": 2
+          }
+        },
+        "languages": {
+          "Ruby": {
+            "blanks": 0,
+            "code": 3,
+            "comments": 0,
+            "files": 1
+          },
+          "SQL": {
+            "blanks": 0,
+            "code": 1,
+            "comments": 0,
+            "files": 1
+          },
+          "TOML": {
+            "blanks": 0,
+            "code": 4,
+            "comments": 0,
+            "files": 2
+          },
+          "XML": {
+            "blanks": 0,
+            "code": 1,
+            "comments": 0,
+            "files": 1
+          },
+          "YAML": {
+            "blanks": 0,
+            "code": 2,
+            "comments": 0,
+            "files": 1
+          }
+        },
+        "totals": {
+          "blanks": 0,
+          "code": 11,
+          "comments": 0,
+          "files": 6
+        }
+      },
+      "test": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "tooling": {
+        "kinds": {
+          "data": {
+            "blanks": 0,
+            "code": 11,
+            "comments": 0,
+            "files": 2
+          }
+        },
+        "languages": {
+          "JSON": {
+            "blanks": 0,
+            "code": 1,
+            "comments": 0,
+            "files": 1
+          },
+          "YAML": {
+            "blanks": 0,
+            "code": 10,
+            "comments": 0,
+            "files": 1
+          }
+        },
+        "totals": {
+          "blanks": 0,
+          "code": 11,
+          "comments": 0,
+          "files": 2
+        }
+      }
+    },
     "roots": [
       "c6272202776c710d"
     ],
@@ -708,7 +948,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.40.0"
+    "schema_version": "0.41.0"
   },
   "metrics": {
     "functions": [],
@@ -716,13 +956,43 @@ expression: report
     "types": []
   },
   "runtimes": {
-    "summary": {},
-    "targets": []
+    "summary": {
+      "node": {
+        "version_file": {
+          "20": 2
+        }
+      }
+    },
+    "targets": [
+      {
+        "kind": "version_file",
+        "manifest": "233291d903a4f005",
+        "platform": "node",
+        "version": "20"
+      },
+      {
+        "kind": "version_file",
+        "manifest": "b2ffe9df6c387752",
+        "platform": "node",
+        "version": "20"
+      }
+    ]
   },
   "secrets": {
     "entropy": {},
     "files_scanned": 13,
     "files_with_secrets": 0,
+    "history": {
+      "blobs": 0,
+      "blobs_skipped": 0,
+      "bytes": 0,
+      "commits": 0,
+      "kinds": {},
+      "path_classes": {},
+      "placeholders": 0,
+      "scanned": false,
+      "total": 0
+    },
     "kinds": {},
     "path_classes": {},
     "rules": {},
@@ -732,6 +1002,8 @@ expression: report
   "tests": {
     "assertions": {},
     "assertions_total": 0,
+    "conditional_skips": 0,
+    "conditionally_skipped_tests": 0,
     "e2e": {},
     "focused_tests": 0,
     "frameworks": {},
@@ -741,6 +1013,7 @@ expression: report
     "production_lines": 0,
     "skipped_tests": 0,
     "test_files": 0,
+    "test_files_without_tests": 0,
     "test_functions": 0,
     "test_lines": 0,
     "test_to_production_permille": null,
@@ -914,17 +1187,60 @@ expression: report
   "touchpoints": {
     "browser_automation": {},
     "cloud": {},
+    "cloudflare_bindings": {},
     "config_keys": {},
     "databases": {},
+    "devices": {},
+    "environment_variables": {
+      "credential_like": 0,
+      "names": 0
+    },
+    "external_hosts": {
+      "recognized": 0,
+      "unrecognized": 0
+    },
     "file_io": {
       "evidence": 0,
       "files": 0
     },
     "http_clients": {},
+    "http_surface": {
+      "authentication": {},
+      "pages": {},
+      "routes": {},
+      "webhook_handlers": 0,
+      "webhook_signature_checks": 0
+    },
     "protocols": {},
-    "providers": {},
+    "providers": {
+      "sentry": {
+        "evidence": 1,
+        "files": 1
+      }
+    },
+    "providers_by_category": {
+      "ai": 0,
+      "analytics": 0,
+      "authentication": 0,
+      "backend_platform": 0,
+      "business_data": 0,
+      "chat": 0,
+      "maps": 0,
+      "messaging": 0,
+      "monitoring": 1,
+      "payments": 0,
+      "search": 0,
+      "vector_store": 0,
+      "web_scraping": 0
+    },
     "queues": {},
+    "runtime_dependencies": {
+      "classified": 1,
+      "unclassified": 5
+    },
     "schedules": {},
+    "storage": {},
+    "web_scraping": {},
     "web_services": {}
   }
 }

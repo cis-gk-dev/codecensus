@@ -141,15 +141,22 @@ expression: report
       "shallow_repositories": 0,
       "status": "no_repository"
     },
+    "ignored_nested_repositories": 0,
+    "incomplete_by_extension": {},
     "incomplete_first_party": 0,
+    "nested_repositories": 0,
     "parsed": 9,
     "skipped": {},
+    "submodules": 0,
+    "submodules_missing": 0,
+    "tracked_ignored_files": 0,
     "unclassified_first_party": 2,
     "unknown_extensions": {
-      "<other>": 1,
-      "lock": 1
+      "lock": 1,
+      "plist": 1
     },
-    "unreadable_directories": 0
+    "unreadable_directories": 0,
+    "unreadable_indexes": 0
   },
   "dependencies": {
     "artifacts": [],
@@ -264,6 +271,7 @@ expression: report
         "manifest": "24b6cb47785cf3a7",
         "role": "dependency",
         "scope": "compile",
+        "source": "local",
         "version": {
           "status": "local",
           "value": null
@@ -319,6 +327,7 @@ expression: report
     ],
     "locked_packages": [
       {
+        "dev": false,
         "direct": true,
         "kind": "pub",
         "lockfile": "d2ad4b355a42170e",
@@ -355,6 +364,7 @@ expression: report
         "parent": null
       }
     ],
+    "public_catalog": "<public catalog>",
     "registries": [
       {
         "build_system": "pub",
@@ -379,6 +389,24 @@ expression: report
       "by_visibility": {
         "declared_in_scan": 1,
         "public": 9
+      },
+      "locked_naming": {
+        "pub": {
+          "declared_in_scan": 0,
+          "not_listed": 0,
+          "other_source": 0,
+          "public": 2,
+          "version_unreadable": 0
+        }
+      },
+      "lockfile_results": {
+        "pub": {
+          "ignored": 0,
+          "malformed": 0,
+          "not_read": 0,
+          "with_versions": 1,
+          "without_versions": 0
+        }
       },
       "lockfiles": {
         "pub": 1
@@ -411,6 +439,22 @@ expression: report
           "references": 0,
           "references_in_scan": 0,
           "with_parent": 0
+        }
+      },
+      "other_sources": {
+        "pub": {
+          "declared": {
+            "git": 0,
+            "local": 1,
+            "other_registry": 0,
+            "url": 0
+          },
+          "locked": {
+            "git": 0,
+            "local": 0,
+            "other_registry": 0,
+            "url": 0
+          }
         }
       },
       "private_dependency_indicators": {
@@ -506,6 +550,12 @@ expression: report
       "indicators": {},
       "source_files": 0
     },
+    "machine_learning": {
+      "formats": {},
+      "frameworks": {},
+      "model_bytes": 0,
+      "model_files": 0
+    },
     "php": {
       "counts": {},
       "indicators": {},
@@ -530,10 +580,12 @@ expression: report
     }
   },
   "git": {
+    "areas": [],
     "authors": {
       "commits": [],
       "count": 0,
-      "raw_count": 0
+      "raw_count": 0,
+      "recent_count": 0
     },
     "authors_per_file": {},
     "changes_to_unscanned_paths": 0,
@@ -923,6 +975,9 @@ expression: report
     "base_images": {},
     "ci": {},
     "ci_deploy_jobs": 0,
+    "ci_disabled_jobs": 0,
+    "ci_release_jobs": 0,
+    "ci_runners": {},
     "compose_files": 0,
     "compose_images": {},
     "compose_services": 0,
@@ -962,10 +1017,75 @@ expression: report
       },
       "toolchain_pins": 0
     },
+    "release_channels": {},
+    "scripts": {
+      "deploy_commands": 0,
+      "files": 0,
+      "packaging_commands": 0,
+      "signing_commands": 0
+    },
     "terraform_providers": {},
     "terraform_services": {}
   },
   "inventory": {
+    "application_targets": {
+      "android_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "browser_extension": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "command_line_tool": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "desktop_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "ios_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "macos_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "web_app": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "web_service": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      },
+      "windows_desktop": {
+        "evidence": {},
+        "files": 0,
+        "versions": {}
+      }
+    },
+    "components": {
+      "HTML": {
+        "expressions": 0,
+        "expressions_not_read": 0,
+        "files": 1,
+        "files_with_code": 0,
+        "markup_lines": 2,
+        "script_blocks": 0,
+        "script_lines": 0
+      }
+    },
     "encodings": {
       "utf8": 12
     },
@@ -982,6 +1102,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 31
       },
       {
@@ -996,6 +1117,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "test",
         "size_bytes": 372
       },
       {
@@ -1006,6 +1128,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 37
       },
       {
@@ -1020,6 +1143,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 576
       },
       {
@@ -1034,6 +1158,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 495
       },
       {
@@ -1048,6 +1173,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 930
       },
       {
@@ -1062,6 +1188,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 125
       },
       {
@@ -1076,6 +1203,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 38
       },
       {
@@ -1086,6 +1214,7 @@ expression: report
         "line_endings": "lf",
         "lines": null,
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 156
       },
       {
@@ -1100,6 +1229,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 444
       },
       {
@@ -1114,6 +1244,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "test",
         "size_bytes": 511
       },
       {
@@ -1128,6 +1259,7 @@ expression: report
           "comments": 0
         },
         "origin": "first_party",
+        "role": "product",
         "size_bytes": 93
       }
     ],
@@ -1190,6 +1322,116 @@ expression: report
     "origins": {
       "first_party": 12
     },
+    "roles": {
+      "content": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "generated": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      },
+      "product": {
+        "kinds": {
+          "data": {
+            "blanks": 4,
+            "code": 28,
+            "comments": 0,
+            "files": 3
+          },
+          "markup": {
+            "blanks": 0,
+            "code": 2,
+            "comments": 0,
+            "files": 1
+          },
+          "programming": {
+            "blanks": 16,
+            "code": 76,
+            "comments": 0,
+            "files": 4
+          }
+        },
+        "languages": {
+          "Dart": {
+            "blanks": 16,
+            "code": 76,
+            "comments": 0,
+            "files": 4
+          },
+          "HTML": {
+            "blanks": 0,
+            "code": 2,
+            "comments": 0,
+            "files": 1
+          },
+          "XML": {
+            "blanks": 0,
+            "code": 1,
+            "comments": 0,
+            "files": 1
+          },
+          "YAML": {
+            "blanks": 4,
+            "code": 27,
+            "comments": 0,
+            "files": 2
+          }
+        },
+        "totals": {
+          "blanks": 20,
+          "code": 106,
+          "comments": 0,
+          "files": 8
+        }
+      },
+      "test": {
+        "kinds": {
+          "programming": {
+            "blanks": 6,
+            "code": 29,
+            "comments": 0,
+            "files": 2
+          }
+        },
+        "languages": {
+          "Dart": {
+            "blanks": 6,
+            "code": 29,
+            "comments": 0,
+            "files": 2
+          }
+        },
+        "totals": {
+          "blanks": 6,
+          "code": 29,
+          "comments": 0,
+          "files": 2
+        }
+      },
+      "tooling": {
+        "kinds": {},
+        "languages": {},
+        "totals": {
+          "blanks": 0,
+          "code": 0,
+          "comments": 0,
+          "files": 0
+        }
+      }
+    },
     "roots": [
       "7127cd6079eed12b"
     ],
@@ -1238,7 +1480,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.40.0"
+    "schema_version": "0.41.0"
   },
   "metrics": {
     "functions": [
@@ -1256,7 +1498,8 @@ expression: report
         "kind": "function",
         "length_lines": 9,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "test"
       },
       {
         "cognitive": 0,
@@ -1272,7 +1515,8 @@ expression: report
         "kind": "function",
         "length_lines": 3,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1288,7 +1532,8 @@ expression: report
         "kind": "constructor",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 1,
@@ -1304,7 +1549,8 @@ expression: report
         "kind": "method",
         "length_lines": 8,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1320,7 +1566,8 @@ expression: report
         "kind": "method",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 1,
@@ -1336,7 +1583,8 @@ expression: report
         "kind": "method",
         "length_lines": 7,
         "max_nesting": 1,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1352,7 +1600,8 @@ expression: report
         "kind": "accessor",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1368,7 +1617,8 @@ expression: report
         "kind": "method",
         "length_lines": 3,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1384,7 +1634,8 @@ expression: report
         "kind": "constructor",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1400,7 +1651,8 @@ expression: report
         "kind": "method",
         "length_lines": 2,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 8,
@@ -1416,7 +1668,8 @@ expression: report
         "kind": "method",
         "length_lines": 11,
         "max_nesting": 3,
-        "parameters": 0
+        "parameters": 0,
+        "role": "product"
       },
       {
         "cognitive": 1,
@@ -1432,7 +1685,8 @@ expression: report
         "kind": "method",
         "length_lines": 8,
         "max_nesting": 1,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1448,7 +1702,8 @@ expression: report
         "kind": "constructor",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1464,7 +1719,8 @@ expression: report
         "kind": "method",
         "length_lines": 1,
         "max_nesting": 0,
-        "parameters": 1
+        "parameters": 1,
+        "role": "product"
       },
       {
         "cognitive": 0,
@@ -1480,7 +1736,8 @@ expression: report
         "kind": "function",
         "length_lines": 16,
         "max_nesting": 0,
-        "parameters": 0
+        "parameters": 0,
+        "role": "test"
       }
     ],
     "languages": {
@@ -1572,6 +1829,246 @@ expression: report
             "sum": 9
           }
         },
+        "roles": {
+          "product": {
+            "files": 4,
+            "functions": {
+              "cognitive": {
+                "count": 13,
+                "max": 8,
+                "min": 0,
+                "p50": 0,
+                "p90": 1,
+                "p99": 8,
+                "sum": 11
+              },
+              "count": 13,
+              "cyclomatic": {
+                "count": 13,
+                "max": 5,
+                "min": 1,
+                "p50": 1,
+                "p90": 2,
+                "p99": 5,
+                "sum": 20
+              },
+              "halstead": {
+                "distinct_operands": {
+                  "count": 13,
+                  "max": 20,
+                  "min": 2,
+                  "p50": 6,
+                  "p90": 17,
+                  "p99": 20,
+                  "sum": 102
+                },
+                "distinct_operators": {
+                  "count": 13,
+                  "max": 19,
+                  "min": 3,
+                  "p50": 5,
+                  "p90": 12,
+                  "p99": 19,
+                  "sum": 90
+                },
+                "total_operands": {
+                  "count": 13,
+                  "max": 27,
+                  "min": 2,
+                  "p50": 7,
+                  "p90": 19,
+                  "p99": 27,
+                  "sum": 122
+                },
+                "total_operators": {
+                  "count": 13,
+                  "max": 41,
+                  "min": 4,
+                  "p50": 7,
+                  "p90": 18,
+                  "p99": 41,
+                  "sum": 139
+                }
+              },
+              "length_lines": {
+                "count": 13,
+                "max": 11,
+                "min": 1,
+                "p50": 2,
+                "p90": 8,
+                "p99": 11,
+                "sum": 48
+              },
+              "max_nesting": {
+                "count": 13,
+                "max": 3,
+                "min": 0,
+                "p50": 0,
+                "p90": 1,
+                "p99": 3,
+                "sum": 5
+              },
+              "parameters": {
+                "count": 13,
+                "max": 1,
+                "min": 0,
+                "p50": 1,
+                "p90": 1,
+                "p99": 1,
+                "sum": 9
+              }
+            },
+            "types": {
+              "count": 6,
+              "fields": {
+                "count": 6,
+                "max": 2,
+                "min": 0,
+                "p50": 1,
+                "p90": 2,
+                "p99": 2,
+                "sum": 5
+              },
+              "length_lines": {
+                "count": 6,
+                "max": 25,
+                "min": 4,
+                "p50": 6,
+                "p90": 25,
+                "p99": 25,
+                "sum": 69
+              },
+              "methods": {
+                "count": 6,
+                "max": 3,
+                "min": 1,
+                "p50": 1,
+                "p90": 3,
+                "p99": 3,
+                "sum": 9
+              }
+            }
+          },
+          "test": {
+            "files": 2,
+            "functions": {
+              "cognitive": {
+                "count": 2,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "count": 2,
+              "cyclomatic": {
+                "count": 2,
+                "max": 1,
+                "min": 1,
+                "p50": 1,
+                "p90": 1,
+                "p99": 1,
+                "sum": 2
+              },
+              "halstead": {
+                "distinct_operands": {
+                  "count": 2,
+                  "max": 22,
+                  "min": 14,
+                  "p50": 14,
+                  "p90": 22,
+                  "p99": 22,
+                  "sum": 36
+                },
+                "distinct_operators": {
+                  "count": 2,
+                  "max": 9,
+                  "min": 5,
+                  "p50": 5,
+                  "p90": 9,
+                  "p99": 9,
+                  "sum": 14
+                },
+                "total_operands": {
+                  "count": 2,
+                  "max": 29,
+                  "min": 16,
+                  "p50": 16,
+                  "p90": 29,
+                  "p99": 29,
+                  "sum": 45
+                },
+                "total_operators": {
+                  "count": 2,
+                  "max": 32,
+                  "min": 16,
+                  "p50": 16,
+                  "p90": 32,
+                  "p99": 32,
+                  "sum": 48
+                }
+              },
+              "length_lines": {
+                "count": 2,
+                "max": 16,
+                "min": 9,
+                "p50": 9,
+                "p90": 16,
+                "p99": 16,
+                "sum": 25
+              },
+              "max_nesting": {
+                "count": 2,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "parameters": {
+                "count": 2,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            },
+            "types": {
+              "count": 1,
+              "fields": {
+                "count": 1,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              },
+              "length_lines": {
+                "count": 1,
+                "max": 1,
+                "min": 1,
+                "p50": 1,
+                "p90": 1,
+                "p99": 1,
+                "sum": 1
+              },
+              "methods": {
+                "count": 1,
+                "max": 0,
+                "min": 0,
+                "p50": 0,
+                "p90": 0,
+                "p99": 0,
+                "sum": 0
+              }
+            }
+          }
+        },
         "types": {
           "count": 7,
           "fields": {
@@ -1611,7 +2108,8 @@ expression: report
         "id": "232ef3a7f53c3b92",
         "kind": "class",
         "length_lines": 12,
-        "methods": 1
+        "methods": 1,
+        "role": "product"
       },
       {
         "fields": 1,
@@ -1619,7 +2117,8 @@ expression: report
         "id": "12838256387264ad",
         "kind": "mixin",
         "length_lines": 4,
-        "methods": 1
+        "methods": 1,
+        "role": "product"
       },
       {
         "fields": 1,
@@ -1627,7 +2126,8 @@ expression: report
         "id": "79be3902996093b6",
         "kind": "class",
         "length_lines": 17,
-        "methods": 3
+        "methods": 3,
+        "role": "product"
       },
       {
         "fields": 0,
@@ -1635,7 +2135,8 @@ expression: report
         "id": "26647299afa4bd4c",
         "kind": "class",
         "length_lines": 6,
-        "methods": 1
+        "methods": 1,
+        "role": "product"
       },
       {
         "fields": 2,
@@ -1643,7 +2144,8 @@ expression: report
         "id": "5a0d05ba9a8e060c",
         "kind": "class",
         "length_lines": 25,
-        "methods": 2
+        "methods": 2,
+        "role": "product"
       },
       {
         "fields": 1,
@@ -1651,7 +2153,8 @@ expression: report
         "id": "6f7f816ceedf9b1e",
         "kind": "class",
         "length_lines": 5,
-        "methods": 1
+        "methods": 1,
+        "role": "product"
       },
       {
         "fields": 0,
@@ -1659,7 +2162,8 @@ expression: report
         "id": "dc61bc49f33322a6",
         "kind": "class",
         "length_lines": 1,
-        "methods": 0
+        "methods": 0,
+        "role": "test"
       }
     ]
   },
@@ -1673,6 +2177,11 @@ expression: report
         "constraint_min": {
           "3.0.0": 1,
           "3.2.0": 1
+        }
+      },
+      "flutter": {
+        "constraint_min": {
+          "3.16.0": 1
         }
       }
     },
@@ -1700,6 +2209,12 @@ expression: report
         "manifest": "24b6cb47785cf3a7",
         "platform": "dart",
         "version": "4.0.0"
+      },
+      {
+        "kind": "constraint_min",
+        "manifest": "24b6cb47785cf3a7",
+        "platform": "flutter",
+        "version": "3.16.0"
       }
     ]
   },
@@ -1707,6 +2222,17 @@ expression: report
     "entropy": {},
     "files_scanned": 12,
     "files_with_secrets": 0,
+    "history": {
+      "blobs": 0,
+      "blobs_skipped": 0,
+      "bytes": 0,
+      "commits": 0,
+      "kinds": {},
+      "path_classes": {},
+      "placeholders": 0,
+      "scanned": false,
+      "total": 0
+    },
     "kinds": {},
     "path_classes": {},
     "rules": {},
@@ -1718,6 +2244,8 @@ expression: report
       "fluent": 4
     },
     "assertions_total": 4,
+    "conditional_skips": 0,
+    "conditionally_skipped_tests": 0,
     "e2e": {
       "flutter_integration_test": {
         "evidence": 2,
@@ -1739,6 +2267,7 @@ expression: report
         "production_files": 4,
         "production_lines": 76,
         "test_files": 2,
+        "test_files_without_tests": 0,
         "test_lines": 29
       }
     },
@@ -1751,6 +2280,7 @@ expression: report
     "production_lines": 76,
     "skipped_tests": 0,
     "test_files": 2,
+    "test_files_without_tests": 0,
     "test_functions": 4,
     "test_lines": 29,
     "test_to_production_permille": 381,
@@ -1922,12 +2452,22 @@ expression: report
   "touchpoints": {
     "browser_automation": {},
     "cloud": {},
+    "cloudflare_bindings": {},
     "config_keys": {},
     "databases": {
       "sqlite": {
         "evidence": 2,
         "files": 2
       }
+    },
+    "devices": {},
+    "environment_variables": {
+      "credential_like": 0,
+      "names": 0
+    },
+    "external_hosts": {
+      "recognized": 0,
+      "unrecognized": 0
     },
     "file_io": {
       "evidence": 0,
@@ -1939,10 +2479,38 @@ expression: report
         "files": 2
       }
     },
+    "http_surface": {
+      "authentication": {},
+      "pages": {},
+      "routes": {},
+      "webhook_handlers": 0,
+      "webhook_signature_checks": 0
+    },
     "protocols": {},
     "providers": {},
+    "providers_by_category": {
+      "ai": 0,
+      "analytics": 0,
+      "authentication": 0,
+      "backend_platform": 0,
+      "business_data": 0,
+      "chat": 0,
+      "maps": 0,
+      "messaging": 0,
+      "monitoring": 0,
+      "payments": 0,
+      "search": 0,
+      "vector_store": 0,
+      "web_scraping": 0
+    },
     "queues": {},
+    "runtime_dependencies": {
+      "classified": 2,
+      "unclassified": 3
+    },
     "schedules": {},
+    "storage": {},
+    "web_scraping": {},
     "web_services": {}
   }
 }
