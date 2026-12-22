@@ -19,6 +19,9 @@ Parse input as data. Keep the collector offline and read-only on the scan
 input. Do not run scripts, tools, or programs from the scan input. Do not add
 network-capable crates.
 
+The engine in `src/engine/` walks the roots once and gives each extractor a
+`FileInput` per file. It folds the partials in a fixed file order.
+
 ## Check a change
 
 Run these commands before you open a pull request.
@@ -29,6 +32,11 @@ cargo clippy --all-targets -- -D warnings
 cargo test --locked --no-fail-fast
 cargo deny check
 ```
+
+Tests run the real binary against the repositories in `fixtures/` and compare
+the report with `insta` snapshots. Every report is validated against
+`schema/codecensus-report.schema.json`, which is generated from the types in
+`src/report.rs`.
 
 For extractor changes, run the binary on a fixture and inspect the report.
 Use canary strings to check both `hashed` and `aggregate` output for leaks.

@@ -57,6 +57,27 @@ Get-AuthenticodeSignature .\codecensus.exe | Format-List Status,SignerCertificat
 
 For a signed release, `Status` is `Valid` and the signer certificate's subject names `SignPath Foundation`. `NotSigned` means the release is unsigned; rely on the checksum and attestation. `HashMismatch` or `NotTrusted` means do not run the file.
 
-## Run offline
+## Run in isolation
 
-Follow the [isolated run instructions](../README.md#run-in-isolation). For Docker, use the Linux archive, disable networking with `--network none`, and mount the input read-only.
+The collector reads source files as data. It never runs the code it scans.
+It needs no network access. Use a separate, empty output directory for
+reports. Inspect the report before you share it.
+
+For Docker, download and unpack the Linux x64 archive before the scan. Put
+the executable in the current directory as `codecensus`. Set `input` to the
+absolute path of the source tree. Use a local copy of the `busybox:1.37` image.
+
+```sh
+input=/absolute/path/to/source
+mkdir report
+docker run --rm --pull never --network none --platform linux/amd64 \
+  --read-only --user "$(id -u):$(id -g)" \
+  --mount "type=bind,src=$PWD/codecensus,dst=/codecensus,readonly" \
+  --mount "type=bind,src=$input,dst=/input,readonly" \
+  --mount "type=bind,src=$PWD/report,dst=/out" \
+  busybox:1.37 /codecensus scan /input --out /out
+```
+
+For a virtual machine, copy the archive and the scan input into the guest.
+Disconnect the guest network adapter. Mount the scan input read-only and
+write the reports to a separate directory in the guest.
