@@ -340,6 +340,12 @@ impl FileInput {
         self.gitignored
     }
 
+    /// Inside another project's repository. Only an extractor that lists such
+    /// files is given one; see `Extractor::lists_nested`.
+    pub fn is_nested(&self) -> bool {
+        self.nested
+    }
+
     /// Not one of the scanned repository's own files: ignored, or inside
     /// another project's repository. Listed, never read.
     pub fn is_foreign(&self) -> bool {

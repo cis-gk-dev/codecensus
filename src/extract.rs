@@ -220,6 +220,14 @@ pub trait Extractor: Send + Sync + 'static {
         file.text().is_some() && file.origin() == Origin::FirstParty
     }
 
+    /// Whether this extractor is given the files of another project's
+    /// repository inside a scan root. They are never read and are not the
+    /// scanned project's, so an extractor that counts by name or size must not
+    /// see them. Only the inventory, which lists every file, says yes.
+    fn lists_nested(&self) -> bool {
+        false
+    }
+
     /// Read one wanted file. Runs on any thread.
     fn extract(&self, file: &FileInput) -> Result<Self::Partial, Failure>;
 
@@ -252,7 +260,7 @@ impl<E: Extractor> Erased for E {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        Extractor::wants(self, file)
+        (!file.is_nested() || self.lists_nested()) && Extractor::wants(self, file)
     }
 
     /// A panic in an extractor fails that one file, not the scan.

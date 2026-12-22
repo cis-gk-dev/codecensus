@@ -231,6 +231,10 @@ impl Extractor for InventoryExtractor {
         true
     }
 
+    fn lists_nested(&self) -> bool {
+        true
+    }
+
     fn extract(&self, file: &FileInput) -> Result<Facts, Failure> {
         let mut blobs = Vec::new();
         let mut component = None;

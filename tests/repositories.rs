@@ -201,6 +201,75 @@ fn an_untracked_clone_inside_the_repository_is_listed_and_not_read() {
 }
 
 #[test]
+fn nothing_in_a_clone_is_credited_to_the_repository() {
+    // Everything an extractor counts by name or size, without reading it.
+    const FILES: [&str; 14] = [
+        "package-lock.json",
+        "yarn.lock",
+        "Cargo.lock",
+        "lib/acme-core-1.2.3.jar",
+        "bin/Acme.dll",
+        "models/a.onnx",
+        "models/b.safetensors",
+        "models/c.pt",
+        "models/D.mlpackage/manifest.json",
+        "api/orders.wsdl",
+        "api/Orders.asmx",
+        "installer/setup.msi",
+        "installer/app.war",
+        "installer/app.ear",
+    ];
+    let binary = "\0".repeat(64);
+    let sections = |report: &Value| {
+        let mut report = report.clone();
+        // The two sections that list every file, with its status.
+        for listing in ["coverage", "inventory", "meta"] {
+            report.as_object_mut().unwrap().remove(listing);
+        }
+        report
+    };
+    let build = |ignore: &str| {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut repo = Repo::init(tmp.path());
+        repo.put(".gitignore", ignore);
+        repo.put("src/main.py", "print(1)\n");
+        commit(&repo);
+        tmp
+    };
+    for ignore in ["", "/tools/\n"] {
+        let tmp = build(ignore);
+        let before = sections(&scan(tmp.path(), &["--no-git"]));
+        let mut clone = Repo::init(&tmp.path().join("tools/clone"));
+        for path in FILES {
+            clone.put(path, &binary);
+        }
+        commit(&clone);
+        let report = scan(tmp.path(), &["--no-git"]);
+        assert_eq!(report["coverage"]["files_total"], 2 + FILES.len());
+        assert_eq!(sections(&report), before, "ignore: {ignore:?}");
+    }
+
+    // The same files in the repository itself are counted.
+    let tmp = build("");
+    for path in FILES {
+        write(tmp.path(), path, &binary);
+    }
+    let report = scan(tmp.path(), &["--no-git"]);
+    let summary = &report["dependencies"]["summary"];
+    assert_eq!(
+        summary["private_dependency_indicators"]["committed_jars"],
+        1
+    );
+    assert_eq!(summary["lockfiles"]["cargo"], 1);
+    assert_eq!(report["ecosystems"]["machine_learning"]["model_files"], 4);
+    assert_eq!(
+        report["touchpoints"]["web_services"]["wsdl_file"]["files"],
+        1
+    );
+    assert_eq!(report["infra"]["deployment"]["war"], 1);
+}
+
+#[test]
 fn an_ignored_clone_stays_gitignored_and_is_counted_apart() {
     let tmp = tempfile::tempdir().unwrap();
     let mut repo = Repo::init(tmp.path());
