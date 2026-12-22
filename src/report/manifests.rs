@@ -21,7 +21,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::Distribution;
-use crate::engine::coords::{Coordinate, Purl, RegistryKind, Version, Visibility};
+use crate::engine::coords::{Coordinate, PublicCatalog, Purl, RegistryKind, Version, Visibility};
 use crate::privacy::Ident;
 
 /// A build or dependency-management system, told apart by the file it reads.
@@ -333,6 +333,9 @@ pub struct Dependencies {
     /// `plain`. A package whose version does not parse as a `Version` is
     /// omitted. In `aggregate` only packages named in clear are listed.
     pub locked_packages: Vec<LockedPackage>,
+    /// The public package names this collector can write in clear, and their
+    /// date: what it means that a package is not named.
+    pub public_catalog: PublicCatalog,
 }
 
 /// One package a lockfile pins, or a legacy `packages.config` declares, to an

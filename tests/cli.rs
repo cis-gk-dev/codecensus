@@ -368,6 +368,8 @@ fn fixture_reports_match_snapshots_and_validate_against_schema() {
 
         // The host differs between CI machines; everything else is fixed.
         report["meta"]["host_os_family"] = Value::String("<host>".into());
+        // The same in every report, and new with every advisory dump.
+        report["dependencies"]["public_catalog"] = Value::String("<public catalog>".into());
         insta::assert_json_snapshot!(name, report);
     }
 }

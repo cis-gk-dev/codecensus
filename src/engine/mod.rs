@@ -18,6 +18,7 @@
 //! boundary: extractors live outside it.
 
 mod catalog;
+mod catalog_advisory;
 mod catalog_pkg;
 mod classify;
 pub mod coords;

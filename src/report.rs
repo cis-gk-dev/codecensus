@@ -69,7 +69,8 @@ pub use touchpoints::{
 };
 
 pub use crate::engine::coords::{
-    Coordinate, PackageSystem, PublicName, Purl, RegistryKind, Version, Visibility,
+    CatalogNames, Coordinate, PackageSystem, PublicCatalog, PublicName, Purl, RegistryKind,
+    Version, Visibility,
 };
 pub use crate::engine::vocab::{
     Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LanguageKind, LineEnding,

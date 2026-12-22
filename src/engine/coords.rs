@@ -9,7 +9,8 @@
 //! - [`Coordinate`] is built only by the engine, from a name the extractor
 //!   hands to `Scan::coordinate`. The coordinate is named in clear only when
 //!   the exact `(group, artifact)` pair is a row of the embedded catalog
-//!   (`catalog.rs`; Gradle plugin ids and groupless jar names by exact match).
+//!   (`catalog.rs`; Gradle plugin ids and groupless jar names by exact match)
+//!   or of the embedded names in public advisories (`catalog_advisory.rs`).
 //!   A group that merely sits under a public prefix vouches for nothing, and a
 //!   public group does not vouch for its artifact: `org.apache.zebracorp:x`
 //!   and `org.springframework.boot:zebra-starter` are both hashed. The clear
@@ -27,11 +28,13 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::catalog;
+use super::catalog_advisory::{self, Names};
 use super::catalog_pkg;
 use super::privacy::{Ident, Identifiers, PrivacyLevel};
 use super::vocab::ScanEntityKind;
@@ -178,15 +181,20 @@ impl PackageSystem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
-    /// An exact row of the collector's catalog of public coordinates. Named in
-    /// clear at every privacy level.
+    /// An exact row of the collector's lists of public coordinates: common
+    /// packages, and packages that a public advisory names. Named in clear at
+    /// every privacy level.
     Public,
     /// The namespace is declared by a project in the scan: the client's own
     /// module. An identifier, never named outside `plain`.
     DeclaredInScan,
-    /// Neither in the catalog nor declared in the scan: an internal library
-    /// from another repository, or a public one the catalog does not list. An
-    /// identifier, never named outside `plain`.
+    /// The collector cannot tell that the coordinate is public. It does NOT
+    /// mean private: most of these are ordinary public packages that no list
+    /// has. It is any coordinate that is not declared in the scan and is
+    /// either in no list, or declared with a git, URL, path or alias source,
+    /// where the name does not say what is fetched. An identifier, never named
+    /// outside `plain`. See `public_catalog` for what the lists hold and
+    /// `summary.other_sources` for the packages known to come from elsewhere.
     NotPublic,
 }
 
@@ -315,23 +323,40 @@ impl Coordinate {
     }
 }
 
-/// The catalog row for a coordinate: the group and artifact (or plugin id) as
-/// the table stores them. Only an exact row matches; a group or prefix alone
-/// vouches for nothing. The returned strings are the table's own, so the
-/// caller's text never reaches the Report through this path.
+/// The public row for a coordinate: the group and artifact (or plugin id) as
+/// the catalog, or else the list of names in public advisories, stores them.
+/// Only an exact row matches; a group or prefix alone vouches for nothing. The
+/// returned strings are the table's own, so the caller's text never reaches
+/// the Report through this path.
 fn catalog_entry(
     system: PackageSystem,
     namespace: Option<&str>,
     name: &str,
 ) -> Option<(Option<&'static str>, &'static str)> {
+    let row = |table: &[&'static str], advisories: &Names, compare: &dyn Fn(&str) -> Ordering| {
+        let known = table.binary_search_by(|row| compare(row)).ok();
+        known
+            .map(|at| table[at])
+            .or_else(|| advisories.find(compare))
+            .map(|name| (None, name))
+    };
     match (system, namespace) {
         (PackageSystem::Maven, Some(group)) => {
-            let (group, artifacts) = catalog::MAVEN
-                .binary_search_by(|(g, _)| (*g).cmp(group))
-                .ok()
-                .map(|i| catalog::MAVEN[i])?;
-            let at = artifacts.binary_search_by(|a| (*a).cmp(name)).ok()?;
-            Some((Some(group), artifacts[at]))
+            let in_catalog = || {
+                let at = catalog::MAVEN
+                    .binary_search_by(|(g, _)| (*g).cmp(group))
+                    .ok()?;
+                let (group, artifacts) = catalog::MAVEN[at];
+                let at = artifacts.binary_search_by(|a| (*a).cmp(name)).ok()?;
+                Some((Some(group), artifacts[at]))
+            };
+            in_catalog().or_else(|| {
+                let full = format!("{group}:{name}");
+                let (group, artifact) = catalog_advisory::MAVEN
+                    .find(|row| row.cmp(&full))?
+                    .split_once(':')?;
+                Some((Some(group), artifact))
+            })
         }
         // A jar name has no group: only an id on the exact list is public. A
         // generic artifact id (`core`, `api`, `utils`) is also a client's own
@@ -347,60 +372,138 @@ fn catalog_entry(
             let at = catalog::PLUGINS.binary_search_by(|p| (*p).cmp(name)).ok()?;
             Some((None, catalog::PLUGINS[at]))
         }
-        (PackageSystem::GradlePlugin, Some(_)) => None,
-        (PackageSystem::Nuget, None) => {
-            let at = catalog_pkg::NUGET
-                .binary_search_by(|row| cmp_ignoring_case(row, name))
-                .ok()?;
-            Some((None, catalog_pkg::NUGET[at]))
-        }
-        (PackageSystem::Nuget, Some(_)) => None,
+        (PackageSystem::Nuget, None) => row(catalog_pkg::NUGET, &catalog_advisory::NUGET, &|row| {
+            cmp_ignoring_case(row, name)
+        }),
         (PackageSystem::Npm, scope) => {
             let full = match scope {
                 Some(scope) => format!("{scope}/{name}"),
                 None => name.to_string(),
             };
-            let at = catalog_pkg::NPM
-                .binary_search_by(|row| (*row).cmp(full.as_str()))
-                .ok()?;
-            Some((None, catalog_pkg::NPM[at]))
+            row(catalog_pkg::NPM, &catalog_advisory::NPM, &|row| {
+                row.cmp(&full)
+            })
         }
+        // Packagist names ignore case, and every row is lower case.
         (PackageSystem::Packagist, Some(vendor)) => {
-            let full = format!("{vendor}/{name}");
-            let at = catalog_pkg::PACKAGIST
-                .binary_search_by(|row| (*row).cmp(full.as_str()))
-                .ok()?;
-            Some((None, catalog_pkg::PACKAGIST[at]))
+            let full = format!("{vendor}/{name}").to_ascii_lowercase();
+            row(
+                catalog_pkg::PACKAGIST,
+                &catalog_advisory::PACKAGIST,
+                &|row| row.cmp(&full),
+            )
         }
-        (PackageSystem::Packagist, None) => None,
-        (PackageSystem::Pub, None) => {
-            let at = catalog_pkg::PUB
-                .binary_search_by(|row| (*row).cmp(name))
-                .ok()?;
-            Some((None, catalog_pkg::PUB[at]))
-        }
-        (PackageSystem::Pub, Some(_)) => None,
-        (PackageSystem::Cargo, None) => {
-            let at = catalog_pkg::CARGO
-                .binary_search_by(|row| cmp_crate_names(row, name))
-                .ok()?;
-            Some((None, catalog_pkg::CARGO[at]))
-        }
-        (PackageSystem::Cargo, Some(_)) => None,
-        (PackageSystem::Pypi, None) => {
-            let at = catalog_pkg::PYPI
-                .binary_search_by(|row| (*row).cmp(name))
-                .ok()?;
-            Some((None, catalog_pkg::PYPI[at]))
-        }
-        (PackageSystem::Pypi, Some(_)) => None,
+        (PackageSystem::Pub, None) => row(catalog_pkg::PUB, &catalog_advisory::PUB, &|row| {
+            row.cmp(name)
+        }),
+        (PackageSystem::Cargo, None) => row(catalog_pkg::CARGO, &catalog_advisory::CARGO, &|row| {
+            cmp_crate_names(row, name)
+        }),
+        (PackageSystem::Pypi, None) => row(catalog_pkg::PYPI, &catalog_advisory::PYPI, &|row| {
+            row.cmp(name)
+        }),
         (PackageSystem::SwiftPm, None) => {
-            let at = catalog_pkg::SWIFTPM
-                .binary_search_by(|row| (*row).cmp(name))
-                .ok()?;
-            Some((None, catalog_pkg::SWIFTPM[at]))
+            row(catalog_pkg::SWIFTPM, &catalog_advisory::SWIFTPM, &|row| {
+                row.cmp(name)
+            })
         }
-        (PackageSystem::SwiftPm, Some(_)) => None,
+        (PackageSystem::Packagist, None)
+        | (
+            PackageSystem::GradlePlugin
+            | PackageSystem::Nuget
+            | PackageSystem::Pub
+            | PackageSystem::Cargo
+            | PackageSystem::Pypi
+            | PackageSystem::SwiftPm,
+            Some(_),
+        ) => None,
+    }
+}
+
+/// The public names this build of the scanner can write in clear. A package it
+/// does not name was in neither list on `advisory_date`, or comes from the scan
+/// itself or from another source than the public registry
+/// (`summary.locked_naming` tells which).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct PublicCatalog {
+    /// Date (`YYYY-MM-DD`) of the public advisory database (OSV) the advisory
+    /// names were read from. A package on the public registry that is hashed
+    /// had no advisory on that date, except one that only malware advisories
+    /// (`MAL-`) name: those names are left out, because they often copy a
+    /// company's internal package.
+    pub advisory_date: String,
+    /// Rows of the two lists by package system. A system with no advisory list
+    /// (`gradle_plugin`) has 0.
+    pub names: BTreeMap<PackageSystem, CatalogNames>,
+}
+
+/// Sizes of the two lists of one package system. A name can be in both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CatalogNames {
+    /// Common public packages.
+    pub well_known: u64,
+    /// Packages that a public advisory names.
+    pub advisories: u64,
+}
+
+/// The catalog is part of the build, so an empty section already states it.
+impl Default for PublicCatalog {
+    fn default() -> Self {
+        let maven = catalog::MAVEN.iter().map(|(_, a)| a.len()).sum();
+        let sizes = [
+            (PackageSystem::Maven, maven, Some(&catalog_advisory::MAVEN)),
+            (PackageSystem::GradlePlugin, catalog::PLUGINS.len(), None),
+            (
+                PackageSystem::Nuget,
+                catalog_pkg::NUGET.len(),
+                Some(&catalog_advisory::NUGET),
+            ),
+            (
+                PackageSystem::Npm,
+                catalog_pkg::NPM.len(),
+                Some(&catalog_advisory::NPM),
+            ),
+            (
+                PackageSystem::Packagist,
+                catalog_pkg::PACKAGIST.len(),
+                Some(&catalog_advisory::PACKAGIST),
+            ),
+            (
+                PackageSystem::Pub,
+                catalog_pkg::PUB.len(),
+                Some(&catalog_advisory::PUB),
+            ),
+            (
+                PackageSystem::Cargo,
+                catalog_pkg::CARGO.len(),
+                Some(&catalog_advisory::CARGO),
+            ),
+            (
+                PackageSystem::Pypi,
+                catalog_pkg::PYPI.len(),
+                Some(&catalog_advisory::PYPI),
+            ),
+            (
+                PackageSystem::SwiftPm,
+                catalog_pkg::SWIFTPM.len(),
+                Some(&catalog_advisory::SWIFTPM),
+            ),
+        ];
+        let names = sizes.map(|(system, well_known, advisories)| {
+            let advisories = advisories.map_or(0, |list| list.rows().len() as u64);
+            let well_known = well_known as u64;
+            (
+                system,
+                CatalogNames {
+                    well_known,
+                    advisories,
+                },
+            )
+        });
+        Self {
+            advisory_date: catalog_advisory::DATE.to_string(),
+            names: names.into(),
+        }
     }
 }
 
@@ -435,10 +538,12 @@ pub struct Version(String);
 
 /// Qualifier words a version may carry. Lower case.
 const QUALIFIERS: &[&str] = &[
+    "a",
     "alpha",
     "android",
     "b",
     "beta",
+    "canary",
     "cr",
     "dev",
     "final",
@@ -447,6 +552,9 @@ const QUALIFIERS: &[&str] = &[
     "jre",
     "m",
     "milestone",
+    "next",
+    "patch",
+    "post",
     "pr",
     "preview",
     "rc",
@@ -560,7 +668,8 @@ pub enum RegistryKind {
     /// GitHub Packages (Maven, npm, NuGet): a registry of an organization's
     /// own packages.
     GithubPackages,
-    /// packagist.org.
+    /// packagist.org, and the public Composer registries of Drupal and of
+    /// WordPress plugins.
     Packagist,
     /// pub.dev, and the mirrors of it.
     PubDev,
@@ -606,6 +715,8 @@ const PUBLIC_REGISTRY_HOSTS: &[(&str, RegistryKind)] = &[
     ("nuget.pkg.github.com", RegistryKind::GithubPackages),
     ("packagist.org", RegistryKind::Packagist),
     ("repo.packagist.org", RegistryKind::Packagist),
+    ("packages.drupal.org", RegistryKind::Packagist),
+    ("wpackagist.org", RegistryKind::Packagist),
     ("pub.dev", RegistryKind::PubDev),
     ("pub.dartlang.org", RegistryKind::PubDev),
     ("pub.flutter-io.cn", RegistryKind::PubDev),
@@ -668,6 +779,9 @@ mod tests {
             "5.3.9-jre",
             "20231105",
             "1.2.3+4",
+            "2.0.0-next.7",
+            "1.0a1",
+            "1.0.post1",
         ] {
             assert!(Version::parse(ok).is_some(), "{ok}");
         }
@@ -983,6 +1097,101 @@ mod tests {
         assert!(swiftpm(Some("acme"), "alamofire/alamofire").is_none());
     }
 
+    /// Advisory rows of each system, with the way a caller spells one.
+    fn advisory_rows() -> Vec<(PackageSystem, &'static Names)> {
+        vec![
+            (PackageSystem::Maven, &catalog_advisory::MAVEN),
+            (PackageSystem::Nuget, &catalog_advisory::NUGET),
+            (PackageSystem::Npm, &catalog_advisory::NPM),
+            (PackageSystem::Packagist, &catalog_advisory::PACKAGIST),
+            (PackageSystem::Pub, &catalog_advisory::PUB),
+            (PackageSystem::Cargo, &catalog_advisory::CARGO),
+            (PackageSystem::Pypi, &catalog_advisory::PYPI),
+            (PackageSystem::SwiftPm, &catalog_advisory::SWIFTPM),
+        ]
+    }
+
+    fn split(system: PackageSystem, row: &str) -> (Option<&str>, &str) {
+        let separator = match system {
+            PackageSystem::Maven => ':',
+            PackageSystem::Packagist => '/',
+            PackageSystem::Npm if row.starts_with('@') => '/',
+            _ => return (None, row),
+        };
+        let (namespace, name) = row.split_once(separator).unwrap();
+        (Some(namespace), name)
+    }
+
+    #[test]
+    fn every_package_a_public_advisory_names_is_found_and_so_can_be_checked() {
+        for (system, names) in advisory_rows() {
+            assert!(!names.rows().is_empty(), "{system:?}");
+            for row in names.rows() {
+                let (namespace, name) = split(system, row);
+                assert!(
+                    catalog_entry(system, namespace, name).is_some(),
+                    "{system:?} {row}: the list is not in search order"
+                );
+            }
+        }
+        // As a lockfile spells them, which is not how the row does.
+        for (system, namespace, name) in [
+            (PackageSystem::Packagist, Some("KnpLabs"), "knp-snappy"),
+            (PackageSystem::Nuget, None, "SYSTEM.TEXT.JSON"),
+        ] {
+            assert!(catalog_entry(system, namespace, name).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_private_name_beside_an_advisory_name_stays_hashed() {
+        use crate::engine::privacy::Privacy;
+        for level in [PrivacyLevel::Hashed, PrivacyLevel::Aggregate] {
+            let ids = Identifiers::new(Privacy::new(level, false, Some("salt")).unwrap());
+            for (system, names) in advisory_rows() {
+                let row = names.rows()[names.rows().len() / 2];
+                let (namespace, name) = split(system, row);
+                // The names that sort right beside a row, and one that shares
+                // its namespace.
+                for private in [
+                    format!("{name}-zebracorp"),
+                    format!("{name}zebracorp"),
+                    format!("zebracorp-{name}"),
+                    "zebracorp".to_string(),
+                ] {
+                    let purl = Purl::mint(&ids, system, namespace, &private, false, false);
+                    let text = purl.map_or(String::new(), |p| p.as_str().to_string());
+                    assert!(!text.contains("zebra"), "{level:?} {system:?}: {text}");
+                    let coordinate = Coordinate::mint(&ids, system, namespace, &private, false);
+                    assert_eq!(coordinate.visibility(), Visibility::NotPublic);
+                    assert!(!coordinate.is_named());
+                }
+                // The row's own name is hashed when the scan declares it or it
+                // comes from a git, file or alias source.
+                for (own, foreign) in [(true, false), (false, true)] {
+                    let purl = Purl::mint(&ids, system, namespace, name, own, foreign);
+                    let text = purl.map_or(String::new(), |p| p.as_str().to_string());
+                    assert!(!text.contains(name), "{level:?} {system:?}: {text}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_public_catalog_states_its_date_and_sizes() {
+        let catalog = PublicCatalog::default();
+        assert_eq!(catalog.advisory_date.len(), "2026-01-01".len());
+        assert_eq!(catalog.names.len(), 9);
+        for (system, names) in &catalog.names {
+            assert!(names.well_known > 0, "{system:?}");
+            assert_eq!(
+                names.advisories == 0,
+                *system == PackageSystem::GradlePlugin,
+                "{system:?}"
+            );
+        }
+    }
+
     #[test]
     fn registry_kind_reduces_npm_nuget_and_composer_hosts() {
         use RegistryKind::*;
@@ -996,6 +1205,7 @@ mod tests {
                 GithubPackages,
             ),
             ("https://repo.packagist.org", Packagist),
+            ("https://packages.drupal.org/8", Packagist),
             ("https://packagist.org.evil.example/", Custom),
             ("https://pub.dev", PubDev),
             ("https://pub.dartlang.org/", PubDev),
