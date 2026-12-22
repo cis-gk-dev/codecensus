@@ -527,6 +527,7 @@ fn posts_to_a_webhook_address_are_outbound() {
         "fetch('/api/webhooks', { method: 'POST' });\n",
         "const secret = process.env.STRIPE_WEBHOOK_SECRET;\nfetch(url);\n",
         "app.post(webhookPath, handler);\n",
+        "app.post(config.webhookEndpoint, handler);\n",
         "bot.setWebhook(process.env.WEBHOOK_URL);\n",
     ] {
         assert_eq!(
@@ -584,6 +585,10 @@ fn paths_a_middleware_compares_are_not_handlers() {
         .clone();
     assert_eq!(surface["routes"], json!({"astro": 1}));
     assert_eq!(surface["middleware_paths"], 2);
+    let redirect =
+        "const home = (url) => url.pathname.startsWith('//') ? new Response(null) : url;\n";
+    let other_site = plain(&[("src/index.ts", redirect)])["touchpoints"]["http_surface"].clone();
+    assert_eq!(other_site["routes"], json!({}));
     let worker = plain(&[("src/index.ts", guard)])["touchpoints"]["http_surface"].clone();
     assert_eq!(worker["routes"], json!({"path_comparison": 2}));
     assert_eq!(worker["middleware_paths"], 0);

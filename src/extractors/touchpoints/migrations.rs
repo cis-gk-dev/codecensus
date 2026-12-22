@@ -348,6 +348,11 @@ fn sql(text: &str) -> Changes {
             dropped.push(name(named).0);
         } else if is(verb, &["insert", "replace", "merge"]) && is(object, &["into", "or"]) {
             filled.push(name(after).0);
+        } else if is(verb, &["with"]) {
+            // A query with names in front can end in a write.
+            changes.data |= rest
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| is(word, &["insert", "update", "delete", "merge"]));
         } else if is(verb, &["update", "truncate"])
             || (is(verb, &["delete"]) && is(object, &["from"]))
         {
@@ -467,6 +472,14 @@ mod tests {
             ("alter table \"a\" drop column b;", changes(true, true, false)),
             ("DROP TABLE IF EXISTS a;", changes(false, true, false)),
             ("INSERT INTO a VALUES (1);", changes(false, false, true)),
+            (
+                "WITH b AS (SELECT 1) DELETE FROM a USING b;",
+                changes(false, false, true),
+            ),
+            (
+                "WITH b AS (SELECT updated_at FROM c) SELECT 1;",
+                changes(false, false, false),
+            ),
             (
                 "-- +goose Up\nCREATE TABLE a (b int);\n-- +goose Down\nDROP TABLE a;",
                 changes(false, false, false),

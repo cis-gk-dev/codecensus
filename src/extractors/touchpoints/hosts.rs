@@ -246,12 +246,24 @@ fn registered(host: &str) -> &str {
     dots.get(keep).map_or(host, |at| &host[at + 1..])
 }
 
-/// What the table names at other hosts of the same registered domain.
+/// Domains under which a vendor runs many services: `fonts.googleapis.com` says
+/// nothing of `maps.googleapis.com`.
+const PLATFORMS: &[&str] = &[
+    "google.com",
+    "googleapis.com",
+    "amazonaws.com",
+    "microsoft.com",
+    "windows.net",
+    "facebook.com",
+];
+
+/// What the table names at other hosts of the same registered domain. None for
+/// a platform of many services.
 pub(super) fn siblings(host: &str) -> impl Iterator<Item = Hit> + '_ {
     let domain = registered(host);
     HOSTS
         .iter()
-        .filter(move |(row, _, _)| registered(row) == domain)
+        .filter(move |(row, _, _)| registered(row) == domain && !PLATFORMS.contains(&domain))
         .map(|(_, _, hit)| *hit)
 }
 
@@ -389,6 +401,7 @@ mod tests {
         assert_eq!(registered("shop.acme.jp"), "acme.jp");
         assert!(siblings("eu.posthog.com").any(|hit| hit == Hit::Provider(E::Posthog)));
         assert_eq!(siblings("posthog.acme.io").count(), 0);
+        assert_eq!(siblings("fonts.googleapis.com").count(), 0);
     }
 
     #[test]

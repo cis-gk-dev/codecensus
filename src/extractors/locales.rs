@@ -96,7 +96,7 @@ const CONTENT: &[&str] = &[
 ];
 
 /// `ja`, `pt-BR`, `zh_Hant` and Android's `zh-rCN`.
-fn code(text: &str) -> Option<(L, String)> {
+fn code(text: &str) -> Option<Code> {
     let (language, region) = match text.split_once(['-', '_']) {
         Some((language, region)) => (language, region),
         None => (text, ""),
@@ -110,8 +110,11 @@ fn code(text: &str) -> Option<(L, String)> {
     plain.then(|| (known, format!("{language}{region}").to_ascii_lowercase()))
 }
 
-/// The place and the language of a file.
-fn place(file: &FileInput) -> Option<(Vec<String>, Option<(L, String)>)> {
+/// A language, and its code with the region in lower case.
+type Code = (L, String);
+
+/// The place and the language of a file. No language is the default one.
+fn place(file: &FileInput) -> Option<(Vec<String>, Option<Code>)> {
     let dirs = file.dir_names();
     let below = |names: &[&str], end: usize| {
         dirs[..end]

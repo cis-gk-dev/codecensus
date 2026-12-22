@@ -289,6 +289,9 @@ const VERIFY_FUNCTIONS: &[&str] = &[
     "validateExpressRequest",
 ];
 
+/// Usual names of what routes are declared on.
+const ROUTERS: &[&str] = &["app", "router", "server", "fastify", "api", "Route"];
+
 /// Functions that send a request to the address they are given first.
 const SENDERS: &[&str] = &[
     "fetch",
@@ -730,7 +733,7 @@ impl<'a> Walk<'a> {
             self.hit(node, Hit::Auth(AuthKind::RouteGuard));
         }
         self.program(node, &callee, &last, &args, first);
-        self.sends_to_webhook(&last, &args);
+        self.sends_to_webhook(&callee, &last, &args);
         match self.lang {
             Lang::Js => self.js_call(node, &callee, &last, &args, first),
             Lang::Python => self.python_call(node, &callee, &last, &args, first),
@@ -800,7 +803,12 @@ impl<'a> Walk<'a> {
     }
 
     /// `fetch(config.webhookUrl)`: a request to an address with that name.
-    fn sends_to_webhook(&mut self, last: &str, args: &[Node<'a>]) {
+    fn sends_to_webhook(&mut self, callee: &str, last: &str, args: &[Node<'a>]) {
+        // `app.post(path, handler)` receives.
+        let router = callee.split('.').next().unwrap_or("");
+        if ROUTERS.contains(&router) {
+            return;
+        }
         let Some(address) = args.first().filter(|_| SENDERS.contains(&last)) else {
             return;
         };
@@ -1093,7 +1101,11 @@ impl<'a> Walk<'a> {
     /// for another method does not accept a POST. In a page, and in the markup
     /// of one, a comparison picks what to show and serves nothing.
     fn compare(&mut self, node: Node<'a>, path: &str) {
-        if !path.starts_with('/') || matches!(self.side, Side::Browser | Side::Markup) {
+        // `//` starts an address of another site, not a path.
+        if !path.starts_with('/')
+            || path.starts_with("//")
+            || matches!(self.side, Side::Browser | Side::Markup)
+        {
             return;
         }
         let mut around = node;
