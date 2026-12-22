@@ -6,14 +6,15 @@
 //! hit. A module specifier is decided by one function, [`indicator_for_module`],
 //! on its package name (`react-dom/client` is `react-dom`), never by prefix.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use tree_sitter::Node;
 
+use super::ml;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::syntax_tree;
-use crate::report::{JsCount, JsFacts, JsHook, JsIndicator, JsModule};
+use crate::extractors::component::{self, ScriptLanguage};
+use crate::report::{JsCount, JsFacts, JsHook, JsIndicator, JsModule, MlFramework};
 
 type Base = super::Found<JsIndicator, JsHook, JsModule, JsCount>;
 
@@ -27,6 +28,10 @@ pub(super) struct Found {
 impl Found {
     pub(super) fn syntax_errors(&self) -> bool {
         self.base.syntax_errors
+    }
+
+    pub(super) fn take_ml(&mut self) -> BTreeMap<MlFramework, u64> {
+        std::mem::take(&mut self.base.ml)
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -48,11 +53,9 @@ pub(super) fn fold(found: Found, facts: &mut JsFacts) {
     );
 }
 
-const JS_EXTENSIONS: &[&str] = &["js", "jsx", "mjs", "cjs"];
-const TS_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts"];
-
 pub(super) fn wants(file: &FileInput) -> bool {
     is_source(file)
+        || component::holds_code(file)
         || file.has_name("package.json")
         || file.has_name(".parcelrc")
         || file.has_extension("html")
@@ -60,10 +63,7 @@ pub(super) fn wants(file: &FileInput) -> bool {
 }
 
 fn is_source(file: &FileInput) -> bool {
-    JS_EXTENSIONS
-        .iter()
-        .chain(TS_EXTENSIONS)
-        .any(|e| file.has_extension(e))
+    ScriptLanguage::of_file(file).is_some()
 }
 
 pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
@@ -71,13 +71,12 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
         base: Base::new(is_source(file)),
         react_major: None,
     };
-    if is_source(file) {
-        let typed = TS_EXTENSIONS.iter().any(|e| file.has_extension(e));
+    if let Some(language) = ScriptLanguage::of_file(file) {
         found.base.count(
-            if typed {
-                JsCount::TsFiles
-            } else {
+            if language == ScriptLanguage::JavaScript {
                 JsCount::JsFiles
+            } else {
+                JsCount::TsFiles
             },
             1,
         );
@@ -90,6 +89,10 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
     } else if file.has_name(".parcelrc") {
         found.base.present(JsIndicator::Parcel);
     } else {
+        if component::holds_code(file) {
+            found.base.count(JsCount::ComponentFiles, 1);
+            read_source(file, text, &mut found.base)?;
+        }
         let scripts = jquery_scripts(text);
         if scripts > 0 {
             found.base.evidence(JsIndicator::Jquery, scripts);
@@ -167,9 +170,79 @@ fn build_tool_for_file_name(name: &str) -> Option<JsIndicator> {
     .map(|(_, tool)| tool)
 }
 
-/// `$jq`-style bindings are not told apart: only `$` and `jQuery` themselves.
-fn is_jquery_name(name: &str) -> bool {
-    name == "$" || name == "jQuery"
+/// What a file says about its own `$`. A page's `const $ = (s) =>
+/// document.querySelector(s)`, a `$` imported from a shell library and a parsed
+/// HTML document called `$` are not jQuery.
+#[derive(Default)]
+struct DollarNames {
+    /// `$` is declared, imported or destructured from something that does not
+    /// name jQuery.
+    rebound: bool,
+    /// `$` is a function parameter, as in jQuery's own plugin idiom
+    /// `(function ($) { ... })(jQuery)`.
+    parameter: bool,
+    /// The file names `jQuery` or imports `jquery`.
+    jquery: bool,
+}
+
+impl DollarNames {
+    fn collect(&mut self, root: Node<'_>, source: &[u8]) {
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            match node.kind() {
+                "import_statement" => {
+                    if import_source(node, source).map(package_of) == Some("jquery") {
+                        self.jquery = true;
+                        continue;
+                    }
+                }
+                "identifier" | "property_identifier" if text(node, source) == "jQuery" => {
+                    self.jquery = true;
+                }
+                "identifier" | "shorthand_property_identifier_pattern"
+                    if text(node, source) == "$" =>
+                {
+                    self.binding(node, source);
+                }
+                _ => {}
+            }
+            let mut cursor = node.walk();
+            stack.extend(node.children(&mut cursor));
+        }
+    }
+
+    /// Reads what binds a `$`, when the node is a binding and not a use.
+    fn binding(&mut self, node: Node<'_>, source: &[u8]) {
+        let Some(parent) = node.parent() else {
+            return;
+        };
+        let is_field = |name: &str| parent.child_by_field_name(name).is_some_and(|n| n == node);
+        match parent.kind() {
+            "variable_declarator" if is_field("name") => {
+                let from_jquery = parent.child_by_field_name("value").is_some_and(|value| {
+                    text(value, source).to_ascii_lowercase().contains("jquery")
+                });
+                self.rebound |= !from_jquery;
+            }
+            "function_declaration" => self.rebound |= is_field("name"),
+            "import_clause"
+            | "namespace_import"
+            | "object_pattern"
+            | "object_assignment_pattern" => self.rebound = true,
+            "import_specifier" => {
+                self.rebound |= is_field("alias") || parent.child_by_field_name("alias").is_none();
+            }
+            "pair_pattern" => self.rebound |= is_field("value"),
+            "formal_parameters" | "required_parameter" => self.parameter = true,
+            "arrow_function" => self.parameter |= is_field("parameter"),
+            _ => {}
+        }
+    }
+
+    /// True when a call of `name` is a call of jQuery.
+    fn is_jquery(&self, name: &str) -> bool {
+        name == "jQuery" || (name == "$" && !self.rebound && (self.jquery || !self.parameter))
+    }
 }
 
 fn read_package(text: &str, found: &mut Found) {
@@ -181,6 +254,7 @@ fn read_package(text: &str, found: &mut Found) {
     for key in ["dependencies", "devDependencies"] {
         for name in section(key).into_iter().flat_map(|d| d.keys()) {
             tools.extend(build_tool_for_dependency(name));
+            found.base.ml(ml::npm(name));
         }
     }
     for tool in tools {
@@ -250,24 +324,24 @@ fn is_jquery_file(src: &str) -> bool {
 }
 
 fn read_source(file: &FileInput, text: &str, found: &mut Base) -> Result<(), Failure> {
-    let grammar = if file.has_extension("tsx") {
-        tree_sitter_typescript::LANGUAGE_TSX.into()
-    } else if TS_EXTENSIONS.iter().any(|e| file.has_extension(e)) {
-        tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
-    } else {
-        tree_sitter_javascript::LANGUAGE.into()
-    };
-    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
-    let root = tree.root_node();
-    found.syntax_errors = root.has_error();
+    let scripts = component::scripts_of(file)?;
+    found.syntax_errors = scripts.syntax_errors;
     let source = text.as_bytes();
     let mut walk = Walk {
         source,
-        react: ReactNames::collect(root, source),
+        react: ReactNames::default(),
+        dollar: DollarNames::default(),
         esm: false,
         commonjs: false,
     };
-    walk.visit(root, found);
+    // The regions of a component share their module scope.
+    for script in &scripts.trees {
+        walk.react.collect(script.tree.root_node(), source);
+        walk.dollar.collect(script.tree.root_node(), source);
+    }
+    for script in &scripts.trees {
+        walk.visit(script.tree.root_node(), found);
+    }
     if walk.esm {
         found.namespace(JsModule::Esm);
     }
@@ -289,24 +363,22 @@ struct ReactNames {
 }
 
 impl ReactNames {
-    fn collect(root: Node<'_>, source: &[u8]) -> Self {
-        let mut names = Self::default();
+    fn collect(&mut self, root: Node<'_>, source: &[u8]) {
         let mut cursor = root.walk();
         for statement in root.children(&mut cursor) {
             match statement.kind() {
                 "import_statement" if import_source(statement, source) == Some("react") => {
-                    names.bind_import(statement, source);
+                    self.bind_import(statement, source);
                 }
                 "lexical_declaration" | "variable_declaration" => {
                     let mut inner = statement.walk();
                     for declarator in statement.children(&mut inner) {
-                        names.bind_require(declarator, source);
+                        self.bind_require(declarator, source);
                     }
                 }
                 _ => {}
             }
         }
-        names
     }
 
     fn bind_import(&mut self, statement: Node<'_>, source: &[u8]) {
@@ -435,6 +507,7 @@ fn required_module<'a>(call: Node<'_>, source: &'a [u8]) -> Option<&'a str> {
 struct Walk<'a> {
     source: &'a [u8],
     react: ReactNames,
+    dollar: DollarNames,
     esm: bool,
     commonjs: bool,
 }
@@ -446,9 +519,9 @@ impl Walk<'_> {
             match node.kind() {
                 "import_statement" => {
                     self.esm = true;
-                    if let Some(indicator) =
-                        import_source(node, self.source).and_then(indicator_for_module)
-                    {
+                    let module = import_source(node, self.source);
+                    found.ml(module.map(package_of).and_then(ml::npm));
+                    if let Some(indicator) = module.and_then(indicator_for_module) {
                         found.evidence(indicator, 1);
                     }
                     continue;
@@ -506,11 +579,12 @@ impl Walk<'_> {
                 if name == "require" {
                     if let Some(module) = required_module(node, self.source) {
                         self.commonjs = true;
+                        found.ml(ml::npm(package_of(module)));
                         if let Some(indicator) = indicator_for_module(module) {
                             found.evidence(indicator, 1);
                         }
                     }
-                } else if is_jquery_name(name) {
+                } else if self.dollar.is_jquery(name) {
                     found.evidence(JsIndicator::Jquery, 1);
                 } else if let Some(hook) = hook_for(name) {
                     found.annotate(hook);
@@ -527,7 +601,7 @@ impl Walk<'_> {
                     return;
                 }
                 let (object, property) = (text(object, self.source), text(property, self.source));
-                if is_jquery_name(object) {
+                if self.dollar.is_jquery(object) {
                     found.evidence(JsIndicator::Jquery, 1);
                 } else if object == "angular" && property == "module" {
                     found.evidence(JsIndicator::Angularjs, 1);

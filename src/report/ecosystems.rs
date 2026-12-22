@@ -28,6 +28,7 @@ use serde::Serialize;
 
 use super::ecosystems_dart::DartFacts;
 use super::ecosystems_kotlin::KotlinFacts;
+use super::ecosystems_ml::MachineLearningFacts;
 use super::ecosystems_python::PythonFacts;
 use super::ecosystems_rust::RustFacts;
 use super::ecosystems_swift::SwiftFacts;
@@ -79,6 +80,9 @@ pub struct Ecosystems {
     /// Frameworks, libraries and unsafe constructs found in Swift files and
     /// `Package.swift` manifests. See `src/extractors/ecosystems/swift.rs`.
     pub swift: SwiftFacts,
+    /// Model files and machine learning frameworks, for every language. See
+    /// `src/extractors/ecosystems/ml.rs`.
+    pub machine_learning: MachineLearningFacts,
 }
 
 /// Java facts. Every map key comes from a fixed vocabulary.
@@ -146,6 +150,8 @@ pub enum JavaIndicator {
     MyBatis,
     /// `lombok` imports.
     Lombok,
+    /// `android` and `androidx` imports.
+    Android,
     /// `enterprise` imports (`javax.inject` is also Dagger and Guice, so it does
     /// not count), CDI `beans.xml`. A `<beans>` in the Spring namespace or with a
     /// Spring DTD is Spring XML even when named `beans.xml`.

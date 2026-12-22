@@ -4,6 +4,7 @@
 use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::parse::syntax_tree;
 use crate::report::{CsharpAttribute, CsharpCount, CsharpIndicator, CsharpNamespace};
@@ -115,6 +116,7 @@ fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
             "using_directive" => {
                 if let Some(path) = using_path(node, source) {
                     using(&path, found);
+                    found.ml(ml::dotnet(&path));
                 }
                 continue;
             }

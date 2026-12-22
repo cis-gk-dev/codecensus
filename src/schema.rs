@@ -167,6 +167,8 @@ mod tests {
         "Inventory/properties/roles",
         "InvisibleLogic/properties/dynamic_code",
         "InvisibleLogic/properties/embedded_sql",
+        "MachineLearningFacts/properties/formats",
+        "MachineLearningFacts/properties/frameworks",
         "LanguageMetrics/properties/roles",
         "Metrics/properties/languages",
         "RoleLines/properties/kinds",

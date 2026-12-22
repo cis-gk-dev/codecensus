@@ -19,6 +19,7 @@ pub use ecosystems::{
 };
 pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
 pub use ecosystems_kotlin::{KotlinCount, KotlinFacts, KotlinIndicator};
+pub use ecosystems_ml::{MachineLearningFacts, MlFramework, ModelFiles, ModelFormat};
 pub use ecosystems_python::{PythonCount, PythonFacts, PythonIndicator};
 pub use ecosystems_rust::{RustCount, RustFacts, RustIndicator};
 pub use ecosystems_swift::{SwiftCount, SwiftFacts, SwiftIndicator};
@@ -52,6 +53,7 @@ mod composition;
 mod ecosystems;
 mod ecosystems_dart;
 mod ecosystems_kotlin;
+mod ecosystems_ml;
 mod ecosystems_python;
 mod ecosystems_rust;
 mod ecosystems_swift;

@@ -14,6 +14,7 @@
 
 use tree_sitter::Node;
 
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::yaml;
@@ -123,6 +124,7 @@ fn read_pubspec(text: &str, found: &mut Found) {
         match (entry.depth(), entry.parents.first().map(String::as_str)) {
             (0, _) if entry.key == "flutter" => found.present(DartIndicator::Flutter),
             (1, Some("dependencies" | "dev_dependencies")) if !entry.key.is_empty() => {
+                found.ml(ml::dart(&entry.key));
                 if let Some(indicator) = indicator_for(&entry.key) {
                     found.evidence(indicator, 1);
                 }
@@ -167,6 +169,7 @@ fn import(uri: &str, found: &mut Found) {
         return;
     };
     let (package, path) = rest.split_once('/').unwrap_or((rest, ""));
+    found.ml(ml::dart(package));
     if let Some(indicator) = indicator_for(package) {
         found.evidence(indicator, 1);
     }

@@ -11,10 +11,11 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::manifests;
 use crate::extractors::parse::syntax_tree;
-use crate::report::{SwiftCount, SwiftFacts, SwiftIndicator};
+use crate::report::{MlFramework, SwiftCount, SwiftFacts, SwiftIndicator};
 
 pub(super) type Found = super::Found<SwiftIndicator, (), (), SwiftCount>;
 
@@ -47,6 +48,9 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
         walk(root, text.as_bytes(), &mut found);
     } else {
         for name in manifests::swift::dependency_names(text) {
+            if name.starts_with("mlx-swift") {
+                found.ml(Some(MlFramework::Mlx));
+            }
             if let Some(indicator) = package_indicator(&name) {
                 found.evidence(indicator, 1);
             }
@@ -108,6 +112,7 @@ fn import(node: Node<'_>, source: &[u8], found: &mut Found) {
         return;
     };
     let top = text(path, source).split('.').next().unwrap_or("");
+    found.ml(ml::swift(top));
     if let Some(indicator) = indicator_for(top) {
         found.evidence(indicator, 1);
     }

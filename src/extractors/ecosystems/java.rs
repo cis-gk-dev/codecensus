@@ -4,6 +4,7 @@
 use tree_sitter::Node;
 
 use super::markup::{blocks, Xml};
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::parse::syntax_tree;
 use crate::report::{JavaAnnotation, JavaCount, JavaIndicator, JavaNamespace};
@@ -168,6 +169,7 @@ fn has_prefix(path: &str, prefix: &str) -> bool {
 }
 
 fn import(path: &str, found: &mut Found) {
+    found.ml(ml::jvm(path));
     if let Some(rest) = path.strip_prefix("javax.") {
         found.namespace(JavaNamespace::Javax);
         if is_javax_ee(rest) {
@@ -195,6 +197,8 @@ fn import(path: &str, found: &mut Found) {
         Some(JavaIndicator::MyBatis)
     } else if has_prefix(path, "lombok") {
         Some(JavaIndicator::Lombok)
+    } else if has_prefix(path, "android") || has_prefix(path, "androidx") {
+        Some(JavaIndicator::Android)
     } else if let Some(api) = api {
         let is = |prefix: &str| has_prefix(api, prefix);
         if is("faces") {
