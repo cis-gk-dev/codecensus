@@ -608,6 +608,8 @@ fn classified_fixture_report_matches_its_snapshot() {
     let tmp = tempfile::tempdir().unwrap();
     let mut report = scan(&build_tree(tmp.path()), &[]).report;
     report["meta"]["host_os_family"] = Value::String("<host>".into());
+    // The same in every report, and new with every advisory dump.
+    report["dependencies"]["public_catalog"] = Value::String("<public catalog>".into());
     insta::assert_json_snapshot!("classify-fixture", report);
 }
 

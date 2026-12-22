@@ -1345,7 +1345,6 @@ symbiote/silverstripe-multivaluefield
 symbiote/silverstripe-queuedjobs
 symbiote/silverstripe-seed
 symbiote/silverstripe-versionedfiles
-symfont/process
 symfony/cache
 symfony/config
 symfony/dependency-injection

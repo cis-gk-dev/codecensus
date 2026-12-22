@@ -13107,7 +13107,7 @@
       "description": "The public names this build of the scanner can write in clear. A package it\ndoes not name was in neither list on `advisory_date`, or comes from the scan\nitself or from another source than the public registry\n(`summary.locked_naming` tells which).",
       "properties": {
         "advisory_date": {
-          "description": "Date (`YYYY-MM-DD`) of the public advisory database (OSV) the advisory\nnames were read from. A package on the public registry that is hashed\nhad no advisory on that date, except one that only malware advisories\n(`MAL-`) name: those names are left out, because they often copy a\ncompany's internal package.",
+          "description": "Date (`YYYY-MM-DD`) of the public advisory database (OSV) the advisory\nnames were read from. A package on the public registry that is hashed\nhad no advisory on that date, or is known only as\nmalware: those names are left out, because they often copy a\ncompany's internal package.",
           "type": "string"
         },
         "names": {

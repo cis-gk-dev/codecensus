@@ -3,7 +3,6 @@ abi_stable
 abomonation
 abox
 acc_reader
-acceptxmr-rs
 accessor
 activitypub_federation
 actix-codec
@@ -53,8 +52,6 @@ arc-swap
 arenavec
 ark-crypto-primitives
 ark-r1cs-std
-arone
-aronenao
 arr
 array-init-cursor
 array-macro
@@ -509,7 +506,6 @@ badge
 bam
 bare-metal
 base64
-basek
 basic_dsp_matrix
 basic-toml
 bat
@@ -527,7 +523,6 @@ binjs_io
 bip322
 birdcage
 biscuit-auth
-bit-flags
 bitchomp
 bite
 bitmaps
@@ -549,13 +544,11 @@ branca
 brillig
 bronzedb-protocol
 brotli-sys
-bsr58
 bsv-rs
 buf_redux
 buffa
 buffered-reader
 buffoon
-build_dep
 bumpalo
 bun_collections
 bunch
@@ -591,7 +584,6 @@ cgmath
 chacha20
 chan
 chrono
-chrono_anchor
 chrono-english
 chrono-tz
 chrono-tz-build
@@ -604,7 +596,6 @@ clatter
 claxon
 clear_on_drop
 clipboard
-clob-sdk
 cmov
 cocoon
 codeq
@@ -637,7 +628,6 @@ cosmwasm-vm
 cpuid-bool
 cpython
 cranelift-codegen
-crate-seal
 crayon
 crossbeam
 crossbeam-channel
@@ -656,7 +646,6 @@ csv-sniffer
 ctutils
 curve25519-dalek
 custom_derive
-custom-req-on-workers
 cve-rs
 cw0
 cxx
@@ -688,7 +677,6 @@ difference
 direct_ring_buffer
 disrustor
 dlopen_derive
-dnp3times
 domain
 dotenv
 dotenv_codegen
@@ -699,15 +687,12 @@ dync
 dynoxide-rs
 eazip
 ed25519-dalek
-electrumd
 elf_rs
 emap
 encoding
 endian_trait
 enum-map
 enumflags2
-env-test-guard
-envlogger
 error-stack
 ethereum
 etherparse
@@ -715,9 +700,7 @@ event-listener
 eventio
 evm
 evm-core
-evm-units
 evtx
-exploration
 eyre
 eza
 failure
@@ -738,9 +721,6 @@ ferris-says
 ffi_utils
 fil-ocl
 filesystem
-finch_cli_rust
-finch-rst
-finch-rust
 fips204
 fixurjavainstall
 flatbuffers
@@ -758,7 +738,6 @@ futures-task
 futures-util
 fxhash
 fyrox-core
-gabby-types-sec
 galois_2p8
 gcc
 generational-arena
@@ -827,14 +806,12 @@ gumdrop
 gurk
 h2
 halo2_gadgets
-hann-rs-service
 hashbrown
 hashconsing
 hd-wallet
 heapless
 heifer-hevc-dec
 heifer-isobmff
-hesk
 hexchat
 hickory-net
 hickory-proto
@@ -866,7 +843,6 @@ iced-x86
 iceoryx2-bb-container
 id-map
 idna
-if-cfg
 im
 im-rc
 image
@@ -884,8 +860,6 @@ internment
 inventory
 iron
 ismp-grandpa
-issuer-node
-jfrog_quotes
 jj-cli
 jj-lib
 js-sandbox
@@ -911,11 +885,9 @@ kube-client
 kuchiki
 kuva
 kvm-ioctls
-lasso-rs
 late-static
 latex-rust
 lazy-init
-lazystatic
 ldap3_proto
 lemmy_api
 lemmy_api_common
@@ -928,7 +900,6 @@ lever
 lexer
 lexical
 lexical-core
-lfest-main
 libafl
 libcontainer
 libcrux-aesgcm
@@ -963,7 +934,6 @@ libsecp256k1-rs
 libsql-sqlite3-parser
 libsqlite3-sys
 libusb
-libusb1-main
 libwebp-sys
 libwebp-sys2
 libyml
@@ -976,14 +946,10 @@ linked-hash-map
 linked_list_allocator
 linkme
 linux-loader
-littest
 lmdb
 lmdb-rs
 lock_api
 lockfree
-logflux
-logprinter
-logtrace
 lol-html
 loona-hpack
 loopdev
@@ -991,7 +957,6 @@ lopdf
 lru
 lucet-runtime
 lucet-runtime-internals
-lwd-uri-util
 lz4-compress
 lz4_flex
 lz4-sys
@@ -1026,7 +991,6 @@ metacall
 metrics-util
 microbin
 microsandbox
-microsoftsystem64
 mimalloc
 miniscript
 miniserve
@@ -1043,8 +1007,6 @@ mnl
 mod3d-base
 model
 molecule
-monero-api
-monero-rpc-rs
 mongodb
 mopa
 mozjpeg
@@ -1062,7 +1024,6 @@ multiqueue
 multiqueue2
 mutringbuf
 mykey
-mysten-metrics
 mz-avro
 nalgebra
 namada-apps
@@ -1104,13 +1065,6 @@ ntpd-rs
 ntru
 num-bigint
 number_prefix
-numkeys
-numkeys-cli
-numkeys-client
-numkeys-core
-numkeys-crypto
-numkeys-node
-numkeys-types
 obfstr
 object_store
 obstack
@@ -1120,7 +1074,6 @@ odoh-rs
 office
 olm-sys
 once_cell
-oncecell
 onenote_parser
 onering
 oneringbuf
@@ -1137,7 +1090,6 @@ opentelemetry_api
 opentelemetry-jaeger
 opentelemetry_sdk
 openvm
-openvpn-plugin-rs
 oqs
 orbtk
 orchard
@@ -1179,7 +1131,6 @@ parse_duration
 parsec-service
 partial_sort
 paste
-pathfold
 perseus-actix-web
 personnummer
 pest_grammars
@@ -1196,15 +1147,9 @@ plonky2
 plutonium
 pnet
 pnet_packet
-polymarket-client-sdks
-polymarket-clients-sdk
-polymarkets-client-sdk
-polymarkets-rs-clob-client
 portaudio
 portaudio-rs
 postgres-protocol
-postgresderive
-postgress
 postscript
 pprof
 pqc_kyber
@@ -1220,12 +1165,9 @@ pqcrypto-mlkem
 pqcrypto-sphincsplus
 pqcrypto-traits
 praxis-proxy
-pretty-changelog-logger
 prettytable-rs
-proc-macro-en
 proc-macro-error
 proc-macro-error2
-proc-macro1
 process_lock
 process-sync
 prompty
@@ -1255,7 +1197,6 @@ rama
 rand
 rand_core
 rand_os
-rands
 ratex-parser
 rattler
 rattler_cache
@@ -1268,12 +1209,10 @@ ref-swap
 reffers
 regex
 registry
-registry-win
 remove_dir_all
 renderdoc
 rental
 reorder
-replit_ruspty
 resolve
 rgb
 rhai
@@ -1300,7 +1239,6 @@ rosenpass
 routinator
 routing
 rpassword
-rpc-check
 rsa
 rsa-export
 rssn
@@ -1323,7 +1261,6 @@ rust-i18n-support
 rust_sodium
 rust-zserio
 rustc-serialize
-rustdecimal
 rustdx
 rustfs
 rustix
@@ -1343,7 +1280,6 @@ ruzstd
 s2n-quic
 s2n-tls
 sad-rsa
-safe-agent-rs
 safe-api
 safe_app
 safe_authenticator
@@ -1366,7 +1302,6 @@ scottqueue
 scratchpad
 scsir
 sd
-sec-gemini
 secmem-proc
 secp256k1
 secure-gate
@@ -1375,7 +1310,6 @@ self_cell
 sequoia-git
 sequoia-net
 sequoia-openpgp
-serd
 serde_cbor
 serde_json
 serde-json-wasm
@@ -1388,16 +1322,12 @@ servo
 servo-fontconfig
 sevenz-rust
 sevenz-rust2
-sha-rst
-sha-rust
 sha2
 shaman
 shamefile
 shamir
 sharks
 sheets-diff
-shinchina
-shinchina-test
 shlex
 signal-simple
 simd-json
@@ -1425,7 +1355,6 @@ snow
 socket2
 sodiumoxide
 solana_rbpf
-sophosfirewall-python
 soroban-env-host
 soroban-fixed-point-math
 soroban-poseidon
@@ -1459,7 +1388,6 @@ static-alloc
 static_cell
 static_type_map
 static-web-server
-statsrelay-protobuf
 stb_image
 stb_truetype
 stderr
@@ -1473,7 +1401,6 @@ streebog
 string-interner
 structopt
 sudo-rs
-sui-execution-cut
 suppaftp
 surf
 surrealdb
@@ -1492,8 +1419,6 @@ tar
 tauri
 tauri-cli
 tauri-plugin-shell
-tauri-win-rt-notification
-tauri-winrt-notifications
 tdx-guest
 tdx_workload_attestation
 tectonic_xdv
@@ -1505,7 +1430,6 @@ tendermint-light-client-js
 tendermint-light-client-verifier
 term
 term_size
-tessera-tool
 theshit
 thex
 thin-vec
@@ -1518,13 +1442,8 @@ tiberius
 ticketed_lock
 tide
 time
-time_calibrator
-time_calibrators
-time-sync
 tiny_future
 tiny_http
-tiny-server
-tinymember
 tls-listener
 tokio
 tokio-boring
@@ -1552,7 +1471,6 @@ tokio-uds
 tonic
 toodee
 toolshed
-top_level_crate
 topgrade
 tor-circmgr
 totally-safe
@@ -1560,14 +1478,9 @@ totally-safe-transmute
 totp-rs
 tough
 tower-http
-toxid
 tracexec
 tracing
-tracing-check
-tracing_checks
-tracing-ethers
 tracing-subscriber
-tracings
 tract-nnef
 tract-onnx
 trailer
@@ -1575,7 +1488,6 @@ traitobject
 transpose
 tree_magic
 tree-sitter-perl-next
-tree-sitter-pkl
 tremor-script
 trillium-client
 trillium-http
@@ -1627,7 +1539,6 @@ unic-ucd-segment
 unic-ucd-version
 unic-utils
 unicycle
-uniswap-utils
 unsafe-libyaml
 untrusted
 unzip
@@ -1667,7 +1578,6 @@ vm-memory
 vmm-sys-util
 vodozemac
 vproxy
-warm-cache
 warp
 wasapi
 wasm3
@@ -1684,7 +1594,6 @@ web-push
 webauthn-authenticator-rs
 webauthn-rs-core
 webbrowser
-webhook_commands
 webp
 webpage
 webpki
@@ -1694,14 +1603,8 @@ websocket
 wee_alloc
 wgp
 whoami
-win-base64-rs
-win-crypto
-win_run_rs
 windmill-api
 windows
-windows-service-rs
-windowsservice
-winx-rs
 wren_rust
 wrflib
 ws
@@ -1714,7 +1617,6 @@ xml-rs
 xmloxide
 xmp_toolkit
 xous
-xrvrv
 xsalsa20poly1305
 xxhash-rust
 yaml-rust

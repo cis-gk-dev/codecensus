@@ -238,47 +238,7 @@ expression: report
     "dependencies": [],
     "locked_packages": [],
     "manifests": [],
-    "public_catalog": {
-      "advisory_date": "2026-12-21",
-      "names": {
-        "cargo": {
-          "advisories": 1754,
-          "well_known": 586
-        },
-        "gradle_plugin": {
-          "advisories": 0,
-          "well_known": 170
-        },
-        "maven": {
-          "advisories": 3324,
-          "well_known": 2472
-        },
-        "npm": {
-          "advisories": 3806,
-          "well_known": 3654
-        },
-        "nuget": {
-          "advisories": 676,
-          "well_known": 2177
-        },
-        "packagist": {
-          "advisories": 1586,
-          "well_known": 1700
-        },
-        "pub": {
-          "advisories": 11,
-          "well_known": 116
-        },
-        "pypi": {
-          "advisories": 1740,
-          "well_known": 495
-        },
-        "swift_pm": {
-          "advisories": 33,
-          "well_known": 115
-        }
-      }
-    },
+    "public_catalog": "<public catalog>",
     "registries": [],
     "summary": {
       "by_role": {},

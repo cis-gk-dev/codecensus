@@ -12,9 +12,12 @@ the day the dumps were fetched. To move to a new date, also change the
 `snapshot!` macro in `src/engine/catalog_advisory.rs` and the date in the
 README beside the lists.
 
-A name is left out when malware records (`MAL-`) are the only ones that name
-it. Those names often copy a company's internal package on purpose, so one of
-them in a report could reveal the internal package it copies.
+A name is left out when the only thing the records say about it is that the
+package itself is malware: a `MAL-` record, or another database's malware record
+that covers the package from its first version and names no fixed one. Those
+names often copy a company's internal package on purpose, so one of them in a
+report could reveal the internal package it copies. A real package that was
+hijacked for some releases has a clean version, and stays.
 """
 
 import argparse
@@ -54,6 +57,21 @@ ECOSYSTEMS = {
 PLAIN_NAME = re.compile(r"[A-Za-z0-9@][A-Za-z0-9._~/:@-]*")
 
 
+MALWARE = re.compile(
+    r"\bmalware\b|\bmalicious (package|crate|code)\b|\btypo-?squat", re.IGNORECASE
+)
+
+
+def is_malware(record, affected):
+    """Whether the record says that this package has no version worth having."""
+    weaknesses = (record.get("database_specific") or {}).get("cwe_ids") or []
+    if "CWE-506" not in weaknesses and not MALWARE.search(record.get("summary") or ""):
+        return False
+    events = [e for r in affected.get("ranges") or [] for e in r.get("events") or []]
+    from_the_start = any(re.fullmatch(r"0(\.0)*(-0)?", e.get("introduced") or "") for e in events)
+    return from_the_start and not any(e.get("fixed") for e in events)
+
+
 def records(source):
     if source.is_dir():
         found = sorted(p for p in source.rglob("*") if p.suffix in (".json", ".zip"))
@@ -88,6 +106,8 @@ def main():
                 # `Packagist:https://...` is Packagist with another registry.
                 ecosystem = (package.get("ecosystem") or "").split(":")[0]
                 if ecosystem not in ECOSYSTEMS or not package.get("name"):
+                    continue
+                if is_malware(record, affected):
                     continue
                 _, stored, compared = ECOSYSTEMS[ecosystem]
                 name = stored(package["name"].strip())

@@ -4,8 +4,8 @@
 //! when its exact name is a row, and the text that reaches the Report is the
 //! row's own. A name in a public advisory is public knowledge, and it is the
 //! only name a vulnerability check needs, so a `hashed` report supports the
-//! same check as a `plain` one. A name that only malware advisories carry is
-//! not a row: those often copy a company's internal package name.
+//! same check as a `plain` one. A package that is itself malware is not a
+//! row: those often copy a company's internal package name.
 //!
 //! `scripts/osv_names.py` writes the lists, in the order each is searched in.
 //! `third_party/osv/` holds them with their source and licences.

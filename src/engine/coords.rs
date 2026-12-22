@@ -428,8 +428,8 @@ fn catalog_entry(
 pub struct PublicCatalog {
     /// Date (`YYYY-MM-DD`) of the public advisory database (OSV) the advisory
     /// names were read from. A package on the public registry that is hashed
-    /// had no advisory on that date, except one that only malware advisories
-    /// (`MAL-`) name: those names are left out, because they often copy a
+    /// had no advisory on that date, or is known only as
+    /// malware: those names are left out, because they often copy a
     /// company's internal package.
     pub advisory_date: String,
     /// Rows of the two lists by package system. A system with no advisory list
@@ -1175,6 +1175,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A package that is malware often copies an internal name. A real package
+    /// that was hijacked for some releases is still a public one.
+    #[test]
+    fn a_package_that_is_malware_is_not_named_and_a_hijacked_one_is() {
+        use crate::engine::privacy::Privacy;
+        let privacy = Privacy::new(PrivacyLevel::Hashed, false, Some("salt")).unwrap();
+        let ids = Identifiers::new(privacy);
+        let named = |system, name| {
+            Purl::mint(&ids, system, None, name, false, false)
+                .is_some_and(|purl| purl.as_str().ends_with(&format!("/{name}")))
+        };
+        assert!(!named(PackageSystem::Npm, "ali-contributor"));
+        assert!(!named(PackageSystem::Cargo, "mysten-metrics"));
+        assert!(named(PackageSystem::Npm, "ua-parser-js"));
+        assert!(named(PackageSystem::Pypi, "num2words"));
     }
 
     #[test]

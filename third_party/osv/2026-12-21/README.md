@@ -8,8 +8,11 @@ version or range.
 
 The scanner embeds the lists. A dependency whose name is on one is public
 knowledge, so a `hashed` report can name it and a reader can look its version
-up in an advisory database. A name that only malware advisories (`MAL-`) carry
-is left out, because those often copy a company's internal package name.
+up in an advisory database. A name is left out when all its
+advisories say that the package itself is malware (`MAL-`, or a malware record
+of another database that covers every version), because those often copy a
+company's internal package name. A real package that was hijacked for some
+releases stays.
 
 ## Changes made
 
