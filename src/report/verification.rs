@@ -430,8 +430,8 @@ pub struct Secrets {
     pub tracking: BTreeMap<String, SecretCount>,
     /// Files and occurrences by secret kind: `aws_access_key`,
     /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
-    /// `google_api_key`, `connection_string_password`, `password_assignment`
-    /// and `high_entropy_value`. A kind with no hit is absent. Values are
+    /// `google_api_key`, `webhook_url`, `connection_string_password`,
+    /// `password_assignment` and `high_entropy_value`. A kind with no hit is absent. Values are
     /// never recorded. The per-line rules run in the order listed above, from
     /// `aws_access_key` to `high_entropy_value` (config files only), and a
     /// later rule skips text an earlier one took. A token or connection URL
@@ -584,7 +584,7 @@ impl SecretCount {
 /// (`private_key_pem`) is found in the whole file, apart from the per-line
 /// rules. Each line is read by the other rules in order: the token formats
 /// (`aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
-/// `google_api_key`), then `connection_string_password`, then
+/// `google_api_key`, `webhook_url`), then `connection_string_password`, then
 /// `password_assignment`, then, in config files, `high_entropy_value`. A later
 /// rule skips text an earlier one took. `password_assignment` takes the key
 /// through the value, so a token or a connection URL assigned to a `password`
@@ -610,13 +610,20 @@ pub enum SecretKind {
     Jwt,
     /// `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_` tokens.
     GithubToken,
-    /// `xox?-` tokens and Slack incoming-webhook URLs.
+    /// `xox?-` tokens and Slack incoming-webhook URLs. A webhook URL whose
+    /// last part is a run of one character is documentation and does not count.
     SlackToken,
     /// `sk_live_`, `sk_test_`, `rk_live_` and `rk_test_` keys. Publishable
     /// `pk_` keys do not count.
     StripeKey,
     /// `AIza` and 35 key characters.
     GoogleApiKey,
+    /// A URL that anyone can post to: a Discord webhook (`discord.com` or
+    /// `discordapp.com`, with an id of 17 to 20 digits and a token of 60 or more
+    /// characters), or a Power Automate workflow URL with its `sig`, which is
+    /// what Microsoft Teams gives as an incoming webhook. A Slack webhook is a
+    /// `slack_token`; an older Teams one is found by a gitleaks rule.
+    WebhookUrl,
     /// A finding of an imported gitleaks rule (pinned to v8.30.1) that no
     /// other kind covers. The rule id is in `rules`.
     Gitleaks,
