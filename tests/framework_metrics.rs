@@ -287,3 +287,52 @@ fn component_metrics_preserve_hashed_ids_and_aggregate_distributions() {
         );
     }
 }
+
+#[test]
+fn the_role_of_a_function_survives_hashing_and_aggregation() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write("src/a.ts", "export function a() { return 1; }\n");
+    write("tests/support/b.ts", "export function b() { return 1; }\n");
+    write(
+        "scripts/c.ts",
+        "function c() { return 1; }\nfunction d() { return 1; }\n",
+    );
+    let count = |report: &Value, role: &str| {
+        report["metrics"]["languages"]["TypeScript"]["roles"][role]["functions"]["count"].as_u64()
+    };
+    for privacy in ["plain", "hashed", "aggregate"] {
+        let (_, report) = scan(root.path(), privacy);
+        assert_eq!(count(&report, "product"), Some(1), "{privacy}");
+        assert_eq!(count(&report, "test"), Some(1), "{privacy}");
+        assert_eq!(count(&report, "tooling"), Some(2), "{privacy}");
+        assert_eq!(count(&report, "content"), None, "{privacy}");
+        let all = &report["metrics"]["languages"]["TypeScript"]["functions"];
+        assert_eq!(all["count"], 4, "{privacy}");
+        if privacy == "aggregate" {
+            continue;
+        }
+        let roles = |records: &Value| {
+            let mut roles: Vec<String> = records
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|record| record["role"].as_str().unwrap().to_string())
+                .collect();
+            roles.sort();
+            roles
+        };
+        assert_eq!(
+            roles(&report["inventory"]["files"]),
+            ["product", "test", "tooling"]
+        );
+        assert_eq!(
+            roles(&report["metrics"]["functions"]),
+            ["product", "test", "tooling", "tooling"]
+        );
+    }
+}

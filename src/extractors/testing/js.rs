@@ -2,6 +2,14 @@
 //! `expect` and `assert`), Jest, Vitest and Sinon mocks, Cypress, Playwright
 //! and Selenium. A runner is named by an import or by a `jest.` or `vi.`
 //! call; a file with neither keeps its tests under `other`.
+//!
+//! A test inside a skipped suite is skipped. A test is conditionally skipped
+//! when its call, its suite or the name it is declared with is decided by a
+//! condition: `skipIf`, `runIf`, `cond ? it : it.skip`, a `skip` option that is
+//! an expression, or a skip that stands in an `if`. A suite helper of another
+//! file is not followed: its guard counts where it is written, its tests do not.
+
+use std::collections::HashMap;
 
 use serde_json::Value;
 use tree_sitter::Node;
@@ -104,31 +112,248 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
             _ => {}
         }
     }
-    let framework = runner.framework();
-    visit(root, |node| {
-        if node.kind() != "call_expression" {
-            return;
-        }
-        if let Some(kind) = test_call_kind(node, source) {
-            let body = node.byte_range();
-            match kind {
-                TestCall::Normal => found.function_at(framework, body),
-                TestCall::Skipped => found.skipped_function(framework, body),
-                TestCall::Focused => found.focused_function(framework, body),
-            }
-        }
-        if let Some(assertion) = assertion(node, source) {
-            found.assertion_at(assertion, node.start_byte());
-        }
-    });
+    read_tests(root, source, runner.framework(), found);
 }
 
-/// How a JS/TS test call is marked.
+/// Counts tests, assertions and conditional skips. A test takes the marks of
+/// the suites around it.
+fn read_tests(root: Node<'_>, source: &str, framework: TestFramework, found: &mut Found) {
+    let mut aliases = Aliases::new();
+    visit(root, |node| {
+        if node.kind() == "variable_declarator" {
+            let name = node.child_by_field_name("name");
+            let value = node.child_by_field_name("value");
+            if let (Some(name), Some(value)) = (name, value) {
+                if let Some(runner) = test_runner(value, source, &aliases) {
+                    aliases.insert(text(name, source).to_string(), runner);
+                }
+            }
+        }
+    });
+    let mut stack = vec![(root, Marks::default(), false)];
+    while let Some((node, around, in_branch)) = stack.pop() {
+        let mut inside = around;
+        if is_guard(node, source, &aliases) {
+            found.conditional_skips += 1;
+        }
+        if node.kind() == "call_expression" {
+            let title = first_argument_is_title(node);
+            let runner = node
+                .child_by_field_name("function")
+                .and_then(|function| test_runner(function, source, &aliases))
+                .filter(|_| title);
+            if let Some(runner) = runner {
+                let mut marks = runner.marks;
+                match skip_option(node, source) {
+                    Some(SkipOption::Always) => marks.skipped = true,
+                    Some(SkipOption::Conditional) => {
+                        found.conditional_skips += 1;
+                        marks.conditional = true;
+                    }
+                    None => {}
+                }
+                if in_branch && marks.skipped {
+                    found.conditional_skips += 1;
+                    marks.skipped = false;
+                    marks.conditional = true;
+                }
+                inside = around.and(marks);
+                if !runner.suite {
+                    let body = node.byte_range();
+                    if inside.skipped {
+                        found.skipped_function(framework, body);
+                    } else if inside.focused {
+                        found.focused_function(framework, body);
+                    } else {
+                        found.function_at(framework, body);
+                    }
+                    found.conditionally_skipped += u64::from(inside.conditional && !inside.skipped);
+                }
+            }
+            if let Some(assertion) = assertion(node, source) {
+                found.assertion_at(assertion, node.start_byte());
+            }
+        }
+        let in_branch = in_branch || node.kind() == "if_statement";
+        let mut cursor = node.walk();
+        let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
+        stack.extend(children.into_iter().rev().map(|c| (c, inside, in_branch)));
+    }
+}
+
+/// How a test or a suite is marked.
+#[derive(Clone, Copy, Default)]
+struct Marks {
+    skipped: bool,
+    focused: bool,
+    /// Skipped or run by a condition.
+    conditional: bool,
+}
+
+impl Marks {
+    fn and(self, other: Self) -> Self {
+        Self {
+            skipped: self.skipped || other.skipped,
+            // A focused suite is not a focused test.
+            focused: other.focused,
+            conditional: self.conditional || other.conditional,
+        }
+    }
+}
+
+/// What an expression that is called to declare a test or a suite is.
 #[derive(Clone, Copy)]
-enum TestCall {
-    Normal,
-    Skipped,
-    Focused,
+struct TestRunner {
+    suite: bool,
+    marks: Marks,
+}
+
+/// Names a file binds to a runner: `const dbTest = hasDb ? test : test.skip`.
+type Aliases = HashMap<String, TestRunner>;
+
+/// Links read in one runner expression: `test.describe.concurrent.each(t)`
+/// has four. A longer chain is not a test declaration.
+const MAX_CHAIN: usize = 16;
+
+/// The runner an expression names: `it`, `test.only`, `describe.skip`,
+/// `it.skipIf(cond)`, `it.each(table)`, or one of two by a condition,
+/// `cond ? describe : describe.skip`.
+fn test_runner(node: Node<'_>, source: &str, aliases: &Aliases) -> Option<TestRunner> {
+    let node = if node.kind() == "parenthesized_expression" {
+        node.named_child(0)?
+    } else {
+        node
+    };
+    if node.kind() != "ternary_expression" {
+        return named_runner(node, source, aliases);
+    }
+    let branch = |field| named_runner(node.child_by_field_name(field)?, source, aliases);
+    let (yes, no) = (branch("consequence")?, branch("alternative")?);
+    let mut runner = yes;
+    runner.marks.skipped = yes.marks.skipped && no.marks.skipped;
+    runner.marks.conditional =
+        yes.marks.conditional || no.marks.conditional || yes.marks.skipped != no.marks.skipped;
+    Some(runner)
+}
+
+/// The runner a chain of members and calls on a name gives.
+fn named_runner(node: Node<'_>, source: &str, aliases: &Aliases) -> Option<TestRunner> {
+    let mut suite = false;
+    let mut marks = Marks::default();
+    let mut current = node;
+    for _ in 0..MAX_CHAIN {
+        let (link, is_call) = match current.kind() {
+            "member_expression" => (current, false),
+            "call_expression" => (current.child_by_field_name("function")?, true),
+            "identifier" => {
+                let mut runner = base_runner(text(current, source), aliases)?;
+                runner.suite |= suite;
+                runner.marks.skipped |= marks.skipped;
+                runner.marks.focused |= marks.focused;
+                runner.marks.conditional |= marks.conditional;
+                return Some(runner);
+            }
+            _ => return None,
+        };
+        match (text(link.child_by_field_name("property")?, source), is_call) {
+            ("skipIf" | "runIf", true) => marks.conditional = true,
+            ("each" | "for", true) => {}
+            ("skip" | "fixme", false) => marks.skipped = true,
+            ("only", false) => marks.focused = true,
+            ("describe", false) => suite = true,
+            ("concurrent" | "sequential" | "parallel" | "serial" | "failing" | "fails", false) => {}
+            _ => return None,
+        }
+        current = link.child_by_field_name("object")?;
+    }
+    None
+}
+
+fn base_runner(name: &str, aliases: &Aliases) -> Option<TestRunner> {
+    if let Some(alias) = aliases.get(name) {
+        return Some(*alias);
+    }
+    let (suite, skipped, focused) = match name {
+        "it" | "test" => (false, false, false),
+        "xit" | "xtest" => (false, true, false),
+        "fit" | "ftest" => (false, false, true),
+        "describe" | "suite" => (true, false, false),
+        "xdescribe" => (true, true, false),
+        "fdescribe" => (true, false, true),
+        _ => return None,
+    };
+    Some(TestRunner {
+        suite,
+        marks: Marks {
+            skipped,
+            focused,
+            conditional: false,
+        },
+    })
+}
+
+/// A place where the code decides whether tests run: `it.skipIf(...)`,
+/// `it.runIf(...)`, `cond ? it : it.skip`, and Playwright's
+/// `test.skip(cond, 'reason')`.
+fn is_guard(node: Node<'_>, source: &str, aliases: &Aliases) -> bool {
+    match node.kind() {
+        "ternary_expression" => {
+            test_runner(node, source, aliases).is_some_and(|r| r.marks.conditional)
+        }
+        "call_expression" => {
+            let Some(function) = node.child_by_field_name("function") else {
+                return false;
+            };
+            let field = |name| function.child_by_field_name(name);
+            let (Some(object), Some(property)) = (field("object"), field("property")) else {
+                return false;
+            };
+            let declares = || test_runner(object, source, aliases).is_some();
+            match text(property, source) {
+                "skipIf" | "runIf" => declares(),
+                "skip" | "fixme" => {
+                    let first = node
+                        .child_by_field_name("arguments")
+                        .and_then(|args| args.named_child(0));
+                    let is_condition = first.is_some_and(|a| {
+                        !matches!(a.kind(), "string" | "template_string" | "true" | "comment")
+                    });
+                    // `describe.skip(name, fn)` in a helper has a title too.
+                    let has_body = node
+                        .child_by_field_name("arguments")
+                        .and_then(|args| args.named_child(1))
+                        .is_some_and(|a| !matches!(a.kind(), "string" | "template_string"));
+                    is_condition && !has_body && declares()
+                }
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+enum SkipOption {
+    Always,
+    Conditional,
+}
+
+/// The `skip` of an options object: `test('...', { skip: !ready }, fn)`.
+fn skip_option(call: Node<'_>, source: &str) -> Option<SkipOption> {
+    let arguments = call.child_by_field_name("arguments")?;
+    let mut cursor = arguments.walk();
+    let options = arguments
+        .named_children(&mut cursor)
+        .find(|a| a.kind() == "object")?;
+    let mut cursor = options.walk();
+    let pair = options.named_children(&mut cursor).find(|p| {
+        p.child_by_field_name("key")
+            .is_some_and(|key| text(key, source) == "skip")
+    })?;
+    match pair.child_by_field_name("value")?.kind() {
+        "true" | "string" | "template_string" => Some(SkipOption::Always),
+        "false" | "undefined" | "null" => None,
+        _ => Some(SkipOption::Conditional),
+    }
 }
 
 /// The text of a string literal without its quotes.
@@ -165,42 +390,6 @@ fn first_argument_is_title(call: Node<'_>) -> bool {
                 .named_child(0)
                 .is_some_and(|a| matches!(a.kind(), "string" | "template_string"))
     })
-}
-
-/// `it('...', fn)`, `test('...', fn)`, `xit(...)`, `it.only(...)`,
-/// `test.skip(...)`, `it.concurrent(...)` and `it.each(table)('...', fn)`.
-fn test_call_kind(call: Node<'_>, source: &str) -> Option<TestCall> {
-    let function = call.child_by_field_name("function")?;
-    let is_runner = |name: &str| matches!(name, "it" | "test");
-    if !first_argument_is_title(call) {
-        return None;
-    }
-    match function.kind() {
-        "identifier" => match text(function, source) {
-            "it" | "test" => Some(TestCall::Normal),
-            "xit" | "xtest" => Some(TestCall::Skipped),
-            "fit" | "ftest" => Some(TestCall::Focused),
-            _ => None,
-        },
-        "member_expression" => {
-            let object = function.child_by_field_name("object")?;
-            let property = function.child_by_field_name("property")?;
-            if object.kind() != "identifier" || !is_runner(text(object, source)) {
-                return None;
-            }
-            match text(property, source) {
-                "skip" => Some(TestCall::Skipped),
-                "only" => Some(TestCall::Focused),
-                "concurrent" | "failing" => Some(TestCall::Normal),
-                _ => None,
-            }
-        }
-        "call_expression" => {
-            matches!(object_call(function, source), Some((o, "each")) if is_runner(o))
-                .then_some(TestCall::Normal)
-        }
-        _ => None,
-    }
 }
 
 /// `expect(...)` and `assert.x(...)`, `assert(...)`.

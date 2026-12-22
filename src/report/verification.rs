@@ -45,8 +45,13 @@ pub enum SourceLanguage {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Tests {
     /// Count of first-party source files that are test files by file-name or
-    /// directory convention.
+    /// directory convention, by the same rule as the `test` role of
+    /// `inventory.roles`.
     pub test_files: u64,
+    /// Of `test_files`, those in which no test function is recognized: helpers,
+    /// fixtures and setup files, scripts kept in a test folder, and tests of a
+    /// framework the extractor does not know.
+    pub test_files_without_tests: u64,
     /// Count of test functions in test files: methods with a test attribute
     /// or annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,
     /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
@@ -60,10 +65,25 @@ pub struct Tests {
     /// or `@Ignore`, TestNG `@Test(enabled = false)`, xUnit `Fact`/`Theory`
     /// with `Skip = ...`, NUnit or MSTest `[Ignore]`, JS `it.skip`,
     /// `test.skip`, `xit` or `xtest`, Dart `skip:`, PHPUnit `markTestSkipped`
-    /// or `#[Ignore]`, Python `@pytest.mark.skip`, `skipif`, `@unittest.skip`
+    /// or `#[Ignore]`, Python `@pytest.mark.skip`, `@unittest.skip`
     /// or `skipTest(...)`, Rust `#[ignore]`, Kotlin `@Disabled` or `@Ignore`,
-    /// Swift `XCTSkip` or `.disabled(...)`.
+    /// Swift `XCTSkip` or `.disabled(...)`. A JS test inside `describe.skip` or
+    /// `xdescribe` counts. A test skipped only under a condition does not: see
+    /// `conditionally_skipped_tests`.
     pub skipped_tests: u64,
+    /// Count of places in JS and Python test files where a condition decides
+    /// whether tests run: JS `skipIf(...)` and `runIf(...)`, `cond ? it :
+    /// it.skip`, `test.skip(cond, 'reason')`, a `skip` option that is an
+    /// expression and a skipped test or suite inside an `if`; Python `skipif`,
+    /// `skipIf` and `skipUnless` decorators and a module's `pytestmark` with
+    /// `skipif`. Test files include helpers, so a guard written once in a
+    /// helper counts once.
+    pub conditional_skips: u64,
+    /// Count of test functions under a condition that `conditional_skips`
+    /// counts in the same file. They are not in `skipped_tests`: whether they
+    /// run is known only where they run. Tests declared through a helper of
+    /// another file are not counted.
+    pub conditionally_skipped_tests: u64,
     /// Count of focused test functions: JS `it.only`, `test.only`, `fit`
     /// and `ftest`.
     pub focused_tests: u64,
@@ -133,6 +153,8 @@ pub struct Tests {
 pub struct LanguageTests {
     /// Count of test files in this language.
     pub test_files: u64,
+    /// Of `test_files`, those in which no test function is recognized.
+    pub test_files_without_tests: u64,
     /// Count of lines with code in this language's test files.
     pub test_lines: u64,
     /// Count of first-party source files in this language that are not test

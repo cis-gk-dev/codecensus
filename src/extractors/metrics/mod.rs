@@ -39,8 +39,8 @@ use tokei::LanguageType;
 
 use crate::extract::{Depth, EntityKind, Extractor, Failure, FileInput, Ident, Scan};
 use crate::report::{
-    Distribution, FunctionRecord, FunctionStats, HalsteadStats, LanguageKey, LanguageMetrics,
-    Sections, TypeRecord, TypeStats,
+    CodeRole, Distribution, FunctionRecord, FunctionStats, HalsteadStats, LanguageKey,
+    LanguageMetrics, RoleMetrics, Sections, TypeRecord, TypeStats,
 };
 
 mod common;
@@ -57,6 +57,7 @@ pub(in crate::extractors) mod swift;
 
 use crate::extractors::component::{self, ScriptLanguage, Scripts};
 use crate::extractors::parse::syntax_tree;
+use crate::extractors::role::role_of;
 use measure::{FunctionMeasure, Measured, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
@@ -154,6 +155,7 @@ pub(crate) fn is_parsed(file: &FileInput) -> bool {
 /// What one file contributes.
 pub struct Parsed {
     file: Option<Ident>,
+    role: CodeRole,
     language: LanguageKey,
     syntax_errors: bool,
     functions: Vec<(Option<Ident>, FunctionMeasure)>,
@@ -196,6 +198,7 @@ impl Extractor for MetricsExtractor {
         };
         Ok(Parsed {
             file: file.id().cloned(),
+            role: role_of(file),
             language: language.into(),
             syntax_errors: measured.syntax_errors,
             functions: measured
@@ -216,9 +219,10 @@ impl Extractor for MetricsExtractor {
     }
 
     fn finish(&self, partials: Vec<Parsed>, _: &Scan, report: &mut Sections) {
-        let mut by_language: BTreeMap<LanguageKey, Values> = BTreeMap::new();
+        let mut by_language: BTreeMap<LanguageKey, BTreeMap<CodeRole, Values>> = BTreeMap::new();
         for parsed in partials {
-            let values = by_language.entry(parsed.language).or_default();
+            let roles = by_language.entry(parsed.language).or_default();
+            let values = roles.entry(parsed.role).or_default();
             values.files += 1;
             for (id, f) in parsed.functions {
                 values.function(&f);
@@ -226,6 +230,7 @@ impl Extractor for MetricsExtractor {
                     report.metrics.functions.push(FunctionRecord {
                         id,
                         file,
+                        role: parsed.role,
                         kind: f.kind,
                         length_lines: f.length_lines,
                         parameters: f.parameters,
@@ -242,6 +247,7 @@ impl Extractor for MetricsExtractor {
                     report.metrics.types.push(TypeRecord {
                         id,
                         file,
+                        role: parsed.role,
                         kind: t.kind,
                         length_lines: t.length_lines,
                         methods: t.methods,
@@ -250,8 +256,30 @@ impl Extractor for MetricsExtractor {
                 }
             }
         }
-        for (language, values) in by_language {
-            report.metrics.languages.insert(language, values.stats());
+        for (language, mut roles) in by_language {
+            for role in [CodeRole::Product, CodeRole::Test] {
+                roles.entry(role).or_default();
+            }
+            let mut all = Values::default();
+            let roles = roles
+                .into_iter()
+                .map(|(role, values)| {
+                    all.append(&values);
+                    (role, values.stats())
+                })
+                .collect();
+            let RoleMetrics {
+                files,
+                functions,
+                types,
+            } = all.stats();
+            let metrics = LanguageMetrics {
+                files,
+                functions,
+                types,
+                roles,
+            };
+            report.metrics.languages.insert(language, metrics);
         }
     }
 }
@@ -305,7 +333,7 @@ fn split_suffix(name: &str) -> Option<(&str, u64)> {
     Some((base, digits.parse::<u64>().ok()?.max(2)))
 }
 
-/// Every value of one language, kept until the distributions are computed.
+/// Every value of one group of files, kept until the distributions are computed.
 #[derive(Default)]
 struct Values {
     files: u64,
@@ -342,8 +370,28 @@ impl Values {
         self.fields.push(t.fields);
     }
 
-    fn stats(self) -> LanguageMetrics {
-        LanguageMetrics {
+    fn append(&mut self, other: &Self) {
+        self.files += other.files;
+        for (all, part) in [
+            (&mut self.length, &other.length),
+            (&mut self.parameters, &other.parameters),
+            (&mut self.cyclomatic, &other.cyclomatic),
+            (&mut self.cognitive, &other.cognitive),
+            (&mut self.max_nesting, &other.max_nesting),
+            (&mut self.operators, &other.operators),
+            (&mut self.operands, &other.operands),
+            (&mut self.total_operators, &other.total_operators),
+            (&mut self.total_operands, &other.total_operands),
+            (&mut self.type_length, &other.type_length),
+            (&mut self.methods, &other.methods),
+            (&mut self.fields, &other.fields),
+        ] {
+            all.extend(part);
+        }
+    }
+
+    fn stats(self) -> RoleMetrics {
+        RoleMetrics {
             files: self.files,
             functions: FunctionStats {
                 count: self.length.len() as u64,

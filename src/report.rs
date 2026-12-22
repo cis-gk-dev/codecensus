@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use clones::{CloneBucket, CloneLocation, CloneParameters, CloneStats, Clones, FileClones};
+pub use composition::{CodeRole, ComponentCode, RoleLines};
 pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
@@ -47,6 +48,7 @@ pub use verification::{
 };
 
 mod clones;
+mod composition;
 mod ecosystems;
 mod ecosystems_dart;
 mod ecosystems_kotlin;
@@ -488,8 +490,20 @@ pub struct Inventory {
     /// `programming`, `markup`, `data` or `prose` (GitHub Linguist's types).
     /// A kind with no files has no entry. Summed, the entries equal `totals`.
     pub kinds: BTreeMap<LanguageKind, LineCounts>,
-    /// First-party counts keyed by language name, sorted by name.
+    /// First-party counts keyed by language name, sorted by name. The scripts
+    /// of a component file count under their own language (`lang="ts"` is
+    /// TypeScript) and add no file.
     pub languages: BTreeMap<LanguageKey, LineCounts>,
+    /// The lines of `totals` and `generated` split by what a file is for:
+    /// `product`, `test`, `tooling`, `generated` or `content`. Every role is
+    /// present. The roles other than `generated` sum to `totals`. Test code
+    /// inside a production file (a Rust `#[cfg(test)]` module) stays with its
+    /// file; `tests.test_lines` counts it.
+    pub roles: BTreeMap<CodeRole, RoleLines>,
+    /// The code inside component files (Vue, Svelte, Astro and HTML), keyed by
+    /// the component's language. A format with no files is absent. MDX, Razor,
+    /// JSP, Blade and other templates are not read as components.
+    pub components: BTreeMap<LanguageKey, ComponentCode>,
     /// Generated files with a recognized language that were read, as for
     /// `totals`.
     pub generated: LineCounts,
@@ -523,6 +537,8 @@ pub struct FileFacts {
     pub language: Option<LanguageKey>,
     /// Whether the file is first-party, generated or vendored.
     pub origin: Origin,
+    /// What the file is for. `null` for a vendored file.
+    pub role: Option<CodeRole>,
     /// Whether a `.gitignore` matches the file and git does not track it.
     pub gitignored: bool,
     /// File size in bytes on disk.
@@ -675,6 +691,24 @@ pub struct LanguageMetrics {
     pub functions: FunctionStats,
     /// Distributions over every type of the language.
     pub types: TypeStats,
+    /// The same files, functions and types split by the role of their file
+    /// (`product`, `test`, `tooling`, `content`), by the rule of
+    /// `inventory.roles`. `product` and `test` are always present; another role
+    /// with no parsed file is absent. Counts and sums add up to those of the
+    /// language. Test functions inside a production file (a Rust
+    /// `#[cfg(test)]` module) stay with their file.
+    pub roles: BTreeMap<CodeRole, RoleMetrics>,
+}
+
+/// Function and type distributions for the files of one role in one language.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct RoleMetrics {
+    /// Files parsed.
+    pub files: u64,
+    /// Distributions over the functions of those files.
+    pub functions: FunctionStats,
+    /// Distributions over the types of those files.
+    pub types: TypeStats,
 }
 
 /// Distributions over every function of one language.
@@ -826,6 +860,8 @@ pub struct FunctionRecord {
     pub id: Ident,
     /// The file holding the function.
     pub file: Ident,
+    /// Role of the file, the same as its `inventory.files[].role`.
+    pub role: CodeRole,
     /// What kind of function it is.
     pub kind: FunctionKind,
     /// Lines from the first line of the declaration to its last.
@@ -852,6 +888,8 @@ pub struct TypeRecord {
     pub id: Ident,
     /// The file holding the type.
     pub file: Ident,
+    /// Role of the file, the same as its `inventory.files[].role`.
+    pub role: CodeRole,
     /// What kind of type declaration it is.
     pub kind: TypeKind,
     /// Lines from the first line of the declaration to its last.

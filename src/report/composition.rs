@@ -1,0 +1,74 @@
+//! Report types for what a tree is made of: lines by role and the code inside
+//! component files.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::{LanguageKey, LanguageKind, LineCounts};
+
+/// What a file is for, from its path alone. `test` is test code, helpers,
+/// fixtures and mocks, by the file rule of the `tests` section and the common
+/// test directories; `tooling` is build, check, release and CI scripts and
+/// their configuration; `generated` is a file with the `generated` origin;
+/// `content` is prose and SVG anywhere, and data files in content, docs and
+/// locale directories; `product` is everything else, so a file the rules do
+/// not know counts as `product`. The rules are in `src/extractors/role.rs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CodeRole {
+    Product,
+    Test,
+    Tooling,
+    Generated,
+    Content,
+}
+
+impl CodeRole {
+    pub const ALL: [Self; 5] = [
+        Self::Product,
+        Self::Test,
+        Self::Tooling,
+        Self::Generated,
+        Self::Content,
+    ];
+}
+
+/// Line counts of the files with one role.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct RoleLines {
+    /// Every file of the role with a recognized language that was read.
+    pub totals: LineCounts,
+    /// The same lines split by the kind of language. `programming` is the
+    /// measure of code.
+    pub kinds: BTreeMap<LanguageKind, LineCounts>,
+    /// The same lines split by language. A language embedded in a file adds
+    /// lines and no file.
+    pub languages: BTreeMap<LanguageKey, LineCounts>,
+}
+
+/// The code inside the component files of one format, and what of it no
+/// extractor reads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ComponentCode {
+    /// Count of first-party component files that were read.
+    pub files: u64,
+    /// Of `files`, those with at least one script or expression that is read.
+    pub files_with_code: u64,
+    /// Count of script blocks that are read, Astro frontmatter included.
+    /// External scripts, data blocks and unsupported languages are not.
+    pub script_blocks: u64,
+    /// Lines with code in those blocks. They count in `inventory.languages`
+    /// under the language of the script, not under the component format.
+    pub script_lines: u64,
+    /// Count of markup expressions that are read. Only Astro's are.
+    pub expressions: u64,
+    /// Count of Astro expressions that are not read, because the TSX grammar
+    /// rejects them.
+    pub expressions_not_read: u64,
+    /// Lines with code left in the markup. The directives and expressions of
+    /// Vue and Svelte templates and of HTML attributes in them are not
+    /// analyzed, and Astro's only as far as `expressions` says.
+    pub markup_lines: u64,
+}
