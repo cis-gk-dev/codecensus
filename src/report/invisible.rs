@@ -81,9 +81,11 @@ pub struct InvisibleLogic {
 
 /// Distinct names in `CREATE TABLE` statements, in lower case and without the
 /// schema. No name is recorded. Every language that the touchpoints read counts,
-/// test code does not. Temporary tables, a table made only to be renamed, and a
-/// name built at run time are left out. A table that is dropped later still
-/// counts, and one that only an object mapper defines does not.
+/// test code does not. Only a statement of its own counts: not one in a comment,
+/// inside another string, in the body of a function, in a sentence, or in a text
+/// that the code prints or raises. Temporary tables, a table that the same text
+/// renames or drops after it creates it, and a name built at run time are left
+/// out. A table that another file drops later still counts, and one that only an object mapper defines does not.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CreatedTables {
     /// Tables that a string in the code creates: a schema that no SQL file shows.

@@ -25,6 +25,7 @@ mod parse;
 mod role;
 mod rust_use;
 pub mod secrets;
+mod sql;
 pub mod targets;
 pub mod testing;
 pub mod text;

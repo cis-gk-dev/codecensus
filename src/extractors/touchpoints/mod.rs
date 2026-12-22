@@ -39,7 +39,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan, ScanEntityKind};
-use crate::extractors::component;
+use crate::extractors::{component, sql};
 use crate::report::{
     AuthKind, CloudKind, ConfigKey, DatabaseKind, EvidenceRole, Origin, ProviderCategory,
     ProviderKind, QueueKind, RouteFramework, ScheduleKind, Sections, StorageKind, Tally,
@@ -57,13 +57,13 @@ mod json;
 mod lines;
 mod manifest;
 mod markup;
+mod migration_steps;
 mod migrations;
 mod names;
 mod ops;
 mod own;
 mod scope;
 mod surface;
-mod tables;
 mod vendors;
 mod wrangler;
 
@@ -460,7 +460,7 @@ impl Extractor for TouchpointsExtractor {
             prisma(text, &mut partial.seen);
         }
         if file.has_extension("sql") && !scope::is_test(file) {
-            partial.sql_tables = tables::created(text);
+            partial.sql_tables = sql::created(text, sql::Place::File);
         }
         if file.has_extension("sql") && surface::is_queue_query(text) {
             partial.seen.line = 1;

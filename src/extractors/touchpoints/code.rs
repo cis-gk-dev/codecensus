@@ -173,7 +173,7 @@ pub(super) fn read(
         surface::read(
             lang,
             &[(root, None)],
-            text.as_bytes(),
+            text,
             file,
             &signals.imports,
             seen,
@@ -244,15 +244,7 @@ pub(super) fn read_component(
             .iter()
             .map(|script| (script.tree.root_node(), Some(script.kind)))
             .collect();
-        surface::read(
-            Lang::Js,
-            &trees,
-            text.as_bytes(),
-            file,
-            &signals.imports,
-            seen,
-            facts,
-        );
+        surface::read(Lang::Js, &trees, text, file, &signals.imports, seen, facts);
     }
     Ok(scripts.syntax_errors)
 }

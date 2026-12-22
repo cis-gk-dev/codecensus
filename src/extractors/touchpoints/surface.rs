@@ -6,19 +6,21 @@
 //! name is compared with a table or counted, and dropped; only host names and
 //! variable names travel to `finish`, which turns them into counts.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use tree_sitter::Node;
 
 use crate::extract::FileInput;
 use crate::extractors::component::RegionKind;
+use crate::extractors::sql;
 use crate::report::{
     AuthKind, DatabaseKind, DeviceCapability, HttpClientKind, ProviderKind, QueueKind,
     RouteFramework as R, ScheduleKind, StorageKind, WebScrapingKind,
 };
 
 use super::names::{driver_hit, Hit, Lang};
-use super::{commands, hosts, markup, scope, tables, Seen};
+use super::{commands, hosts, markup, scope, Seen};
 
 /// How the clients of one SDK are created: at the vendor's own endpoint, at
 /// another one, or with options that cannot be read.
@@ -88,7 +90,7 @@ struct Walk<'a> {
     lang: Lang,
     /// The nodes from the root to the current one.
     path: Vec<Node<'a>>,
-    source: &'a [u8],
+    source: &'a str,
     file: &'a FileInput,
     side: Side,
     imports: BTreeSet<String>,
@@ -121,7 +123,7 @@ struct Walk<'a> {
 pub(super) fn read<'a>(
     lang: Lang,
     trees: &[(Node<'a>, Option<RegionKind>)],
-    source: &'a [u8],
+    source: &'a str,
     file: &'a FileInput,
     imports: &[(String, u64)],
     seen: &'a mut Seen,
@@ -314,6 +316,25 @@ const SENDERS: &[&str] = &[
     "IncomingWebhook",
 ];
 
+/// Functions that show their text to a person.
+const PRINTERS: &[&str] = &[
+    "debug",
+    "echo",
+    "error",
+    "fatal",
+    "info",
+    "log",
+    "print",
+    "printf",
+    "println",
+    "puts",
+    "trace",
+    "warn",
+    "warning",
+    "writeln",
+    "WriteLine",
+];
+
 /// Functions that start a program. `run` and `call` count for `subprocess` only.
 const STARTERS: &[&str] = &[
     "exec",
@@ -379,7 +400,31 @@ pub(super) fn names_webhook(path: &str) -> bool {
 
 impl<'a> Walk<'a> {
     fn text(&self, node: Node<'a>) -> &'a str {
-        node.utf8_text(self.source).unwrap_or("")
+        self.source.get(node.byte_range()).unwrap_or("")
+    }
+
+    /// The value of a string, with `${}` for each expression in it. A string in
+    /// such an expression is read by itself, so nested ones are not read twice.
+    fn string_value(&self, node: Node<'a>) -> Cow<'a, str> {
+        let mut own = String::new();
+        let mut from = node.start_byte();
+        let mut cursor = node.walk();
+        for part in node.named_children(&mut cursor) {
+            let is_expression = matches!(
+                part.kind(),
+                "template_substitution" | "interpolation" | "interpolated_expression"
+            );
+            if is_expression {
+                own.push_str(self.source.get(from..part.start_byte()).unwrap_or(""));
+                own.push_str("${}");
+                from = part.end_byte();
+            }
+        }
+        if own.is_empty() {
+            return Cow::Borrowed(literal(self.text(node)));
+        }
+        own.push_str(self.source.get(from..node.end_byte()).unwrap_or(""));
+        Cow::Owned(literal(&own).to_string())
     }
 
     /// The parent of a node on the current path. `Node::parent` walks down from
@@ -488,10 +533,10 @@ impl<'a> Walk<'a> {
         if self.lang == Lang::Python && parent == "expression_statement" {
             return;
         }
-        let value = literal(self.text(node));
-        // A template inside a template is read with the outer one.
-        if parent != "template_substitution" {
-            self.facts.tables.extend(tables::created(value));
+        let value = &*self.string_value(node);
+        let tables = sql::created(value, sql::Place::Code);
+        if !tables.is_empty() && !self.is_message(node) {
+            self.facts.tables.extend(tables);
         }
         if value.len() > 20_000 || value.is_empty() {
             return;
@@ -523,6 +568,30 @@ impl<'a> Walk<'a> {
                 self.seen.use_of(Hit::Auth(AuthKind::AuthorizationHeader));
             }
         }
+    }
+
+    /// A text for a reader: an argument of a call that prints, or of an error.
+    fn is_message(&self, node: Node<'a>) -> bool {
+        let mut up = self.up(node);
+        for _ in 0..4 {
+            let Some(list) = up else {
+                return false;
+            };
+            up = self.up(list);
+            if matches!(
+                list.kind(),
+                "arguments" | "argument_list" | "value_arguments"
+            ) {
+                return up.is_some_and(|call| {
+                    let callee = self.callee(call, list);
+                    let last = last_segment(&callee);
+                    PRINTERS.contains(&last)
+                        || last.ends_with("Error")
+                        || last.ends_with("Exception")
+                });
+            }
+        }
+        false
     }
 
     fn is_server_code(&self) -> bool {
@@ -657,7 +726,7 @@ impl<'a> Walk<'a> {
         let end = arguments.start_byte().max(call.start_byte());
         // A chain of calls nests, so only the end of a long one is read.
         let start = call.start_byte().max(end.saturating_sub(800));
-        let raw = String::from_utf8_lossy(&self.source[start..end]);
+        let raw = String::from_utf8_lossy(&self.source.as_bytes()[start..end]);
         let tail_start = raw
             .char_indices()
             .rev()

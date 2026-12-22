@@ -916,15 +916,20 @@ pub struct MigrationFacts {
     /// snapshots, journals, lock files and designer files.
     pub scripts: u64,
     /// Of `scripts`, those that change a table that exists: add, alter or rename
-    /// a column or table. A script counts in each of the three groups it fits.
-    /// The part or file that takes a change back (`down`) is not read, and SQLite's
-    /// copy into a new table that then takes the old name is an alteration, not
-    /// a drop or a data change.
+    /// a column, a key or a table, or change a type. A script counts in each of
+    /// the three groups it fits. In SQL, a statement about a table that the same
+    /// script creates is a part of creating it, and counts in none but
+    /// `changing_data`. The part or file that takes a change back (`down`) is not
+    /// read, nor is the body of a function, procedure or trigger, which runs
+    /// later, or SQL that is built at run time. SQLite's copy into a new table
+    /// that then takes the old name, or back from one that is dropped, is an
+    /// alteration, not a drop or a data change. SQL in a string of a migration in code is read by the same rules.
     pub altering: u64,
     /// Of `scripts`, those that drop a table or a column.
     pub dropping: u64,
     /// Of `scripts`, those that write rows: insert, update, delete, truncate, or
-    /// a data step of the tool (`RunPython`, `InsertData`).
+    /// a data step of the tool (`RunPython`, `InsertData`). A temporary table has
+    /// no rows that count.
     pub changing_data: u64,
 }
 
