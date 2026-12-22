@@ -14,6 +14,16 @@ use serde::Serialize;
 use super::ecosystems::Tally;
 use crate::privacy::Ident;
 
+mod delivery;
+mod services;
+
+pub use delivery::{CiRunner, ReleaseChannel, ScriptFacts};
+pub use services::{
+    AuthKind, CloudflareBindingKind, DeviceCapability, EnvironmentVariables, ExternalHosts,
+    HttpSurface, ProviderCategory, ProviderKind, RouteFramework, RuntimeDependencies, StorageKind,
+    WebScrapingKind,
+};
+
 /// What the code and configuration of first-party files reach out to. Each
 /// map is keyed by a closed kind and holds a `Tally` of `files` and
 /// `evidence`: a file that only imports a library adds one to `evidence` for
@@ -24,7 +34,8 @@ use crate::privacy::Ident;
 /// evidence lists below name the main sources; the full rules are in
 /// `src/extractors/touchpoints/`. Names, hosts and credentials are not
 /// recorded, only the kind. A kind with no evidence is absent from its map.
-/// Privacy level does not change this section.
+/// Privacy level does not change this section, except `findings` and
+/// `external_hosts.unrecognized_names`, which are in `plain` only.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Touchpoints {
     /// Database kinds in use, keyed by vendor (`mysql`, `postgresql`,
@@ -36,20 +47,30 @@ pub struct Touchpoints {
     /// `other_jdbc` and a vendor, so `other_jdbc` is not a second database.
     /// `other` is a database whose vendor has no key here or cannot be told,
     /// such as a `new PDO(...)` whose DSN is not a string literal or a
-    /// `ConnectionStrings` value of no recognized shape. Evidence includes
+    /// `ConnectionStrings` value of no recognized shape, or an ORM (Prisma,
+    /// Drizzle, TypeORM, Sequelize, Knex, SQLAlchemy, ...) in a scan that shows
+    /// no database kind at all. `cloudflare_d1` counts D1 bindings in a
+    /// Wrangler file and D1 use in code, and `durable_object_sqlite` counts
+    /// Durable Object classes with their own SQLite. Evidence includes
     /// driver and client imports, manifest packages, types such as
     /// `SqlConnection`, PHP connect functions such as `mysqli_connect`,
     /// connection strings (`jdbc:` URLs, URL schemes, PDO DSNs, ADO.NET
-    /// strings, driver class names) and driver names under keys such as
-    /// `DB_CONNECTION`. Each value is the files and evidence showing that
-    /// kind.
+    /// strings, driver class names), driver names under keys such as
+    /// `DB_CONNECTION`, the `provider` of a Prisma `datasource` and the `dialect`
+    /// of a Drizzle config. A URL in a code string counts only when its host is
+    /// plausible: it has a dot, a port, a user or a runtime value, or is
+    /// `localhost`. Each value is the files and evidence showing that kind.
     pub databases: BTreeMap<DatabaseKind, Tally>,
     /// Message queue and broker kinds in use, keyed by product (`jms`,
     /// `activemq`, `rabbitmq`, `kafka`, `ibm_mq`, `msmq`, `azure_service_bus`,
     /// `sqs`, `google_pubsub`; `amqp` is an `amqp://` or `amqps://` URL with
-    /// the broker unknown). Evidence includes client imports, manifest
-    /// packages, types such as `KafkaTemplate`, URLs, and driver names under
-    /// keys such as `QUEUE_CONNECTION`. Each value is the files and evidence
+    /// the broker unknown), or by job-queue library (`bullmq`, `celery`,
+    /// `pg_boss`). `cloudflare_queues` counts the producers and consumers of a
+    /// Wrangler file. `database_queue` is a table used as a queue, told by
+    /// `FOR UPDATE SKIP LOCKED` in SQL or its ORM option; a queue built on
+    /// plain status columns is not recognized. Evidence includes client
+    /// imports, manifest packages, types such as `KafkaTemplate`, URLs, and
+    /// driver names under keys such as `QUEUE_CONNECTION`. Each value is the files and evidence
     /// showing that kind. Queue and topic names are not recorded.
     pub queues: BTreeMap<QueueKind, Tally>,
     /// HTTP and REST client libraries in use, keyed by library (for example
@@ -57,8 +78,9 @@ pub struct Touchpoints {
     /// `fetch`, `guzzle`, `curl`). `other_js` is one of these JS libraries
     /// that has no key of its own: `got`, `superagent`, `ky`, `needle`,
     /// `request` or `request-promise`. Evidence includes imports, manifest
-    /// packages, created types and calls. Each value is the files and evidence
-    /// showing that client.
+    /// packages, created types and calls. `node_http` is Node's own `http` or
+    /// `https` module used to send a request, not to serve one. Each value is
+    /// the files and evidence showing that client.
     pub http_clients: BTreeMap<HttpClientKind, Tally>,
     /// SOAP, WCF and WSDL usage, keyed by `soap_api` (a SOAP or WCF stack),
     /// `wsdl_file` (a `.wsdl` file) or `asmx_file` (an `.asmx` file). Evidence
@@ -83,8 +105,13 @@ pub struct Touchpoints {
     pub file_io: Tally,
     /// Scheduled and batch job mechanisms in use, keyed by mechanism
     /// (`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,
-    /// `js_scheduler`, `laravel_schedule`, `crontab`, `windows_task`,
-    /// `systemd_timer`). Evidence includes scheduler imports and annotations,
+    /// `js_scheduler`, `python_scheduler`, `celery_beat`, `laravel_schedule`,
+    /// `crontab`, `windows_task`, `systemd_timer`, `kubernetes_cron_job`,
+    /// `cloudflare_cron`, `ci_schedule`, ...). `recurring_timer` is an in-process
+    /// timer in server code (`setInterval` and equivalents), and
+    /// `cron_expression` is a cron-shaped value in YAML, compose or an
+    /// environment file, which can be a setting no code reads. Evidence
+    /// includes scheduler imports and annotations,
     /// manifest packages, the Hangfire `RecurringJob` and `BackgroundJob`
     /// types, Laravel `$schedule` calls, and file kinds such as a `crontab`,
     /// `*.cron` or `*.crontab` file or a `.timer` unit. Each value is the files
@@ -95,19 +122,52 @@ pub struct Touchpoints {
     /// of a package a manifest declares, or of a `class` attribute in XML
     /// configuration (a Spring bean, for example). `cloudflare` covers the
     /// `cloudflare`, `@cloudflare`, `wrangler`, `partyserver` and `cf/config`
-    /// names and the `cloudflare:workers` runtime module. Each value is the
-    /// files and evidence showing that family.
+    /// names, the `cloudflare:workers` runtime module, `api.cloudflare.com` and
+    /// a Wrangler configuration file.
+    /// An S3 client package is `aws` unless every S3 client the scan creates
+    /// sets a custom endpoint; then it is under `storage` only. Each value is
+    /// the files and evidence showing that family.
     pub cloud: BTreeMap<CloudKind, Tally>,
+    /// Object, file and key-value stores in use, keyed by product (`amazon_s3`,
+    /// `s3_compatible`, `cloudflare_r2`, `cloudflare_kv`,
+    /// `google_cloud_storage`, `azure_blob`, `minio`, ...). Each value is the
+    /// files and evidence showing that store.
+    pub storage: BTreeMap<StorageKind, Tally>,
+    /// Resources that Wrangler files bind to Workers, by kind: the number of
+    /// distinct bindings per file, summed. A binding repeated under `env.<name>`
+    /// counts once. Cron triggers are under `schedules.cloudflare_cron`. Names
+    /// and ids are not recorded. Empty when no Wrangler file binds anything.
+    pub cloudflare_bindings: BTreeMap<CloudflareBindingKind, u64>,
     /// External API and application-service providers in use, keyed by
-    /// provider (`apify`, `google_gemini`, `browserbase`, `browserless`,
-    /// `scrapingbee`, `scraperapi`, `brightdata`, `zenrows`). Evidence is a
-    /// package an import names, a package a manifest declares, or a created
-    /// type (`ApifyClient`, `GoogleGenerativeAI`, `GoogleGenAI`). Browser
-    /// automation libraries are tools, not external providers, and are counted
-    /// under `browser_automation`. Names, accounts, actor ids and credentials
-    /// are never recorded. Each value is the files and evidence showing that
-    /// provider.
+    /// provider, from a closed list. Evidence is a package an import names, a
+    /// package a manifest declares, a created type (`ApifyClient`,
+    /// `GoogleGenAI`), or a URL of the provider's API host in a string literal
+    /// or configuration value outside test code. A provider outside the list is
+    /// not named: see `external_hosts.unrecognized` and
+    /// `runtime_dependencies.unclassified`. Browser automation libraries are
+    /// tools and are under `browser_automation`. Names, accounts, actor ids and
+    /// credentials are never recorded. Each value is the files and evidence
+    /// showing that provider.
     pub providers: BTreeMap<ProviderKind, Tally>,
+    /// Number of distinct providers in `providers` per category. Every category
+    /// is present, with 0 when no listed provider of that kind was found.
+    pub providers_by_category: BTreeMap<ProviderCategory, u64>,
+    /// Distinct external hosts in code and configuration, split by whether a
+    /// table knows them.
+    pub external_hosts: ExternalHosts,
+    /// Direct runtime dependencies, split by whether a table knows them.
+    pub runtime_dependencies: RuntimeDependencies,
+    /// Environment variable names the code reads.
+    pub environment_variables: EnvironmentVariables,
+    /// Routes, pages, webhooks and authentication evidence.
+    pub http_surface: HttpSurface,
+    /// Device capabilities and permissions, by kind. Each value is the files
+    /// and evidence: one per declared key or permission and one per file that
+    /// only imports a package. A declared permission is not proof of use.
+    pub devices: BTreeMap<DeviceCapability, Tally>,
+    /// Crawling frameworks and proxy setup, by kind. Each value is the files
+    /// and evidence showing that kind.
+    pub web_scraping: BTreeMap<WebScrapingKind, Tally>,
     /// Browser automation tools in use, keyed by tool (`playwright`,
     /// `puppeteer`, `selenium`, `webdriverio`, `cypress`, `nightwatch`,
     /// `stagehand`). Evidence is a package an import names, a package a
@@ -201,6 +261,26 @@ pub enum TouchpointTarget {
         #[schemars(description = "The browser automation tool kind.")]
         kind: BrowserToolKind,
     },
+    /// An object, file or key-value store.
+    Storage {
+        #[schemars(description = "The storage kind.")]
+        kind: StorageKind,
+    },
+    /// A device capability or permission.
+    Device {
+        #[schemars(description = "The device capability kind.")]
+        kind: DeviceCapability,
+    },
+    /// A crawling framework or proxy setup.
+    WebScraping {
+        #[schemars(description = "The crawling tool kind.")]
+        kind: WebScrapingKind,
+    },
+    /// Evidence of authentication.
+    Authentication {
+        #[schemars(description = "The authentication mechanism kind.")]
+        kind: AuthKind,
+    },
     /// File system read or write calls.
     FileIo,
     /// An allowlisted configuration key occurrence.
@@ -235,6 +315,25 @@ pub enum DatabaseKind {
     Cassandra,
     Odbc,
     Oledb,
+    /// libSQL or Turso.
+    Libsql,
+    /// Cloudflare D1: a `d1_databases` binding, `drizzle-orm/d1`, or the
+    /// `D1Database` type.
+    CloudflareD1,
+    /// A Durable Object class with its own SQLite (`new_sqlite_classes`).
+    DurableObjectSqlite,
+    Duckdb,
+    Elasticsearch,
+    Opensearch,
+    Dynamodb,
+    Firestore,
+    Cosmosdb,
+    Clickhouse,
+    Bigquery,
+    Snowflake,
+    Influxdb,
+    Neo4j,
+    Memcached,
     /// JDBC in use, vendor not told: a `jdbc:` URL whose subprotocol the JDBC
     /// vendor table does not map, or vendor-neutral JDBC (`DriverManager`, `JdbcTemplate`,
     /// `java.sql.Connection`, `javax.sql.DataSource`). It can appear beside a
@@ -264,6 +363,16 @@ pub enum QueueKind {
     AzureServiceBus,
     Sqs,
     GooglePubsub,
+    CloudflareQueues,
+    Nats,
+    /// `bullmq`, `bull` or `bee-queue`: jobs in Redis.
+    Bullmq,
+    Celery,
+    /// `pg-boss` or `graphile-worker`: jobs in PostgreSQL.
+    PgBoss,
+    /// A database table used as a queue: `FOR UPDATE SKIP LOCKED` in SQL, or
+    /// `skipLocked` and `skip_locked` options of an ORM.
+    DatabaseQueue,
 }
 
 /// An HTTP or REST client library. Recognized from package imports and
@@ -312,6 +421,11 @@ pub enum HttpClientKind {
     PythonHttp,
     /// A Swift HTTP client: `URLSession`, `Alamofire` or `Moya`.
     SwiftHttp,
+    /// Node's `http`, `https` or `http2` module used as a client: a `request`
+    /// or `get` import or call, or `http2.connect`.
+    NodeHttp,
+    /// `java.net.HttpURLConnection` or `HttpsURLConnection`.
+    JavaUrlConnection,
 }
 
 /// A SOAP, WCF or WSDL touchpoint. Recognized from SOAP package imports and
@@ -358,7 +472,8 @@ pub enum ScheduleKind {
     SpringScheduled,
     SpringBatch,
     Hangfire,
-    /// `node-cron`, `node-schedule`, `agenda`.
+    /// `node-cron`, `cron`, `croner`, `node-schedule`, `agenda`, `bree`,
+    /// `toad-scheduler`, `@nestjs/schedule`, and repeating BullMQ jobs.
     JsScheduler,
     LaravelSchedule,
     /// A `crontab` file.
@@ -374,6 +489,30 @@ pub enum ScheduleKind {
     GcpCloudScheduler,
     /// An Azure Automation schedule in Terraform (`azurerm_automation_schedule`).
     AzureAutomation,
+    /// APScheduler or a `schedule.every(...)` call in Python.
+    PythonScheduler,
+    /// Celery beat: `celery.schedules` or a `beat_schedule` setting.
+    CeleryBeat,
+    /// A Rust scheduler crate: `tokio-cron-scheduler` or `clokwerk`.
+    RustScheduler,
+    /// A recurring in-process timer in code that is neither test nor UI code:
+    /// `setInterval` in JavaScript, `scheduleAtFixedRate` and
+    /// `scheduleWithFixedDelay` in Java and Kotlin, `PeriodicTimer` in C#,
+    /// `tokio::time::interval` in Rust, `@tasks.loop` in Python. A JavaScript
+    /// file is server code when it imports a Node module, reads `process`, sits
+    /// in a server directory, or shows no UI marker in a scan whose
+    /// `package.json` files declare no UI framework.
+    RecurringTimer,
+    /// A cron-shaped value (five or six fields with a `*`) in YAML, compose or
+    /// an environment file. It can be a setting that no code reads.
+    CronExpression,
+    /// A `schedule` trigger in a CI file: GitHub Actions or Azure Pipelines.
+    /// One per cron line.
+    CiSchedule,
+    /// A cron in the `triggers` of a Wrangler file. One per distinct cron.
+    CloudflareCron,
+    /// A Kubernetes `CronJob` resource.
+    KubernetesCronJob,
 }
 
 /// The provider of a Terraform `resource` or `data` block, from the first
@@ -445,24 +584,6 @@ pub enum CloudKind {
     Azure,
     Gcp,
     Cloudflare,
-}
-
-/// An external API or application-service provider: `apify`,
-/// `google_gemini`, `browserbase`, `browserless`, `scrapingbee`,
-/// `scraperapi`, `brightdata` or `zenrows`. Recognized from package imports,
-/// manifest packages and created client types. Browser automation libraries
-/// are tools and are counted under `browser_automation`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ProviderKind {
-    Apify,
-    GoogleGemini,
-    Browserbase,
-    Browserless,
-    Scrapingbee,
-    Scraperapi,
-    Brightdata,
-    Zenrows,
 }
 
 /// A browser automation tool: `playwright`, `puppeteer`, `selenium`,
@@ -573,8 +694,8 @@ pub struct Infra {
     /// Files with deployment, packaging or platform-marker evidence, keyed
     /// by `war`, `ear`, `iis_config`, `procfile`, `systemd_service`,
     /// `systemd_timer`, `cloudflare_wrangler`, `cloudflare_durable_objects`,
-    /// `windows_win_exe`, `windows_library`, `windows_installer` or
-    /// `windows_installer_artifact`. These are file observations, not proof
+    /// `windows_win_exe`, `windows_library`, `windows_installer`,
+    /// `windows_installer_artifact` or `apify_actor`. These are file observations, not proof
     /// that a deployment exists or works. `war` and `ear` count each binary
     /// `.war` or `.ear` file, each `pom.xml` with that `<packaging>`, and each
     /// `build.gradle` or `build.gradle.kts` that applies the Gradle plugin of
@@ -613,7 +734,25 @@ pub struct Infra {
     /// `supply`/`release`, `upload-google-play`, `upload-testflight`,
     /// `eas submit`). A CI file with no job blocks that runs a deploy command
     /// counts one.
+    ///
+    /// A GitHub Actions job switched off with `if: false` is not counted.
     pub ci_deploy_jobs: u64,
+    /// Count of GitHub Actions jobs by where they run. A job that only calls a
+    /// reusable workflow has no runner and is not counted. Empty with no
+    /// GitHub Actions job.
+    pub ci_runners: BTreeMap<CiRunner, u64>,
+    /// Count of GitHub Actions jobs switched off with a constant `if: false`.
+    pub ci_disabled_jobs: u64,
+    /// Count of CI jobs that publish a release: a GitHub release, a package or
+    /// container push, or an app store upload. A job can also be in
+    /// `ci_deploy_jobs`.
+    pub ci_release_jobs: u64,
+    /// Evidence of how a release reaches users, by channel: matching lines in
+    /// CI files and build scripts, bundle settings and updater packages. Empty
+    /// when none is found.
+    pub release_channels: BTreeMap<ReleaseChannel, u64>,
+    /// Signing, packaging and deploy commands in build scripts.
+    pub scripts: ScriptFacts,
     /// Operations and build facts: observability, migrations, signing, lint
     /// and format configs, toolchain pins, image pinning and CI test commands.
     pub ops: OpsFacts,
@@ -663,7 +802,11 @@ pub struct OpsFacts {
     pub ci_test_commands: u64,
 }
 
-/// Observability evidence, a count per kind.
+/// Observability evidence, a count per kind. In source files only import lines
+/// are read; elsewhere only manifests, build files, CI, container and
+/// deployment files and known configuration files are. A name must stand alone
+/// as a word (`Scrollbar` is not `rollbar`), so vendor names in tables, content
+/// and test data are not counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ObservabilityFacts {
     /// Logging library evidence: log4j, logback, slf4j, winston, pino,
@@ -680,7 +823,7 @@ pub struct ObservabilityFacts {
     /// airbrake, honeybadger, raygun, exceptionless, crashlytics, elmah.
     pub error_reporting: u64,
     /// Alerting library or configuration evidence: alertmanager, pagerduty,
-    /// opsgenie, grafana, victorops, alerta, oncall.
+    /// opsgenie, grafana, victorops, alerta.
     pub alerting: u64,
     /// Observability configuration files: `log4j2.xml`, `log4j2.properties`,
     /// `log4j.properties`, `logback.xml`, `logback-spring.xml`, `prometheus.yml`,
@@ -691,7 +834,8 @@ pub struct ObservabilityFacts {
     pub config_files: u64,
 }
 
-/// Database migration evidence.
+/// Database migration evidence. `tools` reads the same places as
+/// `ObservabilityFacts`, by the same word rule.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MigrationFacts {
     /// Migration tool evidence: flyway, liquibase, alembic, prisma migrate,
@@ -705,19 +849,20 @@ pub struct MigrationFacts {
     pub files: u64,
 }
 
-/// Signing and store upload evidence in build files and CI.
+/// Signing and store upload evidence in build files, build scripts and CI.
+/// Comments and disabled signing (`--no-codesign`) are not counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SigningFacts {
     /// Android signing config occurrences (`signingConfigs` in Gradle files).
     pub android_signing_configs: u64,
     /// iOS export options: `ExportOptions*.plist` files and
-    /// `-exportOptionsPlist` flags.
+    /// `-exportOptionsPlist` or `--export-options-plist` flags.
     pub ios_export_options: u64,
     /// Fastlane files: `Fastfile`, `Appfile`, `Matchfile`, `Deliverfile`,
     /// `Scanfile`, `Snapfile`, `Gymfile`, `Pilotfile`, and anything under
     /// `fastlane/`.
     pub fastlane_configs: u64,
-    /// Code-signing steps in build files and CI: `codesign`, `signtool`,
+    /// Code-signing steps in build files, build scripts and CI: `codesign`, `signtool`,
     /// `jarsigner`, `apksigner`, `osslsigncode`.
     pub code_signing_steps: u64,
     /// Mobile store upload settings: `fastlane pilot`, `fastlane deliver`,
@@ -912,6 +1057,8 @@ pub enum DeploymentKind {
     /// `.nsi`, `.aip`, `.msi`, `.msix` or `.msixbundle`. One per file.
     WindowsInstaller,
     WindowsInstallerArtifact,
+    /// An Apify Actor: an `actor.json` in an `.actor` directory. One per file.
+    ApifyActor,
 }
 
 /// An application or web server, recognized from the name of a configuration
