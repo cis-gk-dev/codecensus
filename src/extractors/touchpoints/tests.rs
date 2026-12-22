@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use crate::extract::{Extractor, FileInput};
 use crate::report::{
-    CloudKind, DatabaseKind as D, HttpClientKind as H, ProtocolKind, QueueKind, ScheduleKind,
+    BrowserToolKind, CloudKind, DatabaseKind as D, HttpClientKind as H, ProtocolKind, ProviderKind,
+    QueueKind, ScheduleKind,
 };
 
 use super::names::Hit;
@@ -367,4 +368,68 @@ fn swift_imports_types_and_strings() {
 fn a_python_function_named_open_is_not_file_io() {
     let src = "def open(path):\n    pass\n\nopen('x')\n";
     assert!(!evidence("a.py", src).contains_key(&Hit::FileIo));
+}
+
+#[test]
+fn apify_and_gemini_are_providers_and_browser_tools_stay_tools() {
+    let packages = evidence(
+        "package.json",
+        r#"{"dependencies":{"apify-client":"1","@ai-sdk/google":"2","playwright":"1","browserbase":"1"}}"#,
+    );
+    assert_eq!(packages[&Hit::Provider(ProviderKind::Apify)], 1);
+    assert_eq!(packages[&Hit::Provider(ProviderKind::GoogleGemini)], 1);
+    assert_eq!(packages[&Hit::Provider(ProviderKind::Browserbase)], 1);
+    assert_eq!(packages[&Hit::Browser(BrowserToolKind::Playwright)], 1);
+    assert_eq!(packages.len(), 4);
+
+    let src = "import { ApifyClient } from 'apify-client';\n\
+               import { google } from '@ai-sdk/google';\n\
+               import { chromium } from 'playwright';\n\
+               new ApifyClient({ token: 'x' });\n\
+               const model = google('gemini-2.5-pro');\n\
+               chromium.launch();\n";
+    let found = evidence("server/task.ts", src);
+    assert_eq!(found[&Hit::Provider(ProviderKind::Apify)], 1);
+    assert_eq!(found[&Hit::Provider(ProviderKind::GoogleGemini)], 1);
+    assert_eq!(found[&Hit::Browser(BrowserToolKind::Playwright)], 1);
+
+    let test_only = evidence(
+        "test/e2e/a.spec.ts",
+        "import { test, expect } from '@playwright/test';\ntest('x', () => {});\n",
+    );
+    assert!(test_only.contains_key(&Hit::Browser(BrowserToolKind::Playwright)));
+    assert!(!test_only.keys().any(|hit| matches!(hit, Hit::Provider(_))));
+
+    let providers = evidence(
+        "src/worker.ts",
+        "import { Browserbase } from '@browserbasehq/sdk';\n\
+         import { Stagehand } from '@browserbasehq/stagehand';\n\
+         import { browserless } from 'browserless';\n\
+         new Stagehand({});\n",
+    );
+    assert_eq!(providers[&Hit::Provider(ProviderKind::Browserbase)], 1);
+    assert_eq!(providers[&Hit::Provider(ProviderKind::Browserless)], 1);
+    assert_eq!(providers[&Hit::Browser(BrowserToolKind::Stagehand)], 1);
+}
+
+#[test]
+fn cloudflare_wrangler_durable_objects_and_sdk_imports() {
+    let worker = evidence(
+        "party/src/index.ts",
+        "type Env = { Pile: DurableObjectNamespace };\n\
+         import { DurableObject } from 'cloudflare:workers';\n",
+    );
+    assert!(worker.contains_key(&Hit::Cloud(CloudKind::Cloudflare)));
+
+    let config = evidence(
+        "party/cloudflare.config.ts",
+        "import { defineConfig } from 'cf/config';\nexport default defineConfig({});\n",
+    );
+    assert!(config.contains_key(&Hit::Cloud(CloudKind::Cloudflare)));
+
+    let packages = evidence(
+        "party/package.json",
+        r#"{"dependencies":{"partyserver":"1"},"devDependencies":{"wrangler":"4"}}"#,
+    );
+    assert_eq!(packages[&Hit::Cloud(CloudKind::Cloudflare)], 1);
 }

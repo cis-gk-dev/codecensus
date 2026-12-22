@@ -326,33 +326,39 @@ pub struct Dependencies {
     /// Committed binary artifacts (jars and .NET assemblies). In `aggregate`
     /// only those with a public coordinate are listed.
     pub artifacts: Vec<Artifact>,
-    /// Packages lockfiles pin to a resolved version, in file order of the
-    /// lockfiles. A public registry package is named in clear in its `purl`;
-    /// private, workspace and path packages are salted identifiers in `hashed`
-    /// and named only in `plain`. A package whose version does not parse as a
-    /// `Version` is omitted. In `aggregate` only packages named in clear are
-    /// listed.
+    /// Packages lockfiles pin to a resolved version, and exact literal legacy
+    /// `packages.config` entries, in file order of the lockfiles. A public
+    /// registry package is named in clear in its `purl`; private, workspace
+    /// and path packages are salted identifiers in `hashed` and named only in
+    /// `plain`. A package whose version does not parse as a `Version` is
+    /// omitted. In `aggregate` only packages named in clear are listed.
     pub locked_packages: Vec<LockedPackage>,
 }
 
-/// One package a lockfile pins to an exact version.
+/// One package a lockfile pins, or a legacy `packages.config` declares, to an
+/// exact version.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 pub struct LockedPackage {
-    /// Identifier of the lockfile that pins it. `None` in `aggregate`.
+    /// Identifier of the source file that pins it: a lockfile, or a
+    /// `packages.config` manifest. `None` in `aggregate`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub lockfile: Option<Ident>,
-    /// Which package manager wrote the lockfile.
+    /// Which package manager wrote the lockfile, or `packages_config` for an
+    /// exact literal version declared by a legacy `packages.config`.
     pub kind: LockfileKind,
     /// Package URL without the version (`pkg:npm/lodash`,
     /// `pkg:composer/vendor/name`, `pkg:maven/group/artifact`,
     /// `pkg:nuget/Name`, `pkg:pub/name`, `pkg:cargo/name`,
     /// `pkg:pypi/django`, `pkg:swift/owner/repo`).
     pub purl: Purl,
-    /// The resolved version the lockfile pins.
+    /// The resolved version the lockfile pins, or the exact literal version
+    /// declared by a legacy `packages.config`.
     pub version: Version,
     /// True when a project manifest of the scan declares this package
-    /// directly; false for a package only reached through another package.
+    /// directly, or the package is a top-level `packages.config` entry; false
+    /// for a package seen only as a dependency of another package. A flat
+    /// `packages.config` list does not establish dependency depth.
     pub direct: bool,
 }
 
@@ -400,7 +406,8 @@ pub struct ModuleStats {
     pub references_in_scan: u64,
 }
 
-/// A lockfile kind, told apart by the file it reads.
+/// A lockfile kind, told apart by the file it reads, plus legacy
+/// `packages.config` as an exact-pin source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum LockfileKind {
@@ -412,6 +419,8 @@ pub enum LockfileKind {
     YarnBerry,
     /// `pnpm-lock.yaml`.
     Pnpm,
+    /// Bun's text `bun.lock` (JSONC).
+    Bun,
     /// `composer.lock`.
     Composer,
     /// `pubspec.lock`.
@@ -430,6 +439,9 @@ pub enum LockfileKind {
     GradleLock,
     /// NuGet's `packages.lock.json`.
     NugetLock,
+    /// A legacy `packages.config` manifest with exact literal versions. It is
+    /// counted in `manifests`, not in `summary.lockfiles`.
+    PackagesConfig,
 }
 
 /// A lockfile beside a manifest.

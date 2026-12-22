@@ -282,6 +282,7 @@ expression: report
       "secret": 1,
       "service": 1
     },
+    "node_versions": {},
     "ops": {
       "ci_test_commands": 0,
       "image_pinning": {
@@ -608,13 +609,16 @@ expression: report
       "comments": 0,
       "files": 12
     },
+    "unmatched_compile_count": 0,
+    "unmatched_compile_files": [],
     "unrecognized_files": 6,
     "vendored": {
       "blanks": 0,
       "code": 0,
       "comments": 0,
       "files": 0
-    }
+    },
+    "version_sources": {}
   },
   "invisible_logic": {
     "dynamic_code": {},
@@ -639,7 +643,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.39.0"
+    "schema_version": "0.40.0"
   },
   "metrics": {
     "functions": [],
@@ -693,7 +697,13 @@ expression: report
         "occurrences": 3
       }
     },
-    "total": 4
+    "total": 4,
+    "tracking": {
+      "unknown": {
+        "files": 3,
+        "occurrences": 4
+      }
+    }
   },
   "tests": {
     "assertions": {},
@@ -890,6 +900,7 @@ expression: report
     }
   },
   "touchpoints": {
+    "browser_automation": {},
     "cloud": {
       "aws": {
         "evidence": 1,
@@ -913,6 +924,7 @@ expression: report
     },
     "http_clients": {},
     "protocols": {},
+    "providers": {},
     "queues": {},
     "schedules": {
       "systemd_timer": {

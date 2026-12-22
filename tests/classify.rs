@@ -289,6 +289,32 @@ fn generated_and_vendored_files_are_flagged_and_kept_out_of_totals() {
 }
 
 #[test]
+fn tool_generated_html_is_flagged_and_excluded_from_metrics() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("html-fixture");
+    write(
+        &root,
+        "docs/architecture.html",
+        b"<!doctype html><html><head><meta name=\"generator\" content=\"archify 3.2\"><script>\nfunction diagram(){return 1;}\n</script></head></html>\n",
+    );
+    write(
+        &root,
+        "site/index.html",
+        b"<!doctype html><html><head><title>Site</title><script>\nfunction page(){return 1;}\n</script></head></html>\n",
+    );
+    let report = plain(&root).report;
+    assert_eq!(
+        file(&report, "docs/architecture.html")["origin"],
+        "generated"
+    );
+    assert_eq!(file(&report, "site/index.html")["origin"], "first_party");
+    assert_eq!(report["inventory"]["totals"]["files"], 1);
+    let functions = report["metrics"]["functions"].as_array().unwrap();
+    assert_eq!(functions.len(), 1);
+    assert_eq!(functions[0]["file"], "site/index.html");
+}
+
+#[test]
 fn gitignored_files_are_listed_but_not_read() {
     let tmp = tempfile::tempdir().unwrap();
     let report = plain(&build_tree(tmp.path())).report;

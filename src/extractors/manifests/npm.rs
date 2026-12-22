@@ -29,6 +29,7 @@ const LOCKFILES: &[&str] = &[
     "npm-shrinkwrap.json",
     "yarn.lock",
     "pnpm-lock.yaml",
+    "bun.lock",
 ];
 
 const SECTIONS: &[(&str, Scope)] = &[

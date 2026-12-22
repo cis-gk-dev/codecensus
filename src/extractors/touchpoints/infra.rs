@@ -39,6 +39,7 @@ pub(super) struct Found {
     terraform_services: BTreeMap<TerraformService, u64>,
     ci_deploy_jobs: u64,
     ops: OpsFacts,
+    node_versions: BTreeMap<String, u64>,
 }
 
 fn bump<T: Ord>(map: &mut BTreeMap<T, u64>, key: T, n: u64) {
@@ -63,6 +64,7 @@ impl Found {
         merge(&mut infra.terraform_services, self.terraform_services);
         infra.ci_deploy_jobs += self.ci_deploy_jobs;
         infra.ops.add(&self.ops);
+        merge(&mut infra.node_versions, self.node_versions);
     }
 }
 
@@ -139,7 +141,44 @@ fn server_for_name(name: &str) -> Option<AppServer> {
 }
 
 pub(super) fn wants_binary(file: &FileInput) -> bool {
-    file.has_extension("war") || file.has_extension("ear")
+    file.has_extension("war")
+        || file.has_extension("ear")
+        || ["msi", "msix", "msixbundle"]
+            .iter()
+            .any(|extension| file.has_extension(extension))
+}
+
+fn is_wrangler_config(name: &str) -> bool {
+    matches!(name, "wrangler.toml" | "wrangler.json" | "wrangler.jsonc")
+        || (name.starts_with("wrangler.")
+            && ["toml", "json", "jsonc"]
+                .iter()
+                .any(|extension| name.ends_with(&format!(".{extension}"))))
+        || name.starts_with("wrangler.config.")
+        || name.starts_with("cloudflare.config.")
+}
+
+fn is_installer_name(name: &str) -> bool {
+    [".vdproj", ".wixproj", ".wxs", ".iss", ".nsi", ".aip"]
+        .iter()
+        .any(|extension| name.ends_with(extension))
+}
+
+fn is_windows_project_name(name: &str) -> bool {
+    name.ends_with(".csproj") || name.ends_with(".vbproj") || name.ends_with(".fsproj")
+}
+
+fn is_node_version_name(name: &str) -> bool {
+    name == ".nvmrc" || name == ".node-version"
+}
+
+fn is_code_file(file: &FileInput) -> bool {
+    [
+        "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "java", "cs", "kt", "kts", "php",
+        "py", "rs", "dart", "swift",
+    ]
+    .iter()
+    .any(|extension| file.has_extension(extension))
 }
 
 /// Text files this module reads. Anything else the other readers want is not
@@ -160,6 +199,10 @@ pub(super) fn wants_text(file: &FileInput) -> bool {
         || ["tf", "service", "timer", "json", "template", "cfn"]
             .iter()
             .any(|e| file.has_extension(e))
+        || is_wrangler_config(&name)
+        || is_installer_name(&name)
+        || is_windows_project_name(&name)
+        || is_node_version_name(&name)
         || ops::wants(file)
 }
 
@@ -169,6 +212,16 @@ pub(super) fn read_binary(file: &FileInput, found: &mut Found) {
     }
     if file.has_extension("ear") {
         bump(&mut found.deployment, DeploymentKind::Ear, 1);
+    }
+    if ["msi", "msix", "msixbundle"]
+        .iter()
+        .any(|extension| file.has_extension(extension))
+    {
+        bump(
+            &mut found.deployment,
+            DeploymentKind::WindowsInstallerArtifact,
+            1,
+        );
     }
 }
 
@@ -200,6 +253,177 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
     }
     if name == "server.xml" || name == "context.xml" {
         server_xml(&name, text, found);
+    }
+    release_evidence(file, &name, text, found);
+}
+
+/// Release and platform indicators: Wrangler configs, Durable Objects, Windows
+/// project types and installers, and Node version files.
+fn release_evidence(file: &FileInput, name: &str, text: &str, found: &mut Found) {
+    if is_wrangler_config(name) {
+        bump(&mut found.deployment, DeploymentKind::CloudflareWrangler, 1);
+    }
+    if durable_objects_evidence(file, name, text) {
+        bump(
+            &mut found.deployment,
+            DeploymentKind::CloudflareDurableObjects,
+            1,
+        );
+    }
+    if is_windows_project_name(name) {
+        windows_project(text, found);
+    }
+    if is_installer_name(name) {
+        bump(&mut found.deployment, DeploymentKind::WindowsInstaller, 1);
+    }
+    if is_node_version_name(name) {
+        node_version_file(text, found);
+    }
+}
+
+fn durable_objects_evidence(file: &FileInput, name: &str, text: &str) -> bool {
+    if is_wrangler_config(name) {
+        return [
+            "durable_objects",
+            "durableObject",
+            "new_sqlite_classes",
+            "new_classes",
+        ]
+        .iter()
+        .any(|marker| text.contains(marker));
+    }
+    is_code_file(file)
+        && (text.contains("DurableObject")
+            || text.contains("durableObject")
+            || text.contains("durable_objects")
+            || text.contains("partyserver"))
+}
+
+/// A Windows project's `OutputType`, and whether a `Library` project is
+/// Windows-targeted. Legacy non-SDK projects count as Windows-targeted.
+fn windows_project(text: &str, found: &mut Found) {
+    let Some(doc) = xml::parse(text) else {
+        return;
+    };
+    let root = doc.root_element();
+    if root.tag_name().name() != "Project" {
+        return;
+    }
+    let sdk_style = root.attribute("Sdk").is_some();
+    let mut win_exe = false;
+    let mut library = false;
+    let mut windows_target = !sdk_style;
+    for node in doc.descendants().filter(|n| n.is_element()) {
+        match node.tag_name().name() {
+            "OutputType" => match node.text().map(str::trim) {
+                Some(value) if value.eq_ignore_ascii_case("WinExe") => win_exe = true,
+                Some(value) if value.eq_ignore_ascii_case("Library") => library = true,
+                _ => {}
+            },
+            "TargetFrameworkVersion" => windows_target = true,
+            "TargetFramework" | "TargetFrameworks" => {
+                if node
+                    .text()
+                    .is_some_and(|value| value.to_ascii_lowercase().contains("-windows"))
+                {
+                    windows_target = true;
+                }
+            }
+            "UseWPF" | "UseWindowsForms" | "UseWinUI" => {
+                if node
+                    .text()
+                    .is_none_or(|value| !value.trim().eq_ignore_ascii_case("false"))
+                {
+                    windows_target = true;
+                }
+            }
+            "Reference" => {
+                if let Some(include) = node.attribute("Include") {
+                    let lower = include.to_ascii_lowercase();
+                    if [
+                        "system.windows.forms",
+                        "presentationframework",
+                        "windowsformsintegration",
+                        "microsoft.winui",
+                        "microsoft.windowsappsdk",
+                    ]
+                    .iter()
+                    .any(|prefix| lower.starts_with(prefix))
+                    {
+                        windows_target = true;
+                    }
+                }
+            }
+            "PackageReference" => {
+                if let Some(include) = node.attribute("Include") {
+                    let lower = include.to_ascii_lowercase();
+                    if lower == "microsoft.windowsappsdk" || lower == "microsoft.winui" {
+                        windows_target = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if win_exe {
+        bump(&mut found.deployment, DeploymentKind::WindowsWinExe, 1);
+    }
+    if library && windows_target {
+        bump(&mut found.deployment, DeploymentKind::WindowsLibrary, 1);
+    }
+}
+
+/// A numeric version with dot-separated digit groups. A leading `v` is
+/// dropped. With `allow_tag_suffix`, a Docker tag may continue after the
+/// version with `-` (`22-bookworm`, `20.11.0-alpine`).
+fn numeric_version(raw: &str, allow_tag_suffix: bool) -> Option<String> {
+    let raw = raw.trim();
+    let raw = raw.strip_prefix(['v', 'V']).unwrap_or(raw);
+    let end = raw
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(raw.len());
+    let (numeric, rest) = raw.split_at(end);
+    if numeric.is_empty()
+        || numeric.starts_with('.')
+        || numeric.ends_with('.')
+        || !numeric
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+    {
+        return None;
+    }
+    if rest.is_empty() || (allow_tag_suffix && (rest.starts_with('-') || rest.starts_with('@'))) {
+        Some(numeric.to_string())
+    } else {
+        None
+    }
+}
+
+fn docker_node_version(image: &str) -> Option<String> {
+    if image.contains('$') {
+        return None;
+    }
+    let no_digest = image.split('@').next().unwrap_or("");
+    let last = no_digest.rsplit('/').next().unwrap_or("");
+    let (_, tag) = last.split_once(':')?;
+    numeric_version(tag, true)
+}
+
+fn node_version_file(text: &str, found: &mut Found) {
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let token = line.split_whitespace().next().unwrap_or("");
+        if let Some(version) = numeric_version(token, false) {
+            bump(
+                &mut found.node_versions,
+                format!("version_file:{version}"),
+                1,
+            );
+        }
+        break;
     }
 }
 
@@ -283,9 +507,12 @@ fn server_xml(name: &str, text: &str, found: &mut Found) {
 }
 
 /// Stages and base image families. A stage that builds on an earlier stage's
-/// alias is not a base image.
+/// alias is not a base image. Node stages also feed `node_versions`: the last
+/// stage is `docker_final`, earlier external Node stages are `docker_build`.
 fn dockerfile(text: &str, found: &mut Found) {
     let mut aliases: BTreeSet<String> = BTreeSet::new();
+    let mut alias_images: BTreeMap<String, String> = BTreeMap::new();
+    let mut stages: Vec<(String, bool)> = Vec::new();
     for raw in text.lines() {
         let line = raw.trim();
         let Some(rest) = strip_instruction(line, "from") else {
@@ -301,7 +528,9 @@ fn dockerfile(text: &str, found: &mut Found) {
             }
             _ => None,
         };
-        if !aliases.contains(&image.to_ascii_lowercase()) {
+        let image_lower = image.to_ascii_lowercase();
+        let from_alias = alias_images.get(&image_lower).cloned();
+        if !aliases.contains(&image_lower) {
             bump(&mut found.base_images, image_family(image), 1);
             match image_pin(image) {
                 Some(Pin::Latest) => found.ops.image_pinning.latest += 1,
@@ -310,9 +539,33 @@ fn dockerfile(text: &str, found: &mut Found) {
                 None => {}
             }
         }
+        let resolved = from_alias.clone().unwrap_or_else(|| image.to_string());
+        stages.push((resolved.clone(), from_alias.is_some()));
         if let Some(alias) = alias {
+            alias_images.insert(alias.clone(), resolved);
             aliases.insert(alias);
         }
+    }
+    let final_index = stages.len().checked_sub(1);
+    for (index, (image, from_alias)) in stages.iter().enumerate() {
+        let is_final = Some(index) == final_index;
+        // A non-final stage that only extends an earlier stage adds no new
+        // builder base image.
+        if *from_alias && !is_final {
+            continue;
+        }
+        if image_family(image) != F::Node {
+            continue;
+        }
+        let Some(version) = docker_node_version(image) else {
+            continue;
+        };
+        let key = if is_final {
+            format!("docker_final:{version}")
+        } else {
+            format!("docker_build:{version}")
+        };
+        bump(&mut found.node_versions, key, 1);
     }
 }
 
@@ -1044,9 +1297,10 @@ fn deploy_jobs(system: CiSystem, text: &str) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{dockerfile, image_family, kubernetes, Found};
+    use super::{dockerfile, image_family, kubernetes, release_evidence, Found};
+    use crate::extract::FileInput;
     use crate::extractors::yaml;
-    use crate::report::{BaseImageFamily as F, KubernetesKind as K};
+    use crate::report::{BaseImageFamily as F, DeploymentKind as D, KubernetesKind as K};
 
     #[test]
     fn image_families_drop_registry_name_and_tag() {
@@ -1214,5 +1468,107 @@ mod tests {
         ]
         .join("\n");
         assert_eq!(deploy_jobs(CiSystem::Jenkins, &jenkins), 1);
+    }
+
+    #[test]
+    fn dockerfile_node_versions_split_final_and_build() {
+        let mut found = Found::default();
+        dockerfile(
+            "FROM node:20.11-alpine AS deps\n\
+             FROM node:22-bookworm AS builder\n\
+             FROM node:22-bookworm AS production\n",
+            &mut found,
+        );
+        assert_eq!(found.node_versions.get("docker_build:20.11"), Some(&1));
+        assert_eq!(found.node_versions.get("docker_build:22"), Some(&1));
+        assert_eq!(found.node_versions.get("docker_final:22"), Some(&1));
+        assert_eq!(found.node_versions.len(), 3);
+
+        let mut found = Found::default();
+        dockerfile("FROM node:20 AS build\nFROM nginx:1.27\n", &mut found);
+        assert_eq!(found.node_versions.get("docker_build:20"), Some(&1));
+        assert_eq!(found.node_versions.len(), 1);
+
+        let mut found = Found::default();
+        dockerfile("FROM node:20 AS base\nFROM base AS runtime\n", &mut found);
+        assert_eq!(found.node_versions.get("docker_build:20"), Some(&1));
+        assert_eq!(found.node_versions.get("docker_final:20"), Some(&1));
+
+        let mut found = Found::default();
+        dockerfile(
+            "FROM node:lts AS a\nFROM node:22.x AS b\nFROM node@sha256:abc AS c\n",
+            &mut found,
+        );
+        assert!(found.node_versions.is_empty());
+    }
+
+    #[test]
+    fn node_version_files_require_a_numeric_version() {
+        let mut found = Found::default();
+        let files = [
+            (".nvmrc", "v22\n"),
+            (".node-version", "20.11.1\n"),
+            (".nvmrc", "lts/*\n"),
+            (".nvmrc", "# comment\n22.x\n"),
+            (".node-version", "node\n"),
+        ];
+        for (name, text) in files {
+            let file = FileInput::for_test(name, text);
+            release_evidence(&file, name, text, &mut found);
+        }
+        assert_eq!(found.node_versions.get("version_file:22"), Some(&1));
+        assert_eq!(found.node_versions.get("version_file:20.11.1"), Some(&1));
+        assert_eq!(found.node_versions.len(), 2);
+    }
+
+    #[test]
+    fn windows_projects_and_installers_are_counted() {
+        let mut found = Found::default();
+        let win_exe = r#"<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup><OutputType>WinExe</OutputType><TargetFrameworkVersion>v4.8</TargetFrameworkVersion></PropertyGroup></Project>"#;
+        let legacy_library = r#"<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup><OutputType>Library</OutputType><TargetFrameworkVersion>v4.8</TargetFrameworkVersion></PropertyGroup></Project>"#;
+        let modern_library = r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Library</OutputType><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>"#;
+        let windows_library = r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Library</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup></Project>"#;
+        for (name, text) in [
+            ("App.csproj", win_exe),
+            ("Legacy.csproj", legacy_library),
+            ("CrossPlatform.csproj", modern_library),
+            ("WindowsLib.csproj", windows_library),
+            ("Setup.vdproj", "\"DeployProject\""),
+            ("package.iss", "[Setup]"),
+        ] {
+            let file = FileInput::for_test(name, text);
+            release_evidence(&file, &name.to_ascii_lowercase(), text, &mut found);
+        }
+        assert_eq!(found.deployment.get(&D::WindowsWinExe), Some(&1));
+        assert_eq!(found.deployment.get(&D::WindowsLibrary), Some(&2));
+        assert_eq!(found.deployment.get(&D::WindowsInstaller), Some(&2));
+    }
+
+    #[test]
+    fn wrangler_and_durable_objects_evidence_is_counted_per_file() {
+        let mut found = Found::default();
+        let wrangler =
+            r#"{"name":"x","durable_objects":{"bindings":[{"name":"P","class_name":"P"}]}}"#;
+        let file = FileInput::for_test("wrangler.jsonc", wrangler);
+        release_evidence(&file, "wrangler.jsonc", wrangler, &mut found);
+        assert_eq!(found.deployment.get(&D::CloudflareWrangler), Some(&1));
+        assert_eq!(found.deployment.get(&D::CloudflareDurableObjects), Some(&1));
+
+        let plain = "{}";
+        let file = FileInput::for_test("worker/wrangler.toml", plain);
+        release_evidence(&file, "wrangler.toml", plain, &mut found);
+        assert_eq!(found.deployment.get(&D::CloudflareWrangler), Some(&2));
+        assert_eq!(found.deployment.get(&D::CloudflareDurableObjects), Some(&1));
+
+        let worker = "type Env = { Pile: DurableObjectNamespace };";
+        let file = FileInput::for_test("party/src/index.ts", worker);
+        release_evidence(&file, "index.ts", worker, &mut found);
+        assert_eq!(found.deployment.get(&D::CloudflareDurableObjects), Some(&2));
+
+        let config = "bindings.durableObject({ worker: \"x\" })";
+        let file = FileInput::for_test("party/cloudflare.config.ts", config);
+        release_evidence(&file, "cloudflare.config.ts", config, &mut found);
+        assert_eq!(found.deployment.get(&D::CloudflareWrangler), Some(&3));
+        assert_eq!(found.deployment.get(&D::CloudflareDurableObjects), Some(&3));
     }
 }

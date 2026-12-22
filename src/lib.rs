@@ -1,5 +1,6 @@
 //! codecensus: offline collector of code and orchestration facts.
 
+pub(crate) mod build_scope;
 mod engine;
 pub mod extract;
 pub mod extractors;

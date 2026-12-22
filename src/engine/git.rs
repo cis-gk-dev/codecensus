@@ -22,7 +22,7 @@
 //! the timeline and its author, but its file changes are skipped, since a
 //! boundary commit "adds" every file the clone kept.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -34,11 +34,13 @@ use gix_object::FindExt;
 use gix_ref::file::ReferenceExt;
 use time::OffsetDateTime;
 
+#[cfg(test)]
+use super::input::FileKey;
 use super::privacy::{Ident, Identifiers};
-use super::walk::Root;
+use super::walk::{Entry, Root};
 use crate::report::{
     AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
-    GitLimit, GitStatus, MonthCommits, Source, MAX_PAIRS,
+    GitLimit, GitStatus, MonthCommits, Secrets, Source, MAX_PAIRS,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -211,6 +213,38 @@ pub(super) struct ScannedFile {
     pub rel: String,
 }
 
+/// `HEAD` tree membership by scan root, for the secret-tracking join.
+/// `state` returns `Some(true)` when `HEAD`'s tree holds a blob or symlink at
+/// the file's relative path, `Some(false)` when `HEAD` was read and has no
+/// file there, and `None` when membership is unknown (`--no-git`, no
+/// repository at the root, or `HEAD` or its tree could not be read).
+#[derive(Debug, Default)]
+pub(super) struct SecretMembership {
+    head_files: BTreeMap<usize, BTreeSet<Vec<u8>>>,
+}
+
+impl SecretMembership {
+    pub(super) fn state(&self, root_index: usize, rel: &str) -> Option<bool> {
+        self.head_files
+            .get(&root_index)
+            .map(|paths| paths.contains(rel.as_bytes()))
+    }
+}
+
+/// Folds per-file secret hit counts in `secrets` into its fixed tracking
+/// buckets, using the `HEAD` membership of each walked file. Call after the
+/// secrets extractor has finished and before the report is serialized.
+pub(super) fn apply_secret_tracking(
+    membership: &SecretMembership,
+    secrets: &mut Secrets,
+    entries: &[Entry],
+) {
+    secrets.track_file_hits(|file| {
+        let entry = entries.get(file.index())?;
+        membership.state(entry.root_index, &entry.rel())
+    });
+}
+
 #[derive(Default)]
 struct FileAcc {
     commits: u64,
@@ -256,18 +290,18 @@ struct Acc<'a> {
 /// given up as unknown.
 const MAX_BEHIND: u64 = 100_000;
 
-pub(super) fn collect(
+pub(super) fn collect_with_membership(
     roots: &[Root],
     scanned: &[ScannedFile],
     ids: &Identifiers,
     options: &GitOptions,
     now: i64,
     alias: &Mailmap,
-) -> (Git, GitCoverage, Option<Source>) {
+) -> (Git, GitCoverage, Option<Source>, SecretMembership) {
     let mut coverage = GitCoverage::default();
     if !options.enabled {
         coverage.status = GitStatus::Disabled;
-        return (Git::default(), coverage, None);
+        return (Git::default(), coverage, None, SecretMembership::default());
     }
     let mut acc = Acc {
         ids,
@@ -294,6 +328,8 @@ pub(super) fn collect(
     }
 
     let deadline = Instant::now() + options.timeout;
+    let scanned_roots: HashSet<usize> = scanned.iter().map(|file| file.root_index).collect();
+    let mut head_files: BTreeMap<usize, BTreeSet<Vec<u8>>> = BTreeMap::new();
     let mut source = None;
     for root in roots {
         let Some(git_dir) = git_dir_of(&root.path) else {
@@ -306,6 +342,7 @@ pub(super) fn collect(
         // Only the first repository, in root order, describes the scanned
         // commit; later ones are read for history only.
         let want_source = source.is_none();
+        let want_membership = scanned_roots.contains(&root.index);
         match read_repository(
             &git_dir,
             &root.path,
@@ -314,6 +351,7 @@ pub(super) fn collect(
             options,
             deadline,
             want_source,
+            want_membership,
             alias,
         ) {
             Err(Unreadable) => {}
@@ -322,6 +360,9 @@ pub(super) fn collect(
                 coverage.shallow_repositories += u64::from(report.shallow);
                 coverage.commits_unreadable += report.unreadable;
                 coverage.stopped = coverage.stopped.or(report.stopped);
+                if let Some(paths) = report.head_files {
+                    head_files.insert(root.index, paths);
+                }
                 if source.is_none() {
                     source = report.source.map(|found| Source {
                         head: ids.commit(&found.head.to_string()),
@@ -345,7 +386,12 @@ pub(super) fn collect(
     } else {
         GitStatus::NoRepository
     };
-    (build(acc, options, now), coverage, source)
+    (
+        build(acc, options, now),
+        coverage,
+        source,
+        SecretMembership { head_files },
+    )
 }
 
 impl GitCoverage {
@@ -383,6 +429,9 @@ struct RepoReport {
     stopped: Option<GitLimit>,
     /// The HEAD commit and working-tree state, for `meta.source`.
     source: Option<RepoSource>,
+    /// Every file path in the `HEAD` tree, when it was read for secret
+    /// membership. `None` when the tree could not be read (unknown).
+    head_files: Option<BTreeSet<Vec<u8>>>,
 }
 
 /// Raw source facts of one repository, before the privacy layer.
@@ -402,6 +451,7 @@ fn read_repository(
     options: &GitOptions,
     deadline: Instant,
     want_source: bool,
+    want_membership: bool,
     alias: &Mailmap,
 ) -> Result<RepoReport, Unreadable> {
     let hash = gix_hash::Kind::Sha1;
@@ -441,9 +491,14 @@ fn read_repository(
         unreadable: 0,
         stopped: None,
         source: None,
+        head_files: None,
     };
 
     let Some(tip) = head_commit(&store, &odb, git_dir)? else {
+        if want_membership {
+            // A readable repository with no commit has no file in HEAD.
+            report.head_files = Some(BTreeSet::new());
+        }
         return Ok(report);
     };
     // A repository's own `.mailmap` wins; `--author-alias` stands in for
@@ -453,6 +508,11 @@ fn read_repository(
         Err(_) => alias.clone(),
     };
     let head = read_commit(&odb, &tip, &mut Vec::new());
+    if want_membership {
+        report.head_files = head
+            .as_ref()
+            .and_then(|commit| head_tree_paths(&odb, commit.tree, deadline));
+    }
     let head_time = head.as_ref().and_then(|commit| commit.time);
     let dirty = match (&head, want_source) {
         (Some(commit), true) => is_dirty(root, git_dir, &odb, commit.tree, deadline),
@@ -749,6 +809,45 @@ fn is_dirty(
         }
     }
     false
+}
+
+/// Every file path (blob or symlink) in the `HEAD` tree, by slash-separated
+/// raw path bytes. Submodule entries are left out. Returns `None` when the
+/// tree or any subtree cannot be read, or the deadline passes, so an unread
+/// tree never makes a path look absent.
+fn head_tree_paths(
+    odb: &gix_odb::Handle,
+    tree: ObjectId,
+    deadline: Instant,
+) -> Option<BTreeSet<Vec<u8>>> {
+    use gix_object::bstr::ByteSlice;
+    use gix_object::tree::EntryKind;
+
+    let mut paths = BTreeSet::new();
+    let mut stack = vec![(tree, Vec::new())];
+    let mut buf = Vec::new();
+    while let Some((id, prefix)) = stack.pop() {
+        if Instant::now() >= deadline {
+            return None;
+        }
+        let entries = odb.find_tree_iter(&id, &mut buf).ok()?;
+        for entry in entries {
+            let entry = entry.ok()?;
+            let mut path = prefix.clone();
+            path.extend_from_slice(entry.filename.as_bytes());
+            match entry.mode.kind() {
+                EntryKind::Tree => {
+                    path.push(b'/');
+                    stack.push((entry.oid.to_owned(), path));
+                }
+                EntryKind::Blob | EntryKind::BlobExecutable | EntryKind::Link => {
+                    paths.insert(path);
+                }
+                EntryKind::Commit => {}
+            }
+        }
+    }
+    Some(paths)
 }
 
 /// Every file (blob or symlink) in a tree, by slash-separated path. Submodule
@@ -1201,5 +1300,61 @@ mod tests {
     fn an_alias_file_that_cannot_be_read_names_only_its_argument_path() {
         let error = load_alias(Path::new("/nonexistent/alias-file")).unwrap_err();
         assert!(error.contains("--author-alias file /nonexistent/alias-file"));
+    }
+
+    fn secret_entry(name: &str) -> Entry {
+        Entry {
+            root_index: 0,
+            path: PathBuf::from(name),
+            dirs: Vec::new(),
+            name: name.to_string(),
+            kind: super::super::walk::Kind::File,
+            size: 1,
+            gitignored: false,
+            excluded: false,
+        }
+    }
+
+    #[test]
+    fn secret_tracking_join_uses_walk_order_and_head_membership() {
+        let entries = vec![secret_entry("tracked.py"), secret_entry("local.py")];
+        let mut membership = SecretMembership::default();
+        membership
+            .head_files
+            .insert(0, BTreeSet::from([b"tracked.py".to_vec()]));
+
+        let mut secrets = Secrets::default();
+        secrets.record_file_hits(FileKey::new(0), 2);
+        secrets.record_file_hits(FileKey::new(1), 1);
+        apply_secret_tracking(&membership, &mut secrets, &entries);
+
+        use crate::report::SecretCount;
+        assert_eq!(
+            secrets.tracking["present_at_head"],
+            SecretCount {
+                files: 1,
+                occurrences: 2
+            }
+        );
+        assert_eq!(
+            secrets.tracking["absent_at_head"],
+            SecretCount {
+                files: 1,
+                occurrences: 1
+            }
+        );
+        assert!(!secrets.tracking.contains_key("unknown"));
+        assert!(secrets.file_hits.is_empty());
+    }
+
+    #[test]
+    fn secret_membership_is_unknown_without_a_readable_head_tree() {
+        let membership = SecretMembership::default();
+        assert_eq!(membership.state(0, "a.py"), None);
+
+        let mut membership = SecretMembership::default();
+        membership.head_files.insert(0, BTreeSet::new());
+        assert_eq!(membership.state(0, "a.py"), Some(false));
+        assert_eq!(membership.state(1, "a.py"), None);
     }
 }

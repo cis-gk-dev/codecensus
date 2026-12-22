@@ -491,6 +491,7 @@ expression: report
     "iac": {},
     "kubernetes_files": 0,
     "kubernetes_kinds": {},
+    "node_versions": {},
     "ops": {
       "ci_test_commands": 0,
       "image_pinning": {
@@ -645,13 +646,16 @@ expression: report
       "comments": 1,
       "files": 4
     },
+    "unmatched_compile_count": 0,
+    "unmatched_compile_files": [],
     "unrecognized_files": 1,
     "vendored": {
       "blanks": 0,
       "code": 0,
       "comments": 0,
       "files": 0
-    }
+    },
+    "version_sources": {}
   },
   "invisible_logic": {
     "dynamic_code": {},
@@ -676,7 +680,7 @@ expression: report
       "root_count": 1
     },
     "privacy": "hashed",
-    "schema_version": "0.39.0"
+    "schema_version": "0.40.0"
   },
   "metrics": {
     "functions": [
@@ -901,7 +905,13 @@ expression: report
         "occurrences": 2
       }
     },
-    "total": 2
+    "total": 2,
+    "tracking": {
+      "unknown": {
+        "files": 2,
+        "occurrences": 2
+      }
+    }
   },
   "tests": {
     "assertions": {},
@@ -1037,6 +1047,7 @@ expression: report
     }
   },
   "touchpoints": {
+    "browser_automation": {},
     "cloud": {
       "aws": {
         "evidence": 2,
@@ -1102,6 +1113,7 @@ expression: report
         "files": 2
       }
     },
+    "providers": {},
     "queues": {
       "sqs": {
         "evidence": 2,

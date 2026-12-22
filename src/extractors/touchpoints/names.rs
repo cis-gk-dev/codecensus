@@ -5,8 +5,8 @@
 //! value by [`value_hits`] and a configuration key by [`config_key`].
 
 use crate::report::{
-    CloudKind as C, ConfigKey, DatabaseKind as D, HttpClientKind as H, ProtocolKind as P,
-    QueueKind as Q, ScheduleKind as S, WebServiceKind as W,
+    BrowserToolKind as B, CloudKind as C, ConfigKey, DatabaseKind as D, HttpClientKind as H,
+    ProtocolKind as P, ProviderKind as E, QueueKind as Q, ScheduleKind as S, WebServiceKind as W,
 };
 
 /// One thing a file touches. The report maps it to its section.
@@ -19,6 +19,8 @@ pub(super) enum Hit {
     Proto(P),
     Sched(S),
     Cloud(C),
+    Provider(E),
+    Browser(B),
     FileIo,
 }
 
@@ -271,6 +273,46 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("googleapis", Hit::Cloud(C::Gcp)),
     ("firebase-admin", Hit::Cloud(C::Gcp)),
     ("com.google.firebase", Hit::Cloud(C::Gcp)),
+    // Cloudflare Workers and Durable Objects.
+    ("cloudflare", Hit::Cloud(C::Cloudflare)),
+    ("@cloudflare", Hit::Cloud(C::Cloudflare)),
+    ("wrangler", Hit::Cloud(C::Cloudflare)),
+    ("partyserver", Hit::Cloud(C::Cloudflare)),
+    // External providers.
+    ("apify", Hit::Provider(E::Apify)),
+    ("@apify", Hit::Provider(E::Apify)),
+    ("com.apify", Hit::Provider(E::Apify)),
+    ("@ai-sdk/google", Hit::Provider(E::GoogleGemini)),
+    ("@google/genai", Hit::Provider(E::GoogleGemini)),
+    ("@google/generative-ai", Hit::Provider(E::GoogleGemini)),
+    ("@google-cloud/vertexai", Hit::Provider(E::GoogleGemini)),
+    ("google.generativeai", Hit::Provider(E::GoogleGemini)),
+    ("google.genai", Hit::Provider(E::GoogleGemini)),
+    ("com.google.genai", Hit::Provider(E::GoogleGemini)),
+    ("com.google.cloud.vertexai", Hit::Provider(E::GoogleGemini)),
+    ("browserbase", Hit::Provider(E::Browserbase)),
+    ("@browserbasehq/sdk", Hit::Provider(E::Browserbase)),
+    ("browserless", Hit::Provider(E::Browserless)),
+    ("@browserless", Hit::Provider(E::Browserless)),
+    ("scrapingbee", Hit::Provider(E::Scrapingbee)),
+    ("scraperapi", Hit::Provider(E::Scraperapi)),
+    ("brightdata", Hit::Provider(E::Brightdata)),
+    ("@brightdata", Hit::Provider(E::Brightdata)),
+    ("zenrows", Hit::Provider(E::Zenrows)),
+    // Browser automation tools, kept apart from external providers.
+    ("playwright", Hit::Browser(B::Playwright)),
+    ("@playwright", Hit::Browser(B::Playwright)),
+    ("puppeteer", Hit::Browser(B::Puppeteer)),
+    ("pyppeteer", Hit::Browser(B::Puppeteer)),
+    ("@puppeteer", Hit::Browser(B::Puppeteer)),
+    ("selenium", Hit::Browser(B::Selenium)),
+    ("org.openqa.selenium", Hit::Browser(B::Selenium)),
+    ("openqa.selenium", Hit::Browser(B::Selenium)),
+    ("webdriverio", Hit::Browser(B::Webdriverio)),
+    ("@wdio", Hit::Browser(B::Webdriverio)),
+    ("cypress", Hit::Browser(B::Cypress)),
+    ("nightwatch", Hit::Browser(B::Nightwatch)),
+    ("@browserbasehq/stagehand", Hit::Browser(B::Stagehand)),
 ];
 
 /// JavaScript module names matched whole.
@@ -287,6 +329,7 @@ const JS_MODULES: &[(&str, Hit)] = &[
     ("needle", Hit::Http(H::OtherJs)),
     ("request", Hit::Http(H::OtherJs)),
     ("request-promise", Hit::Http(H::OtherJs)),
+    ("cf/config", Hit::Cloud(C::Cloudflare)),
 ];
 
 /// Dart package names matched whole: the packages whose names carry no
@@ -320,6 +363,7 @@ const DART_PACKAGES: &[(&str, Hit)] = &[
     ("cloud_functions", Hit::Cloud(C::Gcp)),
     ("amplify_flutter", Hit::Cloud(C::Aws)),
     ("amplify_auth_cognito", Hit::Cloud(C::Aws)),
+    ("google_generative_ai", Hit::Provider(E::GoogleGemini)),
 ];
 
 /// Rust crate names matched whole, with `-` read as `_`, plus the standard
@@ -361,6 +405,7 @@ const RUST_CRATES: &[(&str, Hit)] = &[
     ("std::fs", Hit::FileIo),
     ("tokio::fs", Hit::FileIo),
     ("async_std::fs", Hit::FileIo),
+    ("google_generative_ai", Hit::Provider(E::GoogleGemini)),
 ];
 
 /// Python module names, matched whole or as the start of a dotted name
@@ -448,6 +493,7 @@ const SWIFT_MODULES: &[(&str, Hit)] = &[
     ("awsdynamodb", Hit::Cloud(C::Aws)),
     ("firebasedatabase", Hit::Db(D::Other)),
     ("firebasefirestore", Hit::Db(D::Other)),
+    ("googlegenerativeai", Hit::Provider(E::GoogleGemini)),
 ];
 
 fn boundary(c: char) -> bool {
@@ -566,6 +612,15 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
         Lang::Js => match name {
             "XMLHttpRequest" => Hit::Http(H::XmlHttpRequest),
             "axios" => Hit::Http(H::Axios),
+            "ApifyClient" => Hit::Provider(E::Apify),
+            "GoogleGenerativeAI" | "GoogleGenAI" => Hit::Provider(E::GoogleGemini),
+            "Stagehand" => Hit::Browser(B::Stagehand),
+            "DurableObject"
+            | "DurableObjectNamespace"
+            | "DurableObjectState"
+            | "DurableObjectStorage"
+            | "DurableObjectStub"
+            | "DurableObjectId" => Hit::Cloud(C::Cloudflare),
             _ => return None,
         },
         Lang::Php => match name {

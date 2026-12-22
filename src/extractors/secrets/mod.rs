@@ -21,6 +21,7 @@ mod gitleaks;
 pub struct SecretsExtractor;
 
 pub struct Found {
+    key: crate::extract::FileKey,
     hits: detect::Hits,
     class: PathClass,
     file: Option<Ident>,
@@ -101,6 +102,7 @@ impl Extractor for SecretsExtractor {
     fn extract(&self, file: &FileInput) -> Result<Found, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
         Ok(Found {
+            key: file.key(),
             hits: detect::scan_file(text, style_of(file), &file.name_lowercase()),
             class: path_class(file),
             file: file.id().cloned(),
@@ -130,6 +132,7 @@ impl Extractor for SecretsExtractor {
                 continue;
             }
             section.files_with_secrets += 1;
+            section.record_file_hits(found.key, total);
             section.total += total;
             section
                 .path_classes
