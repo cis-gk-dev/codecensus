@@ -501,7 +501,9 @@ pub enum ScheduleKind {
     /// `tokio::time::interval` in Rust, `@tasks.loop` in Python. A JavaScript
     /// file is server code when it imports a Node module, reads `process`, sits
     /// in a server directory, or shows no UI marker in a scan whose
-    /// `package.json` files declare no UI framework.
+    /// `package.json` files declare no UI framework. A `<script>` of an HTML,
+    /// Vue, Svelte or Astro file is UI code whatever it reads, and Astro
+    /// frontmatter and markup expressions are server code.
     RecurringTimer,
     /// A cron-shaped value (five or six fields with a `*`) in YAML, compose or
     /// an environment file. It can be a setting that no code reads.

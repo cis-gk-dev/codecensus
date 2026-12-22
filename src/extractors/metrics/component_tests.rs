@@ -381,7 +381,7 @@ fn an_astro_file_gives_frontmatter_scripts_and_expressions() {
         found,
         [
             (
-                Script,
+                Frontmatter,
                 TypeScript,
                 "import Card from './Card.astro';\nconst items: string[] = [];"
             ),

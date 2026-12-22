@@ -428,7 +428,9 @@ pub enum RouteFramework {
     Rails,
     Axum,
     /// A path the code compares by hand (`url.pathname === '/x'`), as a Worker
-    /// or a bare HTTP server does. One per distinct path in a file.
+    /// or a bare HTTP server does. One per distinct path in a file. Astro
+    /// frontmatter counts; a comparison in markup or in the script of a page
+    /// picks what to show and does not.
     PathComparison,
 }
 
@@ -457,7 +459,9 @@ pub enum AuthKind {
     /// authentication file in a `middleware` directory, `[Authorize]`,
     /// `@PreAuthorize`, `@login_required`.
     RouteGuard,
-    /// Server code that reads the `Authorization` header.
+    /// Server code that reads the `Authorization` header. The script of an
+    /// HTML, Vue, Svelte or Astro page is not server code; Astro frontmatter
+    /// is.
     AuthorizationHeader,
 }
 

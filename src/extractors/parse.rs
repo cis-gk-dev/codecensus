@@ -74,7 +74,7 @@ pub(super) fn source_trees(file: &FileInput) -> Result<Option<SourceTrees>, Fail
         return Ok(None);
     }
     let mut scripts = component::scripts_of(file)?;
-    scripts.trees.retain(|t| t.kind == RegionKind::Script);
+    scripts.trees.retain(|t| t.kind != RegionKind::Expression);
     let Some(language) = component::main_language(&scripts.trees) else {
         return Ok(None);
     };

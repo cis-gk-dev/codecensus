@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
 use crate::extract::FileInput;
+use crate::extractors::component::RegionKind;
 use crate::report::{
     AuthKind, DatabaseKind, DeviceCapability, HttpClientKind, ProviderKind, QueueKind,
     RouteFramework as R, ScheduleKind, StorageKind, WebScrapingKind,
@@ -49,16 +50,40 @@ pub(super) struct Facts {
     pub pending_timers: Vec<u64>,
 }
 
+/// Where the code of a tree runs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Server,
+    /// On the server, to build the markup of a page.
+    Markup,
+    Browser,
+    /// Neither the path nor the format says. The rest of the file can.
+    Unknown,
+}
+
+impl Side {
+    fn of(lang: Lang, file: &FileInput, region: Option<RegionKind>) -> Self {
+        match region {
+            Some(RegionKind::Frontmatter) => Self::Server,
+            Some(RegionKind::Expression) => Self::Markup,
+            Some(RegionKind::Script) => Self::Browser,
+            None if lang == Lang::Js && scope::is_ui_path(file) => Self::Browser,
+            None => Self::Unknown,
+        }
+    }
+}
+
 struct Walk<'a> {
     lang: Lang,
     /// The nodes from the root to the current one.
     path: Vec<Node<'a>>,
     source: &'a [u8],
     file: &'a FileInput,
+    side: Side,
     imports: BTreeSet<String>,
     seen: &'a mut Seen,
     facts: &'a mut Facts,
-    timers: Vec<u64>,
+    timers: Vec<(Side, u64)>,
     /// `process.env` or `document` and similar, seen anywhere in the file.
     server_marker: bool,
     ui_marker: bool,
@@ -73,9 +98,12 @@ struct Walk<'a> {
     compared: BTreeMap<String, bool>,
 }
 
+/// Reads the trees of one file as one: a path, a marker or an import belongs
+/// to the file, however many scripts it has. The trees of a component come
+/// with their region; a source file is one tree without.
 pub(super) fn read<'a>(
     lang: Lang,
-    root: Node<'a>,
+    trees: &[(Node<'a>, Option<RegionKind>)],
     source: &'a [u8],
     file: &'a FileInput,
     imports: &[(String, u64)],
@@ -93,6 +121,7 @@ pub(super) fn read<'a>(
         lang,
         source,
         file,
+        side: Side::Unknown,
         imports,
         seen,
         facts,
@@ -109,8 +138,16 @@ pub(super) fn read<'a>(
         outbound_interface: false,
         compared: BTreeMap::new(),
     };
-    walk.run(root);
-    walk.finish();
+    for (root, region) in trees {
+        walk.side = Side::of(lang, file, *region);
+        let served = walk.serves_http;
+        walk.run(*root);
+        if walk.side == Side::Browser {
+            // A `Response` made in a page answers no request to the server.
+            walk.serves_http = served;
+        }
+    }
+    walk.finish(trees.iter().any(|(_, region)| region.is_some()));
 }
 
 const STRING_KINDS: &[&str] = &[
@@ -389,7 +426,7 @@ impl<'a> Walk<'a> {
     }
 
     fn is_server_code(&self) -> bool {
-        self.lang != Lang::Js || !scope::is_ui_path(self.file)
+        self.side != Side::Browser
     }
 
     /// A string that is only a link target: a JSX `href`.
@@ -668,7 +705,8 @@ impl<'a> Walk<'a> {
         }
         match callee {
             "setInterval" | "globalThis.setInterval" => {
-                self.timers.push(node.start_position().row as u64 + 1);
+                let line = node.start_position().row as u64 + 1;
+                self.timers.push((self.side, line));
             }
             "createOpenAI" => {
                 let endpoint = self.endpoint(args.first().copied(), "baseURL", "openai.com");
@@ -844,9 +882,10 @@ impl<'a> Walk<'a> {
     }
 
     /// Records one hand-compared path. A comparison joined with a method test
-    /// for another method does not accept a POST.
+    /// for another method does not accept a POST. In a page, and in the markup
+    /// of one, a comparison picks what to show and serves nothing.
     fn compare(&mut self, node: Node<'a>, path: &str) {
-        if !path.starts_with('/') {
+        if !path.starts_with('/') || matches!(self.side, Side::Browser | Side::Markup) {
             return;
         }
         let mut around = node;
@@ -1408,7 +1447,7 @@ impl<'a> Walk<'a> {
     }
 
     /// What only the whole file decides: file routes, timers, schema keys.
-    fn finish(self) {
+    fn finish(self, component: bool) {
         let Walk {
             file,
             imports,
@@ -1421,21 +1460,25 @@ impl<'a> Walk<'a> {
             seen.env.extend(self.schema_keys);
         }
         if self.lang == Lang::Js {
-            let ui = scope::is_ui_path(file) || self.ui_marker || has(UI_LIBRARIES);
+            let ui = self.ui_marker || has(UI_LIBRARIES);
             let server = scope::in_server_dir(file)
                 || self.server_marker
                 || has(NODE_BUILTINS)
                 || has(SERVER_LIBRARIES);
-            if !ui {
-                for line in self.timers {
-                    if server {
+            for (side, line) in self.timers {
+                match side {
+                    Side::Browser => {}
+                    Side::Unknown if ui => {}
+                    Side::Unknown if !server => facts.pending_timers.push(line),
+                    Side::Unknown | Side::Server | Side::Markup => {
                         seen.line = line;
                         seen.use_of(Hit::Sched(ScheduleKind::RecurringTimer));
-                    } else {
-                        facts.pending_timers.push(line);
                     }
                 }
             }
+        }
+        // A component is a page or a part of one, never a handler by its path.
+        if self.lang == Lang::Js && !component {
             let in_middleware = file.in_dir("middleware") || file.in_dir("middlewares");
             let stem = file.file_stem().to_ascii_lowercase();
             if in_middleware
@@ -1453,9 +1496,6 @@ impl<'a> Walk<'a> {
                 self.event_handler,
                 facts,
             );
-            if scope::is_ui_path(file) {
-                return;
-            }
         }
         if self.outbound_interface {
             facts.routes.remove(&R::Spring);

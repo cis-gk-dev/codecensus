@@ -101,11 +101,15 @@ impl ScriptLanguage {
     }
 }
 
-/// Whether a region is a script (or Astro frontmatter) or one expression of
-/// the markup.
+/// What a region of a component file is, which also says where it runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum RegionKind {
+    /// Astro frontmatter, which runs on the server only.
+    Frontmatter,
+    /// A `<script>`, which runs in the page. A framework can render a Vue or
+    /// Svelte component on the server as well; its script is still page code.
     Script,
+    /// One `{...}` of Astro markup, run on the server to build the page.
     Expression,
 }
 
@@ -148,7 +152,7 @@ pub(super) fn holds_code(file: &FileInput) -> bool {
 pub(super) fn main_language(trees: &[ScriptTree]) -> Option<ScriptLanguage> {
     trees
         .iter()
-        .find(|t| t.kind == RegionKind::Script)
+        .find(|t| t.kind != RegionKind::Expression)
         .or_else(|| trees.first())
         .map(|t| t.language)
 }
@@ -291,7 +295,7 @@ fn scan(kind: ComponentKind, source: &str, mut visit: impl FnMut(RawBlock) -> bo
     if kind == ComponentKind::Astro {
         if let Some((start, end, after)) = frontmatter(source) {
             let block = RawBlock {
-                kind: RegionKind::Script,
+                kind: RegionKind::Frontmatter,
                 language: ScriptLanguage::TypeScript,
                 start_byte: start,
                 end_byte: end,

@@ -170,7 +170,7 @@ pub(super) fn read(
     if !scope::is_test(file) {
         surface::read(
             lang,
-            root,
+            &[(root, None)],
             text.as_bytes(),
             file,
             &signals.imports,
@@ -222,17 +222,20 @@ pub(super) fn read_component(
     }
     decide(Lang::Js, &signals, seen);
     if !scope::is_test(file) {
-        for script in &scripts.trees {
-            surface::read(
-                Lang::Js,
-                script.tree.root_node(),
-                text.as_bytes(),
-                file,
-                &signals.imports,
-                seen,
-                facts,
-            );
-        }
+        let trees: Vec<_> = scripts
+            .trees
+            .iter()
+            .map(|script| (script.tree.root_node(), Some(script.kind)))
+            .collect();
+        surface::read(
+            Lang::Js,
+            &trees,
+            text.as_bytes(),
+            file,
+            &signals.imports,
+            seen,
+            facts,
+        );
     }
     Ok(scripts.syntax_errors)
 }

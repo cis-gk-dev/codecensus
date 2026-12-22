@@ -290,6 +290,80 @@ fn routes_webhooks_and_authentication() {
 }
 
 #[test]
+fn the_script_of_a_page_is_not_server_code() {
+    const TIMER: &str = "setInterval(tick, 1000);\n\
+         const secret = process.client ? null : request.headers.authorization;\n\
+         const token = request.headers.get('authorization');\n\
+         if (url.pathname === '/a') show(new Response('a'));\n";
+    let page = |tag: &str| format!("<{tag}>\n{TIMER}</script>\n<p>x</p>\n");
+    let surface = |path: &str, text: &str| {
+        let report = plain(&[("package.json", "{}"), (path, text)]);
+        let touchpoints = &report["touchpoints"];
+        (
+            touchpoints["schedules"].clone(),
+            touchpoints["http_surface"]["routes"].clone(),
+            touchpoints["http_surface"]["authentication"].clone(),
+        )
+    };
+    let none = (json!({}), json!({}), json!({}));
+    let once = json!({"files": 1, "evidence": 1});
+    let twice = json!({"files": 1, "evidence": 2});
+    let server = (
+        json!({"recurring_timer": once}),
+        json!({"path_comparison": 1}),
+        json!({"authorization_header": twice}),
+    );
+
+    for (path, tag) in [
+        ("index.html", "script"),
+        ("pages/index.vue", "script setup lang=\"ts\""),
+        ("server/Status.vue", "script"),
+        ("src/routes/+page.svelte", "script"),
+        ("src/pages/index.astro", "script"),
+        ("src/pages/index.astro", "script is:inline"),
+    ] {
+        assert_eq!(surface(path, &page(tag)), none, "{path} {tag}");
+    }
+    // The same code in a plain server file, and in Astro's frontmatter
+    // wherever the component sits.
+    assert_eq!(surface("src/server.js", TIMER), server);
+    for path in ["src/pages/index.astro", "src/components/Card.astro"] {
+        let text = format!("---\n{TIMER}---\n{}", page("script"));
+        assert_eq!(surface(path, &text), server, "{path}");
+    }
+    let expression =
+        "---\nconst a = 1;\n---\n<p>{Astro.request.headers.get('authorization')}</p>\n";
+    assert_eq!(
+        surface("src/pages/index.astro", expression).2,
+        json!({"authorization_header": once})
+    );
+}
+
+#[test]
+fn a_component_is_one_file_however_many_scripts_it_has() {
+    // The markup picks what to show by the path, which serves nothing.
+    let astro = "---\nif (url.pathname === '/a') return new Response('a');\n---\n\
+         <p>{url.pathname === '/a' ? 'x' : 'y'}</p>\n<p>{url.pathname === '/b' ? 'x' : 'y'}</p>\n";
+    let script = "<script>\nif (url.pathname === '/c') show(new Response('c'));\n</script>\n";
+    let report = plain(&[
+        ("package.json", r#"{"dependencies":{"next":"15"}}"#),
+        ("src/pages/index.astro", astro),
+        ("index.html", &script.repeat(2)),
+        (
+            "pages/api/Docs.vue",
+            "<script>\nexport default {};\n</script>\n",
+        ),
+        (
+            "middleware/Auth.vue",
+            "<script>\nlet a;\n</script>\n<script setup>\nlet b;\n</script>\n",
+        ),
+    ]);
+    let surface = &report["touchpoints"]["http_surface"];
+    assert_eq!(surface["routes"], json!({"path_comparison": 1}));
+    assert_eq!(surface["authentication"], json!({}));
+}
+
+#[test]
 fn delivery_reads_runners_scripts_and_channels() {
     let report = plain(&[
         (
