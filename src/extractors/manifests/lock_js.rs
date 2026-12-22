@@ -5,6 +5,7 @@
 //! matched against the `package.json` files by name and range ([`YarnGraph`]).
 //! From those roots a walk tells which packages only development needs.
 
+use crate::extractors::jsonc::strip_jsonc;
 use std::collections::HashMap;
 
 use serde_json::{Map, Value};
@@ -613,90 +614,6 @@ fn yarn_pair(line: &str) -> Option<(&str, &str)> {
         None => line.split_once(' ')?,
     };
     Some((key, value.trim().trim_matches('"')))
-}
-
-/// `bun.lock` is JSONC: comments and trailing commas are allowed.
-fn strip_jsonc(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut without_comments = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    let mut in_string = false;
-    let mut escaped = false;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if in_string {
-            without_comments.push(b);
-            if escaped {
-                escaped = false;
-            } else if b == b'\\' {
-                escaped = true;
-            } else if b == b'"' {
-                in_string = false;
-            }
-            i += 1;
-            continue;
-        }
-        if b == b'"' {
-            in_string = true;
-            without_comments.push(b);
-            i += 1;
-        } else if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
-            while i < bytes.len() && bytes[i] != b'\n' {
-                i += 1;
-            }
-        } else if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
-            i += 2;
-            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                i += 1;
-            }
-            i = (i + 2).min(bytes.len());
-            without_comments.push(b' ');
-        } else {
-            without_comments.push(b);
-            i += 1;
-        }
-    }
-    let mut out = Vec::with_capacity(without_comments.len());
-    let mut i = 0;
-    let mut in_string = false;
-    let mut escaped = false;
-    while i < without_comments.len() {
-        let b = without_comments[i];
-        if in_string {
-            out.push(b);
-            if escaped {
-                escaped = false;
-            } else if b == b'\\' {
-                escaped = true;
-            } else if b == b'"' {
-                in_string = false;
-            }
-            i += 1;
-            continue;
-        }
-        if b == b'"' {
-            in_string = true;
-            out.push(b);
-            i += 1;
-            continue;
-        }
-        if b == b',' {
-            let mut j = i + 1;
-            while j < without_comments.len() && without_comments[j].is_ascii_whitespace() {
-                j += 1;
-            }
-            if without_comments
-                .get(j)
-                .is_some_and(|&next| next == b'}' || next == b']')
-            {
-                i += 1;
-                continue;
-            }
-        }
-        out.push(b);
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_default()
 }
 
 fn parse_bun_json(text: &str) -> Option<Map<String, Value>> {

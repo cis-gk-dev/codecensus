@@ -4,8 +4,8 @@ use serde_json::Value;
 
 use super::Found;
 use crate::extract::FileInput;
-use crate::extractors::manifests::{lock::strip_jsonc, xml};
 use crate::extractors::parse::syntax_tree;
+use crate::extractors::{jsonc::strip_jsonc, manifests::xml};
 use crate::report::{ApplicationEvidence as E, ApplicationKind as K};
 
 /// npm packages that render pages, by exact name.

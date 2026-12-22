@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::extract::{Extractor, FileInput};
 use crate::report::{
     BrowserToolKind, CloudKind, DatabaseKind as D, HttpClientKind as H, ProtocolKind, ProviderKind,
-    QueueKind, ScheduleKind,
+    QueueKind, ScheduleKind, StorageKind, WebScrapingKind,
 };
 
 use super::names::Hit;
@@ -116,7 +116,7 @@ fn laravel_schedule_calls() {
 fn manifests_report_cloud_and_driver_families_only() {
     let json = "{\"dependencies\":{\"@aws-sdk/client-s3\":\"3\",\"@internal-billing/core\":\"1\",\"pg\":\"8\"}}";
     let found = evidence("package.json", json);
-    assert_eq!(found[&Hit::Cloud(CloudKind::Aws)], 1);
+    assert_eq!(found[&Hit::S3Client], 1, "`finish` tells which store");
     assert_eq!(found[&Hit::Db(D::Postgresql)], 1);
     assert_eq!(found.len(), 2);
 }
@@ -231,7 +231,9 @@ fn kotlin_imports_types_calls_and_strings() {
         found.contains_key(&Hit::FileIo),
         "java.io.File, File() and Files"
     );
-    assert_eq!(found.len(), 8, "coroutines name nothing");
+    assert_eq!(found[&Hit::Provider(ProviderKind::Firebase)], 1);
+    assert_eq!(found[&Hit::Provider(ProviderKind::FirebaseAuth)], 1);
+    assert_eq!(found.len(), 10, "coroutines name nothing");
 }
 
 #[test]
@@ -252,7 +254,8 @@ fn dart_imports_calls_strings_and_pubspec() {
     );
     assert_eq!(found[&Hit::FileIo], 1);
     assert_eq!(found[&Hit::Db(D::Mongodb)], 1);
-    assert_eq!(found.len(), 6, "flutter and http_parser name nothing");
+    assert_eq!(found[&Hit::Db(D::Firestore)], 1);
+    assert_eq!(found.len(), 7, "flutter and http_parser name nothing");
 
     let pubspec = "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n  dio: ^5.0.0\n  mongo_dart: ^0.9.0\ndev_dependencies:\n  drift: ^2.0.0\nflutter:\n  http: nope\n";
     let found = evidence("pubspec.yaml", pubspec);
@@ -300,6 +303,7 @@ fn rust_use_paths_calls_strings_and_cargo_toml() {
     assert_eq!(found[&Hit::Db(D::Other)], 1);
     assert_eq!(found[&Hit::Queue(QueueKind::Sqs)], 1);
     assert_eq!(found[&Hit::Cloud(CloudKind::Aws)], 1);
+    assert_eq!(found[&Hit::S3Client], 1);
     assert_eq!(found[&Hit::Queue(QueueKind::Rabbitmq)], 1);
     assert_eq!(
         found[&Hit::FileIo],
@@ -311,7 +315,7 @@ fn rust_use_paths_calls_strings_and_cargo_toml() {
     assert!(!found.contains_key(&Hit::Proto(ProtocolKind::Smtp)));
     assert_eq!(
         found.len(),
-        9,
+        10,
         "ureq is in a comment; crate:: names nothing"
     );
 
@@ -322,7 +326,7 @@ fn rust_use_paths_calls_strings_and_cargo_toml() {
     assert!(found.contains_key(&Hit::Http(H::RustHttp)));
     assert!(found.contains_key(&Hit::Db(D::Sqlite)));
     assert!(found.contains_key(&Hit::Queue(QueueKind::Rabbitmq)));
-    assert!(found.contains_key(&Hit::Cloud(CloudKind::Aws)));
+    assert!(found.contains_key(&Hit::S3Client));
     assert!(found.contains_key(&Hit::Db(D::Other)));
     assert_eq!(found.len(), 5, "serde names nothing");
 }
@@ -337,13 +341,14 @@ fn python_imports_calls_and_strings() {
         Hit::Http(H::PythonHttp),
         Hit::Db(D::Postgresql),
         Hit::Cloud(CloudKind::Gcp),
-        Hit::Cloud(CloudKind::Aws),
+        Hit::Storage(StorageKind::GoogleCloudStorage),
+        Hit::Boto,
         Hit::FileIo,
         Hit::Db(D::Mongodb),
     ] {
         assert!(found.contains_key(&expected), "{expected:?}: {found:?}");
     }
-    assert_eq!(found.len(), 6, "{found:?}");
+    assert_eq!(found.len(), 7, "{found:?}");
 }
 
 #[test]
@@ -356,12 +361,13 @@ fn swift_imports_types_and_strings() {
         Hit::Db(D::Sqlite),
         Hit::Db(D::Other),
         Hit::Cloud(CloudKind::Gcp),
+        Hit::Provider(ProviderKind::FirebaseAuth),
         Hit::FileIo,
         Hit::Db(D::Mongodb),
     ] {
         assert!(found.contains_key(&expected), "{expected:?}: {found:?}");
     }
-    assert_eq!(found.len(), 6, "{found:?}");
+    assert_eq!(found.len(), 7, "{found:?}");
 }
 
 #[test]
@@ -432,4 +438,83 @@ fn cloudflare_wrangler_durable_objects_and_sdk_imports() {
         r#"{"dependencies":{"partyserver":"1"},"devDependencies":{"wrangler":"4"}}"#,
     );
     assert_eq!(packages[&Hit::Cloud(CloudKind::Cloudflare)], 1);
+}
+
+#[test]
+fn a_url_literal_with_no_plausible_host_is_not_a_service() {
+    let ftp = Hit::Proto(ProtocolKind::Ftp);
+    for source in [
+        "let bad = ['ftp://x', 'file:///a', 'postgres://']; check(bad);",
+        "assert(!isWeb('ftp://x'));",
+    ] {
+        assert!(evidence("src/urls.ts", source).is_empty(), "{source}");
+    }
+    assert_eq!(hit("src/a.ts", "put('ftp://files.acme.io/in');", ftp), 1);
+    let db = "connect(`postgres://${user}:${password}@${host}/app`);";
+    assert_eq!(hit("src/a.ts", db, Hit::Db(D::Postgresql)), 1);
+}
+
+#[test]
+fn sqlite_and_libsql_drivers_are_databases() {
+    for (module, kind) in [
+        ("node:sqlite", D::Sqlite),
+        ("bun:sqlite", D::Sqlite),
+        ("better-sqlite3", D::Sqlite),
+        ("@libsql/client", D::Libsql),
+        ("drizzle-orm/libsql", D::Libsql),
+        ("@duckdb/node-api", D::Duckdb),
+    ] {
+        let source = format!("import x from '{module}';");
+        assert_eq!(hit("src/a.ts", &source, Hit::Db(kind)), 1, "{module}");
+    }
+    assert!(evidence("src/a.ts", "import x from './sqlite';").is_empty());
+    let lazy = "const { drizzle } = await import('drizzle-orm/d1');";
+    assert_eq!(hit("src/a.ts", lazy, Hit::Db(D::CloudflareD1)), 1);
+}
+
+#[test]
+fn node_https_counts_as_a_client_and_not_as_a_server() {
+    let client = Hit::Http(H::NodeHttp);
+    for source in [
+        "import { request } from 'node:https';\nrequest(url);",
+        "import https from 'https';\nhttps.get(url);",
+    ] {
+        assert_eq!(hit("src/a.ts", source, client), 1, "{source}");
+    }
+    for source in [
+        "import http from 'http';\nhttp.createServer(f);",
+        "import { get } from './http';\nhttp.get(url);",
+    ] {
+        assert_eq!(hit("src/a.ts", source, client), 0, "{source}");
+    }
+}
+
+#[test]
+fn an_openai_compatible_package_is_not_openai() {
+    let found = evidence(
+        "src/a.ts",
+        "import { createOpenAICompatible } from '@ai-sdk/openai-compatible';",
+    );
+    assert_eq!(
+        found.into_keys().collect::<Vec<_>>(),
+        [Hit::Provider(ProviderKind::OpenaiCompatible)]
+    );
+}
+
+#[test]
+fn vendor_names_in_a_table_are_not_evidence() {
+    let source = "pub const T: &[&str] = &[\"api.openai.com\", \"sentry\", \"stripe\", \"authorization\", \"stripe-signature\", \"for update skip locked\"];\n";
+    assert!(evidence("src/table.rs", source).is_empty());
+    let tests = "#[cfg(test)]\nmod tests {\n    fn f() { get(\"https://api.openai.com\"); std::env::var(\"X\"); }\n}\n";
+    assert!(evidence("src/table.rs", tests).is_empty());
+}
+
+#[test]
+fn crawling_tools_and_proxies_have_kinds() {
+    let found = evidence(
+        "src/main.ts",
+        "import { PlaywrightCrawler } from '@crawlee/playwright';\nconst proxyConfiguration = await Actor.createProxyConfiguration(x);\n",
+    );
+    assert_eq!(found[&Hit::Scrape(WebScrapingKind::Crawlee)], 1);
+    assert_eq!(found[&Hit::Scrape(WebScrapingKind::ProxyConfiguration)], 1);
 }

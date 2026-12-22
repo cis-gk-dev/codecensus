@@ -103,7 +103,10 @@ fn providers_and_browser_tools_are_separate_fields() {
 #[test]
 fn platform_release_indicators_are_counted() {
     let report = project();
-    assert_eq!(report["touchpoints"]["cloud"]["cloudflare"]["files"], 2);
+    assert_eq!(
+        report["touchpoints"]["cloud"]["cloudflare"]["files"], 3,
+        "the package, the Worker types and the Wrangler configuration"
+    );
     assert_eq!(
         report["infra"]["deployment"],
         json!({

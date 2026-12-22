@@ -48,7 +48,7 @@ pub(in crate::extractors) mod cargo;
 mod composer;
 mod dotnet;
 pub(in crate::extractors) mod gradle;
-pub(in crate::extractors) mod lock;
+mod lock;
 mod lock_js;
 mod model;
 mod npm;

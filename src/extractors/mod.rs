@@ -15,6 +15,7 @@ pub mod ecosystems;
 pub mod graph;
 pub mod inventory;
 pub mod invisible;
+mod jsonc;
 pub mod manifests;
 pub mod metrics;
 mod parse;

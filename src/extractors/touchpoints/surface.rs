@@ -1,0 +1,1610 @@
+//! What source code outside tests serves, reads and runs: routes, webhooks,
+//! authentication, environment variables, external hosts, recurring timers,
+//! and how storage and model clients are pointed at an endpoint.
+//!
+//! One walk over the tree `code` already parsed. A path, header or variable
+//! name is compared with a table or counted, and dropped; only host names and
+//! variable names travel to `finish`, which turns them into counts.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use tree_sitter::Node;
+
+use crate::extract::FileInput;
+use crate::report::{
+    AuthKind, DatabaseKind, DeviceCapability, HttpClientKind, ProviderKind, QueueKind,
+    RouteFramework as R, ScheduleKind, StorageKind, WebScrapingKind,
+};
+
+use super::names::{driver_hit, Hit, Lang};
+use super::{hosts, scope, Seen};
+
+/// How the clients of one SDK are created: at the vendor's own endpoint, at
+/// another one, or with options that cannot be read.
+#[derive(Default)]
+pub(super) struct Clients {
+    pub own: u64,
+    pub custom: BTreeSet<Option<StorageKind>>,
+    pub unknown: u64,
+}
+
+impl Clients {
+    pub fn add(&mut self, other: &Clients) {
+        self.own += other.own;
+        self.custom.extend(&other.custom);
+        self.unknown += other.unknown;
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Facts {
+    pub routes: BTreeMap<R, u64>,
+    pub webhooks: u64,
+    pub signatures: u64,
+    pub s3: Clients,
+    pub boto: Clients,
+    pub openai: Clients,
+    /// Lines of `setInterval` calls in a file that shows neither a server nor
+    /// a user interface marker.
+    pub pending_timers: Vec<u64>,
+}
+
+struct Walk<'a> {
+    lang: Lang,
+    /// The nodes from the root to the current one.
+    path: Vec<Node<'a>>,
+    source: &'a [u8],
+    file: &'a FileInput,
+    imports: BTreeSet<String>,
+    seen: &'a mut Seen,
+    facts: &'a mut Facts,
+    timers: Vec<u64>,
+    /// `process.env` or `document` and similar, seen anywhere in the file.
+    server_marker: bool,
+    ui_marker: bool,
+    serves_http: bool,
+    whole_env: bool,
+    schema_keys: BTreeSet<String>,
+    exported_verbs: BTreeSet<String>,
+    default_export: bool,
+    event_handler: bool,
+    outbound_interface: bool,
+    /// Paths compared by hand, and whether one comparison accepts a POST.
+    compared: BTreeMap<String, bool>,
+}
+
+pub(super) fn read<'a>(
+    lang: Lang,
+    root: Node<'a>,
+    source: &'a [u8],
+    file: &'a FileInput,
+    imports: &[(String, u64)],
+    seen: &'a mut Seen,
+    facts: &'a mut Facts,
+) {
+    let imports = imports
+        .iter()
+        .map(|(name, _)| {
+            let lower = name.to_ascii_lowercase();
+            lower.strip_prefix("node:").unwrap_or(&lower).to_string()
+        })
+        .collect();
+    let mut walk = Walk {
+        lang,
+        source,
+        file,
+        imports,
+        seen,
+        facts,
+        path: Vec::new(),
+        timers: Vec::new(),
+        server_marker: false,
+        ui_marker: false,
+        serves_http: false,
+        whole_env: false,
+        schema_keys: BTreeSet::new(),
+        exported_verbs: BTreeSet::new(),
+        default_export: false,
+        event_handler: false,
+        outbound_interface: false,
+        compared: BTreeMap::new(),
+    };
+    walk.run(root);
+    walk.finish();
+}
+
+const STRING_KINDS: &[&str] = &[
+    "string",
+    "template_string",
+    "string_literal",
+    "raw_string_literal",
+    "verbatim_string_literal",
+    "interpolated_string_expression",
+    "encapsed_string",
+    "multiline_string_literal",
+    "line_string_literal",
+    "multi_line_string_literal",
+];
+
+const CALL_KINDS: &[&str] = &[
+    "call_expression",
+    "call",
+    "method_invocation",
+    "invocation_expression",
+    "function_call_expression",
+    "member_call_expression",
+    "scoped_call_expression",
+    "new_expression",
+    "object_creation_expression",
+];
+
+const VERBS: &[&str] = &[
+    "get", "post", "put", "patch", "delete", "head", "options", "all",
+];
+
+const NODE_BUILTINS: &[&str] = &[
+    "fs",
+    "fs/promises",
+    "path",
+    "http",
+    "https",
+    "http2",
+    "net",
+    "child_process",
+    "os",
+    "crypto",
+    "worker_threads",
+    "cluster",
+];
+
+const SERVER_LIBRARIES: &[&str] = &[
+    "express",
+    "fastify",
+    "hono",
+    "koa",
+    "@nestjs/common",
+    "discord.js",
+    "bullmq",
+    "pg",
+    "ws",
+];
+
+const UI_LIBRARIES: &[&str] = &[
+    "react",
+    "react-dom",
+    "vue",
+    "svelte",
+    "preact",
+    "solid-js",
+    "@angular/core",
+    "three",
+    "jquery",
+];
+
+/// Headers that carry a webhook signature, lowercase.
+const SIGNATURE_HEADERS: &[&str] = &[
+    "stripe-signature",
+    "x-hub-signature",
+    "x-hub-signature-256",
+    "x-line-signature",
+    "x-slack-signature",
+    "x-signature-ed25519",
+    "x-twilio-signature",
+    "x-shopify-hmac-sha256",
+    "x-gitlab-token",
+    "svix-signature",
+    "webhook-signature",
+    "x-square-hmacsha256-signature",
+    "x-payjp-webhook-token",
+    "paypal-transmission-sig",
+    "paddle-signature",
+    "x-zm-signature",
+    "x-webhook-signature",
+    "x-cal-signature-256",
+];
+
+/// Functions of vendor SDKs that verify a webhook signature.
+const VERIFY_FUNCTIONS: &[&str] = &[
+    "constructEvent",
+    "constructEventAsync",
+    "construct_event",
+    "ConstructEvent",
+    "validateSignature",
+    "verifyKeyMiddleware",
+    "verifySlackRequest",
+    "validateRequest",
+    "validateExpressRequest",
+];
+
+const GUARD_FUNCTIONS: &[&str] = &[
+    "bearerAuth",
+    "basicAuth",
+    "requireAuth",
+    "withAuth",
+    "clerkMiddleware",
+    "authMiddleware",
+    "requireUserSession",
+    "getServerSession",
+];
+
+/// A literal without its prefix letters and quotes.
+fn literal(raw: &str) -> &str {
+    let Some(at) = raw.find(['"', '\'', '`']) else {
+        return raw;
+    };
+    if at > 4 {
+        return raw;
+    }
+    raw[at..]
+        .trim_end_matches('#')
+        .trim_matches(['"', '\'', '`'])
+}
+
+fn upper_snake(name: &str) -> bool {
+    name.len() >= 3
+        && name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// A path word `webhook` or `webhooks` that starts or is a segment, or ends
+/// one as in `/stripe-webhook`.
+pub(super) fn names_webhook(path: &str) -> bool {
+    path.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| word.eq_ignore_ascii_case("webhook") || word.eq_ignore_ascii_case("webhooks"))
+}
+
+impl<'a> Walk<'a> {
+    fn text(&self, node: Node<'a>) -> &'a str {
+        node.utf8_text(self.source).unwrap_or("")
+    }
+
+    /// The parent of a node on the current path. `Node::parent` walks down from
+    /// the root, which is quadratic in a deeply nested file.
+    fn up(&self, node: Node<'a>) -> Option<Node<'a>> {
+        let at = self.path.iter().rposition(|on| on.id() == node.id())?;
+        self.path.get(at.checked_sub(1)?).copied()
+    }
+
+    fn compact(&self, node: Node<'a>) -> String {
+        if node.byte_range().len() > 400 {
+            return String::new();
+        }
+        self.text(node)
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect()
+    }
+
+    fn at(&mut self, node: Node<'a>) {
+        self.seen.line = node.start_position().row as u64 + 1;
+    }
+
+    fn hit(&mut self, node: Node<'a>, hit: Hit) {
+        self.at(node);
+        self.seen.use_of(hit);
+    }
+
+    fn imports_any(&self, names: &[&str]) -> bool {
+        self.imports.iter().any(|import| {
+            names.iter().any(|name| {
+                import == name
+                    || import
+                        .strip_prefix(name)
+                        .is_some_and(|rest| rest.starts_with(['.', '/', ':']))
+            })
+        })
+    }
+
+    fn route(&mut self, framework: R, path: Option<&str>, posts: bool) {
+        *self.facts.routes.entry(framework).or_default() += 1;
+        if posts && path.is_some_and(names_webhook) {
+            self.facts.webhooks += 1;
+        }
+    }
+
+    fn run(&mut self, root: Node<'a>) {
+        let mut stack = vec![(root, 0)];
+        while let Some((node, depth)) = stack.pop() {
+            self.path.truncate(depth);
+            self.path.push(node);
+            let kind = node.kind();
+            if matches!(kind, "comment" | "line_comment" | "block_comment") {
+                continue;
+            }
+            if self.lang == Lang::Rust && self.is_rust_test(node) {
+                continue;
+            }
+            if STRING_KINDS.contains(&kind) {
+                self.string(node);
+            } else if CALL_KINDS.contains(&kind) {
+                self.call(node);
+            } else {
+                match self.lang {
+                    Lang::Js => self.js(node),
+                    Lang::Python => self.python(node),
+                    Lang::Java | Lang::Kotlin => self.jvm(node),
+                    Lang::Csharp => self.csharp(node),
+                    Lang::Php | Lang::Dart | Lang::Swift | Lang::Rust => self.index_env(node),
+                }
+            }
+            let mut cursor = node.walk();
+            let children: Vec<Node<'a>> = node.children(&mut cursor).collect();
+            stack.extend(children.into_iter().rev().map(|child| (child, depth + 1)));
+        }
+    }
+
+    /// A Rust item under `#[cfg(test)]` or `#[test]`.
+    fn is_rust_test(&self, node: Node<'a>) -> bool {
+        if !matches!(node.kind(), "mod_item" | "function_item") {
+            return false;
+        }
+        let mut before = node.prev_named_sibling();
+        while let Some(item) = before {
+            match item.kind() {
+                "attribute_item" => {
+                    let text = self.compact(item);
+                    if text.contains("cfg(test)") || text == "#[test]" {
+                        return true;
+                    }
+                }
+                "line_comment" | "block_comment" => {}
+                _ => return false,
+            }
+            before = item.prev_named_sibling();
+        }
+        false
+    }
+
+    // Strings.
+
+    fn string(&mut self, node: Node<'a>) {
+        let parent = self.up(node).map_or("", |p| p.kind());
+        if self.lang == Lang::Python && parent == "expression_statement" {
+            return;
+        }
+        let value = literal(self.text(node));
+        if value.len() > 20_000 || value.is_empty() {
+            return;
+        }
+        self.at(node);
+        if value.contains("://") && !self.is_link(node) {
+            self.seen.url(value);
+        }
+        if value.len() > 40 && is_queue_query(value) {
+            self.seen.use_of(Hit::Queue(QueueKind::DatabaseQueue));
+        }
+        if value.len() <= 40 {
+            let lower = value.to_ascii_lowercase();
+            if SIGNATURE_HEADERS.contains(&lower.as_str()) && self.is_read(node) {
+                self.facts.signatures += 1;
+            } else if lower == "cf-access-jwt-assertion" && self.is_read(node) {
+                self.seen
+                    .use_of(Hit::Provider(ProviderKind::CloudflareAccess));
+            } else if lower == "authorization" && self.is_server_code() && self.is_read(node) {
+                self.seen.use_of(Hit::Auth(AuthKind::AuthorizationHeader));
+            }
+        }
+    }
+
+    fn is_server_code(&self) -> bool {
+        self.lang != Lang::Js || !scope::is_ui_path(self.file)
+    }
+
+    /// A string that is only a link target: a JSX `href`.
+    fn is_link(&self, node: Node<'a>) -> bool {
+        let mut up = self.up(node);
+        for _ in 0..2 {
+            let Some(parent) = up else {
+                return false;
+            };
+            if parent.kind() == "jsx_attribute" {
+                return parent
+                    .named_child(0)
+                    .is_some_and(|name| self.text(name) == "href");
+            }
+            up = self.up(parent);
+        }
+        false
+    }
+
+    /// True for the name a header or key is read by: the last argument of a
+    /// reading call (`headers.get('x')`), or an index that is not assigned to.
+    fn is_read(&self, node: Node<'a>) -> bool {
+        let mut child = node;
+        let Some(mut parent) = self.up(node) else {
+            return false;
+        };
+        if matches!(
+            parent.kind(),
+            "argument" | "value_argument" | "keyword_argument"
+        ) {
+            child = parent;
+            parent = match self.up(parent) {
+                Some(up) => up,
+                None => return false,
+            };
+        }
+        match parent.kind() {
+            "arguments" | "argument_list" | "value_arguments" => {
+                if parent
+                    .named_child(parent.named_child_count().saturating_sub(1) as u32)
+                    .map(|last| last.id())
+                    != Some(child.id())
+                {
+                    return false;
+                }
+                let Some(call) = self.up(parent) else {
+                    return false;
+                };
+                let callee = self.callee(call, parent);
+                let last = last_segment(&callee);
+                matches!(
+                    last,
+                    "get"
+                        | "getHeader"
+                        | "getRequestHeader"
+                        | "header"
+                        | "has"
+                        | "getFirst"
+                        | "Header"
+                        | "GetValue"
+                        | "TryGetValue"
+                )
+            }
+            "subscript_expression"
+            | "subscript"
+            | "element_access_expression"
+            | "bracketed_argument_list"
+            | "index_expression" => {
+                let index = if parent.kind() == "bracketed_argument_list" {
+                    match self.up(parent) {
+                        Some(up) => up,
+                        None => return false,
+                    }
+                } else {
+                    parent
+                };
+                let assigned = self.up(index).is_some_and(|up| {
+                    matches!(
+                        up.kind(),
+                        "assignment_expression" | "assignment" | "augmented_assignment_expression"
+                    ) && up.child_by_field_name("left").map(|left| left.id()) == Some(index.id())
+                });
+                !assigned
+            }
+            _ => false,
+        }
+    }
+
+    // Calls.
+
+    /// The called name with its receiver, without spaces or type arguments:
+    /// the text before the argument list.
+    fn callee(&self, call: Node<'a>, arguments: Node<'a>) -> String {
+        let end = arguments.start_byte().max(call.start_byte());
+        // A chain of calls nests, so only the end of a long one is read.
+        let start = call.start_byte().max(end.saturating_sub(800));
+        let raw = String::from_utf8_lossy(&self.source[start..end]);
+        let tail_start = raw
+            .char_indices()
+            .rev()
+            .nth(199)
+            .map_or(0, |(index, _)| index);
+        let mut name: String = raw[tail_start..]
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        if matches!(call.kind(), "new_expression" | "object_creation_expression") {
+            name = name.strip_prefix("new").unwrap_or(&name).to_string();
+        }
+        if name.ends_with('>') {
+            if let Some(at) = name.find('<') {
+                name.truncate(at);
+            }
+        }
+        name.trim_end_matches("?.").to_string()
+    }
+
+    fn arguments<'t>(&self, call: Node<'t>) -> Option<Node<'t>> {
+        call.child_by_field_name("arguments").or_else(|| {
+            let mut cursor = call.walk();
+            let found = call.children(&mut cursor).find(|child| {
+                matches!(
+                    child.kind(),
+                    "value_arguments" | "arguments" | "argument_list" | "call_suffix"
+                )
+            });
+            found
+        })
+    }
+
+    fn argument_nodes<'t>(&self, arguments: Node<'t>) -> Vec<Node<'t>> {
+        let mut cursor = arguments.walk();
+        arguments
+            .named_children(&mut cursor)
+            .filter(|child| !child.kind().contains("comment"))
+            .map(|child| {
+                if matches!(child.kind(), "argument" | "value_argument") {
+                    child.named_child(0).unwrap_or(child)
+                } else {
+                    child
+                }
+            })
+            .collect()
+    }
+
+    fn first_string(&self, arguments: &[Node<'a>]) -> Option<&'a str> {
+        let first = arguments.first()?;
+        STRING_KINDS
+            .contains(&first.kind())
+            .then(|| literal(self.text(*first)))
+    }
+
+    fn call(&mut self, node: Node<'a>) {
+        let Some(list) = self.arguments(node) else {
+            return;
+        };
+        let callee = self.callee(node, list);
+        if callee.is_empty() {
+            return;
+        }
+        let args = self.argument_nodes(list);
+        let first = self.first_string(&args);
+        let last = last_segment(&callee).to_string();
+        if VERIFY_FUNCTIONS.contains(&last.as_str()) && !args.is_empty() {
+            self.facts.signatures += 1;
+        }
+        if GUARD_FUNCTIONS.contains(&last.as_str()) || callee == "passport.authenticate" {
+            self.hit(node, Hit::Auth(AuthKind::RouteGuard));
+        }
+        match self.lang {
+            Lang::Js => self.js_call(node, &callee, &last, &args, first),
+            Lang::Python => self.python_call(node, &callee, &last, &args, first),
+            Lang::Java | Lang::Kotlin => match last.as_str() {
+                "getenv" if callee.ends_with("System.getenv") => self.env(first),
+                "scheduleAtFixedRate" | "scheduleWithFixedDelay" => {
+                    self.hit(node, Hit::Sched(ScheduleKind::RecurringTimer));
+                }
+                "endpointOverride" | "withEndpointConfiguration" => self.custom_endpoint(list),
+                _ => {}
+            },
+            Lang::Csharp => match last.as_str() {
+                "GetEnvironmentVariable" => self.env(first),
+                "PeriodicTimer" => self.hit(node, Hit::Sched(ScheduleKind::RecurringTimer)),
+                "UseAuthentication" | "AddAuthentication" => {
+                    self.hit(node, Hit::Auth(AuthKind::Framework));
+                }
+                "MapGet" | "MapPost" | "MapPut" | "MapDelete" | "MapPatch" | "MapMethods"
+                    if first.is_some() =>
+                {
+                    let accepts = matches!(last.as_str(), "MapPost" | "MapMethods");
+                    self.route(R::AspNet, first, accepts);
+                }
+                _ => {}
+            },
+            Lang::Php => self.php_call(node, &callee, &last, &args, first),
+            Lang::Rust => match last.as_str() {
+                "var" | "var_os"
+                    if callee.ends_with("env::var") || callee.ends_with("env::var_os") =>
+                {
+                    self.env(first);
+                }
+                "interval" if callee.ends_with("time::interval") => {
+                    self.hit(node, Hit::Sched(ScheduleKind::RecurringTimer));
+                }
+                "endpoint_url" => self.custom_endpoint(list),
+                "route"
+                    if first.is_some_and(|p| p.starts_with('/')) && self.imports_any(&["axum"]) =>
+                {
+                    let posts = args.get(1).is_some_and(|handler| {
+                        let text = self.text(*handler);
+                        text.contains("post(") || text.contains("any(")
+                    });
+                    self.route(R::Axum, first, posts);
+                }
+                _ => {}
+            },
+            Lang::Dart => {
+                if last == "fromEnvironment" {
+                    self.env(first);
+                }
+            }
+            Lang::Swift => {
+                if callee == "getenv" {
+                    self.env(first);
+                }
+            }
+        }
+    }
+
+    fn env(&mut self, name: Option<&str>) {
+        let Some(name) = name else {
+            return;
+        };
+        let valid = !name.is_empty()
+            && name.len() <= 100
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if valid {
+            self.seen.env.insert(name.to_string());
+        }
+    }
+
+    fn js_call(
+        &mut self,
+        node: Node<'a>,
+        callee: &str,
+        last: &str,
+        args: &[Node<'a>],
+        first: Option<&str>,
+    ) {
+        if matches!(callee, "createServer") || last == "createServer" || last == "writeHead" {
+            self.serves_http = true;
+        }
+        if node.kind() == "new_expression" {
+            match callee {
+                "Response" | "NextResponse" => self.serves_http = true,
+                "S3Client" | "S3" => {
+                    if self.imports_any(&["@aws-sdk/client-s3"]) {
+                        let endpoint =
+                            self.endpoint(args.first().copied(), "endpoint", "amazonaws.com");
+                        record(&mut self.facts.s3, endpoint);
+                    }
+                }
+                "OpenAI" => {
+                    let endpoint = self.endpoint(args.first().copied(), "baseURL", "openai.com");
+                    record(&mut self.facts.openai, endpoint);
+                }
+                "ProxyConfiguration" => {
+                    self.hit(node, Hit::Scrape(WebScrapingKind::ProxyConfiguration));
+                }
+                _ => {}
+            }
+            return;
+        }
+        if last.ends_with("EventHandler") && !callee.contains('.') {
+            self.event_handler = true;
+        }
+        match callee {
+            "setInterval" | "globalThis.setInterval" => {
+                self.timers.push(node.start_position().row as u64 + 1);
+            }
+            "createOpenAI" => {
+                let endpoint = self.endpoint(args.first().copied(), "baseURL", "openai.com");
+                record(&mut self.facts.openai, endpoint);
+            }
+            "Deno.env.get" => {
+                self.server_marker = true;
+                self.env(first);
+            }
+            "Response.json" => self.serves_http = true,
+            "https.request" | "https.get" | "http.request" | "http.get" | "http2.connect"
+                if self.imports_any(&["http", "https", "http2"]) =>
+            {
+                self.hit(node, Hit::Http(HttpClientKind::NodeHttp));
+            }
+            _ => {}
+        }
+        if callee.ends_with("navigator.bluetooth.requestDevice") {
+            self.hit(node, Hit::Device(DeviceCapability::Bluetooth));
+        } else if callee.contains("navigator.geolocation.") {
+            self.hit(node, Hit::Device(DeviceCapability::Location));
+        } else if callee == "Notification.requestPermission"
+            || callee.ends_with("pushManager.subscribe")
+        {
+            self.hit(node, Hit::Device(DeviceCapability::Notifications));
+        } else if last == "getUserMedia" {
+            let options = args.first().map_or("", |arg| self.text(*arg));
+            if options.contains("audio") {
+                self.hit(node, Hit::Device(DeviceCapability::Microphone));
+            }
+            if options.contains("video") {
+                self.hit(node, Hit::Device(DeviceCapability::Camera));
+            }
+        }
+        match last {
+            "createProxyConfiguration" => {
+                self.hit(node, Hit::Scrape(WebScrapingKind::ProxyConfiguration));
+            }
+            "upsertJobScheduler" => self.hit(node, Hit::Sched(ScheduleKind::JsScheduler)),
+            "skipLocked" => self.hit(node, Hit::Queue(QueueKind::DatabaseQueue)),
+            _ => {}
+        }
+        self.js_route(callee, last, args, first);
+        self.js_path_test(node, callee, last, first);
+    }
+
+    fn js_framework(&self) -> Option<R> {
+        [
+            (&["express"][..], R::Express),
+            (&["fastify"][..], R::Fastify),
+            (&["hono", "@hono/zod-openapi"][..], R::Hono),
+            (&["koa-router", "@koa/router"][..], R::Koa),
+        ]
+        .into_iter()
+        .find(|(names, _)| self.imports_any(names))
+        .map(|(_, framework)| framework)
+    }
+
+    fn js_route(&mut self, callee: &str, last: &str, args: &[Node<'a>], first: Option<&str>) {
+        if !callee.contains('.') {
+            return;
+        }
+        let Some(framework) = self.js_framework() else {
+            return;
+        };
+        if VERBS.contains(&last) || last == "del" {
+            if args.len() >= 2 && first.is_some_and(|path| path.starts_with(['/', '*'])) {
+                self.route(framework, first, matches!(last, "post" | "all"));
+            }
+            return;
+        }
+        if last != "route" {
+            return;
+        }
+        if framework == R::Fastify {
+            let options = args.first().filter(|arg| arg.kind() == "object").copied();
+            if let Some(url) = options.and_then(|object| self.property(object, "url")) {
+                let path = literal(self.text(url));
+                self.route(framework, Some(path), true);
+            }
+        } else if framework == R::Express
+            && args.len() == 1
+            && first.is_some_and(|path| path.starts_with('/'))
+        {
+            self.route(framework, first, true);
+        }
+    }
+
+    /// The value of a property of an object literal.
+    fn property<'t>(&self, object: Node<'t>, name: &str) -> Option<Node<'t>> {
+        let mut cursor = object.walk();
+        let found = object.named_children(&mut cursor).find(|pair| {
+            pair.kind() == "pair"
+                && pair
+                    .child_by_field_name("key")
+                    .is_some_and(|key| literal(self.text(key)) == name)
+        });
+        found.and_then(|pair| pair.child_by_field_name("value"))
+    }
+
+    /// Where a client's options point it.
+    fn endpoint(&self, options: Option<Node<'a>>, key: &str, own_domain: &str) -> Endpoint {
+        let Some(options) = options else {
+            return Endpoint::Own;
+        };
+        if options.kind() != "object" {
+            return Endpoint::Unknown;
+        }
+        if let Some(value) = self.property(options, key) {
+            return self.endpoint_value(value, own_domain);
+        }
+        let mut cursor = options.walk();
+        let hidden = options.named_children(&mut cursor).any(|child| {
+            child.kind() == "spread_element"
+                || (child.kind() == "shorthand_property_identifier" && self.text(child) == key)
+        });
+        if hidden {
+            Endpoint::Unknown
+        } else {
+            Endpoint::Own
+        }
+    }
+
+    fn endpoint_value(&self, value: Node<'a>, own_domain: &str) -> Endpoint {
+        let raw = self.text(value);
+        if STRING_KINDS.contains(&value.kind()) {
+            return match hosts::external(literal(raw)) {
+                Some(found) if found.host.ends_with(own_domain) => Endpoint::Own,
+                Some(found) => Endpoint::Custom(found.hits.iter().find_map(|hit| match hit {
+                    Hit::Storage(kind) => Some(*kind),
+                    _ => None,
+                })),
+                None => Endpoint::Unknown,
+            };
+        }
+        let optional = ["undefined", "?", "||", "??", "None", " if "]
+            .iter()
+            .any(|marker| raw.contains(marker));
+        if optional || value.kind() == "undefined" {
+            return Endpoint::Unknown;
+        }
+        // A name or an environment read: another host in this file tells which.
+        Endpoint::Variable
+    }
+
+    fn custom_endpoint(&mut self, arguments: Node<'a>) {
+        let text = self.text(arguments);
+        if text.contains("localhost") || text.contains("127.0.0.1") {
+            self.facts.s3.unknown += 1;
+        } else {
+            record(&mut self.facts.s3, Endpoint::Variable);
+        }
+    }
+
+    /// `pathname.startsWith('/x')` and `pathname.match(/^\/x/)`.
+    fn js_path_test(&mut self, node: Node<'a>, callee: &str, last: &str, first: Option<&str>) {
+        let Some(object) = callee.strip_suffix(last).map(|o| o.trim_end_matches('.')) else {
+            return;
+        };
+        if !matches!(last, "startsWith" | "match") || !is_request_path(object) {
+            return;
+        }
+        let path = match first {
+            Some(path) => path.to_string(),
+            None => self
+                .arguments(node)
+                .and_then(|list| list.named_child(0))
+                .filter(|arg| arg.kind() == "regex")
+                .map(|arg| self.text(arg).to_string())
+                .unwrap_or_default(),
+        };
+        self.compare(node, &path);
+    }
+
+    /// Records one hand-compared path. A comparison joined with a method test
+    /// for another method does not accept a POST.
+    fn compare(&mut self, node: Node<'a>, path: &str) {
+        if !path.starts_with('/') {
+            return;
+        }
+        let mut around = node;
+        while let Some(up) = self.up(around) {
+            let joins = matches!(up.kind(), "binary_expression" | "boolean_operator");
+            if !joins || up.byte_range().len() > 2_000 {
+                break;
+            }
+            around = up;
+        }
+        let test = self.text(around);
+        let other_method = [
+            "\"GET\"",
+            "'GET'",
+            "\"PUT\"",
+            "'PUT'",
+            "\"DELETE\"",
+            "'DELETE'",
+        ]
+        .iter()
+        .any(|method| test.contains(method));
+        let posts = !other_method || test.contains("POST");
+        *self.compared.entry(path.to_string()).or_default() |= posts;
+    }
+
+    fn php_call(
+        &mut self,
+        node: Node<'a>,
+        callee: &str,
+        last: &str,
+        args: &[Node<'a>],
+        first: Option<&str>,
+    ) {
+        if matches!(callee, "getenv" | "env" | "\\getenv") {
+            self.env(first);
+        }
+        if last == "middleware"
+            && args.iter().any(|arg| {
+                matches!(
+                    self.compact(*arg)
+                        .trim_start_matches('[')
+                        .trim_matches(['\'', '"', ']'])
+                        .split(':')
+                        .next(),
+                    Some("auth")
+                )
+            })
+        {
+            self.hit(node, Hit::Auth(AuthKind::RouteGuard));
+        }
+        let laravel = callee.starts_with("Route::");
+        if laravel
+            && matches!(
+                last,
+                "get"
+                    | "post"
+                    | "put"
+                    | "patch"
+                    | "delete"
+                    | "options"
+                    | "any"
+                    | "match"
+                    | "resource"
+                    | "apiResource"
+            )
+            && !args.is_empty()
+        {
+            self.route(R::Laravel, first, matches!(last, "post" | "any"));
+        }
+    }
+
+    fn python_call(
+        &mut self,
+        node: Node<'a>,
+        callee: &str,
+        last: &str,
+        args: &[Node<'a>],
+        first: Option<&str>,
+    ) {
+        let keyword = |walk: &Self, name: &str| {
+            args.iter()
+                .find(|arg| {
+                    arg.kind() == "keyword_argument"
+                        && arg
+                            .child_by_field_name("name")
+                            .is_some_and(|key| walk.text(key) == name)
+                })
+                .and_then(|arg| arg.child_by_field_name("value"))
+        };
+        match last {
+            "getenv" => self.env(first),
+            "get" if callee.ends_with("environ.get") => self.env(first),
+            "path" | "re_path" | "url"
+                if callee == last
+                    && first.is_some()
+                    && self.imports_any(&["django.urls", "django.conf.urls"]) =>
+            {
+                let mounts = args
+                    .get(1)
+                    .is_some_and(|view| self.text(*view).starts_with("include("));
+                if !mounts {
+                    self.route(R::Django, first, true);
+                }
+            }
+            "register"
+                if callee.ends_with("router.register") && self.imports_any(&["rest_framework"]) =>
+            {
+                self.route(R::Django, first, true);
+            }
+            "add_url_rule" if self.imports_any(&["flask"]) => self.route(R::Flask, first, true),
+            "add_api_route" if self.imports_any(&["fastapi"]) => {
+                self.route(R::Fastapi, first, true);
+            }
+            "every" if callee == "schedule.every" => {
+                self.hit(node, Hit::Sched(ScheduleKind::PythonScheduler));
+            }
+            "client" | "resource"
+                if self.imports_any(&["boto3", "aioboto3"]) && first.is_some() =>
+            {
+                let endpoint = match (first, keyword(self, "endpoint_url")) {
+                    (Some("s3"), None) => Endpoint::Own,
+                    (Some("s3"), Some(value)) => self.endpoint_value(value, "amazonaws.com"),
+                    _ => {
+                        self.facts.boto.own += 1;
+                        return;
+                    }
+                };
+                self.hit(node, Hit::S3Client);
+                record(&mut self.facts.boto, endpoint);
+                record(&mut self.facts.s3, endpoint);
+            }
+            "OpenAI" | "AsyncOpenAI" => {
+                let endpoint = match keyword(self, "base_url") {
+                    None => Endpoint::Own,
+                    Some(value) => self.endpoint_value(value, "openai.com"),
+                };
+                record(&mut self.facts.openai, endpoint);
+            }
+            _ => {}
+        }
+        if keyword(self, "skip_locked").is_some_and(|value| self.text(value) == "True") {
+            self.hit(node, Hit::Queue(QueueKind::DatabaseQueue));
+        }
+    }
+
+    // Other nodes.
+
+    fn js(&mut self, node: Node<'a>) {
+        match node.kind() {
+            "member_expression" => self.js_member(node),
+            "subscript_expression" => {
+                let object = node
+                    .child_by_field_name("object")
+                    .map(|object| self.compact(object))
+                    .unwrap_or_default();
+                if matches!(
+                    object.as_str(),
+                    "process.env" | "import.meta.env" | "Bun.env"
+                ) {
+                    if let Some(index) = node.child_by_field_name("index") {
+                        if STRING_KINDS.contains(&index.kind()) {
+                            let name = literal(self.text(index));
+                            self.env(Some(name));
+                        }
+                    }
+                }
+            }
+            "variable_declarator" => {
+                let from_env = node
+                    .child_by_field_name("value")
+                    .is_some_and(|value| self.compact(value) == "process.env");
+                let pattern = node
+                    .child_by_field_name("name")
+                    .filter(|name| from_env && name.kind() == "object_pattern");
+                if let Some(pattern) = pattern {
+                    let mut cursor = pattern.walk();
+                    let names: Vec<String> = pattern
+                        .named_children(&mut cursor)
+                        .filter_map(|child| match child.kind() {
+                            "shorthand_property_identifier_pattern" => Some(child),
+                            "pair_pattern" => child.child_by_field_name("key"),
+                            "object_assignment_pattern" => child.child_by_field_name("left"),
+                            _ => None,
+                        })
+                        .map(|name| self.text(name).to_string())
+                        .collect();
+                    for name in names {
+                        self.env(Some(&name));
+                    }
+                }
+            }
+            "pair" => self.js_pair(node),
+            "shorthand_property_identifier" if self.text(node) == "proxyConfiguration" => {
+                self.hit(node, Hit::Scrape(WebScrapingKind::ProxyConfiguration));
+            }
+            "binary_expression" => {
+                let (Some(left), Some(right)) = (
+                    node.child_by_field_name("left"),
+                    node.child_by_field_name("right"),
+                ) else {
+                    return;
+                };
+                for (path, string) in [(left, right), (right, left)] {
+                    if STRING_KINDS.contains(&string.kind()) && is_request_path(&self.compact(path))
+                    {
+                        let value = literal(self.text(string)).to_string();
+                        self.compare(node, &value);
+                    }
+                }
+            }
+            "switch_statement" => {
+                let on_path = node.child_by_field_name("value").is_some_and(|value| {
+                    is_request_path(self.compact(value).trim_matches(['(', ')']))
+                });
+                let body = node.child_by_field_name("body").filter(|_| on_path);
+                if let Some(body) = body {
+                    let mut cursor = body.walk();
+                    let cases: Vec<Node<'a>> = body.named_children(&mut cursor).collect();
+                    for case in cases {
+                        if let Some(value) = case.child_by_field_name("value") {
+                            if STRING_KINDS.contains(&value.kind()) {
+                                let path = literal(self.text(value)).to_string();
+                                self.compare(value, &path);
+                            }
+                        }
+                    }
+                }
+            }
+            "decorator" => {
+                let text = self.compact(node);
+                let name = text
+                    .trim_start_matches('@')
+                    .split('(')
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                if matches!(
+                    name.as_str(),
+                    "Get" | "Post" | "Put" | "Patch" | "Delete" | "All" | "Head" | "Options"
+                ) && self.imports_any(&["@nestjs/common"])
+                {
+                    self.route(
+                        R::Nestjs,
+                        Some(&text),
+                        matches!(name.as_str(), "Post" | "All"),
+                    );
+                } else if name == "UseGuards" {
+                    self.hit(node, Hit::Auth(AuthKind::RouteGuard));
+                }
+            }
+            "export_statement" => self.js_export(node),
+            "import_specifier" => {
+                let name = node
+                    .child_by_field_name("name")
+                    .map_or("", |name| self.text(name));
+                if matches!(name, "request" | "get") {
+                    let module = self
+                        .up(node)
+                        .and_then(|p| self.up(p))
+                        .and_then(|p| self.up(p))
+                        .and_then(|statement| statement.child_by_field_name("source"))
+                        .map_or("", |source| literal(self.text(source)));
+                    if matches!(module, "http" | "https" | "node:http" | "node:https") {
+                        self.hit(node, Hit::Http(HttpClientKind::NodeHttp));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn js_member(&mut self, node: Node<'a>) {
+        let (Some(object), Some(property)) = (
+            node.child_by_field_name("object"),
+            node.child_by_field_name("property"),
+        ) else {
+            return;
+        };
+        let object = self.compact(object);
+        let property = self.text(property);
+        match object.as_str() {
+            "process" => {
+                self.server_marker = true;
+                let parent = self.up(node).map_or("", |p| p.kind());
+                if property == "env" && parent == "arguments" {
+                    self.whole_env = true;
+                }
+            }
+            "process.env" | "Bun.env" => self.env(Some(property)),
+            "import.meta.env" => {
+                if !matches!(property, "MODE" | "DEV" | "PROD" | "SSR" | "BASE_URL") {
+                    self.env(Some(property));
+                }
+            }
+            "window" | "document" => self.ui_marker = true,
+            _ => {
+                let worker_env = object == "env" || object.ends_with(".env");
+                if worker_env && upper_snake(property) {
+                    self.seen.worker_env.insert(property.to_string());
+                }
+                if property == "authorization"
+                    && object.ends_with("headers")
+                    && self.is_server_code()
+                {
+                    let assigned = self.up(node).is_some_and(|up| {
+                        up.kind() == "assignment_expression"
+                            && up.child_by_field_name("left").map(|left| left.id())
+                                == Some(node.id())
+                    });
+                    if !assigned {
+                        self.hit(node, Hit::Auth(AuthKind::AuthorizationHeader));
+                    }
+                }
+            }
+        }
+    }
+
+    fn js_pair(&mut self, node: Node<'a>) {
+        let (Some(key), Some(value)) = (
+            node.child_by_field_name("key"),
+            node.child_by_field_name("value"),
+        ) else {
+            return;
+        };
+        let key = literal(self.text(key));
+        match key {
+            "proxyConfiguration" => {
+                self.hit(node, Hit::Scrape(WebScrapingKind::ProxyConfiguration));
+            }
+            "skipLocked" if self.text(value) == "true" => {
+                self.hit(node, Hit::Queue(QueueKind::DatabaseQueue));
+            }
+            "repeat" if value.kind() == "object" && self.imports_any(&["bullmq", "bull"]) => {
+                self.hit(node, Hit::Sched(ScheduleKind::JsScheduler));
+            }
+            "dialect" | "driver" if self.file.file_stem().starts_with("drizzle.config") => {
+                let hit = match literal(self.text(value)) {
+                    "d1-http" => Some(Hit::Db(DatabaseKind::CloudflareD1)),
+                    "turso" | "libsql" => Some(Hit::Db(DatabaseKind::Libsql)),
+                    "sqlite" => Some(Hit::Orm(Some(DatabaseKind::Sqlite))),
+                    "durable-sqlite" => Some(Hit::Db(DatabaseKind::DurableObjectSqlite)),
+                    other => driver_hit(other),
+                };
+                if let Some(hit) = hit {
+                    self.hit(node, hit);
+                }
+            }
+            _ if upper_snake(key) => {
+                let callee = self
+                    .up(node)
+                    .and_then(|object| self.up(object))
+                    .filter(|list| list.kind() == "arguments")
+                    .and_then(|list| self.up(list).map(|call| self.callee(call, list)));
+                if callee.is_some_and(|callee| {
+                    matches!(last_segment(&callee), "object" | "cleanEnv" | "createEnv")
+                }) {
+                    self.schema_keys.insert(key.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn js_export(&mut self, node: Node<'a>) {
+        let mut cursor = node.walk();
+        let children: Vec<Node<'a>> = node.children(&mut cursor).collect();
+        for child in children {
+            let mut names: Vec<Node<'a>> = Vec::new();
+            match child.kind() {
+                "default" => self.default_export = true,
+                "function_declaration" => names.extend(child.child_by_field_name("name")),
+                "lexical_declaration" => {
+                    let mut inner = child.walk();
+                    names.extend(
+                        child
+                            .named_children(&mut inner)
+                            .filter_map(|declarator| declarator.child_by_field_name("name")),
+                    );
+                }
+                "export_clause" => {
+                    let mut inner = child.walk();
+                    names.extend(child.named_children(&mut inner).filter_map(|specifier| {
+                        specifier
+                            .child_by_field_name("alias")
+                            .or_else(|| specifier.child_by_field_name("name"))
+                    }));
+                }
+                _ => {}
+            }
+            for name in names {
+                let name = self.text(name);
+                if name == name.to_ascii_uppercase()
+                    && VERBS.contains(&name.to_ascii_lowercase().as_str())
+                {
+                    self.exported_verbs.insert(name.to_string());
+                }
+            }
+        }
+    }
+
+    fn python(&mut self, node: Node<'a>) {
+        match node.kind() {
+            "decorator" => {
+                let Some(inner) = node.named_child(0) else {
+                    return;
+                };
+                let (callee, path) = match self.arguments(inner) {
+                    Some(list) => {
+                        let args = self.argument_nodes(list);
+                        (self.callee(inner, list), self.first_string(&args))
+                    }
+                    None => (self.compact(inner), None),
+                };
+                let last = last_segment(&callee);
+                if matches!(last, "login_required" | "permission_required") {
+                    self.hit(node, Hit::Auth(AuthKind::RouteGuard));
+                }
+                if callee == "tasks.loop" {
+                    self.hit(node, Hit::Sched(ScheduleKind::RecurringTimer));
+                }
+                if path.is_none() || !callee.contains('.') {
+                    return;
+                }
+                let verb = VERBS.contains(&last);
+                if self.imports_any(&["fastapi"])
+                    && (verb || last == "api_route" || last == "websocket")
+                {
+                    self.route(R::Fastapi, path, matches!(last, "post" | "api_route"));
+                } else if self.imports_any(&["flask", "quart"]) && (verb || last == "route") {
+                    let posts = last == "post"
+                        || (last == "route" && {
+                            let text = self.text(node);
+                            text.contains("POST") || !text.contains("methods")
+                        });
+                    self.route(R::Flask, path, posts);
+                }
+            }
+            "subscript" => {
+                let object = node
+                    .child_by_field_name("value")
+                    .map(|object| self.compact(object))
+                    .unwrap_or_default();
+                if matches!(object.as_str(), "os.environ" | "environ") {
+                    if let Some(index) = node.child_by_field_name("subscript") {
+                        if STRING_KINDS.contains(&index.kind()) {
+                            let name = literal(self.text(index));
+                            self.env(Some(name));
+                        }
+                    }
+                }
+            }
+            "comparison_operator" if self.imports_any(&["http.server"]) => {
+                let path = node.named_child(0).map(|left| self.compact(left));
+                let value = node
+                    .named_child(1)
+                    .filter(|right| STRING_KINDS.contains(&right.kind()))
+                    .map(|right| literal(self.text(right)).to_string());
+                if let (Some("self.path"), Some(value)) = (path.as_deref(), value) {
+                    self.serves_http = true;
+                    self.compare(node, &value);
+                }
+            }
+            "assignment" => {
+                let left = node
+                    .child_by_field_name("left")
+                    .map(|left| self.compact(left))
+                    .unwrap_or_default();
+                if left == "CELERY_BEAT_SCHEDULE" || left.ends_with(".beat_schedule") {
+                    self.hit(node, Hit::Sched(ScheduleKind::CeleryBeat));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn jvm(&mut self, node: Node<'a>) {
+        if !matches!(node.kind(), "marker_annotation" | "annotation") {
+            return;
+        }
+        let text = self.compact(node);
+        let name = text.trim_start_matches('@').split('(').next().unwrap_or("");
+        let name = last_segment(name).to_string();
+        match name.as_str() {
+            "FeignClient" | "RegisterRestClient" | "HttpExchange" => self.outbound_interface = true,
+            "PreAuthorize" | "Secured" | "RolesAllowed" => {
+                self.hit(node, Hit::Auth(AuthKind::RouteGuard));
+            }
+            "GetMapping" | "PostMapping" | "PutMapping" | "PatchMapping" | "DeleteMapping" => {
+                self.route(R::Spring, Some(&text), name == "PostMapping");
+            }
+            "RequestMapping" => {
+                let on_method = self
+                    .up(node)
+                    .and_then(|modifiers| self.up(modifiers))
+                    .is_some_and(|item| {
+                        matches!(item.kind(), "method_declaration" | "function_declaration")
+                    });
+                if on_method {
+                    let posts = text.contains("POST") || !text.contains("RequestMethod");
+                    self.route(R::Spring, Some(&text), posts);
+                }
+            }
+            "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD"
+                if self.imports_any(&["javax.ws.rs", "jakarta.ws.rs"]) =>
+            {
+                self.route(R::JaxRs, None, false);
+            }
+            _ => {}
+        }
+    }
+
+    fn csharp(&mut self, node: Node<'a>) {
+        if node.kind() != "attribute" {
+            return;
+        }
+        let text = self.compact(node);
+        let name = text.split('(').next().unwrap_or("");
+        match last_segment(name) {
+            "HttpGet" | "HttpPut" | "HttpPatch" | "HttpDelete" | "HttpHead" => {
+                self.route(R::AspNet, None, false);
+            }
+            "HttpPost" | "AcceptVerbs" => self.route(R::AspNet, Some(&text), true),
+            "Authorize" => self.hit(node, Hit::Auth(AuthKind::RouteGuard)),
+            _ => {}
+        }
+    }
+
+    /// `$_ENV['X']`, `Platform.environment['X']`, a Symfony `#[Route]`, and
+    /// `ProcessInfo.processInfo.environment["X"]`.
+    fn index_env(&mut self, node: Node<'a>) {
+        if self.lang == Lang::Php && node.kind() == "attribute" {
+            let text = self.compact(node);
+            if text.starts_with("Route(") {
+                let posts = text.contains("POST") || !text.contains("methods");
+                self.route(R::Symfony, Some(&text), posts);
+            }
+            return;
+        }
+        let by_index = matches!(
+            node.kind(),
+            "subscript_expression" | "index_expression" | "call_expression"
+        ) || node.kind().contains("selector")
+            || node.kind().contains("subscript");
+        if !by_index || self.lang == Lang::Rust {
+            return;
+        }
+        let text = self.compact(node);
+        for start in [
+            "$_ENV[",
+            "Platform.environment[",
+            "dotenv.env[",
+            "ProcessInfo.processInfo.environment[",
+        ] {
+            if let Some(rest) = text.strip_prefix(start) {
+                let name = rest.split(']').next().unwrap_or("");
+                self.env(Some(literal(name)));
+            }
+        }
+    }
+
+    /// What only the whole file decides: file routes, timers, schema keys.
+    fn finish(self) {
+        let Walk {
+            file,
+            imports,
+            seen,
+            facts,
+            ..
+        } = self;
+        let has = |names: &[&str]| names.iter().any(|name| imports.contains(*name));
+        if self.whole_env {
+            seen.env.extend(self.schema_keys);
+        }
+        if self.lang == Lang::Js {
+            let ui = scope::is_ui_path(file) || self.ui_marker || has(UI_LIBRARIES);
+            let server = scope::in_server_dir(file)
+                || self.server_marker
+                || has(NODE_BUILTINS)
+                || has(SERVER_LIBRARIES);
+            if !ui {
+                for line in self.timers {
+                    if server {
+                        seen.line = line;
+                        seen.use_of(Hit::Sched(ScheduleKind::RecurringTimer));
+                    } else {
+                        facts.pending_timers.push(line);
+                    }
+                }
+            }
+            let in_middleware = file.in_dir("middleware") || file.in_dir("middlewares");
+            let stem = file.file_stem().to_ascii_lowercase();
+            if in_middleware
+                && stem
+                    .split(|c: char| !c.is_ascii_alphabetic())
+                    .any(|w| w == "auth")
+            {
+                seen.line = 1;
+                seen.use_of(Hit::Auth(AuthKind::RouteGuard));
+            }
+            file_routes(
+                file,
+                &self.exported_verbs,
+                self.default_export,
+                self.event_handler,
+                facts,
+            );
+            if scope::is_ui_path(file) {
+                return;
+            }
+        }
+        if self.outbound_interface {
+            facts.routes.remove(&R::Spring);
+            facts.routes.remove(&R::JaxRs);
+            facts.webhooks = 0;
+        }
+        if self.serves_http && !self.compared.is_empty() {
+            *facts.routes.entry(R::PathComparison).or_default() += self.compared.len() as u64;
+            facts.webhooks += self
+                .compared
+                .iter()
+                .filter(|(path, posts)| **posts && names_webhook(path))
+                .count() as u64;
+        }
+        // An endpoint read from a variable: a storage host in the file names it.
+        if let Some(kind) = seen.storage_host {
+            for clients in [&mut facts.s3, &mut facts.boto] {
+                if clients.custom.remove(&None) {
+                    clients.custom.insert(Some(kind));
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Endpoint {
+    Own,
+    Custom(Option<StorageKind>),
+    /// Set from a name whose value is not in the call.
+    Variable,
+    Unknown,
+}
+
+fn record(clients: &mut Clients, endpoint: Endpoint) {
+    match endpoint {
+        Endpoint::Own => clients.own += 1,
+        Endpoint::Custom(kind) => {
+            clients.custom.insert(kind);
+        }
+        Endpoint::Variable => {
+            clients.custom.insert(None);
+        }
+        Endpoint::Unknown => clients.unknown += 1,
+    }
+}
+
+/// Routes declared by where a file sits.
+fn file_routes(
+    file: &FileInput,
+    verbs: &BTreeSet<String>,
+    default_export: bool,
+    event_handler: bool,
+    facts: &mut Facts,
+) {
+    let dirs = file.dir_names();
+    let nested = |a: &str, b: &[&str]| {
+        dirs.windows(2)
+            .any(|pair| pair[0] == a && b.contains(&pair[1].as_str()))
+    };
+    let stem = file.file_stem();
+    let (framework, count) = if nested("server", &["api", "routes"]) && event_handler {
+        (R::Nuxt, 1)
+    } else if stem == "+server" {
+        (R::Sveltekit, verbs.len() as u64)
+    } else if stem == "route" && file.in_dir("app") {
+        (R::Nextjs, verbs.len() as u64)
+    } else if nested("pages", &["api"]) && default_export && verbs.is_empty() {
+        (R::Nextjs, 1)
+    } else if file.in_dir("pages") {
+        (R::Astro, verbs.len() as u64)
+    } else {
+        return;
+    };
+    if count == 0 {
+        return;
+    }
+    *facts.routes.entry(framework).or_default() += count;
+    let only_reads = [".get", ".delete", ".put", ".patch"]
+        .iter()
+        .any(|end| stem.ends_with(end))
+        || (!verbs.is_empty() && !verbs.contains("POST") && !verbs.contains("ALL"));
+    let in_path = names_webhook(stem) || dirs.iter().any(|dir| names_webhook(dir));
+    if in_path && !only_reads {
+        facts.webhooks += 1;
+    }
+}
+
+/// The last name of `a.b`, `a::b` or `$a->b`.
+fn last_segment(callee: &str) -> &str {
+    callee.rsplit(['.', ':', '>', '\\']).next().unwrap_or("")
+}
+
+/// An expression that holds the path of an incoming request.
+fn is_request_path(expression: &str) -> bool {
+    matches!(
+        expression,
+        "pathname"
+            | "url.pathname"
+            | "req.url"
+            | "request.url"
+            | "req.path"
+            | "requestUrl.pathname"
+    ) || expression.ends_with("nextUrl.pathname")
+}
+
+/// SQL that takes rows no other worker holds: a table used as a queue.
+pub(super) fn is_queue_query(sql: &str) -> bool {
+    let lower = sql.to_ascii_lowercase();
+    lower.contains("skip locked")
+        && lower.contains("for update")
+        && lower.contains("select")
+        && lower.contains("from")
+}
+
+/// True when a variable name marks its value as a credential.
+pub(super) fn is_credential_name(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    let words: Vec<&str> = upper.split('_').collect();
+    words.iter().any(|word| {
+        matches!(
+            *word,
+            "KEY"
+                | "TOKEN"
+                | "SECRET"
+                | "SECRETS"
+                | "PASSWORD"
+                | "PASSWD"
+                | "PASS"
+                | "PWD"
+                | "PAT"
+                | "CREDENTIAL"
+                | "CREDENTIALS"
+                | "DSN"
+                | "APIKEY"
+        )
+    }) || words.last() == Some(&"AUTH")
+        || upper.contains("CONNECTION_STRING")
+        || [
+            "DATABASE_URL",
+            "DATABASE_URI",
+            "DB_URL",
+            "REDIS_URL",
+            "MONGO_URI",
+            "MONGO_URL",
+            "MONGODB_URI",
+            "MONGODB_URL",
+            "POSTGRES_URL",
+        ]
+        .iter()
+        .any(|end| upper.ends_with(end))
+}

@@ -2,12 +2,16 @@
 //! touchpoint is decided here, by an exact row, and nothing else decides one:
 //! a module or package name by [`name_hits`], a type, annotation or static
 //! call object by [`type_hits`], a function by [`function_hits`], a string
-//! value by [`value_hits`] and a configuration key by [`config_key`].
+//! value by [`value_hits`] and a configuration key by [`config_key`]. The rows
+//! for external providers and other vendors are in `vendors`.
 
 use crate::report::{
-    BrowserToolKind as B, CloudKind as C, ConfigKey, DatabaseKind as D, HttpClientKind as H,
-    ProtocolKind as P, ProviderKind as E, QueueKind as Q, ScheduleKind as S, WebServiceKind as W,
+    AuthKind as A, BrowserToolKind as B, CloudKind as C, ConfigKey, DatabaseKind as D,
+    DeviceCapability as V, HttpClientKind as H, ProtocolKind as P, ProviderKind as E,
+    QueueKind as Q, ScheduleKind as S, StorageKind as T, WebScrapingKind as X, WebServiceKind as W,
 };
+
+use super::vendors;
 
 /// One thing a file touches. The report maps it to its section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -21,7 +25,22 @@ pub(super) enum Hit {
     Cloud(C),
     Provider(E),
     Browser(B),
+    Storage(T),
+    Device(V),
+    Scrape(X),
+    Auth(A),
     FileIo,
+    /// An S3 client. Which store it talks to is known only from the endpoints
+    /// the whole scan sets, so `finish` replaces it.
+    S3Client,
+    /// `boto3`: AWS, unless every client the scan creates is an S3 client with
+    /// another endpoint.
+    Boto,
+    /// An OpenAI client library, which also speaks to compatible endpoints.
+    OpenaiSdk,
+    /// An object mapper, with the database family its dialect names. It counts
+    /// only when nothing else in the scan names that database.
+    Orm(Option<D>),
 }
 
 /// Which language a name, type or function table applies to.
@@ -158,6 +177,14 @@ const PREFIXES: &[(&str, Hit)] = &[
     ("org.springframework.cloud.openfeign", Hit::Http(H::Feign)),
     ("feign", Hit::Http(H::Feign)),
     ("java.net.http", Hit::Http(H::JavaHttpClient)),
+    (
+        "java.net.httpurlconnection",
+        Hit::Http(H::JavaUrlConnection),
+    ),
+    (
+        "javax.net.ssl.httpsurlconnection",
+        Hit::Http(H::JavaUrlConnection),
+    ),
     ("okhttp3", Hit::Http(H::Okhttp)),
     ("com.squareup.okhttp", Hit::Http(H::Okhttp)),
     ("org.apache.http", Hit::Http(H::ApacheHttpClient)),
@@ -319,6 +346,7 @@ const PREFIXES: &[(&str, Hit)] = &[
 const JS_MODULES: &[(&str, Hit)] = &[
     ("fs", Hit::FileIo),
     ("fs/promises", Hit::FileIo),
+    ("sqlite", Hit::Db(D::Sqlite)),
     ("mysql2", Hit::Db(D::Mysql)),
     ("pg-promise", Hit::Db(D::Postgresql)),
     ("cron", Hit::Sched(S::JsScheduler)),
@@ -393,7 +421,7 @@ const RUST_CRATES: &[(&str, Hit)] = &[
     ("bb8_redis", Hit::Db(D::Redis)),
     ("tiberius", Hit::Db(D::SqlServer)),
     ("scylla", Hit::Db(D::Cassandra)),
-    ("aws_sdk_dynamodb", Hit::Db(D::Other)),
+    ("aws_sdk_dynamodb", Hit::Db(D::Dynamodb)),
     ("lapin", Hit::Queue(Q::Rabbitmq)),
     ("amiquip", Hit::Queue(Q::Rabbitmq)),
     ("kafka", Hit::Queue(Q::Kafka)),
@@ -455,7 +483,8 @@ const PYTHON_MODULES: &[(&str, Hit)] = &[
     ("asyncssh", Hit::Proto(P::Sftp)),
     ("ldap3", Hit::Proto(P::Ldap)),
     ("ldap", Hit::Proto(P::Ldap)),
-    ("boto3", Hit::Cloud(C::Aws)),
+    ("boto3", Hit::Boto),
+    ("aioboto3", Hit::Boto),
     ("botocore", Hit::Cloud(C::Aws)),
     ("aiobotocore", Hit::Cloud(C::Aws)),
     ("firebase_admin", Hit::Cloud(C::Gcp)),
@@ -496,6 +525,22 @@ const SWIFT_MODULES: &[(&str, Hit)] = &[
     ("googlegenerativeai", Hit::Provider(E::GoogleGemini)),
 ];
 
+/// A name that a shorter row would match for the wrong reason, and the hits to
+/// drop from it.
+const NOT: &[(&str, &[Hit])] = &[
+    ("@ai-sdk/openai-compatible", &[Hit::OpenaiSdk]),
+    ("firebase/php-jwt", &[Hit::Provider(E::Firebase)]),
+    ("firebase.jwt", &[Hit::Provider(E::Firebase)]),
+];
+
+fn continues(name: &str, row: &str) -> bool {
+    name == row
+        || name
+            .strip_prefix(row)
+            .and_then(|rest| rest.chars().next())
+            .is_some_and(boundary)
+}
+
 fn boundary(c: char) -> bool {
     matches!(c, '.' | '/' | '-' | ':' | '_')
 }
@@ -508,15 +553,11 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
     let lower = lower.trim_matches('.');
     let mut hits = Vec::new();
     for (row, hit) in PREFIXES {
-        let matched = lower == *row
-            || lower
-                .strip_prefix(row)
-                .and_then(|rest| rest.chars().next())
-                .is_some_and(boundary);
-        if matched && !hits.contains(hit) {
+        if continues(lower, row) && !hits.contains(hit) {
             hits.push(*hit);
         }
     }
+    vendor_hits(lang, lower, &mut hits);
     if lang == Lang::Js {
         for (row, hit) in JS_MODULES {
             if lower == *row && !hits.contains(hit) {
@@ -566,6 +607,35 @@ pub(super) fn name_hits(lang: Lang, name: &str) -> Vec<Hit> {
     hits
 }
 
+/// The rows of `vendors`. A Rust crate name is read with `-` as `_`.
+fn vendor_hits(lang: Lang, lower: &str, hits: &mut Vec<Hit>) {
+    let crate_name = (lang == Lang::Rust).then(|| lower.replace('-', "_"));
+    let name = crate_name.as_deref().unwrap_or(lower);
+    for (row, hit) in vendors::PACKAGES {
+        if continues(name, row) && !hits.contains(hit) {
+            hits.push(*hit);
+        }
+    }
+    let head = match lang {
+        Lang::Python | Lang::Swift => name.split('.').next(),
+        Lang::Dart => name.split('/').next(),
+        _ => Some(name),
+    };
+    for (row_lang, row, hit) in vendors::EXACT {
+        if *row_lang == lang && (head == Some(row) || name == *row) && !hits.contains(hit) {
+            hits.push(*hit);
+        }
+    }
+    for (row, dropped) in NOT {
+        if continues(name, row) {
+            hits.retain(|hit| !dropped.contains(hit));
+        }
+    }
+    if hits.contains(&Hit::S3Client) {
+        hits.retain(|hit| *hit != Hit::Cloud(C::Aws));
+    }
+}
+
 /// The hits for a type, annotation or static call object, by exact simple
 /// name, case-sensitive, in one language.
 pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
@@ -574,6 +644,7 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
             "RestTemplate" => Hit::Http(H::SpringRestTemplate),
             "WebClient" => Hit::Http(H::SpringWebClient),
             "RestClient" => Hit::Http(H::SpringRestClient),
+            "HttpURLConnection" | "HttpsURLConnection" => Hit::Http(H::JavaUrlConnection),
             "JmsTemplate" => Hit::Queue(Q::Jms),
             "KafkaTemplate" => Hit::Queue(Q::Kafka),
             "RabbitTemplate" => Hit::Queue(Q::Rabbitmq),
@@ -621,6 +692,9 @@ pub(super) fn type_hits(lang: Lang, name: &str) -> Option<Hit> {
             | "DurableObjectStorage"
             | "DurableObjectStub"
             | "DurableObjectId" => Hit::Cloud(C::Cloudflare),
+            "D1Database" => Hit::Db(D::CloudflareD1),
+            "R2Bucket" => Hit::Storage(T::CloudflareR2),
+            "KVNamespace" => Hit::Storage(T::CloudflareKv),
             _ => return None,
         },
         Lang::Php => match name {
@@ -769,8 +843,23 @@ fn url_scheme(scheme: &str) -> Option<Hit> {
         "ftp" | "ftps" => Hit::Proto(P::Ftp),
         "sftp" => Hit::Proto(P::Sftp),
         "smtp" | "smtps" => Hit::Proto(P::Smtp),
+        "libsql" => Hit::Db(D::Libsql),
+        "neo4j" | "neo4j+s" | "bolt" => Hit::Db(D::Neo4j),
+        "clickhouse" => Hit::Db(D::Clickhouse),
+        "nats" => Hit::Queue(Q::Nats),
         _ => return None,
     })
+}
+
+/// True when a code string `scheme://rest` can point at a server: its host has
+/// a dot, a port, a user or a runtime part, or is `localhost`. `ftp://x` in a
+/// test of a URL parser does not.
+pub(super) fn names_a_server(value: &str) -> bool {
+    let Some((_, rest)) = value.split_once("://") else {
+        return true;
+    };
+    let authority = rest.split(['/', '?']).next().unwrap_or("");
+    authority.contains(['.', ':', '@', '{', '$', '%', '\\', '(']) || authority == "localhost"
 }
 
 /// `jdbc:<vendor>:` subprotocols, exact, lowercase.

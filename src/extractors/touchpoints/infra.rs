@@ -17,8 +17,7 @@ use crate::report::{
 };
 
 use super::names::Hit;
-use super::ops;
-use super::Seen;
+use super::{delivery, devices, ops, wrangler, Seen};
 use crate::extractors::yaml;
 
 #[derive(Default)]
@@ -40,6 +39,10 @@ pub(super) struct Found {
     ci_deploy_jobs: u64,
     ops: OpsFacts,
     node_versions: BTreeMap<String, u64>,
+    delivery: delivery::Found,
+    pub(super) bindings: wrangler::Bindings,
+    /// A configuration file of a known kind that does not parse.
+    pub(super) unreadable: bool,
 }
 
 fn bump<T: Ord>(map: &mut BTreeMap<T, u64>, key: T, n: u64) {
@@ -65,6 +68,11 @@ impl Found {
         infra.ci_deploy_jobs += self.ci_deploy_jobs;
         infra.ops.add(&self.ops);
         merge(&mut infra.node_versions, self.node_versions);
+        merge(&mut infra.ci_runners, self.delivery.runners);
+        merge(&mut infra.release_channels, self.delivery.channels);
+        infra.ci_disabled_jobs += self.delivery.disabled_jobs;
+        infra.ci_release_jobs += self.delivery.release_jobs;
+        infra.scripts.add(&self.delivery.scripts);
     }
 }
 
@@ -93,7 +101,7 @@ fn is_compose(file: &FileInput) -> bool {
     is_yaml(file) && (name.starts_with("docker-compose") || name.starts_with("compose."))
 }
 
-fn ci_system(file: &FileInput) -> Option<CiSystem> {
+pub(super) fn ci_system(file: &FileInput) -> Option<CiSystem> {
     let name = file.name_lowercase();
     if file.in_dir(".github") && file.in_dir("workflows") && is_yaml(file) {
         return Some(CiSystem::GithubActions);
@@ -204,6 +212,8 @@ pub(super) fn wants_text(file: &FileInput) -> bool {
         || is_windows_project_name(&name)
         || is_node_version_name(&name)
         || ops::wants(file)
+        || delivery::is_script(file)
+        || devices::wants(file)
 }
 
 pub(super) fn read_binary(file: &FileInput, found: &mut Found) {
@@ -230,7 +240,30 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
     let ci = ci_system(file);
     if let Some(system) = ci {
         bump(&mut found.ci, system, 1);
+        let blocks = job_blocks(system, text);
         found.ci_deploy_jobs += deploy_jobs(system, text);
+        if system == CiSystem::GithubActions {
+            delivery::github_jobs(&blocks, &mut found.delivery);
+        }
+        delivery::release_jobs(&blocks, &mut found.delivery);
+        delivery::count_channels(text, &mut found.delivery);
+        ci_schedules(system, text, seen);
+    }
+    if delivery::is_script(file) {
+        delivery::script(text, &mut found.delivery);
+    } else if name == "package.json" {
+        delivery::package_json(text, &mut found.delivery);
+    } else if name.ends_with(".plist") || name.ends_with(".csproj") || name == "pubspec.yaml" {
+        delivery::updater_settings(text, &mut found.delivery);
+    }
+    if devices::wants(file) {
+        devices::read(file, text, seen);
+    }
+    if wrangler::is_config(&name) {
+        found.unreadable |= !wrangler::read(&name, text, &mut found.bindings, seen);
+    }
+    if name == "actor.json" && file.in_dir(".actor") {
+        bump(&mut found.deployment, DeploymentKind::ApifyActor, 1);
     }
     ops::read(file, text, ci.is_some(), &mut found.ops);
     if is_dockerfile(file) {
@@ -245,7 +278,7 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
         bump(&mut found.iac, IacKind::Cloudformation, 1);
     }
     if is_yaml(file) {
-        yaml_file(file, &name, text, found);
+        yaml_file(file, &name, text, found, seen);
     }
     deployment(file, &name, text, found, seen);
     if let Some(server) = server_for_name(&name) {
@@ -704,7 +737,7 @@ fn kubernetes_kind(kind: &str) -> K {
     }
 }
 
-fn yaml_file(file: &FileInput, name: &str, text: &str, found: &mut Found) {
+fn yaml_file(file: &FileInput, name: &str, text: &str, found: &mut Found, seen: &mut Seen) {
     if ci_system(file).is_some() {
         return;
     }
@@ -731,6 +764,27 @@ fn yaml_file(file: &FileInput, name: &str, text: &str, found: &mut Found) {
         return;
     }
     kubernetes(&entries, found);
+    for entry in &entries {
+        if entry.depth() == 0 && entry.key == "kind" && entry.value == "CronJob" {
+            seen.line = entry.line;
+            seen.use_of(Hit::Sched(ScheduleKind::KubernetesCronJob));
+        }
+    }
+}
+
+/// Cron lines of a CI file's own schedule.
+fn ci_schedules(system: CiSystem, text: &str, seen: &mut Seen) {
+    let section = match system {
+        CiSystem::GithubActions => "on.schedule.cron",
+        CiSystem::AzurePipelines => "schedules.cron",
+        _ => return,
+    };
+    for entry in yaml::entries(text) {
+        if entry.path == section {
+            seen.line = entry.line;
+            seen.use_of(Hit::Sched(ScheduleKind::CiSchedule));
+        }
+    }
 }
 
 /// Resources per document: a document with a top-level `apiVersion` and
@@ -1280,19 +1334,27 @@ fn jenkins_stage_blocks(text: &str) -> Vec<String> {
     blocks
 }
 
-/// CI jobs that deploy in one CI config file.
-fn deploy_jobs(system: CiSystem, text: &str) -> u64 {
-    let blocks: Vec<String> = match system {
+/// The text of each job of a CI config file.
+fn job_blocks(system: CiSystem, text: &str) -> Vec<String> {
+    match system {
         CiSystem::GithubActions | CiSystem::Circleci => mapping_blocks(text, "jobs"),
         CiSystem::GitlabCi => gitlab_job_blocks(text),
         CiSystem::AzurePipelines => azure_job_blocks(text),
         CiSystem::Bitbucket => bitbucket_blocks(text),
         CiSystem::Jenkins => jenkins_stage_blocks(text),
-    };
+    }
+}
+
+/// CI jobs that deploy in one CI config file, without those switched off.
+fn deploy_jobs(system: CiSystem, text: &str) -> u64 {
+    let blocks = job_blocks(system, text);
     if blocks.is_empty() {
         return u64::from(deploy_text(text));
     }
-    blocks.iter().filter(|block| deploy_text(block)).count() as u64
+    blocks
+        .iter()
+        .filter(|block| deploy_text(block) && !delivery::is_disabled(block))
+        .count() as u64
 }
 
 #[cfg(test)]
