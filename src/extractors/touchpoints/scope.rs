@@ -114,6 +114,24 @@ const CONFIG_YAML_STEMS: &[&str] = &[
     "env",
 ];
 
+/// A file of settings in code: by a word of its name (`site-config.ts`,
+/// `nuxt.config.ts`), or in a configuration directory.
+pub(super) fn holds_settings(file: &FileInput) -> bool {
+    const WORDS: &[&str] = &[
+        "config",
+        "constants",
+        "env",
+        "metadata",
+        "seo",
+        "settings",
+        "site",
+    ];
+    let stem = file.file_stem();
+    let mut words = stem.split(|c: char| !c.is_ascii_alphanumeric());
+    let by_name = words.any(|word| WORDS.contains(&word.to_ascii_lowercase().as_str()));
+    by_name || stem.ends_with("Config") || in_any(file, &["config", "configs", "settings"])
+}
+
 /// The part of the repository a file belongs to. `ships` is true for a file
 /// that says what goes into the product: a manifest or a Dockerfile.
 pub(super) fn evidence_role(file: &FileInput, ships: bool) -> EvidenceRole {

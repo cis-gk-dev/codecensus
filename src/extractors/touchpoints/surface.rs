@@ -628,7 +628,9 @@ impl<'a> Walk<'a> {
     }
 
     /// A string that a setting for the product's own address holds: a variable
-    /// or property of such a name, or `site` in a config file.
+    /// of such a name, or a property of one in a file of settings. A property
+    /// elsewhere can be the address of anybody. In a config file `site` is one
+    /// too.
     fn names_itself(&self, node: Node<'a>) -> bool {
         let mut up = self.up(node);
         for _ in 0..4 {
@@ -641,8 +643,21 @@ impl<'a> Walk<'a> {
                 .or_else(|| parent.child_by_field_name("left"));
             if let Some(name) = name.filter(|name| name.byte_range().len() <= 60) {
                 let name = literal(self.text(name));
-                return hosts::names_itself(name)
-                    || (name == "site" && self.file.file_stem().ends_with(".config"));
+                let property = matches!(
+                    parent.kind(),
+                    "pair" | "keyword_argument" | "named_argument" | "argument"
+                );
+                if property && !hosts::names_only_itself(name) {
+                    let listed = self.path.iter().rev().take(12);
+                    let listed = listed
+                        .map(Node::kind)
+                        .any(|kind| matches!(kind, "array" | "list"));
+                    return !listed
+                        && scope::holds_settings(self.file)
+                        && (hosts::names_itself(name)
+                            || (name == "site" && self.file.file_stem().ends_with(".config")));
+                }
+                return hosts::names_itself(name);
             }
             up = self.up(parent);
         }

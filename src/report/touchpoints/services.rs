@@ -581,7 +581,9 @@ pub struct ExternalHosts {
     /// link, `og:url`, a sitemap, `robots.txt`, a `CNAME` file, `homepage` of a
     /// `package.json`, a route of a Wrangler file, `site` of a site generator's
     /// config, or a setting named like `SITE_URL`, `APP_URL` or `PUBLIC_URL`
-    /// gives. A host that a table knows, and a host that many projects share
+    /// gives: a variable, or a property such as `siteUrl` in a file of settings
+    /// and outside a list. A property anywhere else can be the address of another
+    /// company, so its host is not here. A host that a table knows, and a host that many projects share
     /// (`github.com`), is never one.
     pub own: u64,
     /// The unrecognized hosts, in `plain` privacy only. Absent in `hashed` and

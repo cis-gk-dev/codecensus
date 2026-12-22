@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::extract::FileInput;
 use crate::extractors::component::LineStarts;
+use crate::extractors::jsonc::strip_jsonc;
 use crate::extractors::manifests::xml;
 use crate::report::{ProtocolKind, ScheduleKind, WebServiceKind};
 
@@ -131,7 +132,7 @@ fn extras(value: &str, wanted: Extras, seen: &mut Seen) {
 
 /// What a setting's name says: the product's own address, or a provider's
 /// credential. A compose list item is `NAME=value`.
-fn named(key: &str, value: &str, wanted: Extras, seen: &mut Seen) {
+fn named(key: &str, value: &str, in_list: bool, wanted: Extras, seen: &mut Seen) {
     if !wanted.hosts {
         return;
     }
@@ -140,7 +141,12 @@ fn named(key: &str, value: &str, wanted: Extras, seen: &mut Seen) {
         _ => (key, value),
     };
     seen.token(key);
-    if hosts::names_itself(key) {
+    let itself = if in_list {
+        hosts::names_only_itself(key)
+    } else {
+        hosts::names_itself(key)
+    };
+    if itself {
         seen.own_url(value.trim_matches(['"', '\'']));
     }
 }
@@ -156,13 +162,14 @@ pub(super) fn read(kind: Kind, text: &str, wanted: Extras, seen: &mut Seen) {
         Kind::Yaml => {
             for entry in yaml::entries(text) {
                 seen.line = entry.line;
-                named(&entry.key, &entry.value, wanted, seen);
+                named(&entry.key, &entry.value, entry.in_list, wanted, seen);
                 pair(&entry.path(), &entry.value, seen);
                 extras(&entry.value, wanted, seen);
             }
         }
         Kind::Json => {
-            if let Ok(value) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
+            // .NET reads its settings with comments.
+            if let Ok(value) = serde_json::from_str::<Value>(&strip_jsonc(text)) {
                 json(&value, "", false, 1, &QuotedLines::new(text), seen);
                 json_urls(&value, wanted, seen);
             }
@@ -204,6 +211,22 @@ fn json_urls(value: &Value, wanted: Extras, seen: &mut Seen) {
     }
 }
 
+/// The value of a line: what its quotes hold, or the text before a ` #`.
+fn setting(raw: &str) -> &str {
+    let raw = raw.trim();
+    if let Some(quote) = raw.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+        if let Some((value, _)) = raw[1..].split_once(quote) {
+            return value;
+        }
+    }
+    let comment = raw
+        .match_indices('#')
+        .find(|(at, _)| raw[..*at].ends_with([' ', '\t']));
+    raw[..comment.map_or(raw.len(), |(at, _)| at)]
+        .trim()
+        .trim_matches(['"', '\''])
+}
+
 fn lines(text: &str, wanted: Extras, seen: &mut Seen, properties: bool) {
     for (index, raw) in text.lines().enumerate() {
         seen.line = index as u64 + 1;
@@ -220,9 +243,9 @@ fn lines(text: &str, wanted: Extras, seen: &mut Seen, properties: bool) {
         let Some(at) = split else {
             continue;
         };
-        let value = line[at + 1..].trim().trim_matches(['"', '\'']);
+        let value = setting(&line[at + 1..]);
         let key = line[..at].trim();
-        named(key, value, wanted, seen);
+        named(key, value, false, wanted, seen);
         pair(key, value, seen);
         extras(value, wanted, seen);
     }

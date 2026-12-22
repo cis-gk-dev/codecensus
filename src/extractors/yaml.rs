@@ -14,6 +14,8 @@ pub(in crate::extractors) struct Entry {
     /// for every entry below it.
     pub parents: Vec<Rc<str>>,
     pub value: String,
+    /// One of several: an item of a list, or a key of one.
+    pub in_list: bool,
     /// 1-based line of this entry in the file.
     pub line: u64,
 }
@@ -49,11 +51,20 @@ fn unquote(raw: &str) -> &str {
     raw
 }
 
-/// Cuts a ` #` comment from an unquoted value.
+/// Cuts a ` #` comment from a value. A `#` inside quotes is a part of it.
 fn strip_comment(value: &str) -> &str {
     let value = value.trim();
-    if value.starts_with(['"', '\'']) {
-        return value;
+    if let Some(quote) = value.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+        let close = value[1..].find(quote).map(|at| at + 2);
+        return match close {
+            Some(close)
+                if value[close..].trim_start().starts_with('#')
+                    && !value[close..].contains(quote) =>
+            {
+                &value[..close]
+            }
+            _ => value,
+        };
     }
     match value.find(" #") {
         Some(at) => value[..at].trim_end(),
@@ -92,6 +103,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
     let mut stack: Vec<(usize, Rc<str>)> = Vec::new();
     let mut doc = 0;
     let mut block_indent: Option<usize> = None;
+    let mut list_indent: Option<usize> = None;
     for (index, raw) in text.lines().enumerate() {
         let line = raw.trim_end();
         let content = line.trim_start();
@@ -111,6 +123,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
         if content == "---" || content.starts_with("--- ") || content == "..." {
             doc += 1;
             stack.clear();
+            list_indent = None;
             continue;
         }
         let mut content = content;
@@ -124,6 +137,11 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
         while stack.last().is_some_and(|(at, _)| *at >= indent) {
             stack.pop();
         }
+        list_indent = list_indent.filter(|list| *list <= indent);
+        if is_item {
+            list_indent = list_indent.or(Some(indent));
+        }
+        let in_list = list_indent.is_some();
         let parents: Vec<Rc<str>> = stack.iter().map(|(_, k)| Rc::clone(k)).collect();
         match split_pair(content) {
             Some((key, value)) => {
@@ -142,6 +160,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
                     key,
                     parents,
                     value: if opens_block { String::new() } else { value },
+                    in_list,
                     line: index as u64 + 1,
                 });
             }
@@ -152,6 +171,7 @@ pub(in crate::extractors) fn entries(text: &str) -> Vec<Entry> {
                     key: String::new(),
                     parents,
                     value,
+                    in_list,
                     line: index as u64 + 1,
                 });
             }

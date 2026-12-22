@@ -73,14 +73,15 @@ pub(super) fn of_dockerfile(text: &str, seen: &mut Seen) {
         let command = INSTRUCTIONS.iter().find_map(|i| line.strip_prefix(i));
         hits(command.unwrap_or(line), number, seen);
         seen.line = number as u64 + 1;
-        for scheme in ["https://", "http://"] {
-            for (at, _) in line.match_indices(scheme) {
-                let url = line[at..]
-                    .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ';' | ')' | '|'))
-                    .next()
-                    .unwrap_or("");
+        // A word is one address, whatever other address its path holds.
+        for word in line.split(|c: char| c.is_whitespace() || "\"';,)|".contains(c)) {
+            if let Some(at) = ["https://", "http://"]
+                .iter()
+                .filter_map(|s| word.find(s))
+                .min()
+            {
                 // `credential.<url>.helper` is a setting of git.
-                let url = url.strip_suffix(".helper").unwrap_or(url);
+                let url = word[at..].strip_suffix(".helper").unwrap_or(&word[at..]);
                 seen.url(url);
             }
         }

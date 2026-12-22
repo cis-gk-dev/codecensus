@@ -326,6 +326,14 @@ pub(super) fn names_itself(name: &str) -> bool {
     .any(|rest| SELF_NAMES.contains(&rest))
 }
 
+/// True for a name that only the settings of the product itself have. A partner
+/// in a list can have a `siteUrl` too.
+pub(super) fn names_only_itself(name: &str) -> bool {
+    names_itself(name)
+        && (!name.contains(|c: char| c.is_ascii_lowercase())
+            || matches!(name, "metadataBase" | "nextAuthUrl" | "betterAuthUrl"))
+}
+
 /// The product's own host in a value: a URL, or a bare host such as the line of
 /// a `CNAME` file or the pattern of a route (`acme.io/*`).
 pub(super) fn own(value: &str) -> Option<String> {
