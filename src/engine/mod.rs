@@ -141,11 +141,13 @@ pub(crate) fn run(
             read: e.kind == Kind::File && !e.gitignored && !e.nested,
         })
         .collect();
-    let lookup = ScanLookup {
+    let mut lookup = ScanLookup {
         rels: &rels,
         table: &table,
         scope: &scope,
+        product_roots: vec![true; roots.len()],
     };
+    lookup.product_roots = product_roots(&walked.entries, &ids, registry, &lookup);
     let extract = || -> Vec<Processed> {
         walked
             .entries
@@ -453,6 +455,75 @@ struct ScanLookup<'a> {
     rels: &'a [String],
     table: &'a Arc<FileTable>,
     scope: &'a BuildScope,
+    /// Per root: whether it holds a program that `Registry::is_product` calls
+    /// the product.
+    product_roots: Vec<bool>,
+}
+
+/// Which roots hold a program outside their tool directories, from names
+/// alone. See [`FileInput::root_has_product`].
+fn product_roots(
+    entries: &[Entry],
+    ids: &Arc<Identifiers>,
+    registry: &Registry,
+    lookup: &ScanLookup<'_>,
+) -> Vec<bool> {
+    (0..lookup.product_roots.len())
+        .map(|root| {
+            entries.par_iter().enumerate().any(|(index, entry)| {
+                entry.root_index == root
+                    && entry.kind == Kind::File
+                    && !(entry.gitignored || entry.nested || entry.excluded)
+                    && registry.is_product(&unread(
+                        entry,
+                        FileKey::new(index),
+                        language_for(entry),
+                        ids,
+                        lookup,
+                    ))
+            })
+        })
+        .collect()
+}
+
+/// The input of a file before its content is read.
+fn unread(
+    entry: &Entry,
+    key: FileKey,
+    language: Option<LanguageType>,
+    ids: &Arc<Identifiers>,
+    lookup: &ScanLookup<'_>,
+) -> FileInput {
+    let rel = entry.rel();
+    FileInput {
+        order: input::PathOrder::new(lookup.rels.binary_search(&rel).unwrap_or_default()),
+        id: ids.file(entry.root_index, &rel),
+        in_build_scope: lookup.scope.in_scope(
+            entry.root_index,
+            &entry.dirs,
+            &rel,
+            name_extension_is(&entry.name, "cs"),
+        ),
+        table: Arc::clone(lookup.table),
+        key,
+        minter: input::Minter {
+            ids: Arc::clone(ids),
+            root_index: entry.root_index,
+            rel,
+        },
+        dirs: entry.dirs.clone(),
+        name: entry.name.clone(),
+        language,
+        encoding: None,
+        line_endings: None,
+        origin: classify::origin_from_path(&entry.dirs, &entry.name),
+        gitignored: entry.gitignored,
+        nested: entry.nested,
+        size_bytes: entry.size,
+        content: Content::Skipped(SkipReason::Special),
+        syntax: Default::default(),
+        root_has_product: lookup.product_roots[entry.root_index],
+    }
 }
 
 fn process(
@@ -463,45 +534,15 @@ fn process(
     registry: &Registry,
     lookup: &ScanLookup<'_>,
 ) -> Processed {
-    let rel = entry.rel();
-    let order = input::PathOrder::new(lookup.rels.binary_search(&rel).unwrap_or_default());
-    let id = ids.file(entry.root_index, &rel);
-    let language = match entry.kind {
+    let mut language = match entry.kind {
         Kind::File => language_for(entry),
         _ => None,
     };
-    let in_build_scope = lookup.scope.in_scope(
-        entry.root_index,
-        &entry.dirs,
-        &rel,
-        name_extension_is(&entry.name, "cs"),
-    );
     let extension = ExtensionToken::from_file_name(&entry.name);
-    let unknown_language = entry.kind == Kind::File && language.is_none();
-
-    let mut input = FileInput {
-        table: Arc::clone(lookup.table),
-        key,
-        minter: input::Minter {
-            ids: Arc::clone(ids),
-            root_index: entry.root_index,
-            rel,
-        },
-        order,
-        id: id.clone(),
-        dirs: entry.dirs.clone(),
-        name: entry.name.clone(),
-        language,
-        encoding: None,
-        line_endings: None,
-        origin: classify::origin_from_path(&entry.dirs, &entry.name),
-        gitignored: entry.gitignored,
-        nested: entry.nested,
-        in_build_scope,
-        size_bytes: entry.size,
-        content: Content::Skipped(SkipReason::Special),
-        syntax: Default::default(),
-    };
+    let mut unknown_language = entry.kind == Kind::File && language.is_none();
+    let mut input = unread(entry, key, language, ids, lookup);
+    let id = input.id.clone();
+    let in_build_scope = input.in_build_scope;
     match read(entry, settings.max_file_size) {
         Fetched::Failed => {
             return Processed {
@@ -520,6 +561,11 @@ fn process(
         }
         Fetched::Skipped(reason) => input.content = Content::Skipped(reason),
         Fetched::Text { encoding, text } => {
+            if language == Some(LanguageType::Prolog) && !classify::is_prolog(&entry.name, &text) {
+                language = None;
+                input.language = None;
+                unknown_language = true;
+            }
             input.encoding = Some(encoding);
             input.line_endings = Some(classify::line_ending(&text));
             if input.origin == Origin::FirstParty
@@ -662,7 +708,13 @@ fn account(report: &mut Report, processed: &[Processed], walked: &walk::Walked) 
         if file.unclassified_first_party {
             coverage.unclassified_first_party += 1;
         }
-        if file.unknown_language {
+        let own = !matches!(
+            file.status,
+            FileStatus::Skipped {
+                reason: SkipReason::Gitignored | SkipReason::NestedRepository
+            }
+        );
+        if file.unknown_language && own {
             *coverage
                 .unknown_extensions
                 .entry(file.extension)

@@ -264,6 +264,7 @@ pub struct FileInput {
     pub(in crate::engine) gitignored: bool,
     pub(in crate::engine) nested: bool,
     pub(in crate::engine) in_build_scope: bool,
+    pub(in crate::engine) root_has_product: bool,
     pub(in crate::engine) size_bytes: u64,
     pub(in crate::engine) content: Content,
     pub(in crate::engine) syntax: SyntaxCache,
@@ -359,6 +360,13 @@ impl FileInput {
     /// build result.
     pub fn in_build_scope(&self) -> bool {
         self.in_build_scope
+    }
+
+    /// Whether the file's scan root holds a program outside the directories of
+    /// tools and scripts. When it does not, what those directories hold is the
+    /// product itself.
+    pub fn root_has_product(&self) -> bool {
+        self.root_has_product
     }
 
     pub fn size_bytes(&self) -> u64 {
@@ -571,6 +579,7 @@ impl FileInput {
             gitignored: false,
             nested: false,
             in_build_scope: true,
+            root_has_product: true,
             size_bytes: text.len() as u64,
             content: Content::Text(text.to_string()),
             syntax: SyntaxCache::default(),

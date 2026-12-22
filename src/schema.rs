@@ -162,6 +162,7 @@ mod tests {
         "Infra/properties/kubernetes_kinds",
         "Inventory/properties/application_targets",
         "Inventory/properties/components",
+        "Inventory/properties/domain_files",
         "Inventory/properties/kinds",
         "Inventory/properties/languages",
         "Inventory/properties/roles",

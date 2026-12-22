@@ -292,11 +292,23 @@ impl<E: Extractor> Erased for E {
 #[derive(Default)]
 pub struct Registry {
     extractors: Vec<Box<dyn Erased>>,
+    product: Option<fn(&FileInput) -> bool>,
 }
 
 impl Registry {
     pub fn register(&mut self, extractor: impl Extractor) {
         self.extractors.push(Box::new(extractor));
+    }
+
+    /// Sets the test for a program that is a product by its name alone. It runs
+    /// before any file is read and decides `FileInput::root_has_product`.
+    pub fn product_test(&mut self, test: fn(&FileInput) -> bool) {
+        self.product = Some(test);
+    }
+
+    /// True as well when no test is set.
+    pub(crate) fn is_product(&self, file: &FileInput) -> bool {
+        self.product.is_none_or(|test| test(file))
     }
 
     pub(crate) fn extractors(&self) -> &[Box<dyn Erased>] {

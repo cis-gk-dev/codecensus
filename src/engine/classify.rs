@@ -45,6 +45,12 @@ pub(super) fn well_known_language(name: &str) -> Option<LanguageType> {
         .map(|(_, language)| *language)
 }
 
+/// Whether a file named `*.pro`, which tokei calls Prolog, is a program: it has
+/// a clause. ProGuard rules and Qt project files share the extension.
+pub(super) fn is_prolog(name: &str, text: &str) -> bool {
+    !name.to_ascii_lowercase().ends_with(".pro") || text.contains(":-")
+}
+
 /// The language an interpreter path or name runs: `python3.12`,
 /// `/usr/bin/node`, `bash`.
 fn interpreter_language(word: &str) -> Option<LanguageType> {

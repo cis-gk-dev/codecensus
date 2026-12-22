@@ -34,6 +34,7 @@ pub(in crate::extractors) mod yaml;
 /// All extractors, in finish order.
 pub fn registry() -> Registry {
     let mut registry = Registry::default();
+    registry.product_test(role::is_product_program);
     registry.register(inventory::InventoryExtractor);
     registry.register(tokens::TokensExtractor);
     registry.register(metrics::MetricsExtractor);

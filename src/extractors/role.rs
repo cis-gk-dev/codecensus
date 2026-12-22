@@ -21,7 +21,9 @@
 //!    [`TOOLING_DIRS`]. The last does not hold below a source or public
 //!    directory ([`PRODUCT_DIRS`]), where `tools` and `scripts` are product
 //!    names, unless the directory sits beside a `package.json`; nor beside an
-//!    `index.html` alone, where `scripts` holds the site's own scripts.
+//!    `index.html` alone, where `scripts` holds the site's own scripts; nor in
+//!    a scan root with no program outside those directories, where they hold
+//!    the product itself ([`is_product_program`]).
 //!
 //! Directory names are matched in lower case only, as they are written: an
 //! ASP.NET project's `Scripts` folder holds the pages' own JavaScript.
@@ -136,6 +138,20 @@ pub(super) fn role_of(file: &FileInput) -> CodeRole {
     }
 }
 
+/// True for a program that is the product by its name alone: source in a
+/// programming language, other than SQL and type declarations, that no rule
+/// above makes a test, a tool or content.
+pub(super) fn is_product_program(file: &FileInput) -> bool {
+    let program = file.language().is_some_and(|language| {
+        language != LanguageType::Sql
+            && LanguageKey::from(language).kind() == LanguageKind::Programming
+    });
+    program
+        && file.origin() == Origin::FirstParty
+        && !file.name_lowercase().ends_with(".d.ts")
+        && role_of(file) == CodeRole::Product
+}
+
 fn is_test(file: &FileInput) -> bool {
     let by_name = || {
         let stem = file.file_stem();
@@ -190,6 +206,9 @@ fn is_tooling(file: &FileInput) -> bool {
             .any(|dir| dir.starts_with('.') && dir != ".well-known")
     {
         return true;
+    }
+    if !file.root_has_product() {
+        return false;
     }
     let beside = |name: &str| file.resolve_relative(name).is_some();
     if beside("../package.json") {

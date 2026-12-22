@@ -20,8 +20,8 @@ use super::role::role_of;
 use crate::extract::{Extractor, Failure, FileInput, Ident, Scan};
 use crate::extractors::manifests::python::is_requirements_lock;
 use crate::report::{
-    CodeRole, ComponentCode, Encoding, FileFacts, LanguageKey, LineCounts, LineEnding, Lines,
-    Origin, Sections,
+    CodeRole, ComponentCode, DomainFormat, Encoding, FileFacts, LanguageKey, LineCounts,
+    LineEnding, Lines, Origin, Sections,
 };
 
 pub struct InventoryExtractor;
@@ -42,6 +42,7 @@ pub struct Facts {
     blobs: Vec<(LanguageKey, Lines)>,
     role: CodeRole,
     component: Option<ComponentCode>,
+    domain: Option<DomainFormat>,
 }
 
 fn lines_of(code: usize, comments: usize, blanks: usize) -> Lines {
@@ -186,6 +187,52 @@ fn split_component(
     component
 }
 
+const DOMAIN_EXTENSIONS: &[(DomainFormat, &[&str])] = &[
+    (
+        DomainFormat::Cad,
+        &[
+            "dwg", "dxf", "dgn", "jww", "jwc", "sfc", "p21", "step", "stp", "iges", "igs", "ifc",
+            "rvt", "skp", "3dm", "sldprt", "sldasm", "catpart",
+        ],
+    ),
+    (
+        DomainFormat::Gis,
+        &["shp", "geojson", "kml", "kmz", "gpkg", "mbtiles", "osm"],
+    ),
+    (
+        DomainFormat::MedicalImaging,
+        &["dcm", "dicom", "nii", "nrrd", "mha"],
+    ),
+    (
+        DomainFormat::Audio,
+        &[
+            "wav", "mp3", "m4a", "aac", "flac", "ogg", "opus", "aif", "aiff", "wma", "amr", "mid",
+            "midi",
+        ],
+    ),
+    (
+        DomainFormat::ThreeD,
+        &[
+            "stl", "3mf", "3ds", "fbx", "gltf", "glb", "dae", "ply", "blend", "usd", "usda",
+            "usdc", "usdz", "obj",
+        ],
+    ),
+];
+
+fn domain_format(file: &FileInput) -> Option<DomainFormat> {
+    if file.is_foreign() || file.origin() == Origin::Vendored {
+        return None;
+    }
+    // A binary `.obj` is what a compiler writes.
+    if file.has_extension("obj") && file.text().is_none() {
+        return None;
+    }
+    DOMAIN_EXTENSIONS
+        .iter()
+        .find(|(_, extensions)| extensions.iter().any(|e| file.has_extension(e)))
+        .map(|(format, _)| *format)
+}
+
 // Count candidate inputs independently from successful manifest parsing.
 fn version_source(file: &FileInput) -> Option<&'static str> {
     if file.is_foreign() || file.origin() == Origin::Vendored {
@@ -270,6 +317,7 @@ impl Extractor for InventoryExtractor {
             blobs,
             role: role_of(file),
             component,
+            domain: domain_format(file),
         })
     }
 
@@ -278,6 +326,9 @@ impl Extractor for InventoryExtractor {
         inventory.roots = scan.roots.clone();
         for role in CodeRole::ALL {
             inventory.roles.entry(role).or_default();
+        }
+        for format in DomainFormat::ALL {
+            inventory.domain_files.entry(format).or_default();
         }
         for facts in partials {
             if let Some(kind) = facts.version_source {
@@ -289,6 +340,9 @@ impl Extractor for InventoryExtractor {
                 if let Some(id) = &facts.id {
                     source.files.push(id.clone());
                 }
+            }
+            if let Some(format) = facts.domain {
+                *inventory.domain_files.entry(format).or_default() += 1;
             }
             *inventory.origins.entry(facts.origin).or_default() += 1;
             inventory.gitignored_files += u64::from(facts.gitignored);

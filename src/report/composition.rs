@@ -14,7 +14,10 @@ use super::{LanguageKey, LanguageKind, LineCounts};
 /// their configuration; `generated` is a file with the `generated` origin;
 /// `content` is prose and SVG anywhere, and data files in content, docs and
 /// locale directories; `product` is everything else, so a file the rules do
-/// not know counts as `product`. The rules are in `src/extractors/role.rs`.
+/// not know counts as `product`. In a scan root with no program outside its
+/// `scripts` and `tools` directories, a program there is `product` and not
+/// `tooling`; shell scripts stay `tooling`. The rules are in
+/// `src/extractors/role.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CodeRole {
@@ -32,6 +35,33 @@ impl CodeRole {
         Self::Tooling,
         Self::Generated,
         Self::Content,
+    ];
+}
+
+/// The trade a file format belongs to, from the extension: files that need
+/// their own programs and knowledge to read. `cad` is drawings and building or
+/// part models (`dwg`, `dxf`, `jww`, `sfc`, `step`, `ifc`, ...), `gis` is maps
+/// (`shp`, `geojson`, `kml`, `gpkg`, ...), `medical_imaging` is scans (`dcm`,
+/// `nii`, `nrrd`, ...), `audio` is sound (`wav`, `mp3`, `m4a`, `flac`, ...) and
+/// `three_d` is meshes and scenes (`stl`, `gltf`, `fbx`, `obj` that is text,
+/// ...).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DomainFormat {
+    Cad,
+    Gis,
+    MedicalImaging,
+    Audio,
+    ThreeD,
+}
+
+impl DomainFormat {
+    pub const ALL: [Self; 5] = [
+        Self::Cad,
+        Self::Gis,
+        Self::MedicalImaging,
+        Self::Audio,
+        Self::ThreeD,
     ];
 }
 

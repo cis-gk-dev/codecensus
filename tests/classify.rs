@@ -365,7 +365,7 @@ fn coverage_accounts_for_every_file_and_tallies_unknown_extensions() {
         .map(|(k, v)| (k.clone(), v.as_u64().unwrap()))
         .collect();
     assert_eq!(unknown["png"], 1);
-    assert_eq!(unknown["log"], 1);
+    assert!(!unknown.contains_key("log"), "an ignored file is not its own");
     assert_eq!(unknown["<other>"], 1, "{unknown:?}");
     assert!(unknown["<none>"] >= 1, "LICENSE has no extension");
     assert!(!unknown.contains_key("zzz"), "unvetted extensions stay out");

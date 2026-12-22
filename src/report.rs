@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use clones::{CloneBucket, CloneLocation, CloneParameters, CloneStats, Clones, FileClones};
-pub use composition::{CodeRole, ComponentCode, RoleLines};
+pub use composition::{CodeRole, ComponentCode, DomainFormat, RoleLines};
 pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
@@ -437,8 +437,10 @@ pub struct Coverage {
     /// generated and vendored files are not counted, and these files add no
     /// lines to `inventory.totals`. Same files as `inventory.unrecognized_files`.
     pub unclassified_first_party: u64,
-    /// Files with no recognized language, by extension. Only well-known
-    /// extensions appear by name; see `ExtensionToken`.
+    /// The repository's own files with no recognized language, by extension:
+    /// binaries and vendored files too, but no file that a `.gitignore` matches
+    /// and no file of a nested repository. Only well-known extensions appear by
+    /// name; see `ExtensionToken`.
     pub unknown_extensions: BTreeMap<ExtensionToken, u64>,
     /// One record per file. Empty in `aggregate`.
     pub files: Vec<FileCoverage>,
@@ -560,6 +562,12 @@ pub struct Inventory {
     pub line_endings: BTreeMap<LineEnding, u64>,
     /// First-party readable text files with no recognized language.
     pub unrecognized_files: u64,
+    /// Files of formats that belong to a trade (`cad`, `gis`,
+    /// `medical_imaging`, `audio`, `three_d`), by extension, binary files
+    /// included. Every kind is present. Vendored and ignored files are not
+    /// counted. A file can be a test sample or an asset: the count says that the
+    /// format is there, not that the software reads it.
+    pub domain_files: BTreeMap<DomainFormat, u64>,
     /// Files matched by a `.gitignore` that git does not track. They are listed
     /// and not read.
     pub gitignored_files: u64,
