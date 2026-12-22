@@ -459,8 +459,7 @@ pub struct OtherSources {
 ///   Pipenv and pub entries are named in clear, as `public`, since the name is
 ///   public wherever the copy is kept. Poetry and uv entries are hashed, as
 ///   `other_source`.
-/// - Git, a URL, a path or a workspace: hashed, as `other_source`, in every
-///   lockfile but Composer's, whose entries are named in clear.
+/// - Git, a URL, a path or a workspace: hashed, as `other_source`.
 /// - SwiftPM: every package is a git repository. One on github.com is named
 ///   in clear when its `owner/repo` is in the list; one elsewhere is looked up
 ///   by its repository name alone, which is no row of the list.
@@ -476,9 +475,9 @@ pub struct LockedNaming {
     pub public: u64,
     /// A project of the scan declares the name. Hashed in `hashed`.
     pub declared_in_scan: u64,
-    /// The entry comes from a git, URL, path or workspace source (not in a
-    /// Composer lockfile), or for Poetry and uv from a registry other than
-    /// PyPI, so its name was not looked up. Hashed in `hashed`.
+    /// The entry comes from a git, URL, path or workspace source, or for
+    /// Poetry and uv from a registry other than PyPI, so its name was not
+    /// looked up. Hashed in `hashed`.
     pub other_source: u64,
     /// In no list of `public_catalog`. Hashed in `hashed`. Usually an ordinary
     /// public package with no advisory on `public_catalog.advisory_date`; it

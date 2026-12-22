@@ -1104,13 +1104,13 @@ fn a_public_name_from_another_source_is_named_or_hashed_by_lockfile_kind() {
             "composer.lock",
             composer(json!({ "source": { "type": "git" } })),
             "git",
-            true,
+            false,
         ),
         (
             "composer.lock",
             composer(json!({ "dist": { "type": "path" } })),
             "local",
-            true,
+            false,
         ),
         (
             "poetry.lock",

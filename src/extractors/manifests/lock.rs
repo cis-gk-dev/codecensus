@@ -236,6 +236,7 @@ fn composer(text: &str) -> Contents {
                 namespace,
                 dev: Some(dev),
                 source,
+                foreign: matches!(source, Some(OtherSource::Local | OtherSource::Git)),
                 ..RawLocked::new(PackageSystem::Packagist, name.to_string(), version)
             });
         }

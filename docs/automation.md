@@ -185,8 +185,7 @@ A name on those lists can also come from somewhere else. A clear name says that 
 
 | Lockfile | Another registry (`other_registry`) | Git, URL, path or workspace |
 | --- | --- | --- |
-| npm, Yarn, Bun, Cargo, Pipenv, pub | named in clear | not named |
-| Composer | named in clear | named in clear |
+| npm, Yarn, Bun, Composer, Cargo, Pipenv, pub | named in clear | not named |
 | Poetry, uv | not named | not named |
 | SwiftPM | does not apply | a listed `owner/repo` on github.com is named in clear, any other is not |
 | pnpm | not stated, so named in clear | not named |
