@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use gix_hash::ObjectId;
 use gix_object::bstr::BString;
 use gix_object::tree::{Entry, EntryKind};
-use gix_object::{Blob, Commit, Tree, Write};
+use gix_object::{Blob, Commit, FindExt, Tree, Write};
 
 pub struct Repo {
     pub root: PathBuf,
@@ -96,6 +96,20 @@ impl Repo {
         // so a scan of the repository sees a clean tree.
         self.write_index();
         id
+    }
+
+    /// Deletes a loose object, as a partial clone or a damaged one lacks it.
+    pub fn forget(&self, id: ObjectId) {
+        let hex = id.to_string();
+        let objects = self.root.join(".git/objects");
+        fs::remove_file(objects.join(&hex[..2]).join(&hex[2..])).unwrap();
+    }
+
+    /// The top tree of a commit.
+    pub fn tree_of(&self, commit: ObjectId) -> ObjectId {
+        let mut buffer = Vec::new();
+        let commit = self.odb.find_commit(&commit, &mut buffer).unwrap();
+        commit.tree()
     }
 
     /// Writes `.git/index` (version 2) for the current `files`, stage 0. The

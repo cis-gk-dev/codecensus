@@ -261,7 +261,9 @@ pub struct Source {
     /// ignore.
     pub dirty: bool,
     /// Commits the remote-tracking ref of the branch has that `HEAD` does
-    /// not, as of the last fetch. Absent when there is no upstream ref.
+    /// not, as of the last fetch. Absent when there is no upstream ref, when a
+    /// limit ended the count, and when a shallow clone or an unreadable commit
+    /// hides history that the count needs.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub commits_behind_upstream: Option<u64>,
@@ -278,9 +280,13 @@ pub struct Source {
 pub struct Mainline {
     /// Whether the two could be compared.
     pub status: MainlineStatus,
+    /// How the mainline was found. Absent when `status` is
+    /// `no_remote_default`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub default_branch: Option<MainlineBranch>,
     /// Commits reachable from `HEAD` and not from the mainline, merges
-    /// included. Present when `status` is `compared`. In a shallow clone both
-    /// counts stop at the boundary.
+    /// included. Present when `status` is `compared`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub ahead: Option<u64>,
@@ -304,6 +310,24 @@ pub enum MainlineStatus {
     /// `--git-timeout` or `--git-max-commits` ended the history walk, or the
     /// mainline has over 100,000 commits.
     LimitHit,
+    /// The history of `HEAD` or of the mainline is not all there: it ends at
+    /// the boundary of a shallow clone or at a commit that could not be read.
+    /// Counts would be wrong, so there are none. When both are the same commit
+    /// the status is `compared` all the same.
+    HistoryIncomplete,
+}
+
+/// How the mainline branch was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MainlineBranch {
+    /// `refs/remotes/<remote>/HEAD` names it: the default branch of the remote
+    /// when it was cloned, or when that ref was last set.
+    RemoteHead,
+    /// That ref is missing or names no commit, so the remote's `main`, else its
+    /// `master`, was taken. The remote may work on another branch and this one
+    /// may be stale: read `ahead` and `behind` as a guess.
+    GuessedFromName,
 }
 
 /// Operating system family of the host that ran the scan: `linux`, `macos`,

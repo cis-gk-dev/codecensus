@@ -152,6 +152,43 @@ fn a_value_edited_out_of_the_working_tree_only_is_searched_at_head() {
 }
 
 #[test]
+fn commits_whose_changes_cannot_be_read_are_counted() {
+    let build = |root: &Path| {
+        let mut repo = Repo::init(root);
+        let mut ids = Vec::new();
+        for day in 0..3 {
+            repo.put("main.py", &format!("print({day})\n"));
+            let parent = ids.last().copied();
+            ids.push(commit(&repo, day, parent));
+        }
+        (repo, ids)
+    };
+    let whole = tempfile::tempdir().unwrap();
+    build(whole.path());
+    let found = history(whole.path(), &[]);
+    assert_eq!(found["commits"], 3);
+    assert_eq!(found["commits_unreadable"], 0);
+
+    // The middle commit is gone: neither it nor the change after it is known.
+    let damaged = tempfile::tempdir().unwrap();
+    let (repo, ids) = build(damaged.path());
+    repo.forget(ids[1]);
+    let found = history(damaged.path(), &[]);
+    assert_eq!(found["scanned"], true);
+    assert_eq!(found["commits"], 0);
+    assert_eq!(found["commits_unreadable"], 2);
+
+    // A treeless clone holds every commit and the trees of `HEAD` only.
+    let treeless = tempfile::tempdir().unwrap();
+    let (repo, ids) = build(treeless.path());
+    repo.forget(repo.tree_of(ids[0]));
+    repo.forget(repo.tree_of(ids[1]));
+    let found = history(treeless.path(), &[]);
+    assert_eq!(found["commits"], 0);
+    assert_eq!(found["commits_unreadable"], 3);
+}
+
+#[test]
 fn a_file_deleted_from_the_working_tree_only_is_searched_at_head() {
     let tmp = tempfile::tempdir().unwrap();
     let [value, ..] = values();
@@ -236,7 +273,7 @@ fn an_unsearched_history_says_so() {
     let tmp = tempfile::tempdir().unwrap();
     leaky(tmp.path());
     let unsearched = json!({
-        "scanned": false, "commits": 0, "blobs": 0, "bytes": 0, "blobs_skipped": 0,
+        "scanned": false, "commits": 0, "commits_unreadable": 0, "blobs": 0, "bytes": 0, "blobs_skipped": 0,
         "total": 0, "kinds": {}, "path_classes": {}, "placeholders": 0,
     });
     assert_eq!(history(tmp.path(), &["--no-git"]), unsearched);
@@ -248,6 +285,10 @@ fn an_unsearched_history_says_so() {
     let broken = tempfile::tempdir().unwrap();
     fs::create_dir(broken.path().join(".git")).unwrap();
     assert_eq!(history(broken.path(), &[]), unsearched);
+
+    let sha256 = tempfile::tempdir().unwrap();
+    support::sha256_repository(sha256.path());
+    assert_eq!(history(sha256.path(), &[]), unsearched);
 }
 
 #[test]

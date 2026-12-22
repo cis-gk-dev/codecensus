@@ -92,6 +92,11 @@ impl BlobSearch {
         }
     }
 
+    /// A commit whose changes are unknown.
+    pub fn unreadable_commit(&mut self) {
+        self.history.commits_unreadable += 1;
+    }
+
     /// Offers the versions `ids` of the file at `path`.
     pub fn change<'a>(
         &mut self,

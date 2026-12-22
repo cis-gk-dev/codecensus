@@ -43,8 +43,8 @@ use super::privacy::{Ident, Identifiers};
 use super::walk::{Entry, Filters, Root};
 use crate::report::{
     AreaAuthor, AreaHistory, AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor,
-    FileHistory, Git, GitCoverage, GitLimit, GitStatus, Mainline, MainlineStatus, MonthCommits,
-    Secrets, Source, MAX_PAIRS,
+    FileHistory, Git, GitCoverage, GitLimit, GitStatus, Mainline, MainlineBranch, MainlineStatus,
+    MonthCommits, Secrets, Source, MAX_PAIRS,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -535,6 +535,9 @@ fn read_repository(
         return Err(Unreadable);
     }
     let common = common_dir_of(git_dir).ok_or(Unreadable)?;
+    if !has_known_format(&common) {
+        return Err(Unreadable);
+    }
     let store = if common == git_dir {
         gix_ref::file::Store::at(git_dir.to_path_buf(), hash)
     } else {
@@ -571,10 +574,8 @@ fn read_repository(
         Ok(text) => Mailmap::parse(&text),
         Err(_) => alias.clone(),
     };
-    let head = read_commit(&odb, &tip, &mut Vec::new());
-    let head_tree = head
-        .as_ref()
-        .and_then(|commit| head_tree_files(&odb, commit.tree, deadline));
+    let head = read_commit(&odb, &tip, &mut Vec::new()).ok_or(Unreadable)?;
+    let head_tree = head_tree_files(&odb, head.tree, deadline);
     acc.secrets.repository(
         head_tree
             .iter()
@@ -593,15 +594,13 @@ fn read_repository(
     if want_membership {
         report.head_files = head_tree.map(|files| files.into_keys().collect());
     }
-    let head_time = head.as_ref().and_then(|commit| commit.time);
-    let dirty = match (&head, want_source) {
-        (Some(commit), true) => is_dirty(root, git_dir, &odb, commit.tree, deadline),
-        _ => false,
-    };
+    let dirty = want_source && is_dirty(root, git_dir, &odb, head.tree, deadline);
 
     let mut seen: HashSet<ObjectId> = HashSet::from([tip]);
     let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
     let mut state = gix_diff::tree::State::default();
+    // Whether the walk reached every commit that `HEAD` has.
+    let mut whole = true;
     let (mut commit_buf, mut tree_a, mut tree_b, mut blob_a, mut blob_b) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
@@ -616,9 +615,12 @@ fn read_repository(
         }
         let Some(info) = read_commit(&odb, &id, &mut commit_buf) else {
             report.unreadable += 1;
+            acc.secrets.unreadable_commit();
+            whole = false;
             continue;
         };
         let boundary = shallow.contains(&id);
+        whole &= !is_cut(&shallow, &id, &info);
         if !boundary {
             for parent in &info.parents {
                 if seen.insert(*parent) {
@@ -641,6 +643,7 @@ fn read_repository(
             Some(parent) => read_commit(&odb, parent, &mut commit_buf).map(|p| Some(p.tree)),
         };
         let Some(parent_tree) = parent_tree else {
+            acc.secrets.unreadable_commit();
             continue;
         };
         let Some(changes) = tree_changes(
@@ -651,6 +654,7 @@ fn read_repository(
             (&mut tree_a, &mut tree_b),
         ) else {
             report.unreadable += 1;
+            acc.secrets.unreadable_commit();
             continue;
         };
         acc.secrets.commit();
@@ -690,30 +694,50 @@ fn read_repository(
     }
     acc.secrets.run(common.join("objects"), report.stopped);
     if want_source {
-        // The behind count needs the commits reachable from HEAD, so it is
-        // only known after a walk that no limit cut short.
-        let behind = if report.stopped.is_none() {
-            commits_behind(&store, &odb, common, git_dir, &seen, deadline)
-        } else {
-            None
+        let walked = HeadHistory {
+            tip,
+            seen: &seen,
+            gap: match report.stopped {
+                Some(_) => Some(MainlineStatus::LimitHit),
+                None if !whole => Some(MainlineStatus::HistoryIncomplete),
+                None => None,
+            },
         };
-        let mainline = compare_with_mainline(
-            &store,
-            &odb,
-            common,
-            &shallow,
-            report.stopped.is_none().then_some(&seen),
-            deadline,
-        );
+        let behind = commits_behind(&store, &odb, common, git_dir, &shallow, &walked, deadline);
+        let mainline = compare_with_mainline(&store, &odb, common, &shallow, &walked, deadline);
         report.source = Some(RepoSource {
             head: tip,
-            head_time,
+            head_time: head.time,
             dirty,
             behind,
             mainline,
         });
     }
     Ok(report)
+}
+
+/// Whether the repository keeps its objects and refs the way this reads them.
+/// `config` names another object hash or ref storage under `extensions`.
+fn has_known_format(common: &Path) -> bool {
+    let config = fs::read(common.join("config")).unwrap_or_default();
+    let mut in_extensions = false;
+    String::from_utf8_lossy(&config).lines().all(|line| {
+        let mut line = line.trim();
+        if let Some((section, rest)) = line.strip_prefix('[').and_then(|l| l.split_once(']')) {
+            in_extensions = section.trim().eq_ignore_ascii_case("extensions");
+            line = rest;
+        }
+        let Some((key, value)) = line.split_once('=').filter(|_| in_extensions) else {
+            return true;
+        };
+        let value = value.split(['#', ';']).next().unwrap_or_default();
+        let value = value.trim().trim_matches('"');
+        match key.trim().to_ascii_lowercase().as_str() {
+            "objectformat" => value == "sha1",
+            "refstorage" => value == "files",
+            _ => true,
+        }
+    })
 }
 
 /// The commit `HEAD` points at. `Ok(None)` for an unborn branch (no commits).
@@ -729,71 +753,110 @@ fn head_commit(
             .map_err(|_| Unreadable),
         Ok(None) => Ok(None),
         Err(_) => {
-            // A symbolic HEAD whose branch does not exist yet: an empty repository.
+            // A symbolic HEAD whose branch does not exist yet: an empty
+            // repository. A branch that exists and cannot be read is not.
             let head = fs::read_to_string(git_dir.join("HEAD")).unwrap_or_default();
-            if head.starts_with("ref:") {
-                Ok(None)
-            } else {
-                Err(Unreadable)
+            match head.strip_prefix("ref:").map(|name| name.trim()) {
+                Some(branch) if matches!(store.try_find(branch), Ok(None)) => Ok(None),
+                _ => Err(Unreadable),
             }
         }
     }
 }
 
+/// What the walk from `HEAD` found.
+struct HeadHistory<'a> {
+    tip: ObjectId,
+    /// The commits reachable from `tip`, as far as the walk went.
+    seen: &'a HashSet<ObjectId>,
+    /// Why `seen` may lack some.
+    gap: Option<MainlineStatus>,
+}
+
+/// Whether the parents of a commit were left out by a shallow clone.
+fn is_cut(shallow: &HashSet<ObjectId>, id: &ObjectId, info: &CommitInfo) -> bool {
+    shallow.contains(id) && !info.parents.is_empty()
+}
+
 /// Commits the branch's upstream ref has that `HEAD` does not, as of the last
-/// fetch. `None` when there is no upstream ref, or the count hit a limit.
+/// fetch. `None` when there is no upstream ref, the count hit a limit, or the
+/// history needed for it is not all there.
 fn commits_behind(
     store: &gix_ref::file::Store,
     odb: &gix_odb::Handle,
     common: &Path,
     git_dir: &Path,
-    head_seen: &HashSet<ObjectId>,
+    shallow: &HashSet<ObjectId>,
+    head: &HeadHistory<'_>,
     deadline: Instant,
 ) -> Option<u64> {
     let name = upstream_ref(common, git_dir)?;
     let mut reference = store.try_find_resolved(name.as_str()).ok()??;
     let tip = reference.peel_to_id(store, odb).ok()?;
+    if tip == head.tip {
+        return Some(0);
+    }
+    if head.gap == Some(MainlineStatus::LimitHit) {
+        return None;
+    }
     let mut seen: HashSet<ObjectId> = HashSet::new();
     let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
     let mut buf = Vec::new();
     let mut count = 0u64;
     while let Some(id) = queue.pop_front() {
-        if head_seen.contains(&id) || !seen.insert(id) {
+        if head.seen.contains(&id) || !seen.insert(id) {
             continue;
         }
         count += 1;
         if count > MAX_BEHIND || Instant::now() >= deadline {
             return None;
         }
-        if let Some(info) = read_commit(odb, &id, &mut buf) {
-            queue.extend(info.parents);
+        let info = read_commit(odb, &id, &mut buf)?;
+        // A walk that does not end at a commit of `HEAD` may have passed one
+        // that the gap hides.
+        if is_cut(shallow, &id, &info) || (info.parents.is_empty() && head.gap.is_some()) {
+            return None;
         }
+        queue.extend(info.parents);
     }
     Some(count)
 }
 
-/// Where `HEAD` stands against the remote's default branch. `head_seen` holds
-/// every commit reachable from `HEAD`, or is `None` when a limit ended that
-/// walk.
+/// Where `HEAD` stands against the remote's default branch.
 fn compare_with_mainline(
     store: &gix_ref::file::Store,
     odb: &gix_odb::Handle,
     common: &Path,
     shallow: &HashSet<ObjectId>,
-    head_seen: Option<&HashSet<ObjectId>>,
+    head: &HeadHistory<'_>,
     deadline: Instant,
 ) -> Mainline {
+    let Some((tip, branch)) = mainline_tip(store, odb, common) else {
+        return Mainline {
+            status: MainlineStatus::NoRemoteDefault,
+            default_branch: None,
+            ahead: None,
+            behind: None,
+        };
+    };
     let unknown = |status| Mainline {
         status,
+        default_branch: Some(branch),
         ahead: None,
         behind: None,
     };
-    let Some(tip) = mainline_tip(store, odb, common) else {
-        return unknown(MainlineStatus::NoRemoteDefault);
+    let compared = |ahead: usize, behind: usize| Mainline {
+        status: MainlineStatus::Compared,
+        default_branch: Some(branch),
+        ahead: Some(ahead as u64),
+        behind: Some(behind as u64),
     };
-    let Some(head_seen) = head_seen else {
-        return unknown(MainlineStatus::LimitHit);
-    };
+    if tip == head.tip {
+        return compared(0, 0);
+    }
+    if let Some(gap) = head.gap {
+        return unknown(gap);
+    }
     let mut seen: HashSet<ObjectId> = HashSet::from([tip]);
     let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
     let mut buf = Vec::new();
@@ -801,33 +864,30 @@ fn compare_with_mainline(
         if seen.len() as u64 > MAX_BEHIND || Instant::now() >= deadline {
             return unknown(MainlineStatus::LimitHit);
         }
-        if shallow.contains(&id) {
-            continue;
-        }
-        for parent in read_commit(odb, &id, &mut buf)
-            .into_iter()
-            .flat_map(|c| c.parents)
-        {
+        let Some(info) = read_commit(odb, &id, &mut buf).filter(|info| !is_cut(shallow, &id, info))
+        else {
+            return unknown(MainlineStatus::HistoryIncomplete);
+        };
+        for parent in info.parents {
             if seen.insert(parent) {
                 queue.push_back(parent);
             }
         }
     }
-    Mainline {
-        status: MainlineStatus::Compared,
-        ahead: Some(head_seen.difference(&seen).count() as u64),
-        behind: Some(seen.difference(head_seen).count() as u64),
-    }
+    compared(
+        head.seen.difference(&seen).count(),
+        seen.difference(head.seen).count(),
+    )
 }
 
 /// The commit of the first remote ref that says what the mainline is and can
-/// be read. A `HEAD` that names a deleted branch does not resolve, so the next
-/// name is tried.
+/// be read, and how it was found. A `HEAD` that names a deleted branch does not
+/// resolve, so the next name is tried.
 fn mainline_tip(
     store: &gix_ref::file::Store,
     odb: &gix_odb::Handle,
     common: &Path,
-) -> Option<ObjectId> {
+) -> Option<(ObjectId, MainlineBranch)> {
     let config = fs::read_to_string(common.join("config")).unwrap_or_default();
     let named: BTreeSet<&str> = config
         .lines()
@@ -835,12 +895,17 @@ fn mainline_tip(
         .filter(|name| *name != "origin")
         .collect();
     let mut names = std::iter::once("origin").chain(named).flat_map(|remote| {
-        ["HEAD", "main", "master"].map(|name| format!("refs/remotes/{remote}/{name}"))
+        [
+            ("HEAD", MainlineBranch::RemoteHead),
+            ("main", MainlineBranch::GuessedFromName),
+            ("master", MainlineBranch::GuessedFromName),
+        ]
+        .map(|(name, branch)| (format!("refs/remotes/{remote}/{name}"), branch))
     });
-    names.find_map(|name| {
+    names.find_map(|(name, branch)| {
         let mut reference = store.try_find_resolved(name.as_str()).ok()??;
         let tip = reference.peel_to_id(store, odb).ok()?;
-        read_commit(odb, &tip, &mut Vec::new()).map(|_| tip)
+        read_commit(odb, &tip, &mut Vec::new()).map(|_| (tip, branch))
     })
 }
 

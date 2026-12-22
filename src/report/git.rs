@@ -32,7 +32,8 @@ pub enum GitStatus {
     NoRepository,
     /// `--no-git`.
     Disabled,
-    /// A repository was found but none could be read.
+    /// A repository was found but none could be read: it is damaged, or it uses
+    /// SHA-256 object ids or the reftable ref storage, which are not supported.
     Unreadable,
     /// At least one repository was read. See `stopped` for a partial read.
     Analyzed,

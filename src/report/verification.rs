@@ -516,7 +516,7 @@ pub struct Secrets {
 /// The cost is bounded: text over 1 MiB in one version is not searched, and the
 /// search ends after 512 MiB of file versions or a quarter of
 /// `--git-timeout`. `blobs_skipped` and `stopped` say when that left something
-/// out. History outside `HEAD` (other branches, a shallow clone's missing
+/// out, and `commits_unreadable` when the repository itself lacks a part. History outside `HEAD` (other branches, a shallow clone's missing
 /// part) is not searched.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SecretHistory {
@@ -526,6 +526,13 @@ pub struct SecretHistory {
     pub scanned: bool,
     /// Non-merge commits whose changes were given to the search.
     pub commits: u64,
+    /// Commits whose changes are unknown because the commit, its parent or one
+    /// of their trees could not be read: a damaged repository or a partial
+    /// clone without trees. Their file versions are in no other count here, and
+    /// what comes before an unreadable commit is not known at all. The boundary
+    /// of a shallow clone is not counted; `coverage.git.shallow_repositories`
+    /// says that there is one.
+    pub commits_unreadable: u64,
     /// Distinct file versions read as text and searched.
     pub blobs: u64,
     /// Bytes of those versions.

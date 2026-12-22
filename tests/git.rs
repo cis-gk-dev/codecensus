@@ -391,7 +391,12 @@ fn mainline(dir: &Path, args: &[&str]) -> Value {
 
 #[test]
 fn mainline_compares_head_with_the_default_branch_of_the_remote() {
-    let compared = serde_json::json!({"status": "compared", "ahead": 1, "behind": 2});
+    let counts = |found: &str| {
+        serde_json::json!({
+            "status": "compared", "default_branch": found, "ahead": 1, "behind": 2,
+        })
+    };
+    let compared = counts("remote_head");
     let dir = tempfile::tempdir().unwrap();
     let (repo, tip) = diverged_repo(dir.path());
     let remotes = dir.path().join(".git/refs/remotes/origin");
@@ -415,11 +420,11 @@ fn mainline_compares_head_with_the_default_branch_of_the_remote() {
         serde_json::json!({"status": "no_remote_default"})
     );
     repo.set_remote_branch("origin", "master", tip);
-    assert_eq!(mainline(dir.path(), &[]), compared);
+    assert_eq!(mainline(dir.path(), &[]), counts("guessed_from_name"));
 
     assert_eq!(
         mainline(dir.path(), &["--git-max-commits", "1"]),
-        serde_json::json!({"status": "limit_hit"})
+        serde_json::json!({"status": "limit_hit", "default_branch": "guessed_from_name"})
     );
 }
 
@@ -438,8 +443,63 @@ fn mainline_is_unknown_without_a_remote_and_zero_on_it() {
     repo.set_remote_branch("upstream", "main", head);
     assert_eq!(
         mainline(dir.path(), &[]),
-        serde_json::json!({"status": "compared", "ahead": 0, "behind": 0})
+        serde_json::json!({
+            "status": "compared", "default_branch": "guessed_from_name", "ahead": 0, "behind": 0,
+        })
     );
+}
+
+#[test]
+fn a_history_that_ends_early_gives_no_ahead_or_behind() {
+    // `HEAD` is four commits ahead of the mainline and none behind.
+    let build = |root: &Path| {
+        let mut repo = Repo::init(root);
+        let mut ids = Vec::new();
+        for n in 0..6 {
+            repo.put("a.txt", &format!("{n}\n"));
+            let parents: Vec<_> = ids.last().copied().into_iter().collect();
+            ids.push(repo.commit(&ALICE, day(n), "SECRETMSG", &parents));
+        }
+        repo.set_branch("main", ids[5]);
+        repo.set_remote_branch("origin", "main", ids[1]);
+        (repo, ids)
+    };
+    let source = |root: &Path| scan(root, &[])["meta"]["source"].clone();
+    let whole = tempfile::tempdir().unwrap();
+    build(whole.path());
+    assert_eq!(source(whole.path())["mainline"]["ahead"], 4);
+    assert_eq!(source(whole.path())["mainline"]["behind"], 0);
+    assert_eq!(source(whole.path())["commits_behind_upstream"], 0);
+
+    // `git clone --depth 1 --no-single-branch`: each branch is cut at its tip.
+    let shallow = tempfile::tempdir().unwrap();
+    let (repo, ids) = build(shallow.path());
+    fs::write(
+        shallow.path().join(".git/shallow"),
+        format!("{}\n{}\n", ids[5], ids[1]),
+    )
+    .unwrap();
+    let ends_early = serde_json::json!({
+        "status": "history_incomplete", "default_branch": "guessed_from_name",
+    });
+    let found = source(shallow.path());
+    assert_eq!(found["mainline"], ends_early);
+    assert!(found.get("commits_behind_upstream").is_none());
+    // The same commit is neither ahead nor behind, however little is there.
+    repo.set_remote_branch("origin", "main", ids[5]);
+    let found = source(shallow.path());
+    assert_eq!(found["mainline"]["status"], "compared");
+    assert_eq!(found["mainline"]["ahead"], 0);
+    assert_eq!(found["mainline"]["behind"], 0);
+    assert_eq!(found["commits_behind_upstream"], 0);
+
+    // A commit in the middle is missing.
+    let damaged = tempfile::tempdir().unwrap();
+    let (repo, ids) = build(damaged.path());
+    repo.forget(ids[3]);
+    let found = source(damaged.path());
+    assert_eq!(found["mainline"], ends_early);
+    assert!(found.get("commits_behind_upstream").is_none());
 }
 
 #[test]
@@ -635,6 +695,56 @@ fn a_corrupt_repository_is_recorded_as_unreadable() {
     fs::write(dir.path().join("a.txt"), "x\n").unwrap();
     let report = scan(dir.path(), &[]);
     assert_eq!(report["coverage"]["git"]["status"], "unreadable");
+}
+
+#[test]
+fn a_repository_in_a_format_the_scan_does_not_know_is_unreadable() {
+    let status = |root: &Path| {
+        let report = scan(root, &[]);
+        assert_eq!(report["git"]["commits"], 0);
+        assert_eq!(report["coverage"]["git"]["repositories_found"], 1);
+        report["coverage"]["git"]["status"].clone()
+    };
+    let sha256 = tempfile::tempdir().unwrap();
+    support::sha256_repository(sha256.path());
+    assert_eq!(status(sha256.path()), "unreadable");
+
+    // The refs are in `reftable/`; the files stand in to stop older programs.
+    let reftable = |config: &str, head: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut repo = Repo::init(dir.path());
+        repo.put("a.txt", "a\n");
+        repo.commit(&ALICE, day(0), "SECRETMSG", &[]);
+        fs::write(dir.path().join(".git/config"), config).unwrap();
+        fs::write(dir.path().join(".git/HEAD"), head).unwrap();
+        status(dir.path())
+    };
+    let stub = "ref: refs/heads/.invalid\n";
+    let unborn = "ref: refs/heads/main\n";
+    for config in [
+        "[extensions]\n\trefStorage = reftable\n",
+        "[Extensions] refstorage = \"reftable\" ; note\n",
+    ] {
+        assert_eq!(reftable(config, stub), "unreadable", "{config}");
+        assert_eq!(reftable(config, unborn), "unreadable", "{config}");
+    }
+    assert_eq!(reftable("", stub), "unreadable");
+    // The formats git had from the start, named or not, are read.
+    for config in [
+        "[extensions]\n\tobjectformat = sha1\n\trefstorage = files\n",
+        "[other]\n\trefstorage = reftable\n[extensions]\n# refstorage = reftable\n",
+    ] {
+        assert_eq!(reftable(config, unborn), "analyzed", "{config}");
+    }
+}
+
+#[test]
+fn a_branch_that_cannot_be_read_is_not_an_empty_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    Repo::init(dir.path());
+    fs::write(dir.path().join(".git/refs/heads/main"), "not an id\n").unwrap();
+    let coverage = &scan(dir.path(), &[])["coverage"]["git"];
+    assert_eq!(coverage["status"], "unreadable");
 }
 
 #[test]
