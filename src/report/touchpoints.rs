@@ -175,12 +175,13 @@ pub struct Touchpoints {
     pub devices: BTreeMap<DeviceCapability, Tally>,
     /// Session replay in analytics libraries. Zeros when none is turned on.
     pub session_replay: SessionReplay,
-    /// Files and evidence that the product sends messages to a webhook address
-    /// it is given: a request whose address is a variable or setting with the
-    /// word `webhook`, a webhook client of a chat library, or an environment
-    /// variable that names a chat or alert service and a webhook
-    /// (`SLACK_WEBHOOK_URL`). Variables for a secret, key or path are not
-    /// evidence. Zeros when none is found.
+    /// Files and evidence that code outside tests sends messages to a webhook
+    /// address it is given: a request, or a call named `send...`, `post...` or
+    /// `notify...`, whose address is a variable or setting with the word
+    /// `webhook`; a webhook client of a chat library; or a setting that names a
+    /// chat service or another receiver and a webhook (`SLACK_WEBHOOK`,
+    /// `ALERT_WEBHOOK_URL`). `WEBHOOK_URL` alone, and a name for a secret, key or
+    /// path, are not evidence. Zeros when none is found.
     pub outbound_webhooks: Tally,
     /// Crawling frameworks and proxy setup, by kind. Each value is the files
     /// and evidence showing that kind.

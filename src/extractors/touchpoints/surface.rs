@@ -107,6 +107,8 @@ struct Walk<'a> {
     outbound_interface: bool,
     /// A Swift file that names the environment of its process.
     reads_process_environment: bool,
+    /// Settings that hold the address of a webhook, read from any object.
+    receivers: BTreeSet<String>,
     /// Settings that unmask input, whether or not a recording is on.
     unmasked: u64,
     /// Paths compared by hand, and whether one comparison accepts a POST.
@@ -155,6 +157,7 @@ pub(super) fn read<'a>(
             && file
                 .text()
                 .is_some_and(|text| text.contains("processInfo.environment")),
+        receivers: BTreeSet::new(),
         unmasked: 0,
         compared: BTreeMap::new(),
     };
@@ -809,7 +812,11 @@ impl<'a> Walk<'a> {
         if ROUTERS.contains(&router) {
             return;
         }
-        let Some(address) = args.first().filter(|_| SENDERS.contains(&last)) else {
+        let sends = SENDERS.contains(&last)
+            || words_of(last).first().is_some_and(|word| {
+                matches!(word.as_str(), "SEND" | "POST" | "NOTIFY" | "DELIVER")
+            });
+        let Some(address) = args.first().filter(|_| sends) else {
             return;
         };
         let text = self.compact(*address);
@@ -1402,6 +1409,9 @@ impl<'a> Walk<'a> {
             }
             "window" | "document" => self.ui_marker = true,
             _ => {
+                if upper_snake(property) && is_receiver_variable(property) {
+                    self.receivers.insert(property.to_string());
+                }
                 let worker_env = object == "env" || object.ends_with(".env");
                 if worker_env && upper_snake(property) {
                     self.seen.worker_env.insert(property.to_string());
@@ -1767,8 +1777,10 @@ impl<'a> Walk<'a> {
         let serves = self.serves_http || self.event_handler || !facts.routes.is_empty();
         facts.signed_webhook = facts.signatures > 0 && facts.webhooks == 0 && serves;
         if facts.outbound_webhooks == 0 {
-            let names = seen.env.iter().chain(&seen.worker_env);
-            facts.outbound_webhooks = names.filter(|n| is_receiver_variable(n)).count() as u64;
+            let mut names = self.receivers;
+            let read = seen.env.iter().chain(&seen.worker_env);
+            names.extend(read.filter(|name| is_receiver_variable(name)).cloned());
+            facts.outbound_webhooks = names.len() as u64;
         }
         if facts.replay {
             facts.unmasked = self.unmasked;
@@ -1936,35 +1948,29 @@ fn names_webhook_address(name: &str) -> bool {
             .any(|word| NOT_AN_ADDRESS.contains(&word.as_str()))
 }
 
-/// Services that give an address to post messages to, and words for messages.
+/// Services that give an address to post messages to.
 const RECEIVERS: &[&str] = &[
     "SLACK",
     "DISCORD",
     "TEAMS",
-    "CHAT",
     "MATTERMOST",
     "LARK",
     "FEISHU",
     "DINGTALK",
     "ZAPIER",
     "N8N",
-    "ALERT",
-    "ALERTS",
-    "NOTIFY",
-    "NOTIFICATION",
-    "NOTIFICATIONS",
-    "OUTBOUND",
-    "OUTGOING",
-    "ERROR",
 ];
 
-/// `SLACK_WEBHOOK_URL`. `WEBHOOK_URL` alone can be the product's own address,
-/// told to a service that calls it.
+/// Words for the product's own end of a webhook.
+const OWN_END: &[&str] = &["TELEGRAM", "BOT", "PUBLIC", "OWN", "APP", "SITE", "INBOUND"];
+
+/// `SLACK_WEBHOOK` or `ALERT_WEBHOOK_URL`. `WEBHOOK_URL` alone can be the
+/// product's own address, told to a service that calls it.
 fn is_receiver_variable(name: &str) -> bool {
-    names_webhook_address(name)
-        && words_of(name)
-            .iter()
-            .any(|word| RECEIVERS.contains(&word.as_str()))
+    let words = words_of(name);
+    let any = |list: &[&str]| words.iter().any(|word| list.contains(&word.as_str()));
+    let prefixed = any(&["URL", "URLS"]) && !words[0].starts_with("WEBHOOK") && !any(OWN_END);
+    names_webhook_address(name) && (any(RECEIVERS) || prefixed)
 }
 
 /// True when a variable name marks its value as a credential.

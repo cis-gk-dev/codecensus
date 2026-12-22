@@ -516,6 +516,11 @@ fn posts_to_a_webhook_address_are_outbound() {
             "src/a.ts",
             "const map = parse(env.DISCORD_WEBHOOK_MAPPING);\n",
         ),
+        ("src/a.ts", "await sendWebhook(input.webhookUrl, body);\n"),
+        (
+            "src/a.ts",
+            "const url = (vars.NOTE_WEBHOOK_URL ?? '').trim();\n",
+        ),
     ] {
         assert_eq!(
             outbound(path, text),
@@ -529,6 +534,8 @@ fn posts_to_a_webhook_address_are_outbound() {
         "app.post(webhookPath, handler);\n",
         "app.post(config.webhookEndpoint, handler);\n",
         "bot.setWebhook(process.env.WEBHOOK_URL);\n",
+        "bot.setWebhook(process.env.TELEGRAM_WEBHOOK_URL);\n",
+        "sendMail(user.address);\n",
     ] {
         assert_eq!(
             outbound("src/a.ts", text),
