@@ -18,7 +18,7 @@ use crate::report::{
 };
 
 use super::names::{driver_hit, Hit, Lang};
-use super::{commands, hosts, markup, scope, Seen};
+use super::{commands, hosts, markup, scope, tables, Seen};
 
 /// How the clients of one SDK are created: at the vendor's own endpoint, at
 /// another one, or with options that cannot be read.
@@ -42,6 +42,17 @@ pub(super) struct Facts {
     pub routes: BTreeMap<R, u64>,
     pub webhooks: u64,
     pub signatures: u64,
+    /// This file checks a signature and serves a request on a path that does
+    /// not say webhook.
+    pub signed_webhook: bool,
+    pub middleware_paths: u64,
+    /// Requests to a webhook address, and variables that hold one.
+    pub outbound_webhooks: u64,
+    /// The file turns session replay on, and the settings that unmask input.
+    pub replay: bool,
+    pub unmasked: u64,
+    /// Tables that a string of the file creates.
+    pub tables: BTreeSet<String>,
     pub s3: Clients,
     pub boto: Clients,
     pub openai: Clients,
@@ -94,6 +105,10 @@ struct Walk<'a> {
     default_export: bool,
     event_handler: bool,
     outbound_interface: bool,
+    /// A Swift file that names the environment of its process.
+    reads_process_environment: bool,
+    /// Settings that unmask input, whether or not a recording is on.
+    unmasked: u64,
     /// Paths compared by hand, and whether one comparison accepts a POST.
     compared: BTreeMap<String, bool>,
 }
@@ -136,6 +151,11 @@ pub(super) fn read<'a>(
         default_export: false,
         event_handler: false,
         outbound_interface: false,
+        reads_process_environment: lang == Lang::Swift
+            && file
+                .text()
+                .is_some_and(|text| text.contains("processInfo.environment")),
+        unmasked: 0,
         compared: BTreeMap::new(),
     };
     for (root, region) in trees {
@@ -240,6 +260,22 @@ const SIGNATURE_HEADERS: &[&str] = &[
     "x-cal-signature-256",
 ];
 
+/// The provider that sends a signature header, where only one does.
+const SIGNED_BY: &[(&str, ProviderKind)] = &[
+    ("stripe-signature", ProviderKind::Stripe),
+    ("x-line-signature", ProviderKind::Line),
+    ("x-slack-signature", ProviderKind::Slack),
+    ("x-signature-ed25519", ProviderKind::Discord),
+    ("x-twilio-signature", ProviderKind::Twilio),
+    ("x-shopify-hmac-sha256", ProviderKind::Shopify),
+    ("x-gitlab-token", ProviderKind::Gitlab),
+    ("x-square-hmacsha256-signature", ProviderKind::Square),
+    ("x-payjp-webhook-token", ProviderKind::Payjp),
+    ("paypal-transmission-sig", ProviderKind::Paypal),
+    ("paddle-signature", ProviderKind::Paddle),
+    ("x-cal-signature-256", ProviderKind::CalCom),
+];
+
 /// Functions of vendor SDKs that verify a webhook signature.
 const VERIFY_FUNCTIONS: &[&str] = &[
     "constructEvent",
@@ -251,6 +287,25 @@ const VERIFY_FUNCTIONS: &[&str] = &[
     "verifySlackRequest",
     "validateRequest",
     "validateExpressRequest",
+];
+
+/// Functions that send a request to the address they are given first.
+const SENDERS: &[&str] = &[
+    "fetch",
+    "$fetch",
+    "ofetch",
+    "post",
+    "Post",
+    "PostAsync",
+    "PostAsJsonAsync",
+    "postForEntity",
+    "postForObject",
+    "request",
+    "urlopen",
+    "Request",
+    "curl_init",
+    "WebhookClient",
+    "IncomingWebhook",
 ];
 
 /// Functions that start a program. `run` and `call` count for `subprocess` only.
@@ -375,6 +430,9 @@ impl<'a> Walk<'a> {
             if matches!(kind, "comment" | "line_comment" | "block_comment") {
                 continue;
             }
+            if matches!(kind, "assignment" | "assignment_expression") {
+                self.assignment(node);
+            }
             if STRING_KINDS.contains(&kind) {
                 self.string(node);
             } else if CALL_KINDS.contains(&kind) {
@@ -425,6 +483,10 @@ impl<'a> Walk<'a> {
             return;
         }
         let value = literal(self.text(node));
+        // A template inside a template is read with the outer one.
+        if parent != "template_substitution" {
+            self.facts.tables.extend(tables::created(value));
+        }
         if value.len() > 20_000 || value.is_empty() {
             return;
         }
@@ -445,6 +507,9 @@ impl<'a> Walk<'a> {
             let lower = value.to_ascii_lowercase();
             if SIGNATURE_HEADERS.contains(&lower.as_str()) && self.is_read(node) {
                 self.facts.signatures += 1;
+                if let Some((_, sender)) = SIGNED_BY.iter().find(|(header, _)| *header == lower) {
+                    self.seen.use_of(Hit::Provider(*sender));
+                }
             } else if lower == "cf-access-jwt-assertion" && self.is_read(node) {
                 self.seen
                     .use_of(Hit::Provider(ProviderKind::CloudflareAccess));
@@ -608,16 +673,18 @@ impl<'a> Walk<'a> {
     }
 
     fn arguments<'t>(&self, call: Node<'t>) -> Option<Node<'t>> {
-        call.child_by_field_name("arguments").or_else(|| {
-            let mut cursor = call.walk();
-            let found = call.children(&mut cursor).find(|child| {
-                matches!(
-                    child.kind(),
-                    "value_arguments" | "arguments" | "argument_list" | "call_suffix"
-                )
-            });
+        let lists = ["value_arguments", "arguments", "argument_list"];
+        let child = |node: Node<'t>, kinds: &[&str]| {
+            let mut cursor = node.walk();
+            let found = node
+                .children(&mut cursor)
+                .find(|child| kinds.contains(&child.kind()));
             found
-        })
+        };
+        call.child_by_field_name("arguments")
+            .or_else(|| child(call, &lists))
+            // Swift puts the list, and a closure after it, in a suffix.
+            .or_else(|| child(child(call, &["call_suffix"])?, &lists))
     }
 
     fn argument_nodes<'t>(&self, arguments: Node<'t>) -> Vec<Node<'t>> {
@@ -627,7 +694,10 @@ impl<'a> Walk<'a> {
             .filter(|child| !child.kind().contains("comment"))
             .map(|child| {
                 if matches!(child.kind(), "argument" | "value_argument") {
-                    child.named_child(0).unwrap_or(child)
+                    child
+                        .child_by_field_name("value")
+                        .or_else(|| child.named_child(0))
+                        .unwrap_or(child)
                 } else {
                     child
                 }
@@ -660,6 +730,7 @@ impl<'a> Walk<'a> {
             self.hit(node, Hit::Auth(AuthKind::RouteGuard));
         }
         self.program(node, &callee, &last, &args, first);
+        self.sends_to_webhook(&last, &args);
         match self.lang {
             Lang::Js => self.js_call(node, &callee, &last, &args, first),
             Lang::Python => self.python_call(node, &callee, &last, &args, first),
@@ -713,11 +784,37 @@ impl<'a> Walk<'a> {
                 }
             }
             Lang::Swift => {
-                if callee == "getenv" {
+                let of_process = callee.ends_with("ProcessInfo.processInfo.environment")
+                    || (last == "environment" && self.reads_process_environment);
+                if callee == "getenv" || of_process {
                     self.env(first);
+                }
+                if matches!(
+                    callee.as_str(),
+                    "CGRequestScreenCaptureAccess" | "CGPreflightScreenCaptureAccess"
+                ) {
+                    self.hit(node, Hit::Device(DeviceCapability::ScreenCapture));
                 }
             }
         }
+    }
+
+    /// `fetch(config.webhookUrl)`: a request to an address with that name.
+    fn sends_to_webhook(&mut self, last: &str, args: &[Node<'a>]) {
+        let Some(address) = args.first().filter(|_| SENDERS.contains(&last)) else {
+            return;
+        };
+        let text = self.compact(*address);
+        let named = if STRING_KINDS.contains(&address.kind()) {
+            // Only what is filled in: a literal address is a host of its own.
+            text.split(['{', '$', '\\'])
+                .skip(1)
+                .filter_map(|part| part.split(['}', '/', '?']).next())
+                .any(names_webhook_address)
+        } else {
+            !matches!(address.kind(), "object" | "dictionary") && names_webhook_address(&text)
+        };
+        self.facts.outbound_webhooks += u64::from(named);
     }
 
     /// A provider's command line tool that the code starts: `spawn('gh', args)`,
@@ -831,6 +928,8 @@ impl<'a> Walk<'a> {
             || callee.ends_with("pushManager.subscribe")
         {
             self.hit(node, Hit::Device(DeviceCapability::Notifications));
+        } else if last == "getDisplayMedia" || callee == "desktopCapturer.getSources" {
+            self.hit(node, Hit::Device(DeviceCapability::ScreenCapture));
         } else if last == "getUserMedia" {
             let options = args.first().map_or("", |arg| self.text(*arg));
             if options.contains("audio") {
@@ -846,6 +945,16 @@ impl<'a> Walk<'a> {
             }
             "upsertJobScheduler" => self.hit(node, Hit::Sched(ScheduleKind::JsScheduler)),
             "skipLocked" => self.hit(node, Hit::Queue(QueueKind::DatabaseQueue)),
+            "setAlarm" if callee.ends_with("storage.setAlarm") => {
+                self.hit(node, Hit::Sched(ScheduleKind::DurableObjectAlarm));
+            }
+            "replayIntegration" | "startSessionReplayRecording" | "startSessionRecording" => {
+                self.facts.replay = true;
+            }
+            "init" if matches!(callee, "LogRocket.init" | "FullStory.init" | "Clarity.init") => {
+                self.facts.replay = true;
+            }
+            "record" if self.imports_any(&["rrweb"]) => self.facts.replay = true,
             _ => {}
         }
         self.js_route(callee, last, args, first);
@@ -1310,6 +1419,7 @@ impl<'a> Walk<'a> {
             return;
         };
         let key = literal(self.text(key));
+        self.replay_setting(key, literal(self.text(value)), value.kind() == "object");
         match key {
             "proxyConfiguration" => {
                 self.hit(node, Hit::Scrape(WebScrapingKind::ProxyConfiguration));
@@ -1345,6 +1455,37 @@ impl<'a> Walk<'a> {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// An option of an analytics library: a recording that is on, or input that
+    /// it shows.
+    fn replay_setting(&mut self, name: &str, value: &str, object: bool) {
+        match name {
+            "session_recording" => self.facts.replay |= object,
+            "disable_session_recording" => self.facts.replay |= value == "false",
+            "replaysSessionSampleRate"
+            | "replaysOnErrorSampleRate"
+            | "sessionReplaySampleRate"
+            | "record_sessions_percent" => {
+                self.facts.replay |= !value.trim_end_matches(['.', '0']).is_empty();
+            }
+            "sessionReplay" => self.facts.replay |= value == "true",
+            "maskAllInputs" | "maskAllTextInputs" | "mask_all_text_inputs" | "inputSanitizer" => {
+                self.unmasked += u64::from(value == "false");
+            }
+            "defaultPrivacyLevel" => self.unmasked += u64::from(value == "allow"),
+            _ => {}
+        }
+    }
+
+    /// `config.sessionReplay = true` of a mobile library.
+    fn assignment(&mut self, node: Node<'a>) {
+        let text = self.compact(node);
+        if let Some((target, value)) = text.split_once('=') {
+            if target.contains('.') {
+                self.replay_setting(last_segment(target), value.trim_end_matches(';'), false);
+            }
         }
     }
 
@@ -1601,13 +1742,24 @@ impl<'a> Walk<'a> {
             facts.routes.remove(&R::JaxRs);
             facts.webhooks = 0;
         }
-        if self.serves_http && !self.compared.is_empty() {
+        if is_middleware(file) {
+            facts.middleware_paths += self.compared.len() as u64;
+        } else if self.serves_http && !self.compared.is_empty() {
             *facts.routes.entry(R::PathComparison).or_default() += self.compared.len() as u64;
             facts.webhooks += self
                 .compared
                 .iter()
                 .filter(|(path, posts)| **posts && names_webhook(path))
                 .count() as u64;
+        }
+        let serves = self.serves_http || self.event_handler || !facts.routes.is_empty();
+        facts.signed_webhook = facts.signatures > 0 && facts.webhooks == 0 && serves;
+        if facts.outbound_webhooks == 0 {
+            let names = seen.env.iter().chain(&seen.worker_env);
+            facts.outbound_webhooks = names.filter(|n| is_receiver_variable(n)).count() as u64;
+        }
+        if facts.replay {
+            facts.unmasked = self.unmasked;
         }
         // An endpoint read from a variable: a storage host in the file names it.
         if let Some(kind) = seen.storage_host {
@@ -1618,6 +1770,19 @@ impl<'a> Walk<'a> {
             }
         }
     }
+}
+
+/// A file that runs in front of the routes, by the names that frameworks give it.
+fn is_middleware(file: &FileInput) -> bool {
+    let stem = file.file_stem().to_ascii_lowercase();
+    let top = matches!(
+        file.dir_names().last().map(String::as_str),
+        None | Some("src")
+    );
+    matches!(stem.as_str(), "middleware" | "_middleware" | "hooks.server")
+        || (stem == "proxy" && top)
+        || file.in_dir("middleware")
+        || file.in_dir("middlewares")
 }
 
 #[derive(Clone, Copy)]
@@ -1710,6 +1875,86 @@ pub(super) fn is_queue_query(sql: &str) -> bool {
         && lower.contains("from")
 }
 
+/// The words of `webhookUrl`, `WEBHOOK_URL` and `config.webhook_url`, in upper
+/// case.
+fn words_of(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut before = ' ';
+    for c in name.chars() {
+        let starts = c.is_ascii_uppercase() && before.is_ascii_lowercase();
+        if (starts || !c.is_ascii_alphanumeric()) && words.last().is_some_and(|w| !w.is_empty()) {
+            words.push(String::new());
+        }
+        if c.is_ascii_alphanumeric() {
+            if let Some(word) = words.last_mut() {
+                word.push(c.to_ascii_uppercase());
+            }
+        }
+        before = c;
+    }
+    words
+}
+
+/// Words of a name about a webhook that is not where one is sent.
+const NOT_AN_ADDRESS: &[&str] = &[
+    "SECRET",
+    "KEY",
+    "TOKEN",
+    "SIGNING",
+    "SIGNATURE",
+    "PATH",
+    "PORT",
+    "ID",
+    "ENABLED",
+    "VERIFY",
+    "ROUTE",
+    "HANDLER",
+];
+
+fn names_webhook_address(name: &str) -> bool {
+    if name.len() > 200 {
+        return false;
+    }
+    let words = words_of(name);
+    words
+        .iter()
+        .any(|word| word == "WEBHOOK" || word == "WEBHOOKS")
+        && !words
+            .iter()
+            .any(|word| NOT_AN_ADDRESS.contains(&word.as_str()))
+}
+
+/// Services that give an address to post messages to, and words for messages.
+const RECEIVERS: &[&str] = &[
+    "SLACK",
+    "DISCORD",
+    "TEAMS",
+    "CHAT",
+    "MATTERMOST",
+    "LARK",
+    "FEISHU",
+    "DINGTALK",
+    "ZAPIER",
+    "N8N",
+    "ALERT",
+    "ALERTS",
+    "NOTIFY",
+    "NOTIFICATION",
+    "NOTIFICATIONS",
+    "OUTBOUND",
+    "OUTGOING",
+    "ERROR",
+];
+
+/// `SLACK_WEBHOOK_URL`. `WEBHOOK_URL` alone can be the product's own address,
+/// told to a service that calls it.
+fn is_receiver_variable(name: &str) -> bool {
+    names_webhook_address(name)
+        && words_of(name)
+            .iter()
+            .any(|word| RECEIVERS.contains(&word.as_str()))
+}
+
 /// True when a variable name marks its value as a credential.
 pub(super) fn is_credential_name(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
@@ -1724,6 +1969,10 @@ pub(super) fn is_credential_name(name: &str) -> bool {
                 | "PASSWORD"
                 | "PASSWD"
                 | "PASS"
+                | "PASSCODE"
+                | "PASSPHRASE"
+                | "PIN"
+                | "PINCODE"
                 | "PWD"
                 | "PAT"
                 | "CREDENTIAL"

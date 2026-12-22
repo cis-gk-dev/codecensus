@@ -30,6 +30,8 @@ pub struct InvisibleLogic {
     /// Facts about SQL files: how many there are, the objects they create and
     /// the routines they define.
     pub sql: SqlFacts,
+    /// Tables by where the statement that creates them stands.
+    pub created_tables: CreatedTables,
     /// SQL inside code, keyed by language (`java`, `csharp`, `js`, `php`).
     /// Each value counts SQL-looking string literals and query API uses in that
     /// language's first-party files.
@@ -75,6 +77,22 @@ pub struct InvisibleLogic {
     /// `mybatis_statements`, `edmx_files`, `dbml_files`). Each value counts
     /// files, or statements for `mybatis_statements`.
     pub orm_mappings: BTreeMap<OrmMappingKind, u64>,
+}
+
+/// Distinct names in `CREATE TABLE` statements, in lower case and without the
+/// schema. No name is recorded. Every language that the touchpoints read counts,
+/// test code does not. Temporary tables, a table made only to be renamed, and a
+/// name built at run time are left out. A table that is dropped later still
+/// counts, and one that only an object mapper defines does not.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CreatedTables {
+    /// Tables that a string in the code creates: a schema that no SQL file shows.
+    pub in_code: u64,
+    /// Tables that a `.sql` file creates.
+    pub in_sql_files: u64,
+    /// Tables in both counts, so `in_code + in_sql_files - in_both` is the
+    /// number of distinct tables.
+    pub in_both: u64,
 }
 
 /// Facts about `.sql` and related SQL files, and what they define.

@@ -492,6 +492,11 @@ pub(super) const PACKAGES: &[(&str, Hit)] = &[
     ("django_celery_beat", Hit::Sched(S::CeleryBeat)),
     ("tokio_cron_scheduler", Hit::Sched(S::RustScheduler)),
     ("clokwerk", Hit::Sched(S::RustScheduler)),
+    ("android.app.alarmmanager", Hit::Sched(S::AndroidAlarm)),
+    ("android_alarm_manager_plus", Hit::Sched(S::AndroidAlarm)),
+    ("androidx.work", Hit::Sched(S::AndroidWork)),
+    ("workmanager", Hit::Sched(S::AndroidWork)),
+    ("android.app.job", Hit::Sched(S::AndroidJob)),
     // Crawling tools.
     ("crawlee", Hit::Scrape(X::Crawlee)),
     ("@crawlee", Hit::Scrape(X::Crawlee)),
@@ -554,6 +559,7 @@ pub(super) const PACKAGES: &[(&str, Hit)] = &[
     ("androidx.biometric", Hit::Device(V::Biometrics)),
     ("local_auth", Hit::Device(V::Biometrics)),
     ("nfc_manager", Hit::Device(V::Nfc)),
+    ("android.media.projection", Hit::Device(V::ScreenCapture)),
     // Authentication.
     ("passport", Hit::Auth(A::Framework)),
     ("@nestjs/passport", Hit::Auth(A::Framework)),
@@ -662,6 +668,11 @@ pub(super) const EXACT: &[(Lang, &str, Hit)] = &[
     (Lang::Swift, "photosui", Hit::Device(V::PhotoLibrary)),
     (Lang::Swift, "coremotion", Hit::Device(V::Motion)),
     (Lang::Swift, "corenfc", Hit::Device(V::Nfc)),
+    (
+        Lang::Swift,
+        "screencapturekit",
+        Hit::Device(V::ScreenCapture),
+    ),
     (
         Lang::Swift,
         "localauthentication",

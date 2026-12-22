@@ -21,7 +21,7 @@ pub use delivery::{CiRunner, ReleaseChannel, ScriptFacts};
 pub use services::{
     AuthKind, CloudflareBindingKind, DeviceCapability, EnvironmentVariables, EvidenceRole,
     ExternalHosts, HttpSurface, ProviderCategory, ProviderKind, RouteFramework,
-    RuntimeDependencies, StorageKind, WebScrapingKind,
+    RuntimeDependencies, SessionReplay, StorageKind, WebScrapingKind,
 };
 
 /// What the code and configuration of first-party files reach out to. Each
@@ -107,7 +107,8 @@ pub struct Touchpoints {
     /// (`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,
     /// `js_scheduler`, `python_scheduler`, `celery_beat`, `laravel_schedule`,
     /// `crontab`, `windows_task`, `systemd_timer`, `kubernetes_cron_job`,
-    /// `cloudflare_cron`, `ci_schedule`, ...). `recurring_timer` is an in-process
+    /// `cloudflare_cron`, `ci_schedule`, `durable_object_alarm`,
+    /// `android_alarm`, `android_work`, ...). `recurring_timer` is an in-process
     /// timer in server code (`setInterval` and equivalents), and
     /// `cron_expression` is a cron-shaped value in YAML, compose or an
     /// environment file, which can be a setting no code reads. Evidence
@@ -172,6 +173,15 @@ pub struct Touchpoints {
     /// and evidence: one per declared key or permission and one per file that
     /// only imports a package. A declared permission is not proof of use.
     pub devices: BTreeMap<DeviceCapability, Tally>,
+    /// Session replay in analytics libraries. Zeros when none is turned on.
+    pub session_replay: SessionReplay,
+    /// Files and evidence that the product sends messages to a webhook address
+    /// it is given: a request whose address is a variable or setting with the
+    /// word `webhook`, a webhook client of a chat library, or an environment
+    /// variable that names a chat or alert service and a webhook
+    /// (`SLACK_WEBHOOK_URL`). Variables for a secret, key or path are not
+    /// evidence. Zeros when none is found.
+    pub outbound_webhooks: Tally,
     /// Crawling frameworks and proxy setup, by kind. Each value is the files
     /// and evidence showing that kind.
     pub web_scraping: BTreeMap<WebScrapingKind, Tally>,
@@ -522,6 +532,14 @@ pub enum ScheduleKind {
     CloudflareCron,
     /// A Kubernetes `CronJob` resource.
     KubernetesCronJob,
+    /// `storage.setAlarm(...)` of a Cloudflare Durable Object.
+    DurableObjectAlarm,
+    /// Android's `AlarmManager`.
+    AndroidAlarm,
+    /// Android's WorkManager (`androidx.work`), or Flutter's `workmanager`.
+    AndroidWork,
+    /// Android's `JobScheduler` (`android.app.job`).
+    AndroidJob,
 }
 
 /// The provider of a Terraform `resource` or `data` block, from the first

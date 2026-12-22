@@ -62,6 +62,7 @@ mod ops;
 mod own;
 mod scope;
 mod surface;
+mod tables;
 mod vendors;
 mod wrangler;
 
@@ -215,6 +216,8 @@ pub struct Partial {
     json: Option<json::Pending>,
     /// The hosts of this file come from a JSON file.
     only_json: bool,
+    /// Tables that this SQL file creates.
+    sql_tables: BTreeSet<String>,
     /// Crate names declared by this file when it is a `Cargo.toml`.
     cargo_crates: Vec<String>,
     /// The file identifier for plain findings (`None` in `aggregate`).
@@ -411,6 +414,7 @@ impl Extractor for TouchpointsExtractor {
             role: scope::evidence_role(file, manifest::wants(file) || infra::is_dockerfile(file)),
             json: None,
             only_json: false,
+            sql_tables: BTreeSet::new(),
             cargo_crates: Vec::new(),
             file: file.id().cloned(),
         };
@@ -454,6 +458,9 @@ impl Extractor for TouchpointsExtractor {
         if file.has_extension("prisma") {
             prisma(text, &mut partial.seen);
         }
+        if file.has_extension("sql") && !scope::is_test(file) {
+            partial.sql_tables = tables::created(text);
+        }
         if file.has_extension("sql") && surface::is_queue_query(text) {
             partial.seen.line = 1;
             partial.seen.use_of(Hit::Queue(QueueKind::DatabaseQueue));
@@ -481,6 +488,7 @@ impl Extractor for TouchpointsExtractor {
 
     fn finish(&self, mut partials: Vec<Partial>, scan: &Scan, report: &mut Sections) {
         json::resolve(&mut partials);
+        count_tables(&partials, report);
         name_by_token(&mut partials);
         // Crates the scan's Cargo.toml files declare. A Rust scoped path
         // head only names an external crate when the file `use`s it (already
@@ -575,6 +583,15 @@ fn name_by_token(partials: &mut [Partial]) {
     }
 }
 
+fn count_tables(partials: &[Partial], report: &mut Sections) {
+    let code: BTreeSet<&String> = partials.iter().flat_map(|p| &p.facts.tables).collect();
+    let files: BTreeSet<&String> = partials.iter().flat_map(|p| &p.sql_tables).collect();
+    let tables = &mut report.invisible_logic.created_tables;
+    tables.in_code = code.len() as u64;
+    tables.in_sql_files = files.len() as u64;
+    tables.in_both = code.intersection(&files).count() as u64;
+}
+
 /// The routes of one file, and the page it is.
 fn surface_counts(facts: &surface::Facts, page: Option<RouteFramework>, report: &mut Sections) {
     let surface = &mut report.touchpoints.http_surface;
@@ -586,6 +603,16 @@ fn surface_counts(facts: &surface::Facts, page: Option<RouteFramework>, report: 
     }
     surface.webhook_handlers += facts.webhooks;
     surface.webhook_signature_checks += facts.signatures;
+    surface.webhook_handlers_by_signature += u64::from(facts.signed_webhook);
+    surface.middleware_paths += facts.middleware_paths;
+    let touchpoints = &mut *report.touchpoints;
+    if facts.outbound_webhooks > 0 {
+        touchpoints
+            .outbound_webhooks
+            .add_file(facts.outbound_webhooks);
+    }
+    touchpoints.session_replay.files += u64::from(facts.replay);
+    touchpoints.session_replay.input_masking_off += facts.unmasked;
 }
 
 /// Names that count once however many files hold them.

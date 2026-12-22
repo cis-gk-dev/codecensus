@@ -403,6 +403,26 @@ pub enum DeviceCapability {
     Motion,
     Nfc,
     Biometrics,
+    /// Recording or streaming the screen: `getDisplayMedia`, Electron's
+    /// `desktopCapturer`, ScreenCaptureKit, the macOS screen recording
+    /// permission, or Android's `MediaProjection`.
+    ScreenCapture,
+}
+
+/// Session replay: what a visitor does on a page or screen, recorded for the
+/// owner to watch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SessionReplay {
+    /// Files outside tests that turn it on in an analytics or error reporting
+    /// library: a recording option of PostHog, Sentry, Datadog or Mixpanel that
+    /// is not off or 0, `sessionReplay = true` in a mobile application, or the
+    /// start of LogRocket, FullStory, Clarity or rrweb. A recording that only the
+    /// provider's web page turns on is not seen.
+    pub files: u64,
+    /// Settings in those files that show what people type in the recording:
+    /// `maskAllInputs: false` and its like, `inputSanitizer: false`, or
+    /// `defaultPrivacyLevel: "allow"`.
+    pub input_masking_off: u64,
 }
 
 /// The framework or file convention a route was declared with.
@@ -433,7 +453,8 @@ pub enum RouteFramework {
     /// A path the code compares by hand (`url.pathname === '/x'`), as a Worker
     /// or a bare HTTP server does. One per distinct path in a file. Astro
     /// frontmatter counts; a comparison in markup or in the script of a page
-    /// picks what to show and does not.
+    /// picks what to show and does not, and one in a middleware is under
+    /// `middleware_paths`.
     PathComparison,
 }
 
@@ -488,12 +509,22 @@ pub struct HttpSurface {
     /// Routes whose path or file path has a word `webhook` or `webhooks`. A
     /// webhook under another name is not counted.
     pub webhook_handlers: u64,
+    /// Files that serve a request, name no webhook in a path and check a webhook
+    /// signature themselves, by the rule of `webhook_signature_checks`: webhook
+    /// receivers under another name. None of them is in `webhook_handlers`, so
+    /// the two add up.
+    pub webhook_handlers_by_signature: u64,
     /// Uses of a webhook signature: a known signature header name passed to a
     /// call or used as an index (`stripe-signature`, `x-hub-signature-256`,
     /// `x-line-signature`, `x-slack-signature`, `svix-signature`, ...), and
     /// calls of a vendor's verify function (`constructEvent`,
     /// `validateSignature`).
     pub webhook_signature_checks: u64,
+    /// Distinct paths that each middleware file compares by hand (`middleware.*`,
+    /// `hooks.server.*`, `proxy.*` at the top of the source, and files in a
+    /// `middleware` directory): rules in front of the routes, such as who may
+    /// enter. They are not handlers and are not in `routes`.
+    pub middleware_paths: u64,
     /// Evidence of authentication, by kind, from imports, manifest packages,
     /// guards and header reads. It shows that a mechanism is in use, not that
     /// every route is behind it. A hand-written check can be missed. Empty when
@@ -576,7 +607,8 @@ pub struct EnvironmentVariables {
     /// Distinct names read.
     pub names: u64,
     /// Of `names`, those with a word that marks a credential: `KEY`, `TOKEN`,
-    /// `SECRET`, `PASSWORD`, `PASSWD`, `PASS`, `PWD`, `CREDENTIAL`, `DSN`,
+    /// `SECRET`, `PASSWORD`, `PASSWD`, `PASS`, `PWD`, `PASSCODE`, `PASSPHRASE`,
+    /// `PIN`, `PINCODE`, `CREDENTIAL`, `DSN`,
     /// `AUTH` at the end, or `DATABASE_URL` and similar connection strings.
     /// A public key counts too: the name cannot tell.
     pub credential_like: u64,

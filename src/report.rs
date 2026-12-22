@@ -32,8 +32,8 @@ pub use git::{
     FileHistory, Git, GitCoverage, GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
 };
 pub use invisible::{
-    CodeLanguage, DdlKind, DynamicKind, EmbeddedSql, GeneratorKind, InvisibleLogic, OrmMappingKind,
-    QueryApi, RoutineKind, SqlDialect, SqlFacts, TemplateKind, WiringKind,
+    CodeLanguage, CreatedTables, DdlKind, DynamicKind, EmbeddedSql, GeneratorKind, InvisibleLogic,
+    OrmMappingKind, QueryApi, RoutineKind, SqlDialect, SqlFacts, TemplateKind, WiringKind,
 };
 pub use manifests::{
     Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
@@ -74,9 +74,9 @@ pub use touchpoints::{
     EnvironmentVariables, EvidenceRole, ExternalHosts, HttpClientKind, HttpSurface, IacKind,
     ImagePinning, Infra, KubernetesKind, MigrationFacts, ObservabilityFacts, OpsFacts,
     ProtocolKind, ProviderCategory, ProviderKind, QueueKind, ReleaseChannel, RouteFramework,
-    RuntimeDependencies, ScheduleKind, ScriptFacts, SigningFacts, StorageKind, TerraformProvider,
-    TerraformService, TouchpointFinding, TouchpointTarget, Touchpoints, WebScrapingKind,
-    WebServiceKind,
+    RuntimeDependencies, ScheduleKind, ScriptFacts, SessionReplay, SigningFacts, StorageKind,
+    TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget, Touchpoints,
+    WebScrapingKind, WebServiceKind,
 };
 
 pub use crate::engine::coords::{

@@ -47,6 +47,7 @@ const APPLE_KEYS: &[(&str, V)] = &[
     ("NFCReaderUsageDescription", V::Nfc),
     ("com.apple.developer.nfc", V::Nfc),
     ("NSFaceIDUsageDescription", V::Biometrics),
+    ("NSScreenCaptureUsageDescription", V::ScreenCapture),
 ];
 
 /// Android permission names, after `android.permission.` or
@@ -78,6 +79,8 @@ const ANDROID_PERMISSIONS: &[(&str, V)] = &[
     ("NFC", V::Nfc),
     ("USE_BIOMETRIC", V::Biometrics),
     ("USE_FINGERPRINT", V::Biometrics),
+    ("FOREGROUND_SERVICE_MEDIA_PROJECTION", V::ScreenCapture),
+    ("CAPTURE_VIDEO_OUTPUT", V::ScreenCapture),
 ];
 
 pub(super) fn wants(file: &FileInput) -> bool {

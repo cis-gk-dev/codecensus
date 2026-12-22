@@ -467,3 +467,225 @@ fn a_provider_says_in_which_part_it_was_seen() {
     assert_eq!(product, ["github", "openai", "stripe"]);
     assert_eq!(touchpoints["providers_by_category"]["business_data"], 1);
 }
+
+#[test]
+fn a_signed_request_is_a_webhook_whatever_its_path() {
+    let surface = |files: &[(&str, &str)]| plain(files)["touchpoints"]["http_surface"].clone();
+    let line = surface(&[(
+        "server/api/inbound/line.post.ts",
+        "export default defineEventHandler(async (event) => {\n\
+         const signature = getHeader(event, 'x-line-signature');\n  return ok(signature);\n});\n",
+    )]);
+    assert_eq!(line["webhook_handlers"], 0);
+    assert_eq!(line["webhook_handlers_by_signature"], 1);
+    let named = surface(&[(
+        "src/app.ts",
+        "import express from 'express';\nconst app = express();\n\
+         app.post('/webhooks/stripe', (req) => check(req.headers['stripe-signature']));\n",
+    )]);
+    assert_eq!(named["webhook_handlers"], 1);
+    assert_eq!(named["webhook_handlers_by_signature"], 0, "counted once");
+    let helper = surface(&[(
+        "src/verify.ts",
+        "export const verify = (req) => req.headers.get('x-slack-signature');\n",
+    )]);
+    assert_eq!(helper["webhook_handlers_by_signature"], 0, "serves nothing");
+    let provider = plain(&[(
+        "src/verify.ts",
+        "export const verify = (req) => req.headers.get('x-line-signature');\n",
+    )]);
+    assert_eq!(provider["touchpoints"]["providers"]["line"]["files"], 1);
+}
+
+#[test]
+fn posts_to_a_webhook_address_are_outbound() {
+    let outbound =
+        |path: &str, text: &str| plain(&[(path, text)])["touchpoints"]["outbound_webhooks"].clone();
+    for (path, text) in [
+        (
+            "src/a.ts",
+            "await fetch(config.webhookUrl, { method: 'POST' });\n",
+        ),
+        ("src/a.ts", "await fetch(process.env.ALERT_WEBHOOK_URL);\n"),
+        (
+            "src/a.ts",
+            "axios.post(`${webhook_url}?wait=true`, body);\n",
+        ),
+        ("src/a.py", "requests.post(WEBHOOK_URL, json=body)\n"),
+        (
+            "src/a.ts",
+            "const map = parse(env.DISCORD_WEBHOOK_MAPPING);\n",
+        ),
+    ] {
+        assert_eq!(
+            outbound(path, text),
+            json!({"files": 1, "evidence": 1}),
+            "{text}"
+        );
+    }
+    for text in [
+        "fetch('/api/webhooks', { method: 'POST' });\n",
+        "const secret = process.env.STRIPE_WEBHOOK_SECRET;\nfetch(url);\n",
+        "app.post(webhookPath, handler);\n",
+        "bot.setWebhook(process.env.WEBHOOK_URL);\n",
+    ] {
+        assert_eq!(
+            outbound("src/a.ts", text),
+            json!({"files": 0, "evidence": 0}),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn alarms_and_android_jobs_are_schedules() {
+    let schedules =
+        |path: &str, text: &str| plain(&[(path, text)])["touchpoints"]["schedules"].clone();
+    let one = json!({"files": 1, "evidence": 1});
+    let room =
+        "export class Room {\n  async plan() { await this.ctx.storage.setAlarm(Date.now()); }\n\
+                async alarm() {}\n}\n";
+    assert_eq!(
+        schedules("src/room.js", room),
+        json!({"durable_object_alarm": one})
+    );
+    assert_eq!(schedules("src/clock.js", "clock.setAlarm(7);\n"), json!({}));
+    let java = |import: &str| format!("package a;\nimport {import};\nclass A {{}}\n");
+    for (import, kind) in [
+        ("android.app.AlarmManager", "android_alarm"),
+        ("androidx.work.WorkManager", "android_work"),
+        ("android.app.job.JobScheduler", "android_job"),
+    ] {
+        assert_eq!(
+            schedules("app/A.java", &java(import)),
+            json!({kind: one}),
+            "{import}"
+        );
+    }
+    assert_eq!(
+        schedules("app/A.java", &java("android.app.AlertDialog")),
+        json!({})
+    );
+}
+
+#[test]
+fn paths_a_middleware_compares_are_not_handlers() {
+    let guard = "export const onRequest = defineMiddleware(async ({ url }, next) => {\n\
+                 const { pathname } = url;\n  if (pathname === '/admin' || pathname.startsWith('/api/')) return new Response(null, { status: 403 });\n\
+                 return next();\n});\n";
+    let surface = plain(&[
+        ("package.json", r#"{"dependencies":{"astro":"5"}}"#),
+        ("src/middleware.ts", guard),
+        (
+            "src/pages/api/me.ts",
+            "export const GET = async () => new Response('a');\n",
+        ),
+    ])["touchpoints"]["http_surface"]
+        .clone();
+    assert_eq!(surface["routes"], json!({"astro": 1}));
+    assert_eq!(surface["middleware_paths"], 2);
+    let worker = plain(&[("src/index.ts", guard)])["touchpoints"]["http_surface"].clone();
+    assert_eq!(worker["routes"], json!({"path_comparison": 2}));
+    assert_eq!(worker["middleware_paths"], 0);
+}
+
+#[test]
+fn swift_variables_and_pass_codes_are_counted() {
+    let variables = |path: &str, text: &str| {
+        plain(&[(path, text)])["touchpoints"]["environment_variables"].clone()
+    };
+    assert_eq!(
+        variables(
+            "Sources/App/A.swift",
+            "import Foundation\nlet a = ProcessInfo.processInfo.environment[\"ACME_PORT\"] ?? \"\"\n\
+             let environment = ProcessInfo.processInfo.environment\nlet b = environment[\"ACME_TOKEN\"]\n\
+             let c = getenv(\"ACME_HOME\")\n",
+        ),
+        json!({"names": 3, "credential_like": 1})
+    );
+    assert_eq!(
+        variables(
+            "Sources/App/A.swift",
+            "let b = environment[\"A_KEY\"]\nlet c = theme[\"B_KEY\"]\n"
+        ),
+        json!({"names": 0, "credential_like": 0})
+    );
+    assert_eq!(
+        variables(
+            "src/a.ts",
+            "f(process.env.STUDIO_PASSCODE, process.env.DOOR_PIN, process.env.PINNED, process.env.SPIN_RATE);\n",
+        ),
+        json!({"names": 4, "credential_like": 2})
+    );
+}
+
+#[test]
+fn screens_and_sessions_that_are_recorded() {
+    let touchpoints = |path: &str, text: &str| plain(&[(path, text)])["touchpoints"].clone();
+    for (path, text) in [
+        ("src/a.ts", "navigator.mediaDevices.getDisplayMedia({ video: true });\n"),
+        ("Sources/A.swift", "import ScreenCaptureKit\n"),
+        ("Info.plist", "<plist><dict>\n<key>NSScreenCaptureUsageDescription</key><string>a</string>\n</dict></plist>\n"),
+        ("app/A.java", "import android.media.projection.MediaProjection;\nclass A {}\n"),
+    ] {
+        assert_eq!(touchpoints(path, text)["devices"]["screen_capture"]["files"], 1, "{path}");
+    }
+    let replay = |path: &str, text: &str| touchpoints(path, text)["session_replay"].clone();
+    let expected = |masking: u64| json!({"files": 1, "input_masking_off": masking});
+    assert_eq!(
+        replay(
+            "src/a.ts",
+            "posthog.init(key, { disable_session_recording: false, session_recording: { maskAllInputs: false } });\n",
+        ),
+        expected(1)
+    );
+    for text in [
+        "Sentry.init({ integrations: [Sentry.replayIntegration()], replaysSessionSampleRate: 0.1 });\n",
+        "posthog.init(key, { session_recording: { maskAllInputs: true } });\n",
+        "LogRocket.init('acme/a');\n",
+        "datadogRum.init({ sessionReplaySampleRate: 20 });\n",
+    ] {
+        assert_eq!(replay("src/a.ts", text), expected(0), "{text}");
+    }
+    assert_eq!(
+        replay("lib/a.dart", "void f() { config.sessionReplay = true; }\n"),
+        expected(0)
+    );
+    for text in [
+        "posthog.init(key, { disable_session_recording: true });\n",
+        "datadogRum.init({ sessionReplaySampleRate: 0 });\n",
+        "const form = { maskAllInputs: false };\n",
+    ] {
+        assert_eq!(
+            replay("src/a.ts", text),
+            json!({"files": 0, "input_masking_off": 0}),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn tables_that_code_creates_are_counted_by_name() {
+    let report = plain(&[
+        (
+            "db/init.sql",
+            "CREATE TABLE users (id int);\n-- CREATE TABLE old (id int);\nCREATE TABLE \"public\".\"orders\" (id int);\n",
+        ),
+        (
+            "src/db.ts",
+            "db.exec(`CREATE TABLE IF NOT EXISTS users (id int);\n  create table notes(id int); CREATE TEMP TABLE scratch (id int)`);\n\
+             db.exec('CREATE TABLE IF NOT EXISTS notes (id int)');\nconst help = 'Create table view for users';\n\
+             db.exec(`CREATE TABLE ${name} (id int)`);\n",
+        ),
+        ("app/store.py", "cur.execute('CREATE TABLE cache AS SELECT 1')\n"),
+        (
+            "migrations/0002.sql",
+            "CREATE TABLE `__new_users` (id int);\nDROP TABLE `users`;\nALTER TABLE `__new_users` RENAME TO `users`;\n",
+        ),
+        ("tests/db.test.ts", "db.exec('CREATE TABLE only_in_a_test (id int)');\n"),
+    ]);
+    assert_eq!(
+        report["invisible_logic"]["created_tables"],
+        json!({"in_code": 3, "in_sql_files": 2, "in_both": 1})
+    );
+}
