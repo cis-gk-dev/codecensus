@@ -53,7 +53,7 @@ which can be tens of megabytes.
 
 ```json
 {
-  "collector_version": "0.1.0",
+  "collector_version": "0.2.0",
   "schema_version": "0.41.0",
   "privacy": "hashed",
   "exit_code": 0,

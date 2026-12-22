@@ -11,8 +11,8 @@ Open the `.dmg`, drag `codecensus_desktop` onto the Applications shortcut, eject
 Each `.dmg` ships with a `.sha256` file in `shasum` format, like the CLI archives.
 
 ```sh
-shasum -a 256 codecensus-desktop-0.1.0-macos-universal.dmg
-cat codecensus-desktop-0.1.0-macos-universal.dmg.sha256
+shasum -a 256 codecensus-desktop-0.2.0-macos-universal.dmg
+cat codecensus-desktop-0.2.0-macos-universal.dmg.sha256
 ```
 
 ## Signing and notarization status

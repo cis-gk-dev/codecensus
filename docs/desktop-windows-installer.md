@@ -9,7 +9,7 @@ Run `codecensus-desktop-setup-<version>-x64.exe`. It installs for the current us
 For a managed rollout, run the installer silently. Add `/ALLUSERS` (and run it as administrator) for a machine-wide install under `Program Files`.
 
 ```powershell
-.\codecensus-desktop-setup-0.1.0-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="C:\Tools\codecensus"
+.\codecensus-desktop-setup-0.2.0-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="C:\Tools\codecensus"
 ```
 
 Uninstall from Settings, Apps, or run `unins000.exe /VERYSILENT` from the install folder.
@@ -19,8 +19,8 @@ Uninstall from Settings, Apps, or run `unins000.exe /VERYSILENT` from the instal
 Each installer ships with a `.sha256` file in `sha256sum` format, like the CLI archives. Compare it with the file you downloaded.
 
 ```powershell
-(Get-FileHash .\codecensus-desktop-setup-0.1.0-x64.exe -Algorithm SHA256).Hash.ToLower()
-Get-Content .\codecensus-desktop-setup-0.1.0-x64.exe.sha256
+(Get-FileHash .\codecensus-desktop-setup-0.2.0-x64.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\codecensus-desktop-setup-0.2.0-x64.exe.sha256
 ```
 
 ## Signing status
@@ -28,7 +28,7 @@ Get-Content .\codecensus-desktop-setup-0.1.0-x64.exe.sha256
 The installer, the app (`codecensus_desktop.exe`) and the scanner (`codecensus.exe`) are signed by SignPath Foundation when the release workflow is configured for it. The [code signing policy](code-signing-policy.md) says how, and which settings turn it on. Signing identities are tracked in [#28](https://github.com/cis-gk-dev/codecensus/issues/28), and the free SignPath Foundation route in [#94](https://github.com/cis-gk-dev/codecensus/issues/94). A release made without those settings is **unsigned**. Check which one you have:
 
 ```powershell
-Get-AuthenticodeSignature .\codecensus-desktop-setup-0.1.0-x64.exe | Format-List Status,SignerCertificate
+Get-AuthenticodeSignature .\codecensus-desktop-setup-0.2.0-x64.exe | Format-List Status,SignerCertificate
 ```
 
 `Valid` with a signer certificate that names SignPath Foundation is signed. `NotSigned` is unsigned. On Windows 11 Pro 26H2 (Japanese, build 26300), the unsigned release installer with a Mark-of-the-Web showed a dialog. Its title was 「開いているファイル - セキュリティの警告」. It asked 「発行元を確認できませんでした。このソフトウェアを実行しますか?」, showed 発行元 「不明な発行元」, and had buttons 「実行(R)」 and 「キャンセル」. After checking the SHA-256 above, choose 実行(R). Other Windows versions can show SmartScreen "Windows protected your PC". A newly signed download can also show it until the file has a reputation. Choose "More info", then "Run anyway".
