@@ -752,7 +752,7 @@ fn yaml_file(file: &FileInput, name: &str, text: &str, found: &mut Found, seen: 
     if is_compose(file) {
         found.compose_files += 1;
         for entry in &entries {
-            let in_services = entry.parents.first().map(String::as_str) == Some("services");
+            let in_services = entry.parent(0) == Some("services");
             if in_services && entry.depth() == 1 && entry.value.is_empty() && !entry.key.is_empty()
             {
                 found.compose_services += 1;
@@ -780,7 +780,7 @@ fn ci_schedules(system: CiSystem, text: &str, seen: &mut Seen) {
         _ => return,
     };
     for entry in yaml::entries(text) {
-        if entry.path == section {
+        if entry.path() == section {
             seen.line = entry.line;
             seen.use_of(Hit::Sched(ScheduleKind::CiSchedule));
         }

@@ -141,11 +141,8 @@ fn record(found: &mut Found, framework: TestFramework, call: Node<'_>, source: &
 /// `dependencies` and `dev_dependencies`.
 pub(super) fn read_pubspec(text: &str, found: &mut Found) {
     for entry in yaml::entries(text) {
-        let top_level_dependency = entry.parents.len() == 1
-            && matches!(
-                entry.parents[0].as_str(),
-                "dependencies" | "dev_dependencies"
-            );
+        let top_level_dependency = entry.depth() == 1
+            && matches!(entry.parent(0), Some("dependencies" | "dev_dependencies"));
         if !top_level_dependency || entry.key.is_empty() {
             continue;
         }

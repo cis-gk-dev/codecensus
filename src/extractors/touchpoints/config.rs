@@ -10,9 +10,11 @@ use roxmltree::Node;
 use serde_json::Value;
 
 use crate::extract::FileInput;
+use crate::extractors::component::LineStarts;
 use crate::extractors::manifests::xml;
 use crate::report::{ProtocolKind, ScheduleKind, WebServiceKind};
 
+use super::lines::QuotedLines;
 use super::names::{
     config_key, driver_hit, is_connection_strings_section, name_hits, provider_hit, value_hits,
     Hit, Lang, Reads,
@@ -138,13 +140,13 @@ pub(super) fn read(kind: Kind, text: &str, wanted: Extras, seen: &mut Seen) {
         Kind::Yaml => {
             for entry in yaml::entries(text) {
                 seen.line = entry.line;
-                pair(&entry.path, &entry.value, seen);
+                pair(&entry.path(), &entry.value, seen);
                 extras(&entry.value, wanted, seen);
             }
         }
         Kind::Json => {
             if let Ok(value) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
-                json(&value, "", false, 1, text, seen);
+                json(&value, "", false, 1, &QuotedLines::new(text), seen);
                 json_urls(&value, wanted, seen);
             }
         }
@@ -209,25 +211,12 @@ fn lines(text: &str, wanted: Extras, seen: &mut Seen, properties: bool) {
 
 /// JSON: every string leaf is a pair keyed by its path. Under a
 /// `ConnectionStrings` object every string is a connection string.
-/// The 1-based line of the first line naming `key` (or `value`) in JSON text.
-fn json_line(source: &str, key: &str, value: &str) -> u64 {
-    let needle = format!("\"{key}\"");
-    source
-        .lines()
-        .position(|line| line.contains(&needle))
-        .or_else(|| {
-            let needle = format!("\"{value}\"");
-            source.lines().position(|line| line.contains(&needle))
-        })
-        .map_or(1, |index| index as u64 + 1)
-}
-
 fn json(
     value: &Value,
     path: &str,
     in_connection_strings: bool,
     line: u64,
-    source: &str,
+    lines: &QuotedLines<'_>,
     seen: &mut Seen,
 ) {
     seen.line = line;
@@ -239,20 +228,20 @@ fn json(
                 } else {
                     format!("{path}.{key}")
                 };
-                let child_line = json_line(source, key, "");
+                let child_line = lines.of(key).unwrap_or(1);
                 json(
                     child,
                     &child_path,
                     in_connection_strings || is_connection_strings_section(key),
                     child_line,
-                    source,
+                    lines,
                     seen,
                 );
             }
         }
         Value::Array(items) => {
             for item in items {
-                json(item, path, in_connection_strings, line, source, seen);
+                json(item, path, in_connection_strings, line, lines, seen);
             }
         }
         Value::String(text) if in_connection_strings => {
@@ -267,7 +256,8 @@ fn json(
             }
         }
         Value::String(text) => {
-            seen.line = json_line(source, path.rsplit('.').next().unwrap_or(path), text);
+            let key = path.rsplit('.').next().unwrap_or(path);
+            seen.line = lines.of(key).or_else(|| lines.of(text)).unwrap_or(1);
             pair(path, text, seen);
         }
         _ => {}
@@ -288,15 +278,8 @@ const XML_MARKERS: &[&str] = &[
     "<add ",
 ];
 
-fn line_at(source: &str, offset: usize) -> u64 {
-    1 + source[..offset.min(source.len())]
-        .bytes()
-        .filter(|&byte| byte == b'\n')
-        .count() as u64
-}
-
-fn node_line(source: &str, node: &Node<'_, '_>) -> u64 {
-    line_at(source, node.range().start)
+fn node_line(lines: &LineStarts, node: &Node<'_, '_>) -> u64 {
+    lines.point(node.range().start).row as u64 + 1
 }
 
 fn xml_config(text: &str, wanted: Extras, seen: &mut Seen) {
@@ -308,7 +291,8 @@ fn xml_config(text: &str, wanted: Extras, seen: &mut Seen) {
     };
     let root = doc.root_element();
     let namespace = root.tag_name().namespace().unwrap_or("");
-    let root_line = node_line(text, &root);
+    let lines = LineStarts::new(text.as_bytes());
+    let root_line = node_line(&lines, &root);
     seen.line = root_line;
     if root.tag_name().name() == "Task" && namespace.contains("windows/2004/02/mit/task") {
         seen.use_of(Hit::Sched(ScheduleKind::WindowsTask));
@@ -319,7 +303,7 @@ fn xml_config(text: &str, wanted: Extras, seen: &mut Seen) {
     let mut batch = false;
     for node in doc.descendants().filter(Node::is_element) {
         batch |= node.tag_name().namespace() == Some("http://www.springframework.org/schema/batch");
-        element(text, node, wanted, seen);
+        element(&lines, node, wanted, seen);
     }
     if batch {
         seen.use_of(Hit::Sched(ScheduleKind::SpringBatch));
@@ -342,11 +326,11 @@ fn parent_is(node: Node<'_, '_>, name: &str) -> bool {
         .is_some_and(|p| p.is_element() && p.tag_name().name().eq_ignore_ascii_case(name))
 }
 
-fn element(source: &str, node: Node<'_, '_>, wanted: Extras, seen: &mut Seen) {
-    seen.line = node_line(source, &node);
+fn element(lines: &LineStarts, node: Node<'_, '_>, wanted: Extras, seen: &mut Seen) {
+    seen.line = node_line(lines, &node);
     let tag = node.tag_name().name();
     if tag == "add" && parent_is(node, "connectionStrings") {
-        connection_string(source, node, seen);
+        connection_string(node, seen);
         return;
     }
     if tag == "add" && parent_is(node, "appSettings") {
@@ -398,8 +382,7 @@ fn element(source: &str, node: Node<'_, '_>, wanted: Extras, seen: &mut Seen) {
 
 /// A `web.config` or `app.config` connection string: the provider decides the
 /// kind, else the string's shape, else `other`.
-fn connection_string(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
-    seen.line = node_line(source, &node);
+fn connection_string(node: Node<'_, '_>, seen: &mut Seen) {
     seen.key(crate::report::ConfigKey::ConnectionString);
     let provider = attribute(node, "providerName").map(provider_hit);
     let by_provider = provider.filter(|h| *h != Hit::Db(crate::report::DatabaseKind::Other));

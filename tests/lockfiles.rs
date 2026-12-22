@@ -503,6 +503,41 @@ dependencies = [{{ name = "click" }}, {{ name = "pluggy" }}]
 }
 
 #[test]
+fn an_entry_without_a_version_means_every_package_of_the_name() {
+    let source = "source = \"registry+https://github.com/rust-lang/crates.io-index\"";
+    let lock = format!(
+        "[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\"b\", \"b\", \"c 1.0.0\"]\n\
+         [[package]]\nname = \"b\"\nversion = \"1.0.0\"\n{source}\n\
+         [[package]]\nname = \"b\"\nversion = \"2.0.0\"\n{source}\n\
+         [[package]]\nname = \"c\"\nversion = \"1.0.0\"\n{source}\n\
+         [[package]]\nname = \"c\"\nversion = \"2.0.0\"\n{source}\n"
+    );
+    assert_locked(
+        &[("Cargo.lock", &lock)],
+        &[
+            ("app@0.1.0", false, None, "local"),
+            ("b@1.0.0", true, None, ""),
+            ("b@2.0.0", true, None, ""),
+            ("c@1.0.0", true, None, ""),
+            ("c@2.0.0", false, None, ""),
+        ],
+    );
+    let uv = "[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = { editable = \".\" }\ndependencies = [{ name = \"b\" }]\n\
+         [[package]]\nname = \"b\"\nversion = \"1.0.0\"\n\
+         [[package]]\nname = \"b\"\nversion = \"2.0.0\"\ndependencies = [{ name = \"c\" }]\n\
+         [[package]]\nname = \"c\"\nversion = \"1.0.0\"\n";
+    assert_locked(
+        &[("uv.lock", uv)],
+        &[
+            ("app@0.1.0", false, None, "local"),
+            ("b@1.0.0", true, SHIPPED, ""),
+            ("b@2.0.0", true, SHIPPED, ""),
+            ("c@1.0.0", false, SHIPPED, ""),
+        ],
+    );
+}
+
+#[test]
 fn poetry_pipenv_composer_and_pub_state_dev_themselves() {
     let poetry = "[[package]]\nname = \"a\"\nversion = \"1.0\"\ngroups = [\"main\", \"dev\"]\n\n[[package]]\nname = \"b\"\nversion = \"1.0\"\ngroups = [\"dev\"]\n\n[[package]]\nname = \"c\"\nversion = \"1.0\"\n";
     let pipenv = r#"{"_meta":{"sources":[{"name":"own","url":"https://pypi.acme.test/simple"}]},"default":{"a":{"version":"==1.0","index":"own"}},"develop":{"a":{"version":"==1.0"},"b":{"version":"==2.0"}}}"#;

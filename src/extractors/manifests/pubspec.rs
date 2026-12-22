@@ -112,12 +112,12 @@ fn dependencies(entries: &[yaml::Entry]) -> (Vec<RawDep>, Vec<RawRepo>) {
     let mut declared: Vec<Declared> = Vec::new();
     let mut open = false;
     for entry in entries {
-        let Some(section) = entry.parents.first() else {
+        let Some(section) = entry.parent(0) else {
             // A top-level key ends the section the last dependency was in.
             open = false;
             continue;
         };
-        let Some(&(_, role, scope)) = SECTIONS.iter().find(|(name, ..)| name == section) else {
+        let Some(&(_, role, scope)) = SECTIONS.iter().find(|(name, ..)| *name == section) else {
             open = false;
             continue;
         };
@@ -136,7 +136,7 @@ fn dependencies(entries: &[yaml::Entry]) -> (Vec<RawDep>, Vec<RawRepo>) {
         let Some(current) = declared.last_mut().filter(|_| open) else {
             continue;
         };
-        if entry.parents.get(1) != Some(&current.name) {
+        if entry.parent(1) != Some(&current.name) {
             continue;
         }
         match (entry.depth(), entry.key.as_str()) {
@@ -148,7 +148,7 @@ fn dependencies(entries: &[yaml::Entry]) -> (Vec<RawDep>, Vec<RawRepo>) {
                 current.hosted = true;
                 current.url = entry.value.clone();
             }
-            (3, "url") if entry.parents.get(2).is_some_and(|p| p == "hosted") => {
+            (3, "url") if entry.parent(2) == Some("hosted") => {
                 current.url = entry.value.clone();
             }
             _ => {}
@@ -168,7 +168,7 @@ pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
     let mut project = Project::new(BuildSystem::Pub);
     let entries = yaml::entries(text);
     for entry in &entries {
-        match (entry.path.as_str(), entry.depth()) {
+        match (entry.path().as_str(), entry.depth()) {
             ("name", 0) if !entry.value.is_empty() => project.artifact = Some(entry.value.clone()),
             ("version", 0) if !entry.value.is_empty() => {
                 project.version = Some(entry.value.clone())

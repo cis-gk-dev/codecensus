@@ -52,6 +52,7 @@ mod delivery;
 mod devices;
 mod hosts;
 mod infra;
+mod lines;
 mod manifest;
 mod names;
 mod ops;

@@ -13,6 +13,8 @@ pub mod clones;
 mod component;
 pub mod ecosystems;
 pub mod graph;
+#[cfg(test)]
+mod growth_tests;
 pub mod inventory;
 pub mod invisible;
 mod jsonc;

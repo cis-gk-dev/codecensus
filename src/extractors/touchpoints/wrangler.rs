@@ -13,6 +13,7 @@ use crate::report::{
     StorageKind,
 };
 
+use super::lines::QuotedLines;
 use super::names::Hit;
 use super::Seen;
 
@@ -78,6 +79,8 @@ pub(super) fn read(name: &str, text: &str, found: &mut Bindings, seen: &mut Seen
     let Some(root) = parse(name, text) else {
         return false;
     };
+    let lines = QuotedLines::new(text);
+    let line_of = |value: &str| lines.of(value).unwrap_or(1);
     let environments = root
         .get("env")
         .and_then(Value::as_object)
@@ -122,14 +125,14 @@ pub(super) fn read(name: &str, text: &str, found: &mut Bindings, seen: &mut Seen
         );
         if let Some(vars) = scope.get("vars").and_then(Value::as_object) {
             for value in vars.values().filter_map(Value::as_str) {
-                seen.line = line_of(text, value);
+                seen.line = line_of(value);
                 seen.url(value);
             }
         }
     }
     for (kind, name) in bindings {
         *found.counts.entry(kind).or_default() += 1;
-        seen.line = line_of(text, &name);
+        seen.line = line_of(&name);
         let hit = match kind {
             B::D1Database => Some(Hit::Db(DatabaseKind::CloudflareD1)),
             B::DurableObjectSqliteClass => Some(Hit::Db(DatabaseKind::DurableObjectSqlite)),
@@ -146,19 +149,10 @@ pub(super) fn read(name: &str, text: &str, found: &mut Bindings, seen: &mut Seen
         found.names.insert(name);
     }
     for cron in crons {
-        seen.line = line_of(text, &cron);
+        seen.line = line_of(&cron);
         seen.use_of(Hit::Sched(ScheduleKind::CloudflareCron));
     }
     true
-}
-
-fn line_of(text: &str, value: &str) -> u64 {
-    if value.is_empty() {
-        return 1;
-    }
-    text.lines()
-        .position(|line| line.contains(value))
-        .map_or(1, |index| index as u64 + 1)
 }
 
 #[cfg(test)]

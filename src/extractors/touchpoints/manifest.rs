@@ -11,7 +11,7 @@ use crate::extract::FileInput;
 use crate::extractors::manifests::{self, cargo, xml};
 use crate::extractors::yaml;
 
-use super::names::{name_hits, Lang};
+use super::names::{name_hits, Hit, Lang};
 use super::Seen;
 
 /// The direct runtime dependencies a manifest declares, by name and by whether
@@ -91,14 +91,14 @@ pub(super) fn dependencies(file: &FileInput, text: &str) -> Dependencies {
         let local: BTreeSet<&str> = entries
             .iter()
             .filter(|entry| entry.depth() == 2 && matches!(entry.key.as_str(), "path" | "sdk"))
-            .map(|entry| entry.parents[1].as_str())
+            .filter_map(|entry| entry.parent(1))
             .collect();
         for entry in &entries {
             if entry.depth() == 0 && entry.key == "name" {
                 found.own.insert(entry.value.clone());
             }
             if entry.depth() == 1
-                && entry.parents[0] == "dependencies"
+                && entry.parent(0) == Some("dependencies")
                 && !local.contains(entry.key.as_str())
             {
                 found.add(Lang::Dart, "pub", &entry.key);
@@ -236,15 +236,23 @@ fn line_for(text: &str, name: &str) -> u64 {
         .map_or(1, |index| index as u64 + 1)
 }
 
+/// Records the hits of a declared name. Only the line of a hit's first import
+/// is kept, so the file is searched once per kind and not once per name.
+fn import_named(text: &str, name: &str, hits: Vec<Hit>, seen: &mut Seen) {
+    if hits.iter().any(|hit| !seen.imports.contains(hit)) {
+        seen.line = line_for(text, name);
+    }
+    for hit in hits {
+        seen.import_of(hit);
+    }
+}
+
 pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
     if manifests::python::is_manifest(file) {
         for name in manifests::python::dependency_names(file, text) {
-            seen.line = line_for(text, &name);
-            for module in python_modules(&name) {
-                for hit in name_hits(Lang::Python, &module) {
-                    seen.import_of(hit);
-                }
-            }
+            let modules = python_modules(&name);
+            let hits = modules.iter().flat_map(|m| name_hits(Lang::Python, m));
+            import_named(text, &name, hits.collect(), seen);
         }
         return;
     }
@@ -275,10 +283,7 @@ pub(super) fn read(file: &FileInput, text: &str, seen: &mut Seen) {
         (Lang::Csharp, xml_names(text))
     };
     for name in names {
-        seen.line = line_for(text, &name);
-        for hit in name_hits(lang, &name) {
-            seen.import_of(hit);
-        }
+        import_named(text, &name, name_hits(lang, &name), seen);
     }
 }
 
@@ -344,10 +349,7 @@ fn pubspec_names(text: &str) -> Vec<String> {
         .filter(|entry| {
             entry.depth() == 1
                 && !entry.key.is_empty()
-                && matches!(
-                    entry.parents[0].as_str(),
-                    "dependencies" | "dev_dependencies"
-                )
+                && matches!(entry.parent(0), Some("dependencies" | "dev_dependencies"))
         })
         .map(|entry| entry.key)
         .collect()

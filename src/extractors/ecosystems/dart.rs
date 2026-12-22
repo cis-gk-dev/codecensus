@@ -121,7 +121,7 @@ fn indicator_for(package: &str) -> Option<DartIndicator> {
 
 fn read_pubspec(text: &str, found: &mut Found) {
     for entry in yaml::entries(text) {
-        match (entry.depth(), entry.parents.first().map(String::as_str)) {
+        match (entry.depth(), entry.parent(0)) {
             (0, _) if entry.key == "flutter" => found.present(DartIndicator::Flutter),
             (1, Some("dependencies" | "dev_dependencies")) if !entry.key.is_empty() => {
                 found.ml(ml::dart(&entry.key));

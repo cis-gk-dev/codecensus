@@ -8,7 +8,7 @@
 //! in `lock_js.rs`. A legacy NuGet `packages.config` manifest contributes
 //! exact literal pins with kind `packages_config` (not counted as a lockfile).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::Value;
 
@@ -266,34 +266,58 @@ fn text_of<'a>(table: &'a toml::Table, key: &str) -> &'a str {
         .trim()
 }
 
-/// Packages by name, to follow a lockfile's own dependency lists.
+/// Packages by name, to follow a lockfile's own dependency lists. What an
+/// entry names is one node: a package by its place in the list, or past the
+/// end of it a group, for the packages that share a name. Listing a group for
+/// every entry that names it would be quadratic.
 struct ByName<'a> {
-    packages: &'a [RawLocked],
-    index: HashMap<&'a str, Vec<usize>>,
+    packages: usize,
+    nodes: HashMap<(&'a str, Option<&'a str>), usize>,
+    groups: Vec<Vec<usize>>,
 }
 
 impl<'a> ByName<'a> {
     fn new(packages: &'a [RawLocked]) -> Self {
-        let mut index: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut index: HashMap<(&str, Option<&str>), Vec<usize>> = HashMap::new();
         for (at, package) in packages.iter().enumerate() {
-            index.entry(&package.name).or_default().push(at);
+            for version in [None, Some(package.version.as_str())] {
+                index.entry((&package.name, version)).or_default().push(at);
+            }
         }
-        Self { packages, index }
+        let mut groups = Vec::new();
+        let nodes = index
+            .into_iter()
+            .map(|(name, members)| match members.as_slice() {
+                [only] => (name, *only),
+                _ => {
+                    groups.push(members);
+                    (name, packages.len() + groups.len() - 1)
+                }
+            })
+            .collect();
+        Self {
+            packages: packages.len(),
+            nodes,
+            groups,
+        }
     }
 
-    /// The package of a dependency entry. A lockfile writes the version only
+    /// The node of a dependency entry. A lockfile writes the version only
     /// where it holds several of the name; every one is meant when it does not.
-    fn find<'b>(
-        &'b self,
-        name: &str,
-        version: Option<&'b str>,
-    ) -> impl Iterator<Item = usize> + 'b {
-        self.index
-            .get(name)
+    fn find(&self, name: &'a str, version: Option<&'a str>) -> Option<usize> {
+        self.nodes.get(&(name, version)).copied()
+    }
+
+    /// The packages that nodes stand for, each once.
+    fn packages(&self, nodes: &[usize]) -> BTreeSet<usize> {
+        let nodes: BTreeSet<usize> = nodes.iter().copied().collect();
+        nodes
             .into_iter()
-            .flatten()
-            .copied()
-            .filter(move |at| version.is_none_or(|v| self.packages[*at].version == v))
+            .flat_map(|node| match node.checked_sub(self.packages) {
+                Some(group) => self.groups[group].clone(),
+                None => vec![node],
+            })
+            .collect()
     }
 }
 
@@ -336,6 +360,7 @@ fn cargo(text: &str) -> Contents {
             direct.extend(by_name.find(words.next().unwrap_or(""), words.next()));
         }
     }
+    let direct = by_name.packages(&direct);
     mark_direct(&mut out, &direct);
     let pinned = packages.iter().filter(|p| p.contains_key("source")).count();
     Some((pinned as u64, out))
@@ -343,7 +368,7 @@ fn cargo(text: &str) -> Contents {
 
 /// Marks what the projects in a lockfile list as direct and the rest as not.
 /// Nothing is known when they list nothing.
-fn mark_direct(packages: &mut [RawLocked], direct: &[usize]) {
+fn mark_direct(packages: &mut [RawLocked], direct: &BTreeSet<usize>) {
     if direct.is_empty() {
         return;
     }
@@ -435,7 +460,7 @@ fn uv(text: &str) -> Contents {
             .filter_map(toml::Value::as_array)
             .flatten()
             .filter_map(toml::Value::as_table)
-            .flat_map(|entry| {
+            .filter_map(|entry| {
                 let version = entry.get("version").and_then(toml::Value::as_str);
                 by_name.find(text_of(entry, "name"), version)
             })
@@ -462,13 +487,15 @@ fn uv(text: &str) -> Contents {
         }
         edges.push(needs);
     }
+    edges.extend(by_name.groups.iter().cloned());
     let only_dev = dev_only(&edges, &prod, &dev);
+    prod.extend(&dev);
+    let direct = by_name.packages(&prod);
     let mut locked = locked;
     for (package, only_dev) in locked.iter_mut().zip(only_dev) {
         package.dev = only_dev;
     }
-    prod.extend(dev);
-    mark_direct(&mut locked, &prod);
+    mark_direct(&mut locked, &direct);
     Some((locked.len() as u64, locked))
 }
 

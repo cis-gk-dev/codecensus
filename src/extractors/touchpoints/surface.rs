@@ -324,13 +324,14 @@ impl<'a> Walk<'a> {
     }
 
     fn imports_any(&self, names: &[&str]) -> bool {
-        self.imports.iter().any(|import| {
-            names.iter().any(|name| {
-                import == name
-                    || import
-                        .strip_prefix(name)
-                        .is_some_and(|rest| rest.starts_with(['.', '/', ':']))
-            })
+        names.iter().any(|name| {
+            self.imports.contains(*name)
+                || ['.', '/', ':'].iter().any(|end| {
+                    // The set is sorted, so what starts with this is next.
+                    let part = format!("{name}{end}");
+                    let mut from = self.imports.range(part.clone()..);
+                    from.next().is_some_and(|import| import.starts_with(&part))
+                })
         })
     }
 
@@ -350,9 +351,6 @@ impl<'a> Walk<'a> {
             if matches!(kind, "comment" | "line_comment" | "block_comment") {
                 continue;
             }
-            if self.lang == Lang::Rust && self.is_rust_test(node) {
-                continue;
-            }
             if STRING_KINDS.contains(&kind) {
                 self.string(node);
             } else if CALL_KINDS.contains(&kind) {
@@ -367,31 +365,32 @@ impl<'a> Walk<'a> {
                 }
             }
             let mut cursor = node.walk();
-            let children: Vec<Node<'a>> = node.children(&mut cursor).collect();
+            let mut children: Vec<Node<'a>> = node.children(&mut cursor).collect();
+            if self.lang == Lang::Rust {
+                self.drop_rust_tests(&mut children);
+            }
             stack.extend(children.into_iter().rev().map(|child| (child, depth + 1)));
         }
     }
 
-    /// A Rust item under `#[cfg(test)]` or `#[test]`.
-    fn is_rust_test(&self, node: Node<'a>) -> bool {
-        if !matches!(node.kind(), "mod_item" | "function_item") {
-            return false;
-        }
-        let mut before = node.prev_named_sibling();
-        while let Some(item) = before {
+    /// Takes out the items under `#[cfg(test)]` or `#[test]`. Read in order:
+    /// `prev_named_sibling` counts from the first child, which is quadratic in
+    /// a file of comments.
+    fn drop_rust_tests(&self, siblings: &mut Vec<Node<'a>>) {
+        let mut test = false;
+        siblings.retain(|item| {
             match item.kind() {
                 "attribute_item" => {
-                    let text = self.compact(item);
-                    if text.contains("cfg(test)") || text == "#[test]" {
-                        return true;
-                    }
+                    let text = self.compact(*item);
+                    test |= text.contains("cfg(test)") || text == "#[test]";
                 }
+                "mod_item" | "function_item" => return !std::mem::take(&mut test),
                 "line_comment" | "block_comment" => {}
-                _ => return false,
+                _ if item.is_named() => test = false,
+                _ => {}
             }
-            before = item.prev_named_sibling();
-        }
-        false
+            true
+        });
     }
 
     // Strings.

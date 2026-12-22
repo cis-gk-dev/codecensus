@@ -895,10 +895,11 @@ fn skip_expression(bytes: &[u8], start: usize) -> Option<usize> {
     None
 }
 
-struct LineStarts(Vec<usize>);
+/// Where each line of a text starts.
+pub(super) struct LineStarts(Vec<usize>);
 
 impl LineStarts {
-    fn new(bytes: &[u8]) -> Self {
+    pub(super) fn new(bytes: &[u8]) -> Self {
         let mut starts = vec![0];
         for (at, &byte) in bytes.iter().enumerate() {
             if byte == b'\n' {
@@ -908,7 +909,7 @@ impl LineStarts {
         Self(starts)
     }
 
-    fn point(&self, offset: usize) -> Point {
+    pub(super) fn point(&self, offset: usize) -> Point {
         let row = self
             .0
             .partition_point(|&start| start <= offset)

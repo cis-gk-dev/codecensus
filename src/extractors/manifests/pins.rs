@@ -5,7 +5,8 @@
 //! Only a plain version is kept. An alias (`lts/*`, `latest`), a range
 //! (`>=20`) or an expression that does not lead to a version is left out.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 use serde_json::Value;
 
@@ -327,10 +328,13 @@ fn listed(value: &str) -> Vec<&str> {
 /// The version inputs of `with:` in every step, once per distinct version.
 fn workflow(text: &str) -> Vec<RawPin> {
     let entries = yaml::entries(text);
+    let defined = defined(&entries);
+    // Steps repeat an expression, and each gives the same versions again.
+    let mut resolved = HashSet::new();
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
     for entry in &entries {
-        if entry.parents.last().map(String::as_str) != Some("with") {
+        if entry.parents.last().map(|parent| &**parent) != Some("with") {
             continue;
         }
         let Some(platform) = lookup(CI_INPUTS, &entry.key) else {
@@ -341,14 +345,20 @@ fn workflow(text: &str) -> Vec<RawPin> {
             .strip_prefix("${{")
             .and_then(|v| v.strip_suffix("}}"))
             .map(str::trim);
+        let own = [entry.value.as_str()];
         let values = match expression.and_then(|e| e.split_once('.')) {
             Some((context, name)) => {
-                let job = entry.parents.get(..2);
-                defined(&entries, job, context, name)
+                let name = Name::new(context, entry, name);
+                let known = defined.get(&name).map_or(&[][..], Vec::as_slice);
+                if resolved.insert((platform, name)) {
+                    known
+                } else {
+                    &[]
+                }
             }
-            None => vec![entry.value.as_str()],
+            None => &own,
         };
-        for text in values.into_iter().flat_map(listed) {
+        for text in values.iter().flat_map(|value| listed(value)) {
             if let Some(pin) = pin(platform, RuntimeKind::CiSetup, text) {
                 if seen.insert((platform, pin.value.clone())) {
                     out.push(pin);
@@ -359,27 +369,44 @@ fn workflow(text: &str) -> Vec<RawPin> {
     out
 }
 
-/// The values `matrix.name` has in the same job, or `env.name` in the file.
-fn defined<'a>(
-    entries: &'a [yaml::Entry],
-    job: Option<&[String]>,
-    context: &str,
-    name: &str,
-) -> Vec<&'a str> {
-    if !matches!(context, "matrix" | "env") {
-        return Vec::new();
+/// What an expression names: `env.X` of the file, or `matrix.X` of a job.
+#[derive(PartialEq, Eq, Hash)]
+struct Name<'a> {
+    context: &'a str,
+    job: Option<&'a [Rc<str>]>,
+    name: &'a str,
+}
+
+impl<'a> Name<'a> {
+    fn new(context: &'a str, entry: &'a yaml::Entry, name: &'a str) -> Self {
+        Self {
+            context,
+            job: entry.parents.get(..2).filter(|_| context != "env"),
+            name,
+        }
     }
-    entries
-        .iter()
-        .filter(|entry| context == "env" || entry.parents.get(..2) == job)
-        .filter(|entry| entry.parents.iter().any(|parent| parent == context))
-        .filter(|entry| {
-            // `name: value`, or an item of the list below `name:`.
-            entry.key == name
-                || (entry.key.is_empty() && entry.parents.last().is_some_and(|p| p == name))
-        })
-        .map(|entry| entry.value.as_str())
-        .collect()
+}
+
+/// The values below every `matrix` and `env`, by what an expression calls
+/// them. Built once: a search of the file for each step is quadratic in a
+/// workflow of steps.
+fn defined(entries: &[yaml::Entry]) -> HashMap<Name<'_>, Vec<&str>> {
+    let mut out: HashMap<Name<'_>, Vec<&str>> = HashMap::new();
+    for entry in entries {
+        // `name: value`, or an item of the list below `name:`.
+        let name = match entry.key.as_str() {
+            "" => entry.parents.last().map_or("", |parent| parent),
+            key => key,
+        };
+        for context in ["matrix", "env"] {
+            if entry.parents.iter().any(|parent| **parent == *context) {
+                out.entry(Name::new(context, entry, name))
+                    .or_default()
+                    .push(&entry.value);
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

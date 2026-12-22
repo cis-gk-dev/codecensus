@@ -450,7 +450,8 @@ impl Reader<'_> {
             Use(Node<'t>),
             Extern(Node<'t>),
             Named(Node<'t>),
-            Module(Node<'t>),
+            /// A module, and what a `#[path = "..."]` attribute on it gives.
+            Module(Node<'t>, Option<String>),
             PopScope,
         }
         let mut stack = vec![Task::Visit(root, module_level)];
@@ -479,7 +480,7 @@ impl Reader<'_> {
                     }
                     (node, false)
                 }
-                Task::Module(node) => {
+                Task::Module(node, path) => {
                     let Some(name) = node.child_by_field_name("name") else {
                         continue;
                     };
@@ -493,7 +494,7 @@ impl Reader<'_> {
                         stack.push(Task::Visit(body, true));
                         continue;
                     }
-                    match self.file_of(node, &name) {
+                    match self.file_of(path.as_deref(), &name) {
                         Some(key) => {
                             self.layout.mods.insert(at, ModTarget::File(key));
                             self.layout.children.push((self.scope.clone(), key));
@@ -510,12 +511,19 @@ impl Reader<'_> {
             };
             let mut cursor = node.walk();
             let children: Vec<Node<'_>> = node.children(&mut cursor).collect();
-            for child in children.into_iter().rev() {
+            let first = stack.len();
+            // The attribute before a module is met on the way to it: a look
+            // back with `prev_named_sibling` counts from the first child, which
+            // is quadratic in a file of comments.
+            let mut path = None;
+            for child in children {
                 match child.kind() {
                     "token_tree" => {}
                     "use_declaration" => stack.push(Task::Use(child)),
                     "extern_crate_declaration" => stack.push(Task::Extern(child)),
-                    "mod_item" if module_level => stack.push(Task::Module(child)),
+                    "mod_item" if module_level => {
+                        stack.push(Task::Module(child, path.take()));
+                    }
                     "function_item" | "struct_item" | "enum_item" | "union_item" | "trait_item"
                     | "type_item" | "const_item" | "static_item" | "macro_definition" => {
                         if module_level && child.child_by_field_name("name").is_some() {
@@ -526,36 +534,31 @@ impl Reader<'_> {
                     }
                     _ => stack.push(Task::Visit(child, false)),
                 }
-            }
-        }
-    }
-
-    /// The `path` a `#[path = "..."]` attribute of the module gives.
-    fn path_attribute(&self, node: Node<'_>) -> Option<String> {
-        let mut sibling = node.prev_named_sibling();
-        while let Some(previous) = sibling {
-            match previous.kind() {
-                "attribute_item" => {
-                    let attribute = previous.named_child(0)?;
-                    let is_path = attribute
-                        .named_child(0)
-                        .is_some_and(|n| text(n, self.source) == "path");
-                    if is_path {
-                        let value = attribute.child_by_field_name("value")?;
-                        return Some(text(value, self.source).trim_matches('"').to_string());
-                    }
+                match child.kind() {
+                    "attribute_item" => path = self.path_attribute(child).or(path),
+                    "line_comment" | "block_comment" => {}
+                    _ if child.is_named() => path = None,
+                    _ => {}
                 }
-                "line_comment" | "block_comment" => {}
-                _ => return None,
             }
-            sibling = previous.prev_named_sibling();
+            stack[first..].reverse();
         }
-        None
     }
 
-    fn file_of(&self, node: Node<'_>, name: &str) -> Option<FileKey> {
+    /// The file a `#[path = "..."]` attribute gives.
+    fn path_attribute(&self, item: Node<'_>) -> Option<String> {
+        let attribute = item.named_child(0)?;
+        let name = attribute.named_child(0)?;
+        if text(name, self.source) != "path" {
+            return None;
+        }
+        let value = attribute.child_by_field_name("value")?;
+        Some(text(value, self.source).trim_matches('"').to_string())
+    }
+
+    fn file_of(&self, path: Option<&str>, name: &str) -> Option<FileKey> {
         let inline: String = self.scope.iter().map(|s| format!("{s}/")).collect();
-        if let Some(path) = self.path_attribute(node) {
+        if let Some(path) = path {
             return self.file.resolve_relative(&format!("{inline}{path}"));
         }
         self.bases.iter().find_map(|base| {
