@@ -465,7 +465,7 @@ fn yarn_blocks(text: &str) -> Vec<YarnBlock<'_>> {
     let mut blocks = Vec::new();
     let mut start: Option<(usize, &str)> = None;
     let mut offset = 0;
-    for line in text.lines() {
+    for line in text.split_inclusive('\n') {
         let header = !line.starts_with([' ', '\t', '#'])
             && line.trim_end().ends_with(':')
             && !line.starts_with("__metadata:");
@@ -478,13 +478,12 @@ fn yarn_blocks(text: &str) -> Vec<YarnBlock<'_>> {
             }
             start = Some((offset, line));
         }
-        offset += line.len() + 1;
+        offset += line.len();
     }
     if let Some((at, head)) = start {
-        let end = offset.min(text.len());
         blocks.push(YarnBlock {
             header: head,
-            body: &text[at..end],
+            body: &text[at..],
         });
     }
     blocks

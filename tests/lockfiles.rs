@@ -786,3 +786,194 @@ fn runtimes_come_from_version_files_ci_and_the_package_manager_field() {
         json!({ "kotlin_version": { "2.2.20": 1 } })
     );
 }
+
+/// A lockfile of each kind that pins `pkg-0@1.0.0` to `pkg-59@1.59.0`, with
+/// `note` in every entry.
+fn every_lockfile_kind(note: &str) -> Vec<(&'static str, &'static str, String)> {
+    let lines = |head: &str, entry: &dyn Fn(usize) -> String| {
+        let entries: Vec<String> = (0..60).map(entry).collect();
+        format!("{head}{}", entries.join("\n"))
+    };
+    let object = |key: &dyn Fn(usize) -> String, entry: &dyn Fn(usize) -> Value| {
+        Value::Object((0..60).map(|n| (key(n), entry(n))).collect())
+    };
+    let list = |entry: &dyn Fn(usize) -> Value| Value::Array((0..60).map(entry).collect());
+    let pretty = |value: Value| serde_json::to_string_pretty(&value).unwrap();
+    let name = |n: usize| format!("pkg-{n}");
+    vec![
+        (
+            "npm",
+            "package-lock.json",
+            pretty(json!({
+                "lockfileVersion": 3,
+                "packages": object(&|n| format!("node_modules/pkg-{n}"), &|n| {
+                    merged(registry(&format!("1.{n}.0")), json!({ "description": note }))
+                }),
+            })),
+        ),
+        (
+            "yarn_classic",
+            "yarn.lock",
+            lines("# yarn lockfile v1\n\n\n", &|n| {
+                format!("# {note}\npkg-{n}@^1.0.0, pkg-{n}@^1.{n}.0:\n  version \"1.{n}.0\"\n  resolved \"https://registry.yarnpkg.com/pkg-{n}/-/pkg-{n}-1.{n}.0.tgz\"\n  dependencies:\n    pkg-{} \"^1.0.0\"\n", (n + 1) % 60)
+            }),
+        ),
+        (
+            "yarn_berry",
+            "yarn.lock",
+            lines("__metadata:\n  version: 8\n\n", &|n| {
+                format!("# {note}\n\"pkg-{n}@npm:^1.0.0\":\n  version: 1.{n}.0\n  resolution: \"pkg-{n}@npm:1.{n}.0\"\n  languageName: node\n")
+            }),
+        ),
+        (
+            "pnpm",
+            "pnpm-lock.yaml",
+            lines("lockfileVersion: '9.0'\n\npackages:\n\n", &|n| {
+                format!("  # {note}\n  pkg-{n}@1.{n}.0:\n    resolution: {{integrity: sha512-a}}\n")
+            }),
+        ),
+        (
+            "bun",
+            "bun.lock",
+            lines("{\n  \"lockfileVersion\": 1,\n  \"packages\": {\n", &|n| {
+                format!("    // {note}\n    \"pkg-{n}\": [\"pkg-{n}@1.{n}.0\", \"\", {{}}, \"sha512-a\"],")
+            }) + "\n  }\n}\n",
+        ),
+        (
+            "composer",
+            "composer.lock",
+            pretty(json!({ "packages": list(&|n| json!({
+                "name": format!("acme/pkg-{n}"),
+                "version": format!("1.{n}.0"),
+                "description": note,
+            })) })),
+        ),
+        (
+            "pub",
+            "pubspec.lock",
+            lines("packages:\n", &|n| {
+                format!("  # {note}\n  pkg-{n}:\n    dependency: transitive\n    source: hosted\n    version: \"1.{n}.0\"")
+            }),
+        ),
+        (
+            "cargo",
+            "Cargo.lock",
+            lines("version = 4\n\n", &|n| {
+                format!("# {note}\n[[package]]\nname = \"pkg-{n}\"\nversion = \"1.{n}.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n")
+            }),
+        ),
+        (
+            "poetry",
+            "poetry.lock",
+            lines("", &|n| {
+                format!("[[package]]\nname = \"pkg-{n}\"\nversion = \"1.{n}.0\"\ndescription = \"{note}\"\n")
+            }),
+        ),
+        (
+            "uv",
+            "uv.lock",
+            lines("version = 1\n\n", &|n| {
+                format!("# {note}\n[[package]]\nname = \"pkg-{n}\"\nversion = \"1.{n}.0\"\nsource = {{ registry = \"https://pypi.org/simple\" }}\n")
+            }),
+        ),
+        (
+            "pipenv",
+            "Pipfile.lock",
+            pretty(json!({ "default": object(&name, &|n| json!({
+                "version": format!("==1.{n}.0"),
+                "markers": note,
+            })) })),
+        ),
+        (
+            "swift_pm",
+            "Package.resolved",
+            pretty(json!({ "version": 2, "pins": list(&|n| json!({
+                "identity": note,
+                "location": format!("https://github.com/acme/pkg-{n}.git"),
+                "state": { "version": format!("1.{n}.0") },
+            })) })),
+        ),
+        (
+            "gradle_lock",
+            "gradle.lockfile",
+            lines("", &|n| {
+                format!("# {note}\nacme:pkg-{n}:1.{n}.0=runtimeClasspath")
+            }),
+        ),
+        (
+            "nuget_lock",
+            "packages.lock.json",
+            pretty(
+                json!({ "dependencies": { "net8.0": object(&name, &|n| json!({
+                "type": "Transitive",
+                "resolved": format!("1.{n}.0"),
+                "note": note,
+            })) } }),
+            ),
+        ),
+        (
+            "requirements_lock",
+            "requirements.lock",
+            lines("", &|n| {
+                format!("# {note}\npkg-{n}==1.{n}.0 \\\n    --hash=sha256:aa")
+            }),
+        ),
+        (
+            "packages_config",
+            "packages.config",
+            lines("<?xml version=\"1.0\"?>\n<packages>\n", &|n| {
+                format!("  <!-- {note} -->\n  <package id=\"pkg-{n}\" version=\"1.{n}.0\" />")
+            }) + "\n</packages>\n",
+        ),
+    ]
+}
+
+#[test]
+fn a_lockfile_reads_the_same_with_any_line_end_and_any_character() {
+    let schema: Value =
+        serde_json::from_str(include_str!("../schema/codecensus-report.schema.json")).unwrap();
+    let mut known: Vec<&str> = schema["$defs"]["LockfileKind"]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["const"].as_str().unwrap())
+        .collect();
+    known.sort_unstable();
+    let kinds = every_lockfile_kind("");
+    let mut covered: Vec<&str> = kinds.iter().map(|(kind, ..)| *kind).collect();
+    covered.sort_unstable();
+    assert_eq!(covered, known, "a lockfile kind has no sample");
+
+    for note in ["ascii", "日本語のメモ"] {
+        for line_end in ["\n", "\r\n"] {
+            let files: Vec<(String, String)> = every_lockfile_kind(note)
+                .into_iter()
+                .map(|(kind, name, text)| (format!("{kind}/{name}"), text.replace('\n', line_end)))
+                .collect();
+            let files: Vec<(&str, &str)> = files
+                .iter()
+                .map(|(a, b)| (a.as_str(), b.as_str()))
+                .collect();
+            let report = scan(tree(&files).path(), "plain").1;
+            let at = format!("{note} {line_end:?}");
+            assert_eq!(report["coverage"]["failed"], json!({}), "{at}");
+            for kind in &known {
+                let mut found: Vec<(usize, &str)> = report["dependencies"]["locked_packages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|package| package["kind"] == *kind)
+                    .map(|package| {
+                        let (_, n) = package["purl"].as_str().unwrap().rsplit_once('-').unwrap();
+                        (n.parse().unwrap(), package["version"].as_str().unwrap())
+                    })
+                    .collect();
+                found.sort_unstable();
+                let expected: Vec<String> = (0..60).map(|n| format!("1.{n}.0")).collect();
+                let expected: Vec<(usize, &str)> =
+                    expected.iter().map(String::as_str).enumerate().collect();
+                assert_eq!(found, expected, "{kind} {at}");
+            }
+        }
+    }
+}
