@@ -493,3 +493,46 @@ fn a_large_binary_is_no_gap_and_large_text_is_named_by_extension() {
         json!({"<other>": 1, "sql": 2})
     );
 }
+
+/// A build output that git ignores is not in the repository. It says nothing
+/// about what the project ships or serves. The same file, tracked, does.
+#[test]
+fn an_ignored_binary_or_service_file_is_not_a_committed_one() {
+    const FILES: [&str; 5] = [
+        "lib/demo-1.0.0.jar",
+        "lib/Demo.dll",
+        "dist/demo.msi",
+        "api/demo.wsdl",
+        "api/demo.asmx",
+    ];
+    let facts = |ignore: &str| {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut repo = Repo::init(tmp.path());
+        repo.put(".gitignore", ignore);
+        repo.put("src/main.py", "print(1)\n");
+        if ignore.is_empty() {
+            for file in FILES {
+                repo.put(file, "\0\0\0");
+            }
+        }
+        commit(&repo);
+        for file in FILES {
+            write(tmp.path(), file, "\0\0\0");
+        }
+        let report = scan(tmp.path(), &[]);
+        let indicators = &report["dependencies"]["summary"]["private_dependency_indicators"];
+        (
+            indicators["committed_jars"].as_u64().unwrap(),
+            indicators["committed_dlls"].as_u64().unwrap(),
+            report["touchpoints"]["web_services"]
+                .as_object()
+                .unwrap()
+                .len(),
+            report["infra"]["deployment"]
+                .to_string()
+                .contains("installer"),
+        )
+    };
+    assert_eq!(facts(""), (1, 1, 2, true));
+    assert_eq!(facts("lib/\ndist/\napi/\n"), (0, 0, 0, false));
+}

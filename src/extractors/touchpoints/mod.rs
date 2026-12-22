@@ -343,6 +343,7 @@ impl Extractor for TouchpointsExtractor {
 
     fn wants(&self, file: &FileInput) -> bool {
         file.origin() == Origin::FirstParty
+            && !file.is_foreign()
             && (file.text().is_some()
                 && (code::lang(file).is_some()
                     || component::holds_code(file)

@@ -190,6 +190,7 @@ const JAR_SKIP_DIRS: &[&str] = &["target", "build", ".gradle", ".m2", "node_modu
 
 fn is_committed_jar(file: &FileInput) -> bool {
     file.has_extension("jar")
+        && !file.is_foreign()
         && !file.has_name("gradle-wrapper.jar")
         && !file.has_name("maven-wrapper.jar")
         && !JAR_SKIP_DIRS.iter().any(|dir| file.in_dir(dir))
