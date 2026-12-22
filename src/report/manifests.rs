@@ -379,10 +379,11 @@ pub struct Dependencies {
     /// only those with a public coordinate are listed.
     pub artifacts: Vec<Artifact>,
     /// Packages lockfiles pin to a resolved version, and exact literal legacy
-    /// `packages.config` entries, in file order of the lockfiles. A public
-    /// registry package is named in clear in its `purl`; private, workspace
-    /// and path packages are salted identifiers in `hashed` and named only in
-    /// `plain`. A package whose version does not parse as a `Version` is
+    /// `packages.config` entries, in file order of the lockfiles. A package
+    /// whose name is in `public_catalog` is named in clear in its `purl`;
+    /// others are salted identifiers in `hashed` and named only in `plain`.
+    /// `summary.locked_naming` states the rule for a public name from another
+    /// source, which differs by lockfile. A package whose version does not parse as a `Version` is
     /// omitted, and counted in `summary.locked_naming` as
     /// `version_unreadable`. In `aggregate` only packages named in clear are
     /// listed.
@@ -450,15 +451,34 @@ pub struct OtherSources {
 
 /// Why each lockfile entry of one package system is or is not named. Every
 /// entry read from a lockfile or a `packages.config` is in exactly one field.
+///
+/// A name in `public_catalog` can come from somewhere else than the public
+/// registry. Whether it is still named depends on the lockfile:
+///
+/// - Another registry (`other_registry`): npm, Yarn, Bun, Composer, Cargo,
+///   Pipenv and pub entries are named in clear, as `public`, since the name is
+///   public wherever the copy is kept. Poetry and uv entries are hashed, as
+///   `other_source`.
+/// - Git, a URL, a path or a workspace: hashed, as `other_source`, in every
+///   lockfile but Composer's, whose entries are named in clear.
+/// - SwiftPM: every package is a git repository. One on github.com is named
+///   in clear when its `owner/repo` is in the list; one elsewhere is looked up
+///   by its repository name alone, which is no row of the list.
+/// - pnpm, NuGet, Gradle and requirements lockfiles and `packages.config` do
+///   not state the registry of an entry, so the name alone decides.
+///
+/// So a clear name says that the name is public, not that the package came
+/// from the public registry: `LockedPackage.source` says that.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LockedNaming {
-    /// Named in clear at every privacy level: a row of `public_catalog`.
+    /// Named in clear at every privacy level: a row of `public_catalog`. The
+    /// package can still be from another registry.
     pub public: u64,
     /// A project of the scan declares the name. Hashed in `hashed`.
     pub declared_in_scan: u64,
-    /// The entry comes from a git, URL, path or workspace source, or for
-    /// Poetry and uv from a registry other than PyPI, so its name was not
-    /// looked up. Hashed in `hashed`.
+    /// The entry comes from a git, URL, path or workspace source (not in a
+    /// Composer lockfile), or for Poetry and uv from a registry other than
+    /// PyPI, so its name was not looked up. Hashed in `hashed`.
     pub other_source: u64,
     /// In no list of `public_catalog`. Hashed in `hashed`. Usually an ordinary
     /// public package with no advisory on `public_catalog.advisory_date`; it

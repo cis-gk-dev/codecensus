@@ -1012,3 +1012,159 @@ fn a_lockfile_reads_the_same_with_any_line_end_and_any_character() {
         }
     }
 }
+
+/// A public name that comes from somewhere else. The rule for each lockfile
+/// kind is in the docs of `LockedNaming` and in `docs/automation.md`.
+#[test]
+fn a_public_name_from_another_source_is_named_or_hashed_by_lockfile_kind() {
+    let toml = |name: &str, source: &str| {
+        format!("[[package]]\nname = \"{name}\"\nversion = \"1.0.0\"\n{source}\n")
+    };
+    let npm = |resolved: &str| {
+        json!({ "lockfileVersion": 3, "packages": {
+            "node_modules/lodash": { "version": "1.0.0", "resolved": resolved },
+        } })
+        .to_string()
+    };
+    let yarn = |resolved: &str| {
+        format!("# yarn lockfile v1\n\nlodash@^1.0.0:\n  version \"1.0.0\"\n  resolved \"{resolved}\"\n")
+    };
+    let berry = |resolution: &str| {
+        format!("__metadata:\n  version: 8\n\n\"lodash@npm:^1.0.0\":\n  version: 1.0.0\n  resolution: \"{resolution}\"\n")
+    };
+    let composer = |rest: Value| {
+        json!({ "packages": [merged(json!({ "name": "monolog/monolog", "version": "1.0.0" }), rest)] })
+            .to_string()
+    };
+    let pipenv = |entry: Value| {
+        json!({
+            "_meta": { "sources": [{ "name": "own", "url": "https://pypi.acme.test/simple" }] },
+            "default": { "requests": merged(json!({ "version": "==1.0.0" }), entry) },
+        })
+        .to_string()
+    };
+    let hosted = |source: &str, url: &str| {
+        format!("packages:\n  http:\n    dependency: transitive\n    description:\n      url: \"{url}\"\n    source: {source}\n    version: \"1.0.0\"\n")
+    };
+    let registry = "https://npm.acme.test/lodash/-/lodash-1.0.0.tgz";
+    let git = "git+https://git.acme.test/lodash.git#a";
+    let cases: Vec<(&str, String, &str, bool)> = vec![
+        ("package-lock.json", npm(registry), "other_registry", true),
+        ("package-lock.json", npm(git), "git", false),
+        ("yarn.lock", yarn(registry), "other_registry", true),
+        ("yarn.lock", yarn(git), "git", false),
+        (
+            "yarn.lock",
+            berry(&format!("lodash@npm:1.0.0::__archiveUrl={registry}")),
+            "other_registry",
+            true,
+        ),
+        (
+            "bun.lock",
+            format!("{{\"packages\": {{\"lodash\": [\"lodash@1.0.0\", \"{registry}\", {{}}]}}}}"),
+            "other_registry",
+            true,
+        ),
+        (
+            "Cargo.lock",
+            toml(
+                "serde",
+                "source = \"sparse+https://crates.acme.test/index/\"",
+            ),
+            "other_registry",
+            true,
+        ),
+        (
+            "Cargo.lock",
+            toml("serde", "source = \"git+https://git.acme.test/serde#a\""),
+            "git",
+            false,
+        ),
+        (
+            "pubspec.lock",
+            hosted("hosted", "https://pub.acme.test"),
+            "other_registry",
+            true,
+        ),
+        ("pubspec.lock", hosted("git", git), "git", false),
+        (
+            "Pipfile.lock",
+            pipenv(json!({ "index": "own" })),
+            "other_registry",
+            true,
+        ),
+        ("Pipfile.lock", pipenv(json!({ "git": git })), "git", false),
+        (
+            "composer.lock",
+            composer(json!({ "notification-url": "https://repo.acme.test/downloads/" })),
+            "other_registry",
+            true,
+        ),
+        (
+            "composer.lock",
+            composer(json!({ "source": { "type": "git" } })),
+            "git",
+            true,
+        ),
+        (
+            "composer.lock",
+            composer(json!({ "dist": { "type": "path" } })),
+            "local",
+            true,
+        ),
+        (
+            "poetry.lock",
+            toml(
+                "requests",
+                "[package.source]\ntype = \"legacy\"\nurl = \"https://pypi.acme.test/simple\"",
+            ),
+            "other_registry",
+            false,
+        ),
+        (
+            "uv.lock",
+            toml(
+                "requests",
+                "source = { registry = \"https://pypi.acme.test/simple\" }",
+            ),
+            "other_registry",
+            false,
+        ),
+    ];
+    let others = [
+        (
+            "pnpm-lock.yaml",
+            format!("lockfileVersion: '9.0'\n\npackages:\n\n  lodash@{git}:\n    resolution: {{commit: a, repo: x, type: git}}\n    version: 1.0.0\n"),
+            "git",
+            false,
+        ),
+        (
+            "Package.resolved",
+            json!({ "version": 2, "pins": [{
+                "identity": "alamofire",
+                "location": "https://git.acme.test/alamofire/alamofire.git",
+                "state": { "version": "1.0.0" },
+            }] })
+            .to_string(),
+            "git",
+            false,
+        ),
+    ];
+    for (file, text, source, named) in cases.into_iter().chain(others) {
+        let report = scan(tree(&[(file, &text)]).path(), "hashed").1;
+        let package = &report["dependencies"]["locked_packages"][0];
+        assert_eq!(package["source"], source, "{file}");
+        let purl = package["purl"].as_str().unwrap();
+        let clear = [
+            "lodash",
+            "serde",
+            "http",
+            "requests",
+            "monolog",
+            "alamofire",
+        ]
+        .iter()
+        .any(|name| purl.ends_with(&format!("/{name}")));
+        assert_eq!(clear, named, "{file} {source}: {purl}");
+    }
+}
