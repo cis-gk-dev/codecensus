@@ -1113,6 +1113,12 @@ fn a_public_name_from_another_source_is_named_or_hashed_by_lockfile_kind() {
             false,
         ),
         (
+            "composer.lock",
+            composer(json!({ "dist": { "type": "zip", "url": "https://files.acme.test/a.zip" } })),
+            "url",
+            false,
+        ),
+        (
             "poetry.lock",
             toml(
                 "requests",

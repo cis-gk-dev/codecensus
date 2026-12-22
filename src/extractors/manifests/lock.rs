@@ -228,7 +228,11 @@ fn composer(text: &str) -> Contents {
             } else if let Some(url) = text(&["notification-url"]) {
                 registry_source(url, RegistryKind::Packagist)
             } else {
-                text(&["source", "type"]).map(|_| OtherSource::Git)
+                match (text(&["source", "type"]), text(&["dist", "type"])) {
+                    (Some(_), _) => Some(OtherSource::Git),
+                    (None, Some(_)) => Some(OtherSource::Url),
+                    (None, None) => None,
+                }
             };
             let version = text(&["version"]).unwrap_or("");
             let version = version.trim_start_matches(['v', 'V']).to_string();
@@ -236,7 +240,7 @@ fn composer(text: &str) -> Contents {
                 namespace,
                 dev: Some(dev),
                 source,
-                foreign: matches!(source, Some(OtherSource::Local | OtherSource::Git)),
+                foreign: source.is_some_and(|source| source != OtherSource::OtherRegistry),
                 ..RawLocked::new(PackageSystem::Packagist, name.to_string(), version)
             });
         }
