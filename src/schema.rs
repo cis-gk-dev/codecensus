@@ -7,7 +7,7 @@ use crate::report::{Report, SCHEMA_VERSION};
 
 /// Schema `$id`, versioned by the Report schema version.
 pub fn schema_id() -> String {
-    format!("https://github.com/rafazafar/codecensus/schemas/{SCHEMA_VERSION}/codecensus-report.schema.json")
+    format!("https://github.com/cis-gk-dev/codecensus/schemas/{SCHEMA_VERSION}/codecensus-report.schema.json")
 }
 
 pub fn report_schema() -> Value {
@@ -27,7 +27,7 @@ pub fn report_schema_pretty() -> String {
 /// Schema `$id` of the summary report, versioned by the Report schema version.
 pub fn summary_schema_id() -> String {
     format!(
-        "https://github.com/rafazafar/codecensus/schemas/{SCHEMA_VERSION}/codecensus-summary.schema.json"
+        "https://github.com/cis-gk-dev/codecensus/schemas/{SCHEMA_VERSION}/codecensus-summary.schema.json"
     )
 }
 

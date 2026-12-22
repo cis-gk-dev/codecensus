@@ -2,7 +2,7 @@
 
 A Japanese-first (English available), offline Flutter desktop app over the `codecensus` Rust CLI (epic #61). The app is one screen that fits the window and shows one stage at a time. The user drops or picks a folder, keeps or changes how names appear in the report and where it is saved, and presses 分析を開始. The app runs the bundled scanner in place of the folder panel, then shows the result: three totals, the main languages, buttons to open the report or its folder, and a details dialog with the full summary and tables.
 
-The owner accepted the GUI scope widening that #1 excluded: [decision](https://github.com/rafazafar/codecensus/issues/1#issuecomment-7855263704). The Rust CLI stays available for automation, and #1's collection and privacy rules still apply.
+The owner accepted the GUI scope widening that #1 excluded: [decision](https://github.com/cis-gk-dev/codecensus/issues/1#issuecomment-7855263704). The Rust CLI stays available for automation, and #1's collection and privacy rules still apply.
 
 ## Build and run
 

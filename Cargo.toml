@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Offline collector that extracts code and orchestration facts from a codebase"
 license = "Apache-2.0"
-repository = "https://github.com/rafazafar/codecensus"
+repository = "https://github.com/cis-gk-dev/codecensus"
 publish = false
 
 [[bin]]

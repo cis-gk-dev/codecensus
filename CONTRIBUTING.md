@@ -43,5 +43,5 @@ INSTA_UPDATE=always cargo test --locked
 
 Run the `Release` workflow manually on the release commit. It builds and tests
 the four archives, then uploads them with the checksums, SBOM, and provenance
-as one workflow artifact. In the organization repository, push a `v*` tag
-that matches the Cargo package version to publish the release.
+as one workflow artifact. In the `cis-gk-dev` organization repository, push a
+`v*` tag that matches the Cargo package version to publish the release.

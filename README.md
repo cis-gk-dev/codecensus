@@ -71,7 +71,7 @@ Swift is read with `tree-sitter-swift`. Every `func` is a function (a method ins
 
 ## Security and release trust
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rafazafar/codecensus/badge)](https://scorecard.dev/viewer/?uri=github.com/rafazafar/codecensus)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/cis-gk-dev/codecensus/badge)](https://scorecard.dev/viewer/?uri=github.com/cis-gk-dev/codecensus)
 
 See [Verify before you run](docs/verify-before-you-run.md) for checksum, build
 attestation, and signature checks. See the [security policy](SECURITY.md) to
@@ -79,7 +79,7 @@ report an issue privately. The [code signing policy](docs/code-signing-policy.md
 says which Windows binaries are signed and who approves them. Free code signing
 provided by [SignPath.io](https://about.signpath.io/), certificate by
 [SignPath Foundation](https://signpath.org/). Code scanning results are available in the
-[repository Security tab](https://github.com/rafazafar/codecensus/security).
+[repository Security tab](https://github.com/cis-gk-dev/codecensus/security).
 
 ## Download and verify a release
 

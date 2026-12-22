@@ -29,7 +29,7 @@
           <li><a href="/download/" aria-current="page">Download</a></li>
           <li><a href="/privacy/">Privacy</a></li>
           <li><a href="/code-signing-policy/">Code signing</a></li>
-          <li><a class="nav-github" href="https://github.com/rafazafar/codecensus">GitHub <span class="ext" aria-hidden="true">&nearr;</span></a></li>
+          <li><a class="nav-github" href="https://github.com/cis-gk-dev/codecensus">GitHub <span class="ext" aria-hidden="true">&nearr;</span></a></li>
         </ul>
       </nav>
     </div>
@@ -51,8 +51,8 @@
             <h2 id="release-title">Releases are published on GitHub Releases</h2>
             <p>No GitHub Release has been published yet. When a release is published, every archive, installer, checksum, signature bundle, the SBOM, and the build evidence appear on the repository's releases page. Until then, the source code and build instructions are on GitHub.</p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="https://github.com/rafazafar/codecensus/releases">Open GitHub Releases <span class="ext" aria-hidden="true">&nearr;</span></a>
-              <a class="btn btn-secondary" href="https://github.com/rafazafar/codecensus">Source on GitHub <span class="ext" aria-hidden="true">&nearr;</span></a>
+              <a class="btn btn-primary" href="https://github.com/cis-gk-dev/codecensus/releases">Open GitHub Releases <span class="ext" aria-hidden="true">&nearr;</span></a>
+              <a class="btn btn-secondary" href="https://github.com/cis-gk-dev/codecensus">Source on GitHub <span class="ext" aria-hidden="true">&nearr;</span></a>
             </div>
           </div>
         </div>
@@ -137,7 +137,7 @@
             </article>
           </div>
 
-          <p class="after-grid"><strong>Opening the unsigned macOS app:</strong> the disk image is not notarized and Gatekeeper rejects a quarantined copy. After checking the checksum, follow the steps in the <a href="https://github.com/rafazafar/codecensus/blob/main/docs/desktop-macos-bundle.md">macOS bundle notes <span class="ext" aria-hidden="true">&nearr;</span></a> to open it. The notes also list the build and verification details.</p>
+          <p class="after-grid"><strong>Opening the unsigned macOS app:</strong> the disk image is not notarized and Gatekeeper rejects a quarantined copy. After checking the checksum, follow the steps in the <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/desktop-macos-bundle.md">macOS bundle notes <span class="ext" aria-hidden="true">&nearr;</span></a> to open it. The notes also list the build and verification details.</p>
         </div>
       </section>
 
@@ -164,7 +164,7 @@ shasum -a 256 -c "$archive.sha256"   # macOS</code></pre>
               <h3><span class="step-num" aria-hidden="true">02</span>Verify the build attestation and Sigstore signature</h3>
               <p>For CLI archives, set <code>repo</code> and <code>tag</code> to the publisher repository and release tag, then run these before extracting the archive. Replace <code>RELEASE_TAG</code> with the tag shown on the GitHub release page.</p>
               <pre class="code-block"><code>archive=codecensus-x86_64-unknown-linux-musl.tar.xz
-repo=rafazafar/codecensus
+repo=cis-gk-dev/codecensus
 tag=RELEASE_TAG
 workflow="$repo/.github/workflows/release.yml"
 
@@ -187,9 +187,9 @@ cosign verify-blob "$archive" --bundle "$archive.sigstore.json" \
             <div class="verify-step">
               <h3><span class="step-num" aria-hidden="true">04</span>Inspect the release evidence</h3>
               <p>Use <code>codecensus.cdx.json</code> to inspect the CycloneDX software bill of materials and <code>build-provenance.json</code> to find the commit, workflow run, and artifact hashes. <code>reproducibility.json</code> compares the two archive hashes for each platform: <code>original_sha256</code> is the release build and <code>rebuild_sha256</code> is the independent rebuild. When Windows binaries are signed, <code>original_sha256</code> is the archive from before signing, because a signed archive can never match an unsigned rebuild; the entry then also has <code>published_sha256</code> and <code>unsigned_archive</code>. Use the unsigned archive only to compare, never to run. If hashes differ, <code>changed_files</code> lists files with different contents or names; an empty list means the file contents match and the difference is in archive packaging.</p>
-              <p>Scripts and AI agents can follow the <a href="https://github.com/rafazafar/codecensus/blob/main/docs/automation.md">automation guide <span class="ext" aria-hidden="true">&nearr;</span></a> for exit codes and the summary object.</p>
+              <p>Scripts and AI agents can follow the <a href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/automation.md">automation guide <span class="ext" aria-hidden="true">&nearr;</span></a> for exit codes and the summary object.</p>
               <div class="link-row">
-                <a class="arrow-link" href="https://github.com/rafazafar/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a>
+                <a class="arrow-link" href="https://github.com/cis-gk-dev/codecensus/blob/main/docs/verify-before-you-run.md">Verify before you run <span class="ext" aria-hidden="true">&nearr;</span></a>
                 <a class="arrow-link" href="https://docs.github.com/en/actions/concepts/security/artifact-attestations">GitHub docs: artifact attestations <span class="ext" aria-hidden="true">&nearr;</span></a>
                 <a class="arrow-link" href="https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline">GitHub docs: verify attestations offline <span class="ext" aria-hidden="true">&nearr;</span></a>
               </div>
@@ -238,8 +238,8 @@ cosign verify-blob "$archive" --bundle "$archive.sigstore.json" \
             <h2 class="footer-heading">Product</h2>
             <ul>
               <li><a href="/download/">Download</a></li>
-              <li><a href="https://github.com/rafazafar/codecensus">GitHub</a></li>
-              <li><a href="https://github.com/rafazafar/codecensus/blob/main/LICENSE">License (Apache-2.0)</a></li>
+              <li><a href="https://github.com/cis-gk-dev/codecensus">GitHub</a></li>
+              <li><a href="https://github.com/cis-gk-dev/codecensus/blob/main/LICENSE">License (Apache-2.0)</a></li>
             </ul>
           </div>
           <div>
@@ -247,7 +247,7 @@ cosign verify-blob "$archive" --bundle "$archive.sigstore.json" \
             <ul>
               <li><a href="/privacy/">Privacy</a></li>
               <li><a href="/code-signing-policy/">Code signing policy</a></li>
-              <li><a href="https://github.com/rafazafar/codecensus/blob/main/SECURITY.md">Security policy</a></li>
+              <li><a href="https://github.com/cis-gk-dev/codecensus/blob/main/SECURITY.md">Security policy</a></li>
             </ul>
           </div>
         </nav>
