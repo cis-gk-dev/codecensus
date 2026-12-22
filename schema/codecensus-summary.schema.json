@@ -163,7 +163,7 @@
           "type": "object"
         },
         "without_backend_files": {
-          "description": "Of `files`, those that show pages with no server of their own: a\n`bundled_page`, a `static_page`, or a `web_framework` that is set to\nwrite static files (Astro and SvelteKit with no server adapter, Next.js\nwith `output: \"export\"`, Gatsby, Create React App, Angular without its\nserver package). When it equals `files`, nothing here answers a request;\na static host still serves the pages. 0 for every kind but `web_app`.",
+          "description": "Of `files`, those that show pages with no server of their own: a\n`bundled_page`, a `static_page`, or a `web_framework` that is set to\nwrite static files (Astro and SvelteKit with no server adapter, Next.js\nwith `output: \"export\"` and no condition around it, Gatsby, Create React\nApp, Angular without its server package). A package that also has a server\nlibrary (Express, Hono, `ws`), a `start` script that runs a file, or a\nWrangler config of a Worker that answers requests beside it is not one. A\nserver in another package, or in functions that a host finds by their\nfolder, does not change this count. 0 for every kind but `web_app`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4901,7 +4901,7 @@
       "type": "object"
     },
     "CreatedTables": {
-      "description": "Distinct names in `CREATE TABLE` statements, in lower case and without the\nschema. No name is recorded. Every language that the touchpoints read counts,\ntest code does not. Temporary tables, a table made only to be renamed, and a\nname built at run time are left out. A table that is dropped later still\ncounts, and one that only an object mapper defines does not.",
+      "description": "Distinct names in `CREATE TABLE` statements, in lower case and without the\nschema. No name is recorded. Every language that the touchpoints read counts,\ntest code does not. Only a statement of its own counts: not one in a comment,\ninside another string, in the body of a function, in a sentence, or in a text\nthat the code prints or raises. Temporary tables, a table that the same text\nrenames or drops after it creates it, and a name built at run time are left\nout. A table that another file drops later still counts, and one that only an object mapper defines does not.",
       "properties": {
         "in_both": {
           "description": "Tables in both counts, so `in_code + in_sql_files - in_both` is the\nnumber of distinct tables.",
@@ -5673,13 +5673,13 @@
           "type": "integer"
         },
         "own": {
-          "description": "The product's own addresses, in neither count: a host that a canonical\nlink, `og:url`, a sitemap, `robots.txt`, a `CNAME` file, `homepage` of a\n`package.json`, a route of a Wrangler file, `site` of a site generator's\nconfig, or a setting named like `SITE_URL`, `APP_URL` or `PUBLIC_URL`\ngives. A host that a table knows, and a host that many projects share\n(`github.com`), is never one.",
+          "description": "The product's own addresses, in neither count: a host that a canonical\nlink, `og:url`, a sitemap, `robots.txt`, a `CNAME` file, `homepage` of a\n`package.json`, a route of a Wrangler file, `site` of a site generator's\nconfig, or a setting named like `SITE_URL`, `APP_URL` or `PUBLIC_URL`\ngives: a variable, or a property such as `siteUrl` in a file of settings\nand outside a list. A property anywhere else can be the address of another\ncompany, so its host is not here. A host that a table knows, and a host that many projects share\n(`github.com`), is never one.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "recognized": {
-          "description": "Hosts that a table maps to a provider, cloud, store or queue kind, and\nother hosts of a domain whose provider is in `providers`.",
+          "description": "Hosts that a table maps to a provider, cloud, store or queue kind, and\nother hosts of a domain whose provider is in `providers_by_role`.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -7630,7 +7630,7 @@
           "type": "object"
         },
         "middleware_paths": {
-          "description": "Distinct paths that each middleware file compares by hand (`middleware.*`,\n`hooks.server.*`, `proxy.*` at the top of the source, and files in a\n`middleware` directory): rules in front of the routes, such as who may\nenter. They are not handlers and are not in `routes`.",
+          "description": "Distinct paths that each middleware file compares by hand (`middleware.*`,\n`hooks.server.*`, `proxy.*` at the top of the source, and files in a\n`middleware` directory): rules in front of the routes, such as who may\nenter. They are not handlers and are not in `routes`. A file with such a\nname that answers requests and shows no sign of passing them on (a call of\n`next`, `nextUrl`, an export called `middleware`, `proxy`, `handle`,\n`onRequest` or `config`) is a router: its paths are `path_comparison` routes.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -9643,7 +9643,7 @@
         },
         "content_locales": {
           "$ref": "#/$defs/ContentLocales",
-          "description": "Languages of the content: folders and files named by a language code below\na content, documentation, page or translation directory (`content/ja/`,\n`locales/en.json`, `app_ja.arb`, `ja.lproj`, `values-ja`), when the same\nplace holds at least two of them. Test, vendored, generated and ignored\nfiles are not counted, and neither is a database or a remote service that\nholds texts."
+          "description": "Languages of the content: folders and files named by a language code below\na content, documentation, page or translation directory (`content/ja/`,\n`locales/en.json`, `_locales/ja/`, `app_ja.arb`, `a.ja.md` beside `a.md`,\n`ja.lproj`, `values-ja`), when the same place holds at least two of them.\nIn content and page directories a code that is also a common word (`id`,\n`no`, `it`) counts only beside one that is not. Test, vendored, generated and ignored\nfiles are not counted, and neither is a database or a remote service that\nholds texts."
         },
         "domain_files": {
           "additionalProperties": false,
@@ -10797,7 +10797,7 @@
         },
         "worker_handlers": {
           "additionalProperties": false,
-          "description": "Entry files of Cloudflare Workers by the handler they export (`fetch`,\n`email`, `scheduled`, `queue`, `tail`): the file that `main` of a Wrangler\nfile names. Every handler is present. An entry whose default export is\nnot an object or a class in the file itself, such as a framework's\napplication, is not counted.",
+          "description": "Entry files of Cloudflare Workers by the handler they export (`fetch`,\n`email`, `scheduled`, `queue`, `tail`): the file that `main` of a Wrangler\nfile names. Every handler is present. An entry whose default export is\nnot an object or a class in the file itself, such as a framework's\napplication, or takes a part of itself from elsewhere (a spread, a base\nclass other than `WorkerEntrypoint`, a computed name) is not counted, and\nis a `web_service`.",
           "properties": {
             "email": {
               "format": "uint64",
@@ -13322,13 +13322,13 @@
       "description": "Database migration evidence. `tools` reads the same places as\n`ObservabilityFacts`, by the same word rule.",
       "properties": {
         "altering": {
-          "description": "Of `scripts`, those that change a table that exists: add, alter or rename\na column or table. A script counts in each of the three groups it fits.\nThe part or file that takes a change back (`down`) is not read, and SQLite's\ncopy into a new table that then takes the old name is an alteration, not\na drop or a data change.",
+          "description": "Of `scripts`, those that change a table that exists: add, alter or rename\na column, a key or a table, or change a type. A script counts in each of\nthe three groups it fits. In SQL, a statement about a table that the same\nscript creates is a part of creating it, and counts in none but\n`changing_data`. The part or file that takes a change back (`down`) is not\nread, nor is the body of a function, procedure or trigger, which runs\nlater, or SQL that is built at run time. SQLite's copy into a new table\nthat then takes the old name, or back from one that is dropped, is an\nalteration, not a drop or a data change. SQL in a string of a migration in code is read by the same rules.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "changing_data": {
-          "description": "Of `scripts`, those that write rows: insert, update, delete, truncate, or\na data step of the tool (`RunPython`, `InsertData`).",
+          "description": "Of `scripts`, those that write rows: insert, update, delete, truncate, or\na data step of the tool (`RunPython`, `InsertData`). A temporary table has\nno rows that count.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -14026,7 +14026,7 @@
       "type": "string"
     },
     "ProviderKind": {
-      "description": "An external API or application-service provider. Recognized from a package\nan import names, a package a manifest declares, a created client type, or\nan `http`, `https`, `ws` or `wss` URL whose host is the provider's API host\nor a subdomain of it, in a string literal or a configuration value of a\nfile; or a token variable of the provider (`GITHUB_TOKEN`) together with a\nhost of its domain (`https://github.com/...`); or its command line tool (`gh pr\ncreate`) in code that starts a program, a script or a Dockerfile, but not in\nCI. A vendor name in prose, a comment or a string\nthat is not such a URL is not evidence. Browser automation libraries are\ntools and are counted under `browser_automation`.",
+      "description": "An external API or application-service provider. Recognized from a package\nan import names, a package a manifest declares, a created client type, or\nan `http`, `https`, `ws` or `wss` URL whose host is the provider's API host\nor a subdomain of it, in a string literal or a configuration value of a\nfile; or a token variable of the provider (`GITHUB_TOKEN`), in the product or\nin the same part of the repository, together with a host of its domain\n(`https://github.com/...`); or its command line tool (`gh pr\ncreate`) in code that starts a program, a script or a Dockerfile, but not in\nCI. A vendor name in prose, a comment or a string\nthat is not such a URL is not evidence. Browser automation libraries are\ntools and are counted under `browser_automation`.",
       "oneOf": [
         {
           "enum": [
@@ -18645,7 +18645,7 @@
         },
         "outbound_webhooks": {
           "$ref": "#/$defs/Tally",
-          "description": "Files and evidence that code outside tests sends messages to a webhook\naddress it is given: a request, or a call named `send...`, `post...` or\n`notify...`, whose address is a variable or setting with the word\n`webhook`; a webhook client of a chat library; or a setting that names a\nchat service or another receiver and a webhook (`SLACK_WEBHOOK`,\n`ALERT_WEBHOOK_URL`). `WEBHOOK_URL` alone, and a name for a secret, key or\npath, are not evidence. Zeros when none is found."
+          "description": "Files and evidence that code outside tests sends messages to a webhook\naddress it is given: a request whose address is a variable or setting that\nis a webhook by its name (`hooks.webhook`) or the address of one\n(`webhookUrl`), or a call named `send...`, `post...`, `deliver...` or\n`notify...` with the latter; a webhook client of a chat library; or a setting that names a\nchat service or another receiver and a webhook (`SLACK_WEBHOOK`,\n`ALERT_WEBHOOK_URL`). `WEBHOOK_URL` alone, a name for a secret, key or\npath, and a name for what arrived (`webhookEvent`) are not evidence. Zeros when none is found."
         },
         "protocols": {
           "additionalProperties": false,

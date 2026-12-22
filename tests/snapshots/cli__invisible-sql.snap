@@ -554,7 +554,7 @@ expression: report
     "created_tables": {
       "in_both": 0,
       "in_code": 0,
-      "in_sql_files": 4
+      "in_sql_files": 3
     },
     "dynamic_code": {},
     "embedded_sql": {},
