@@ -5,7 +5,7 @@
 //! Every key is a variant of a closed enum and every value is a count. No test
 //! name, comment, identifier or secret value can be held by these types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -473,6 +473,73 @@ pub struct Secrets {
     #[serde(skip)]
     #[schemars(skip)]
     pub(crate) file_hits: BTreeMap<FileKey, u64>,
+    /// Likely secrets that git history holds and the scanned files do not.
+    pub history: SecretHistory,
+    /// Hashes of the values found, under a key of this process, for telling
+    /// which history values are still in the tree. Never serialized or
+    /// described in the schema.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) fingerprints: HashSet<u64>,
+}
+
+/// Likely secrets in git history: values that a commit reachable from `HEAD`
+/// added and that no scanned file holds any more. The same rules as for the
+/// files read each version of a first-party text file that a non-merge commit
+/// added, changed or removed and that the working tree no longer has, deleted
+/// files included. Paths left out by `--include` / `--exclude` and vendored or
+/// generated files are not read. Counts only: no value, path or commit is
+/// kept. The same at every privacy level.
+///
+/// The cost is bounded: text over 1 MiB in one version is not searched, and the
+/// search ends after 512 MiB of file versions or a quarter of
+/// `--git-timeout`. `blobs_skipped` and `stopped` say when that left something
+/// out. History outside `HEAD` (other branches, a shallow clone's missing
+/// part) is not searched.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SecretHistory {
+    /// Whether the history of at least one repository was searched. False with
+    /// `--no-git`, with no repository at a scan root, and when none could be
+    /// read; the counts are then 0 and say nothing.
+    pub scanned: bool,
+    /// Non-merge commits whose changes were given to the search.
+    pub commits: u64,
+    /// Distinct file versions read as text and searched.
+    pub blobs: u64,
+    /// Bytes of those versions.
+    pub bytes: u64,
+    /// Distinct file versions not searched: text over 1 MiB, any content over
+    /// 32 MiB, an object that could not be read (a partial clone), or what was
+    /// left when the time ran out. Binary versions are not counted.
+    pub blobs_skipped: u64,
+    /// Present when a limit ended the search early.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub stopped: Option<SecretHistoryLimit>,
+    /// Distinct values, placeholders left out. A value counts once, however
+    /// many commits or files hold it. The sum of `kinds`, and of
+    /// `path_classes`.
+    pub total: u64,
+    /// Those values by kind. A kind with no value is absent.
+    pub kinds: BTreeMap<SecretKind, u64>,
+    /// Those values by the kind of path that held them, as in
+    /// `secrets.path_classes`; the first one the search met, newest commits
+    /// first. A class with no value is absent.
+    pub path_classes: BTreeMap<PathClass, u64>,
+    /// Distinct values that look like a placeholder. In no other count.
+    pub placeholders: u64,
+}
+
+/// The limit that ended the search of git history for secrets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SecretHistoryLimit {
+    /// `--git-timeout` ran out, or the search used its quarter of it.
+    Timeout,
+    /// `--git-max-commits` was reached.
+    MaxCommits,
+    /// 512 MiB of file versions were read.
+    MaxBytes,
 }
 
 impl Secrets {

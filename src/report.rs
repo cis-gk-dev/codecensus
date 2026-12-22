@@ -42,8 +42,8 @@ pub use manifests::{
 pub(crate) use verification::permille;
 pub use verification::{
     Assertion, E2eFramework, EntropyBucket, LanguageTests, MockLibrary, PathClass, SecretCount,
-    SecretFinding, SecretKind, Secrets, SourceLanguage, TestFramework, Tests, Text, TextCounts,
-    TextShares,
+    SecretFinding, SecretHistory, SecretHistoryLimit, SecretKind, Secrets, SourceLanguage,
+    TestFramework, Tests, Text, TextCounts, TextShares,
 };
 
 mod clones;

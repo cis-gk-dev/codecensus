@@ -643,3 +643,11 @@ fn a_documentation_slack_webhook_does_not_count() {
     let url = ["https://hooks.", "slack.com/services/T00000000/B00000000/"].concat();
     none(&format!("{url}{}", "X".repeat(24)), CONFIG);
 }
+
+#[test]
+fn equal_values_share_a_fingerprint_and_different_ones_do_not() {
+    let print = |text: &str| scan(text, CODE).details[0].fingerprint;
+    let first = print("password = \"Hunt3rTw0Qz\"");
+    assert_eq!(first, print("db.password: 'Hunt3rTw0Qz'"));
+    assert_ne!(first, print("password = \"Hunt3rTw0Qy\""));
+}

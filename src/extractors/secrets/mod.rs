@@ -12,12 +12,18 @@
 //! comment is as leaked as one in code. A fake credential in a test fixture
 //! counts too; the extractor does not try to tell it from a real one, beyond
 //! the documentation keys and placeholders named in `detect`.
+//!
+//! [`HistorySearch`] runs the same rules over file versions that git history
+//! holds and the tree no longer does. The engine reads those and hands them in.
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan};
 use crate::report::{Origin, PathClass, SecretFinding, Sections};
 
 mod detect;
 mod gitleaks;
+mod history;
+
+pub(crate) use history::{count_history, HistorySearch, HistoryValue};
 
 pub struct SecretsExtractor;
 
@@ -124,6 +130,9 @@ impl Extractor for SecretsExtractor {
         let plain = scan.privacy == PrivacyLevel::Plain;
         let section = &mut *report.secrets;
         for found in partials {
+            section
+                .fingerprints
+                .extend(found.hits.details.iter().map(|d| d.fingerprint));
             if plain {
                 if let Some(id) = &found.file {
                     for detail in &found.hits.details {

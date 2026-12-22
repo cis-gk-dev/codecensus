@@ -21,6 +21,8 @@
 //! nothing about who changed what. At a shallow boundary the commit counts for
 //! the timeline and its author, but its file changes are skipped, since a
 //! boundary commit "adds" every file the clone kept.
+//!
+//! The walk also offers each changed file version to `history_secrets`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
@@ -30,14 +32,15 @@ use std::time::{Duration, Instant};
 use gix_diff::blob::{Algorithm, Diff, InternedInput};
 use gix_diff::tree::recorder::Change;
 use gix_hash::ObjectId;
-use gix_object::FindExt;
+use gix_object::{FindExt, FindHeader};
 use gix_ref::file::ReferenceExt;
 use time::OffsetDateTime;
 
+use super::history_secrets::BlobSearch;
 #[cfg(test)]
 use super::input::FileKey;
 use super::privacy::{Ident, Identifiers};
-use super::walk::{Entry, Root};
+use super::walk::{Entry, Filters, Root};
 use crate::report::{
     AreaAuthor, AreaHistory, AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor,
     FileHistory, Git, GitCoverage, GitLimit, GitStatus, Mainline, MainlineStatus, MonthCommits,
@@ -214,6 +217,7 @@ fn author_key(name: &[u8], email: &[u8]) -> Vec<u8> {
 pub(super) struct ScannedFile {
     pub root_index: usize,
     pub rel: String,
+    pub size: u64,
 }
 
 /// `HEAD` tree membership by scan root, for the secret-tracking join.
@@ -250,6 +254,8 @@ pub(super) fn apply_secret_tracking(
 
 #[derive(Default)]
 struct FileAcc {
+    /// Size on disk.
+    size: u64,
     commits: u64,
     added: u64,
     removed: u64,
@@ -307,6 +313,7 @@ struct Acc<'a> {
     unscanned: u64,
     bulk: u64,
     now: i64,
+    secrets: BlobSearch,
 }
 
 /// How many commits of another ref are read before a comparison with it is
@@ -319,11 +326,14 @@ pub(super) struct Collected {
     pub coverage: GitCoverage,
     pub source: Option<Source>,
     pub membership: SecretMembership,
+    pub secrets: BlobSearch,
 }
 
-/// Reads the repository at the top of each root.
+/// Reads the repository at the top of each root. `filters` holds each root's
+/// `--include` / `--exclude` globs, in root order.
 pub(super) fn collect(
     roots: &[Root],
+    filters: &[Filters],
     scanned: &[ScannedFile],
     ids: &Identifiers,
     options: &GitOptions,
@@ -338,6 +348,7 @@ pub(super) fn collect(
             coverage,
             source: None,
             membership: SecretMembership::default(),
+            secrets: BlobSearch::new(options.timeout),
         };
     }
     let mut acc = Acc {
@@ -358,19 +369,23 @@ pub(super) fn collect(
         unscanned: 0,
         bulk: 0,
         now,
+        secrets: BlobSearch::new(options.timeout),
     };
     for file in scanned {
         acc.index
             .insert((file.root_index, file.rel.clone()), acc.files.len());
         acc.file_ids.push(ids.file(file.root_index, &file.rel));
-        acc.files.push(FileAcc::default());
+        acc.files.push(FileAcc {
+            size: file.size,
+            ..FileAcc::default()
+        });
     }
 
     let deadline = Instant::now() + options.timeout;
     let scanned_roots: HashSet<usize> = scanned.iter().map(|file| file.root_index).collect();
     let mut head_files: BTreeMap<usize, BTreeSet<Vec<u8>>> = BTreeMap::new();
     let mut source = None;
-    for root in roots {
+    for (root, filters) in roots.iter().zip(filters) {
         let Some(git_dir) = git_dir_of(&root.path) else {
             continue;
         };
@@ -386,6 +401,7 @@ pub(super) fn collect(
             &git_dir,
             &root.path,
             root.index,
+            filters,
             &mut acc,
             options,
             deadline,
@@ -426,11 +442,13 @@ pub(super) fn collect(
     } else {
         GitStatus::NoRepository
     };
+    let (git, secrets) = build(acc, options);
     Collected {
-        git: build(acc, options),
+        git,
         coverage,
         source,
         membership: SecretMembership { head_files },
+        secrets,
     }
 }
 
@@ -504,6 +522,7 @@ fn read_repository(
     git_dir: &Path,
     root: &Path,
     root_index: usize,
+    filters: &Filters,
     acc: &mut Acc<'_>,
     options: &GitOptions,
     deadline: Instant,
@@ -543,6 +562,7 @@ fn read_repository(
             // A readable repository with no commit has no file in HEAD.
             report.head_files = Some(BTreeSet::new());
         }
+        acc.secrets.repository(HashSet::new());
         return Ok(report);
     };
     // A repository's own `.mailmap` wins; `--author-alias` stands in for
@@ -555,6 +575,21 @@ fn read_repository(
     let head_tree = head
         .as_ref()
         .and_then(|commit| head_tree_files(&odb, commit.tree, deadline));
+    acc.secrets.repository(
+        head_tree
+            .iter()
+            .flatten()
+            .filter(|(path, id)| {
+                // The extractors read the version at `HEAD` when the file on
+                // disk is that version. A deleted or edited file is not.
+                let path = String::from_utf8_lossy(path).into_owned();
+                acc.index.get(&(root_index, path)).is_some_and(|&file| {
+                    matches!(odb.try_header(id), Ok(Some(h)) if h.size == acc.files[file].size)
+                })
+            })
+            .map(|(_, id)| *id)
+            .collect(),
+    );
     if want_membership {
         report.head_files = head_tree.map(|files| files.into_keys().collect());
     }
@@ -618,6 +653,7 @@ fn read_repository(
             report.unreadable += 1;
             continue;
         };
+        acc.secrets.commit();
         let recent = info
             .time
             .is_some_and(|time| age_days(acc.now, time) <= RECENT_DAYS);
@@ -629,6 +665,8 @@ fn read_repository(
                 continue;
             };
             let key = (root_index, String::from_utf8_lossy(path).into_owned());
+            acc.secrets
+                .change(&odb, filters, &key.1, [new, prev].into_iter().flatten());
             let Some(&file) = acc.index.get(&key) else {
                 acc.unscanned += 1;
                 continue;
@@ -650,6 +688,7 @@ fn read_repository(
         }
         acc.record_cochange(touched);
     }
+    acc.secrets.run(common.join("objects"), report.stopped);
     if want_source {
         // The behind count needs the commits reachable from HEAD, so it is
         // only known after a walk that no limit cut short.
@@ -1258,7 +1297,7 @@ fn age_days(now: i64, time: i64) -> u64 {
     ((now - time).max(0) / SECONDS_PER_DAY) as u64
 }
 
-fn build(acc: Acc<'_>, options: &GitOptions) -> Git {
+fn build(acc: Acc<'_>, options: &GitOptions) -> (Git, BlobSearch) {
     let now = acc.now;
     let mut authors: Vec<AuthorCommits> = acc
         .authors
@@ -1375,7 +1414,7 @@ fn build(acc: Acc<'_>, options: &GitOptions) -> Git {
         .collect();
     areas.sort_by(|a, b| a.id.cmp(&b.id));
 
-    Git {
+    let git = Git {
         commits: acc.commits,
         merge_commits: acc.merges,
         first_commit_age_days: acc.last.map(|_| age_days(now, acc.first.unwrap_or(now))),
@@ -1407,7 +1446,8 @@ fn build(acc: Acc<'_>, options: &GitOptions) -> Git {
             pairs,
         },
         areas,
-    }
+    };
+    (git, acc.secrets)
 }
 
 #[cfg(test)]

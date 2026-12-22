@@ -23,6 +23,7 @@ mod classify;
 pub mod coords;
 mod decode;
 mod git;
+mod history_secrets;
 pub mod input;
 mod language_kind;
 mod ownership;
@@ -135,6 +136,7 @@ pub(crate) fn run(
         .map(|e| git::ScannedFile {
             root_index: e.root_index,
             rel: e.rel(),
+            size: e.size,
         })
         .collect();
     let lookup = ScanLookup {
@@ -164,9 +166,14 @@ pub(crate) fn run(
         Some(path) if settings.git.enabled => git::load_alias(path)?,
         _ => git::Mailmap::default(),
     };
+    let filters = roots
+        .iter()
+        .map(|root| walk::Filters::new(&root.path, &settings.include, &settings.exclude))
+        .collect::<Result<Vec<_>, _>>()?;
     let (mut processed, history) = rayon::join(extract, || {
         git::collect(
             &roots,
+            &filters,
             &scanned,
             &ids,
             &settings.git,
@@ -208,6 +215,7 @@ pub(crate) fn run(
         extractor.finish(partials, &scan, &mut report.sections());
     }
     git::apply_secret_tracking(&history.membership, &mut report.secrets, &walked.entries);
+    report.secrets.history = history.secrets.finish(&report.secrets.fingerprints);
     Ok(())
 }
 

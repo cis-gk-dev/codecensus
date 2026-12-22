@@ -15,6 +15,7 @@
 //! `BEGIN` line and an `END` line.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{BuildHasher, RandomState};
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -57,6 +58,17 @@ pub(super) struct DetailedFinding {
     pub line_end: u64,
     pub kind: SecretKind,
     pub rule: String,
+    pub placeholder: bool,
+    /// Says whether two findings hold the same value. See [`fingerprint`].
+    pub fingerprint: u64,
+}
+
+/// A hash of a value under a random key that lives as long as the process, so
+/// equal values can be counted once without keeping them. It means nothing
+/// outside this run and is never written.
+fn fingerprint(value: &str) -> u64 {
+    static KEY: OnceLock<RandomState> = OnceLock::new();
+    KEY.get_or_init(RandomState::new).hash_one(value)
 }
 
 impl Hits {
@@ -106,6 +118,8 @@ impl Hits {
             line_end,
             kind,
             rule: rule.to_string(),
+            placeholder,
+            fingerprint: fingerprint(value),
         });
     }
 }
@@ -207,18 +221,28 @@ fn rules() -> &'static Rules {
 /// Counts the likely secrets in one file's text, by kind.
 #[cfg(test)]
 pub(super) fn scan(text: &str, style: Style) -> Hits {
-    scan_in(text, style, "")
+    scan_file(text, style, "")
 }
 
 /// Like `scan`, with the lower-case file name for path-restricted rules.
 pub(super) fn scan_file(text: &str, style: Style, file_name: &str) -> Hits {
-    scan_in(text, style, &file_name.to_ascii_lowercase())
+    scan_new_lines(text, style, file_name, |_| true)
 }
 
-fn scan_in(text: &str, style: Style, file_name: &str) -> Hits {
+/// Like [`scan_file`], over the lines that `is_new` accepts and every private
+/// key block.
+pub(super) fn scan_new_lines(
+    text: &str,
+    style: Style,
+    file_name: &str,
+    mut is_new: impl FnMut(&str) -> bool,
+) -> Hits {
     let mut hits = Hits::new();
     let inside_blocks = private_keys(text, &mut hits);
     for (index, line) in text.lines().enumerate() {
+        if !is_new(line) {
+            continue;
+        }
         hits.line = index as u64 + 1;
         let mut taken = Vec::new();
         tokens(line, &mut taken, &mut hits);
