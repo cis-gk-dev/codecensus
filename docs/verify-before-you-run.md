@@ -24,7 +24,7 @@ Set `repo` and `tag` to the expected publisher repository and release tag. Run t
 
 ```sh
 repo=COMPANY_ORG/codecensus
-tag=v0.1.0
+tag=v0.2.0
 workflow="$repo/.github/workflows/release.yml"
 
 gh attestation verify "$archive" --repo "$repo" \
