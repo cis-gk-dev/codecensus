@@ -5,7 +5,7 @@
 
 use tokei::LanguageType;
 
-use super::vocab::{LineEnding, Origin};
+use super::vocab::{LanguageKey, LanguageKind, LineEnding, Origin};
 
 /// Extensionless file names (`Dockerfile`, `Jenkinsfile`, `Podfile` and the
 /// like) with a well-known language that tokei's name table does not know.
@@ -268,28 +268,62 @@ pub(super) fn line_ending(text: &str) -> LineEnding {
     }
 }
 
-/// Formats whose long lines are the format, not minification: a mysqldump
-/// `INSERT` holds thousands of rows on one line, and a committed API dump is
-/// one line of JSON. Their facts are still wanted.
-fn is_line_shape_exempt(file_name: &str) -> bool {
-    file_name
-        .rsplit_once('.')
-        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("sql") || ext.eq_ignore_ascii_case("json"))
+/// Formats whose long lines are the format or its values, not minification: a
+/// mysqldump `INSERT` holds thousands of rows on one line, a committed API dump
+/// is one line of JSON, and an environment file can hold a whole key file in
+/// one value. Prose with one paragraph per line is the same case. Their facts
+/// are still wanted.
+fn is_line_shape_exempt(file_name: &str, language: Option<LanguageType>) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "sql",
+        "json",
+        "env",
+        "properties",
+        "ini",
+        "toml",
+        "yml",
+        "yaml",
+    ];
+    let lower = file_name.to_ascii_lowercase();
+    language.is_some_and(|l| LanguageKey::from(l).kind() == LanguageKind::Prose)
+        || lower.starts_with(".env")
+        || lower
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| EXTENSIONS.contains(&ext))
 }
 
+/// Longest average line, in characters, that a person or a formatter writes.
+const MAX_AVERAGE_LINE: usize = 200;
+
 /// Minified or machine-flattened text: a kilobyte or more at an average line
-/// length no human editor produces. `.sql` and `.json` are exempt.
-pub(super) fn is_minified(file_name: &str, text: &str) -> bool {
+/// length no human editor produces. Characters count, not bytes, so Japanese
+/// text gets the same limit as English. A long line of prose, such as a
+/// paragraph in a string literal, counts as an empty one.
+pub(super) fn is_minified(file_name: &str, language: Option<LanguageType>, text: &str) -> bool {
     const MIN_BYTES: usize = 1024;
-    if is_line_shape_exempt(file_name) {
+    if text.len() < MIN_BYTES || is_line_shape_exempt(file_name, language) {
         return false;
     }
-    const MAX_AVERAGE_LINE: usize = 200;
-    if text.len() < MIN_BYTES {
-        return false;
+    let (mut lines, mut chars) = (0usize, 0usize);
+    for line in text.lines() {
+        lines += 1;
+        let length = line.chars().count();
+        if length <= MAX_AVERAGE_LINE || !is_prose(line, length) {
+            chars += length;
+        }
     }
-    let lines = text.lines().count().max(1);
-    text.len() / lines > MAX_AVERAGE_LINE
+    chars / lines.max(1) > MAX_AVERAGE_LINE
+}
+
+/// At least four in five characters are letters, spaces or not ASCII. Minified
+/// code, markup and path data stay under seven in ten: the rest is punctuation
+/// and digits.
+fn is_prose(line: &str, length: usize) -> bool {
+    let words = line
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic() || *c == ' ' || !c.is_ascii())
+        .count();
+    words * 5 >= length * 4
 }
 
 #[cfg(test)]
@@ -429,10 +463,62 @@ mod tests {
     #[test]
     fn minified_needs_size_and_long_lines() {
         let flat = "a=1;".repeat(600);
-        assert!(is_minified("a.js", &flat));
-        assert!(!is_minified("a.js", "a=1;"));
-        assert!(!is_minified("a.js", &"var x = 1;\n".repeat(500)));
-        assert!(!is_minified("dump.sql", &flat));
-        assert!(!is_minified("api.JSON", &flat));
+        let js = Some(LanguageType::JavaScript);
+        assert!(is_minified("a.js", js, &flat));
+        assert!(!is_minified("a.js", js, "a=1;"));
+        assert!(!is_minified("a.js", js, &"var x = 1;\n".repeat(500)));
+        assert!(!is_minified("dump.sql", Some(LanguageType::Sql), &flat));
+        assert!(!is_minified("api.JSON", Some(LanguageType::Json), &flat));
+        assert!(!is_minified(".env.local", None, &flat));
+        assert!(is_minified("rows.xyz", None, &flat));
+    }
+
+    #[test]
+    fn long_prose_lines_are_not_minified_code() {
+        let english = "You are a patient tutor, and you explain each step before the next. ";
+        let japanese = "あなたは丁寧な家庭教師です。次の手順に進む前に、必ず説明してください。";
+        for paragraph in [english.repeat(8), japanese.repeat(12)] {
+            let source = format!(
+                "export const PROMPT = `\n{}`;\n",
+                format!("{paragraph}\n").repeat(6)
+            );
+            assert!(!is_minified(
+                "prompt.ts",
+                Some(LanguageType::TypeScript),
+                &source
+            ));
+            assert!(!is_minified(
+                "notes.md",
+                Some(LanguageType::Markdown),
+                &source
+            ));
+        }
+    }
+
+    #[test]
+    fn a_japanese_line_gets_the_same_limit_as_an_english_one() {
+        let row = "番号1;状態=済;担当=営業;".repeat(8);
+        assert!(row.len() > 200 && row.chars().count() < 200);
+        assert!(!is_minified(
+            "rows.txt2",
+            None,
+            &format!("{row}\n").repeat(9)
+        ));
+    }
+
+    #[test]
+    fn a_bundle_with_text_in_it_is_still_minified() {
+        let code = "function a(b,c){return b[c]||(b[c]=d(e(c),{f:1,g:2}))}".repeat(40);
+        let bundle = format!(
+            "{code}\nvar t=\"{}\";{code}\n",
+            "Try again later. ".repeat(40)
+        );
+        assert!(is_minified(
+            "app.js",
+            Some(LanguageType::JavaScript),
+            &bundle
+        ));
+        let path = "<path d=\"M12 3.5 L4.2 5 C1 2 3 4 5 6Z\"/>".repeat(60);
+        assert!(is_minified("logo.svg", Some(LanguageType::Svg), &path));
     }
 }

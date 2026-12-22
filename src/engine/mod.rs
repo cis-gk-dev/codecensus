@@ -517,8 +517,8 @@ fn process(
             {
                 input.origin = Origin::Generated;
             }
-            input.content = if classify::is_minified(&entry.name, &text) {
-                Content::Skipped(SkipReason::Minified)
+            input.content = if classify::is_minified(&entry.name, language, &text) {
+                Content::Minified(text)
             } else {
                 Content::Text(text)
             };

@@ -27,6 +27,8 @@ use super::vocab::{Encoding, EntityKind, LineEnding, Origin, ScanEntityKind, Ski
 pub(in crate::engine) enum Content {
     /// Decoded UTF-8 text.
     Text(String),
+    /// Decoded, but too machine-made to measure: only searched for secrets.
+    Minified(String),
     /// Recorded but not read for content.
     Skipped(SkipReason),
 }
@@ -363,6 +365,15 @@ impl FileInput {
     pub fn text(&self) -> Option<&str> {
         match &self.content {
             Content::Text(text) => Some(text),
+            Content::Minified(_) | Content::Skipped(_) => None,
+        }
+    }
+
+    /// [`text`](Self::text), and also the text of a minified file. For
+    /// searching, never for measuring: a minified file is skipped in coverage.
+    pub fn searchable_text(&self) -> Option<&str> {
+        match &self.content {
+            Content::Text(text) | Content::Minified(text) => Some(text),
             Content::Skipped(_) => None,
         }
     }
@@ -390,6 +401,7 @@ impl FileInput {
     pub fn skip_reason(&self) -> Option<SkipReason> {
         match &self.content {
             Content::Skipped(reason) => Some(*reason),
+            Content::Minified(_) => Some(SkipReason::Minified),
             Content::Text(_) => None,
         }
     }

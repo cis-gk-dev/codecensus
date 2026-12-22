@@ -403,7 +403,11 @@ pub struct TextShares {
 /// The `secrets` section: likely secrets counted by kind. Only counts: no
 /// value, no part of one, no file name and no location is kept. Detection is
 /// by patterns and entropy over readable first-party text files, comments
-/// included. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.
+/// included. A minified file is searched for token formats, and line by line
+/// where its lines are short enough; other files that `coverage` lists as
+/// skipped are not read. The section is the same at every privacy level,
+/// except for `findings`. A count of zero means that no known pattern matched,
+/// not that there is no secret.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Secrets {
     /// Readable first-party text files scanned.
@@ -541,8 +545,8 @@ pub enum PathClass {
     /// `samples` or `demo` directory, or a file name containing `example`,
     /// `sample` or `demo`.
     Example,
-    /// Configuration: `.env*`, `.properties`, `.ini`, `.yml`, `.yaml`,
-    /// `.toml`, `.conf`, `.cfg`, `.json`, `.xml`, `.plist` or key files.
+    /// Configuration: `.env*`, `.dev.vars*`, `.properties`, `.ini`, `.yml`, `.yaml`,
+    /// `.toml`, `.conf`, `.cfg`, `.json`, `.jsonc`, `.xml`, `.plist` or key files.
     Config,
     /// Any other first-party source or data file.
     Source,

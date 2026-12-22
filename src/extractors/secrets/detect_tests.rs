@@ -566,9 +566,12 @@ fn placeholder_flag_is_true_for_placeholder_words_and_templates() {
 
 #[test]
 fn path_classes_cover_test_fixture_example_config_and_source() {
-    use crate::extract::FileInput;
     use crate::report::PathClass;
-    let class = |path: &str| super::path_class(&FileInput::for_test(path, ""));
+    let class = |path: &str| {
+        let mut dirs: Vec<String> = path.to_lowercase().split('/').map(str::to_string).collect();
+        let name = dirs.pop().unwrap();
+        super::path_class(&dirs, &name)
+    };
     assert_eq!(class("tests/orders.py"), PathClass::Test);
     assert_eq!(class("src/order.spec.js"), PathClass::Test);
     assert_eq!(class("fixtures/credentials.json"), PathClass::Fixture);
