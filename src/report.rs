@@ -26,8 +26,8 @@ pub use ecosystems_web::{
     PhpRemovedApi, PhpSuperglobal,
 };
 pub use git::{
-    AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
-    GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
+    AreaAuthor, AreaHistory, AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor,
+    FileHistory, Git, GitCoverage, GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
 };
 pub use invisible::{
     CodeLanguage, DdlKind, DynamicKind, EmbeddedSql, GeneratorKind, InvisibleLogic, OrmMappingKind,
@@ -256,6 +256,45 @@ pub struct Source {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub commits_behind_upstream: Option<u64>,
+    /// Where `HEAD` stands against the remote's default branch.
+    pub mainline: Mainline,
+}
+
+/// Where the scanned `HEAD` stands against the mainline: the branch that
+/// `refs/remotes/<remote>/HEAD` names, or when that is missing or dangling,
+/// `main` and then `master` of that remote. `origin` is asked first, then the
+/// other remotes in the local config by name. Read from local refs, so it is as
+/// old as the last fetch. No branch or remote name is recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Mainline {
+    /// Whether the two could be compared.
+    pub status: MainlineStatus,
+    /// Commits reachable from `HEAD` and not from the mainline, merges
+    /// included. Present when `status` is `compared`. In a shallow clone both
+    /// counts stop at the boundary.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub ahead: Option<u64>,
+    /// Commits reachable from the mainline and not from `HEAD`, merges
+    /// included: work that the scan did not see. Present when `status` is
+    /// `compared`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub behind: Option<u64>,
+}
+
+/// Whether `HEAD` was compared with the mainline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MainlineStatus {
+    /// `ahead` and `behind` are known. Both are 0 when `HEAD` is the mainline.
+    Compared,
+    /// No local ref says what the mainline is: no remote, or one with neither
+    /// a default branch nor `main` nor `master`.
+    NoRemoteDefault,
+    /// `--git-timeout` or `--git-max-commits` ended the history walk, or the
+    /// mainline has over 100,000 commits.
+    LimitHit,
 }
 
 /// Operating system family of the host that ran the scan: `linux`, `macos`,

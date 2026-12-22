@@ -179,7 +179,7 @@ The level is recorded in `meta.privacy`. `--fixed-salt` (hidden) exists for test
 
 ### Scanned commit
 
-`meta.source` records which commit the scan read, from the first scan root that holds a repository: `head` (`HEAD`'s commit id, full in `plain`, salted HMAC in `hashed`, absent in `aggregate`), `head_time` (author date, RFC 3339 UTC), `dirty` (the index or working tree differs from `HEAD`, including untracked files git does not ignore), and `commits_behind_upstream` (how many commits the branch's remote-tracking ref has that `HEAD` does not, absent when there is no upstream ref). Upstream comes from local config and refs only; the scan never fetches. `--no-git` and a root with no repository leave `meta.source` out.
+`meta.source` records which commit the scan read, from the first scan root that holds a repository: `head` (`HEAD`'s commit id, full in `plain`, salted HMAC in `hashed`, absent in `aggregate`), `head_time` (author date, RFC 3339 UTC), `dirty` (the index or working tree differs from `HEAD`, including untracked files git does not ignore), and `commits_behind_upstream` (how many commits the branch's remote-tracking ref has that `HEAD` does not, absent when there is no upstream ref). `mainline` compares `HEAD` with the remote's default branch (`refs/remotes/<remote>/HEAD`, else `main` or `master` there): `status` is `compared`, `no_remote_default` or `limit_hit`, and `ahead` and `behind` count commits. A `behind` above zero is work that the scan did not see. No branch name is recorded. Both come from local config and refs only; the scan never fetches. `--no-git` and a root with no repository leave `meta.source` out.
 
 ### Author identities
 

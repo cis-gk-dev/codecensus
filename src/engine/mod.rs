@@ -164,8 +164,8 @@ pub(crate) fn run(
         Some(path) if settings.git.enabled => git::load_alias(path)?,
         _ => git::Mailmap::default(),
     };
-    let (mut processed, (history, coverage, source, membership)) = rayon::join(extract, || {
-        git::collect_with_membership(
+    let (mut processed, history) = rayon::join(extract, || {
+        git::collect(
             &roots,
             &scanned,
             &ids,
@@ -188,9 +188,9 @@ pub(crate) fn run(
     }
     report.inventory.unmatched_compile_count = unmatched_compile_count;
     report.inventory.unmatched_compile_files = unmatched_compile_files;
-    report.git = history;
-    report.coverage.git = coverage;
-    report.meta.source = source;
+    report.git = history.git;
+    report.coverage.git = history.coverage;
+    report.meta.source = history.source;
 
     let scan = Scan::new(
         ids.level(),
@@ -207,7 +207,7 @@ pub(crate) fn run(
             .collect();
         extractor.finish(partials, &scan, &mut report.sections());
     }
-    git::apply_secret_tracking(&membership, &mut report.secrets, &walked.entries);
+    git::apply_secret_tracking(&history.membership, &mut report.secrets, &walked.entries);
     Ok(())
 }
 

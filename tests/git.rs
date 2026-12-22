@@ -369,6 +369,141 @@ fn meta_source_counts_the_commits_the_upstream_has_ahead() {
     assert_eq!(report["meta"]["source"]["commits_behind_upstream"], 1);
 }
 
+/// `HEAD` on a branch with one commit of its own (`c4`), while `mainline` has
+/// two that `HEAD` lacks. Returns the repository and the mainline commit.
+fn diverged_repo(dir: &Path) -> (Repo, gix_hash::ObjectId) {
+    let mut repo = Repo::init(dir);
+    repo.put("a.txt", "a\n");
+    let c1 = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.put("b.txt", "b\n");
+    let c2 = repo.commit(&BOB, day(1), "SECRETMSG two", &[c1]);
+    repo.put("b.txt", "b\nb\n");
+    let c3 = repo.commit(&BOB, day(2), "SECRETMSG three", &[c2]);
+    repo.put("c.txt", "c\n");
+    let c4 = repo.commit(&ALICE, day(3), "SECRETMSG four", &[c1]);
+    repo.set_branch("main", c4);
+    (repo, c3)
+}
+
+fn mainline(dir: &Path, args: &[&str]) -> Value {
+    scan(dir, args)["meta"]["source"]["mainline"].clone()
+}
+
+#[test]
+fn mainline_compares_head_with_the_default_branch_of_the_remote() {
+    let compared = serde_json::json!({"status": "compared", "ahead": 1, "behind": 2});
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, tip) = diverged_repo(dir.path());
+    let remotes = dir.path().join(".git/refs/remotes/origin");
+    repo.set_remote_branch("origin", "secret-branch-name", tip);
+    fs::write(
+        remotes.join("HEAD"),
+        "ref: refs/remotes/origin/secret-branch-name\n",
+    )
+    .unwrap();
+    for privacy in ["hashed", "aggregate"] {
+        let text = scan_text(dir.path(), &["--privacy", privacy]);
+        let report: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(report["meta"]["source"]["mainline"], compared, "{privacy}");
+        assert!(!text.contains("secret-branch-name"), "{privacy}");
+    }
+
+    // The default branch was deleted: `HEAD` dangles, `master` is asked.
+    fs::remove_file(remotes.join("secret-branch-name")).unwrap();
+    assert_eq!(
+        mainline(dir.path(), &[]),
+        serde_json::json!({"status": "no_remote_default"})
+    );
+    repo.set_remote_branch("origin", "master", tip);
+    assert_eq!(mainline(dir.path(), &[]), compared);
+
+    assert_eq!(
+        mainline(dir.path(), &["--git-max-commits", "1"]),
+        serde_json::json!({"status": "limit_hit"})
+    );
+}
+
+#[test]
+fn mainline_is_unknown_without_a_remote_and_zero_on_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, _) = diverged_repo(dir.path());
+    assert_eq!(
+        mainline(dir.path(), &[]),
+        serde_json::json!({"status": "no_remote_default"})
+    );
+    // A remote with another name counts when the config names it.
+    repo.set_upstream("main", "upstream");
+    let head = fs::read_to_string(dir.path().join(".git/refs/heads/main")).unwrap();
+    let head = gix_hash::ObjectId::from_hex(head.trim().as_bytes()).unwrap();
+    repo.set_remote_branch("upstream", "main", head);
+    assert_eq!(
+        mainline(dir.path(), &[]),
+        serde_json::json!({"status": "compared", "ahead": 0, "behind": 0})
+    );
+}
+
+#[test]
+fn areas_count_each_commit_once_and_say_who_is_recent() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("src/a.txt", "a\n");
+    repo.put("src/deep/b.txt", "b\n");
+    repo.put("README.md", "r\n");
+    let c1 = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.put("src/a.txt", "a\nb\nc\n");
+    repo.put("src/deep/b.txt", "b\nc\n");
+    let c2 = repo.commit(&BOB, NOW - 10 * DAY, "SECRETMSG two", &[c1]);
+    repo.set_branch("main", c2);
+
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let git = &report["git"];
+    let areas = git["areas"].as_array().unwrap();
+    assert_eq!(areas.len(), 2);
+    assert_eq!(areas[0]["id"], ".");
+    assert_eq!(areas[0]["commits"], 1);
+    assert_eq!(areas[0]["recent_commits"], 0);
+    assert_eq!(areas[0]["recent_authors"], 0);
+    let src = &areas[1];
+    assert_eq!(src["id"], "src");
+    assert_eq!(src["commits"], 2);
+    assert_eq!(src["recent_commits"], 1);
+    assert_eq!(src["distinct_authors"], 2);
+    assert_eq!(src["recent_authors"], 1);
+    let recent: Vec<&Value> = src["authors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|author| author["recent_commits"] == 1)
+        .collect();
+    assert_eq!(recent.len(), 1);
+    assert_eq!(recent[0]["commits"], 1);
+    assert_eq!(recent[0]["lines_added"], 3);
+
+    assert_eq!(git["authors"]["recent_count"], 1);
+    let ages: Vec<u64> = git["authors"]["commits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|author| author["last_commit_age_days"].as_u64().unwrap())
+        .collect();
+    assert!(ages.contains(&10) && ages.contains(&364), "{ages:?}");
+
+    let hashed = scan_text(dir.path(), &[]);
+    let report: Value = serde_json::from_str(&hashed).unwrap();
+    let ids: Vec<&str> = report["git"]["areas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|area| area["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.iter().all(|id| id.len() == 16), "{ids:?}");
+
+    let aggregate = scan(dir.path(), &["--privacy", "aggregate"]);
+    assert_eq!(aggregate["git"]["areas"], serde_json::json!([]));
+    assert_eq!(aggregate["git"]["authors"]["recent_count"], 1);
+}
+
 #[test]
 fn meta_source_is_absent_without_a_repository() {
     let dir = tempfile::tempdir().unwrap();

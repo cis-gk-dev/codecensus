@@ -39,8 +39,9 @@ use super::input::FileKey;
 use super::privacy::{Ident, Identifiers};
 use super::walk::{Entry, Root};
 use crate::report::{
-    AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
-    GitLimit, GitStatus, MonthCommits, Secrets, Source, MAX_PAIRS,
+    AreaAuthor, AreaHistory, AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor,
+    FileHistory, Git, GitCoverage, GitLimit, GitStatus, Mainline, MainlineStatus, MonthCommits,
+    Secrets, Source, MAX_PAIRS,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -50,6 +51,8 @@ const MAX_FILES_PER_COMMIT: usize = 100;
 /// Blobs over this size are not line-diffed.
 const MAX_DIFF_BLOB: usize = 1024 * 1024;
 const SECONDS_PER_DAY: i64 = 86_400;
+/// Commits this many days old or younger are recent.
+const RECENT_DAYS: u64 = 90;
 
 /// Limits and settings of the history walk.
 #[derive(Debug, Clone)]
@@ -261,6 +264,23 @@ struct FileAcc {
 struct AuthorAcc {
     id: Option<Ident>,
     commits: u64,
+    last: Option<i64>,
+}
+
+/// One top-level directory of a root.
+#[derive(Default)]
+struct AreaAcc {
+    commits: u64,
+    recent: u64,
+    /// By merged author index.
+    authors: BTreeMap<usize, AreaAuthorAcc>,
+}
+
+#[derive(Default)]
+struct AreaAuthorAcc {
+    commits: u64,
+    recent: u64,
+    added: u64,
 }
 
 /// Everything accumulated across repositories.
@@ -270,6 +290,8 @@ struct Acc<'a> {
     index: HashMap<(usize, String), usize>,
     file_ids: Vec<Option<Ident>>,
     files: Vec<FileAcc>,
+    /// By root index and top-level directory name (`.` for the root's files).
+    areas: BTreeMap<(usize, String), AreaAcc>,
     /// Merged author identity key to index in `authors`.
     author_index: HashMap<Vec<u8>, usize>,
     authors: Vec<AuthorAcc>,
@@ -284,30 +306,46 @@ struct Acc<'a> {
     last: Option<i64>,
     unscanned: u64,
     bulk: u64,
+    now: i64,
 }
 
-/// How many commits behind an upstream ref is counted before the count is
+/// How many commits of another ref are read before a comparison with it is
 /// given up as unknown.
 const MAX_BEHIND: u64 = 100_000;
 
-pub(super) fn collect_with_membership(
+/// What the repositories at the scan roots gave.
+pub(super) struct Collected {
+    pub git: Git,
+    pub coverage: GitCoverage,
+    pub source: Option<Source>,
+    pub membership: SecretMembership,
+}
+
+/// Reads the repository at the top of each root.
+pub(super) fn collect(
     roots: &[Root],
     scanned: &[ScannedFile],
     ids: &Identifiers,
     options: &GitOptions,
     now: i64,
     alias: &Mailmap,
-) -> (Git, GitCoverage, Option<Source>, SecretMembership) {
+) -> Collected {
     let mut coverage = GitCoverage::default();
     if !options.enabled {
         coverage.status = GitStatus::Disabled;
-        return (Git::default(), coverage, None, SecretMembership::default());
+        return Collected {
+            git: Git::default(),
+            coverage,
+            source: None,
+            membership: SecretMembership::default(),
+        };
     }
     let mut acc = Acc {
         ids,
         index: HashMap::new(),
         file_ids: Vec::new(),
         files: Vec::new(),
+        areas: BTreeMap::new(),
         author_index: HashMap::new(),
         authors: Vec::new(),
         raw_author_index: HashMap::new(),
@@ -319,6 +357,7 @@ pub(super) fn collect_with_membership(
         last: None,
         unscanned: 0,
         bulk: 0,
+        now,
     };
     for file in scanned {
         acc.index
@@ -373,6 +412,7 @@ pub(super) fn collect_with_membership(
                         }),
                         dirty: found.dirty,
                         commits_behind_upstream: found.behind,
+                        mainline: found.mainline,
                     });
                 }
             }
@@ -386,12 +426,12 @@ pub(super) fn collect_with_membership(
     } else {
         GitStatus::NoRepository
     };
-    (
-        build(acc, options, now),
+    Collected {
+        git: build(acc, options),
         coverage,
         source,
-        SecretMembership { head_files },
-    )
+        membership: SecretMembership { head_files },
+    }
 }
 
 impl GitCoverage {
@@ -456,6 +496,7 @@ struct RepoSource {
     head_time: Option<i64>,
     dirty: bool,
     behind: Option<u64>,
+    mainline: Mainline,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -511,10 +552,11 @@ fn read_repository(
         Err(_) => alias.clone(),
     };
     let head = read_commit(&odb, &tip, &mut Vec::new());
+    let head_tree = head
+        .as_ref()
+        .and_then(|commit| head_tree_files(&odb, commit.tree, deadline));
     if want_membership {
-        report.head_files = head
-            .as_ref()
-            .and_then(|commit| head_tree_paths(&odb, commit.tree, deadline));
+        report.head_files = head_tree.map(|files| files.into_keys().collect());
     }
     let head_time = head.as_ref().and_then(|commit| commit.time);
     let dirty = match (&head, want_source) {
@@ -553,7 +595,7 @@ fn read_repository(
             acc.merges += 1;
             continue;
         }
-        let (author, raw_author) = acc.author(&info.author_name, &info.author_email, &mailmap);
+        let (author, raw_author) = acc.author(&info, &mailmap);
         acc.record_commit(info.time);
 
         if boundary {
@@ -576,7 +618,12 @@ fn read_repository(
             report.unreadable += 1;
             continue;
         };
+        let recent = info
+            .time
+            .is_some_and(|time| age_days(acc.now, time) <= RECENT_DAYS);
         let mut touched: Vec<u32> = Vec::new();
+        // Lines added per area this commit touched.
+        let mut areas: BTreeMap<String, u64> = BTreeMap::new();
         for change in changes {
             let Some((path, prev, new)) = file_change(&change) else {
                 continue;
@@ -589,6 +636,17 @@ fn read_repository(
             let (added, removed) = count_lines(&odb, prev, new, &mut blob_a, &mut blob_b);
             acc.record_file(file, author, raw_author, info.time, added, removed);
             touched.push(file as u32);
+            let area = key.1.split_once('/').map_or(".", |(top, _)| top);
+            *areas.entry(area.to_string()).or_default() += added;
+        }
+        for (area, added) in areas {
+            let area = acc.areas.entry((root_index, area)).or_default();
+            area.commits += 1;
+            area.recent += u64::from(recent);
+            let by_author = area.authors.entry(author).or_default();
+            by_author.commits += 1;
+            by_author.recent += u64::from(recent);
+            by_author.added += added;
         }
         acc.record_cochange(touched);
     }
@@ -600,11 +658,20 @@ fn read_repository(
         } else {
             None
         };
+        let mainline = compare_with_mainline(
+            &store,
+            &odb,
+            common,
+            &shallow,
+            report.stopped.is_none().then_some(&seen),
+            deadline,
+        );
         report.source = Some(RepoSource {
             head: tip,
             head_time,
             dirty,
             behind,
+            mainline,
         });
     }
     Ok(report)
@@ -664,6 +731,78 @@ fn commits_behind(
         }
     }
     Some(count)
+}
+
+/// Where `HEAD` stands against the remote's default branch. `head_seen` holds
+/// every commit reachable from `HEAD`, or is `None` when a limit ended that
+/// walk.
+fn compare_with_mainline(
+    store: &gix_ref::file::Store,
+    odb: &gix_odb::Handle,
+    common: &Path,
+    shallow: &HashSet<ObjectId>,
+    head_seen: Option<&HashSet<ObjectId>>,
+    deadline: Instant,
+) -> Mainline {
+    let unknown = |status| Mainline {
+        status,
+        ahead: None,
+        behind: None,
+    };
+    let Some(tip) = mainline_tip(store, odb, common) else {
+        return unknown(MainlineStatus::NoRemoteDefault);
+    };
+    let Some(head_seen) = head_seen else {
+        return unknown(MainlineStatus::LimitHit);
+    };
+    let mut seen: HashSet<ObjectId> = HashSet::from([tip]);
+    let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
+    let mut buf = Vec::new();
+    while let Some(id) = queue.pop_front() {
+        if seen.len() as u64 > MAX_BEHIND || Instant::now() >= deadline {
+            return unknown(MainlineStatus::LimitHit);
+        }
+        if shallow.contains(&id) {
+            continue;
+        }
+        for parent in read_commit(odb, &id, &mut buf)
+            .into_iter()
+            .flat_map(|c| c.parents)
+        {
+            if seen.insert(parent) {
+                queue.push_back(parent);
+            }
+        }
+    }
+    Mainline {
+        status: MainlineStatus::Compared,
+        ahead: Some(head_seen.difference(&seen).count() as u64),
+        behind: Some(seen.difference(head_seen).count() as u64),
+    }
+}
+
+/// The commit of the first remote ref that says what the mainline is and can
+/// be read. A `HEAD` that names a deleted branch does not resolve, so the next
+/// name is tried.
+fn mainline_tip(
+    store: &gix_ref::file::Store,
+    odb: &gix_odb::Handle,
+    common: &Path,
+) -> Option<ObjectId> {
+    let config = fs::read_to_string(common.join("config")).unwrap_or_default();
+    let named: BTreeSet<&str> = config
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("[remote \"")?.strip_suffix("\"]"))
+        .filter(|name| *name != "origin")
+        .collect();
+    let mut names = std::iter::once("origin").chain(named).flat_map(|remote| {
+        ["HEAD", "main", "master"].map(|name| format!("refs/remotes/{remote}/{name}"))
+    });
+    names.find_map(|name| {
+        let mut reference = store.try_find_resolved(name.as_str()).ok()??;
+        let tip = reference.peel_to_id(store, odb).ok()?;
+        read_commit(odb, &tip, &mut Vec::new()).map(|_| tip)
+    })
 }
 
 /// The full ref name of the current branch's upstream, from local config and
@@ -814,19 +953,19 @@ fn is_dirty(
     false
 }
 
-/// Every file path (blob or symlink) in the `HEAD` tree, by slash-separated
-/// raw path bytes. Submodule entries are left out. Returns `None` when the
+/// Every file (blob or symlink) in the `HEAD` tree with its blob id, by
+/// slash-separated raw path bytes. Submodule entries are left out. Returns `None` when the
 /// tree or any subtree cannot be read, or the deadline passes, so an unread
 /// tree never makes a path look absent.
-fn head_tree_paths(
+fn head_tree_files(
     odb: &gix_odb::Handle,
     tree: ObjectId,
     deadline: Instant,
-) -> Option<BTreeSet<Vec<u8>>> {
+) -> Option<BTreeMap<Vec<u8>, ObjectId>> {
     use gix_object::bstr::ByteSlice;
     use gix_object::tree::EntryKind;
 
-    let mut paths = BTreeSet::new();
+    let mut files = BTreeMap::new();
     let mut stack = vec![(tree, Vec::new())];
     let mut buf = Vec::new();
     while let Some((id, prefix)) = stack.pop() {
@@ -844,13 +983,13 @@ fn head_tree_paths(
                     stack.push((entry.oid.to_owned(), path));
                 }
                 EntryKind::Blob | EntryKind::BlobExecutable | EntryKind::Link => {
-                    paths.insert(path);
+                    files.insert(path, entry.oid.to_owned());
                 }
                 EntryKind::Commit => {}
             }
         }
     }
-    Some(paths)
+    Some(files)
 }
 
 /// Every file (blob or symlink) in a tree, by slash-separated path. Submodule
@@ -1026,10 +1165,11 @@ fn is_binary(bytes: &[u8]) -> bool {
 }
 
 impl Acc<'_> {
-    /// Indices of the author: the merged identity (minted on first sight) and
-    /// the raw identity (counted separately for `raw_count`). `name` and
-    /// `email` are the commit's own, before the mailmap.
-    fn author(&mut self, name: &[u8], email: &[u8], mailmap: &Mailmap) -> (usize, usize) {
+    /// Counts the commit for its author. Returns the indices of the merged
+    /// identity (minted on first sight) and of the raw one (counted separately
+    /// for `raw_count`).
+    fn author(&mut self, commit: &CommitInfo, mailmap: &Mailmap) -> (usize, usize) {
+        let (name, email) = (&commit.author_name[..], &commit.author_email[..]);
         let raw_key = author_key(name, email);
         let raw = match self.raw_author_index.get(&raw_key) {
             Some(&index) => index,
@@ -1041,16 +1181,22 @@ impl Acc<'_> {
         };
         let (mapped_name, mapped_email) = mailmap.map(name, email);
         let merged_key = author_key(&mapped_name, &mapped_email);
-        if let Some(&index) = self.author_index.get(&merged_key) {
-            self.authors[index].commits += 1;
-            return (index, raw);
-        }
-        let index = self.authors.len();
-        self.authors.push(AuthorAcc {
-            id: self.ids.author(&merged_key),
-            commits: 1,
-        });
-        self.author_index.insert(merged_key, index);
+        let index = match self.author_index.get(&merged_key) {
+            Some(&index) => index,
+            None => {
+                let index = self.authors.len();
+                self.authors.push(AuthorAcc {
+                    id: self.ids.author(&merged_key),
+                    commits: 0,
+                    last: None,
+                });
+                self.author_index.insert(merged_key, index);
+                index
+            }
+        };
+        let author = &mut self.authors[index];
+        author.commits += 1;
+        author.last = author.last.max(commit.time);
         (index, raw)
     }
 
@@ -1112,15 +1258,21 @@ fn age_days(now: i64, time: i64) -> u64 {
     ((now - time).max(0) / SECONDS_PER_DAY) as u64
 }
 
-fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
+fn build(acc: Acc<'_>, options: &GitOptions) -> Git {
+    let now = acc.now;
     let mut authors: Vec<AuthorCommits> = acc
         .authors
         .iter()
         .map(|a| AuthorCommits {
             id: a.id.clone(),
             commits: a.commits,
+            last_commit_age_days: a.last.map(|last| age_days(now, last)),
         })
         .collect();
+    let recent_authors = authors
+        .iter()
+        .filter(|a| a.last_commit_age_days.is_some_and(|age| age <= RECENT_DAYS))
+        .count() as u64;
     authors.sort_by(|a, b| b.commits.cmp(&a.commits).then_with(|| a.id.cmp(&b.id)));
 
     let mut authors_per_file: BTreeMap<u64, u64> = BTreeMap::new();
@@ -1190,6 +1342,39 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
     });
     pairs.truncate(MAX_PAIRS);
 
+    let mut areas: Vec<AreaHistory> = acc
+        .areas
+        .iter()
+        .filter_map(|((root_index, dir), area)| {
+            let mut authors: Vec<AreaAuthor> = area
+                .authors
+                .iter()
+                .filter_map(|(&author, work)| {
+                    Some(AreaAuthor {
+                        author: acc.authors[author].id.clone()?,
+                        commits: work.commits,
+                        recent_commits: work.recent,
+                        lines_added: work.added,
+                    })
+                })
+                .collect();
+            authors.sort_by(|a, b| {
+                b.commits
+                    .cmp(&a.commits)
+                    .then_with(|| a.author.cmp(&b.author))
+            });
+            Some(AreaHistory {
+                id: acc.ids.directory(*root_index, dir)?,
+                commits: area.commits,
+                recent_commits: area.recent,
+                distinct_authors: area.authors.len() as u64,
+                recent_authors: area.authors.values().filter(|a| a.recent > 0).count() as u64,
+                authors,
+            })
+        })
+        .collect();
+    areas.sort_by(|a, b| a.id.cmp(&b.id));
+
     Git {
         commits: acc.commits,
         merge_commits: acc.merges,
@@ -1207,6 +1392,7 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
         authors: Authors {
             count: authors.len() as u64,
             raw_count: acc.raw_author_index.len() as u64,
+            recent_count: recent_authors,
             commits: authors,
         },
         files_with_history,
@@ -1220,6 +1406,7 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
             pairs_total,
             pairs,
         },
+        areas,
     }
 }
 

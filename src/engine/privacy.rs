@@ -148,6 +148,15 @@ impl Identifiers {
         }
     }
 
+    /// Identifier for a directory under a root. `None` in `aggregate`.
+    pub(in crate::engine) fn directory(&self, root_index: usize, rel: &str) -> Option<Ident> {
+        match self.level {
+            PrivacyLevel::Aggregate => None,
+            PrivacyLevel::Plain => Some(Ident(rel.to_string())),
+            PrivacyLevel::Hashed => Some(self.hash(&format!("directory:{root_index}:{rel}"))),
+        }
+    }
+
     /// Identifier for a scan root: its directory name in `plain`. The index
     /// keeps same-named roots apart; the absolute path stays out so the id
     /// does not depend on where the scan ran.
