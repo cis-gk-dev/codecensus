@@ -121,6 +121,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "possible_files": {
+          "description": "Count of files that show it only as the desktop part of a Flutter\nproject's template: no CI file or script of the root builds that\nplatform, nothing signs it, and its runner is as Flutter generated it.\nThey are in neither `files`, `evidence` nor `versions`. Only\n`macos_app` and `windows_desktop` can have one; Flutter's Linux and web\nfolders are not evidence of an application at all.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "versions": {
           "additionalProperties": false,
           "description": "Platform versions the evidence states as a literal: Android API levels\nof a manifest's `uses-sdk` (a Gradle module's are in `runtimes`), and\nthe deployment targets of an Xcode application target or an\n`Info.plist`.",
@@ -155,10 +161,18 @@
             }
           },
           "type": "object"
+        },
+        "without_backend_files": {
+          "description": "Of `files`, those that show pages with no server of their own: a\n`bundled_page`, a `static_page`, or a `web_framework` that is set to\nwrite static files (Astro and SvelteKit with no server adapter, Next.js\nwith `output: \"export\"`, Gatsby, Create React App, Angular without its\nserver package). When it equals `files`, nothing here answers a request;\na static host still serves the pages. 0 for every kind but `web_app`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "files",
+        "without_backend_files",
+        "possible_files",
         "evidence",
         "versions"
       ],
@@ -1817,7 +1831,7 @@
       "type": "object"
     },
     "CodeRole": {
-      "description": "What a file is for, from its path alone. `test` is test code, helpers,\nfixtures and mocks, by the file rule of the `tests` section and the common\ntest directories; `tooling` is build, check, release and CI scripts and\ntheir configuration; `generated` is a file with the `generated` origin;\n`content` is prose and SVG anywhere, and data files in content, docs and\nlocale directories; `product` is everything else, so a file the rules do\nnot know counts as `product`. The rules are in `src/extractors/role.rs`.",
+      "description": "What a file is for, from its path alone. `test` is test code, helpers,\nfixtures and mocks, by the file rule of the `tests` section and the common\ntest directories; `tooling` is build, check, release and CI scripts and\ntheir configuration; `generated` is a file with the `generated` origin;\n`content` is prose and SVG anywhere, and data files in content, docs and\nlocale directories; `product` is everything else, so a file the rules do\nnot know counts as `product`. In a scan root with no program outside its\n`scripts` and `tools` directories, a program there is `product` and not\n`tooling`; shell scripts stay `tooling`. The rules are in\n`src/extractors/role.rs`.",
       "enum": [
         "product",
         "test",
@@ -1913,6 +1927,276 @@
         "mail_mailer"
       ],
       "type": "string"
+    },
+    "ContentLocales": {
+      "description": "The languages that the content and the texts of the interface are written\nin, from the places that hold one version per language. No name of a file or\nfolder is recorded.",
+      "properties": {
+        "files": {
+          "description": "Files of those locales.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lines": {
+          "additionalProperties": false,
+          "description": "Lines that are not blank in those files, by language without the region.\n`default` is the default texts of formats that name only the\ntranslations. A language outside the list is not recognized.",
+          "properties": {
+            "ar": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bg": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bn": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ca": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cs": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "da": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "de": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "default": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "el": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "en": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "es": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "et": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "fa": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "fi": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "fr": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "he": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "hi": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "hr": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "hu": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "it": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ja": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ko": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "lt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "lv": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "my": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ne": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "no": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ro": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ru": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sk": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sr": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sv": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ta": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "te": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "th": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tr": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "uk": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ur": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "vi": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "zh": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "locales": {
+          "description": "Distinct locales: `en`, `ja`, `pt-BR` and `pt-PT` are four. Files that hold\nthe default texts beside translated ones and name no language add one. 0\nwhen no place holds two versions, so content in one language is 0.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "locales",
+        "files",
+        "lines"
+      ],
+      "type": "object"
     },
     "Coordinate": {
       "description": "A dependency, plugin or artifact coordinate as the Report shows it. Built\nonly by the engine (`Scan::coordinate`), so an extractor cannot give it a\nname to print.\n\n```compile_fail\n// The fields are private; an extractor cannot build a `Coordinate`.\nlet _ = codecensus::report::Coordinate { system: todo!(), visibility: todo!(), namespace: None, name: None, id: None };\n```",
@@ -2010,6 +2294,21 @@
           "additionalProperties": false,
           "description": "The files of `incomplete_first_party` by extension, whether or not the\nlanguage is recognized, so the values sum to it. Only well-known\nextensions appear by name; see `ExtensionToken`. Empty when no file is\nmissing.",
           "properties": {
+            "3dm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "3ds": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "3mf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "7z": {
               "format": "uint64",
               "minimum": 0,
@@ -2030,7 +2329,27 @@
               "minimum": 0,
               "type": "integer"
             },
+            "aac": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "abap": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "aif": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "aiff": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "amr": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2080,6 +2399,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "blend": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "bmp": {
               "format": "uint64",
               "minimum": 0,
@@ -2091,6 +2415,11 @@
               "type": "integer"
             },
             "c": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "catpart": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2185,6 +2514,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "dae": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "dart": {
               "format": "uint64",
               "minimum": 0,
@@ -2200,7 +2534,22 @@
               "minimum": 0,
               "type": "integer"
             },
+            "dcm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "dfm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dgn": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dicom": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2270,6 +2619,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "fbx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "flac": {
               "format": "uint64",
               "minimum": 0,
@@ -2290,12 +2644,32 @@
               "minimum": 0,
               "type": "integer"
             },
+            "geojson": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "gif": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
+            "glb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gltf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "go": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gpkg": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2346,6 +2720,21 @@
               "type": "integer"
             },
             "ico": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ifc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "iges": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "igs": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2425,12 +2814,27 @@
               "minimum": 0,
               "type": "integer"
             },
+            "jwc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "jww": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "keystore": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kml": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kmz": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2475,6 +2879,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "m4a": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "map": {
               "format": "uint64",
               "minimum": 0,
@@ -2485,12 +2894,32 @@
               "minimum": 0,
               "type": "integer"
             },
+            "mbtiles": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "md": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "mdb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mha": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mid": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "midi": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2535,6 +2964,16 @@
               "minimum": 0,
               "type": "integer"
             },
+            "nii": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nrrd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "nupkg": {
               "format": "uint64",
               "minimum": 0,
@@ -2565,7 +3004,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "opus": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "orig": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "osm": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2576,6 +3025,11 @@
               "type": "integer"
             },
             "p12": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "p21": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2650,7 +3104,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "ply": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "png": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "po": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2661,6 +3125,11 @@
               "type": "integer"
             },
             "pptx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pro": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2745,6 +3214,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "rvt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "safetensors": {
               "format": "uint64",
               "minimum": 0,
@@ -2775,6 +3249,26 @@
               "minimum": 0,
               "type": "integer"
             },
+            "shp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "skp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sldasm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sldprt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "sln": {
               "format": "uint64",
               "minimum": 0,
@@ -2796,6 +3290,21 @@
               "type": "integer"
             },
             "sqlite": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "step": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stp": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2895,6 +3404,26 @@
               "minimum": 0,
               "type": "integer"
             },
+            "usd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "usda": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "usdc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "usdz": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "vb": {
               "format": "uint64",
               "minimum": 0,
@@ -2946,6 +3475,11 @@
               "type": "integer"
             },
             "whl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wma": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3071,8 +3605,23 @@
         },
         "unknown_extensions": {
           "additionalProperties": false,
-          "description": "Files with no recognized language, by extension. Only well-known\nextensions appear by name; see `ExtensionToken`.",
+          "description": "The repository's own files with no recognized language, by extension:\nbinaries and vendored files too, but no file that a `.gitignore` matches\nand no file of a nested repository. Only well-known extensions appear by\nname; see `ExtensionToken`.",
           "properties": {
+            "3dm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "3ds": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "3mf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "7z": {
               "format": "uint64",
               "minimum": 0,
@@ -3093,7 +3642,27 @@
               "minimum": 0,
               "type": "integer"
             },
+            "aac": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "abap": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "aif": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "aiff": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "amr": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3143,6 +3712,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "blend": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "bmp": {
               "format": "uint64",
               "minimum": 0,
@@ -3154,6 +3728,11 @@
               "type": "integer"
             },
             "c": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "catpart": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3248,6 +3827,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "dae": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "dart": {
               "format": "uint64",
               "minimum": 0,
@@ -3263,7 +3847,22 @@
               "minimum": 0,
               "type": "integer"
             },
+            "dcm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "dfm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dgn": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "dicom": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3333,6 +3932,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "fbx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "flac": {
               "format": "uint64",
               "minimum": 0,
@@ -3353,12 +3957,32 @@
               "minimum": 0,
               "type": "integer"
             },
+            "geojson": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "gif": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
+            "glb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gltf": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "go": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gpkg": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3409,6 +4033,21 @@
               "type": "integer"
             },
             "ico": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ifc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "iges": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "igs": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3488,12 +4127,27 @@
               "minimum": 0,
               "type": "integer"
             },
+            "jwc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "jww": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "keystore": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kml": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kmz": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3538,6 +4192,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "m4a": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "map": {
               "format": "uint64",
               "minimum": 0,
@@ -3548,12 +4207,32 @@
               "minimum": 0,
               "type": "integer"
             },
+            "mbtiles": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "md": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
             },
             "mdb": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mha": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mid": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "midi": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3598,6 +4277,16 @@
               "minimum": 0,
               "type": "integer"
             },
+            "nii": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nrrd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "nupkg": {
               "format": "uint64",
               "minimum": 0,
@@ -3628,7 +4317,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "opus": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "orig": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "osm": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3639,6 +4338,11 @@
               "type": "integer"
             },
             "p12": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "p21": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3713,7 +4417,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "ply": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "png": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "po": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3724,6 +4438,11 @@
               "type": "integer"
             },
             "pptx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pro": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3808,6 +4527,11 @@
               "minimum": 0,
               "type": "integer"
             },
+            "rvt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "safetensors": {
               "format": "uint64",
               "minimum": 0,
@@ -3838,6 +4562,26 @@
               "minimum": 0,
               "type": "integer"
             },
+            "shp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "skp": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sldasm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sldprt": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "sln": {
               "format": "uint64",
               "minimum": 0,
@@ -3859,6 +4603,21 @@
               "type": "integer"
             },
             "sqlite": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "step": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stp": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3958,6 +4717,26 @@
               "minimum": 0,
               "type": "integer"
             },
+            "usd": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "usda": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "usdc": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "usdz": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
             "vb": {
               "format": "uint64",
               "minimum": 0,
@@ -4009,6 +4788,11 @@
               "type": "integer"
             },
             "whl": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "wma": {
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -4113,6 +4897,35 @@
         "unclassified_first_party",
         "unknown_extensions",
         "git"
+      ],
+      "type": "object"
+    },
+    "CreatedTables": {
+      "description": "Distinct names in `CREATE TABLE` statements, in lower case and without the\nschema. No name is recorded. Every language that the touchpoints read counts,\ntest code does not. Temporary tables, a table made only to be renamed, and a\nname built at run time are left out. A table that is dropped later still\ncounts, and one that only an object mapper defines does not.",
+      "properties": {
+        "in_both": {
+          "description": "Tables in both counts, so `in_code + in_sql_files - in_both` is the\nnumber of distinct tables.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_code": {
+          "description": "Tables that a string in the code creates: a schema that no SQL file shows.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_sql_files": {
+          "description": "Tables that a `.sql` file creates.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "in_code",
+        "in_sql_files",
+        "in_both"
       ],
       "type": "object"
     },
@@ -4606,6 +5419,11 @@
           "const": "phone_calls",
           "description": "Placing, answering or reading phone calls.",
           "type": "string"
+        },
+        {
+          "const": "screen_capture",
+          "description": "Recording or streaming the screen: `getDisplayMedia`, Electron's\n`desktopCapturer`, ScreenCaptureKit, the macOS screen recording\npermission, or Android's `MediaProjection`.",
+          "type": "string"
         }
       ]
     },
@@ -4827,7 +5645,7 @@
       "description": "Distinct environment variable names that first-party code outside tests\nreads. Names and values are not recorded.\n\nRead from `process.env`, `import.meta.env`, `Deno.env`, `Bun.env`, a Worker's\n`env.NAME` (minus the bindings a Wrangler file declares), keys of a schema\nobject in a file that parses `process.env`, `os.environ` and `os.getenv`,\n`System.getenv`, `Environment.GetEnvironmentVariable`, `getenv`, `$_ENV` and\nLaravel `env()`, `env::var`, `String.fromEnvironment` and\n`Platform.environment`, and `ProcessInfo.processInfo.environment`. A name\nbuilt at run time is not counted, and settings classes that take their\nnames from fields (pydantic) are not read.",
       "properties": {
         "credential_like": {
-          "description": "Of `names`, those with a word that marks a credential: `KEY`, `TOKEN`,\n`SECRET`, `PASSWORD`, `PASSWD`, `PASS`, `PWD`, `CREDENTIAL`, `DSN`,\n`AUTH` at the end, or `DATABASE_URL` and similar connection strings.\nA public key counts too: the name cannot tell.",
+          "description": "Of `names`, those with a word that marks a credential: `KEY`, `TOKEN`,\n`SECRET`, `PASSWORD`, `PASSWD`, `PASS`, `PWD`, `PASSCODE`, `PASSPHRASE`,\n`PIN`, `PINCODE`, `CREDENTIAL`, `DSN`,\n`AUTH` at the end, or `DATABASE_URL` and similar connection strings.\nA public key counts too: the name cannot tell.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4846,8 +5664,20 @@
       "type": "object"
     },
     "ExternalHosts": {
-      "description": "Distinct external hosts named in `http`, `https`, `ws` and `wss` URLs that\nstart a string literal or a configuration value, in first-party files that\nare not test code.\n\nConfiguration is `.properties`, `.env` files, `appsettings*.json`,\n`appSettings` in XML, `vars` in Wrangler files, and YAML that is a compose\nfile, sits in a configuration directory or has a configuration name.\nNot counted: `localhost`, names with no dot, loopback, private and\nlink-local addresses, reserved names (`example.com`, `.test`, `.internal`,\n`.local`, ...), XML namespaces, schema and license sites, package\nregistries, URLs in comments and markup, JSX links (`href`), and a host\nbuilt at run time with no literal domain. A leading `www.` is dropped.",
+      "description": "Distinct external hosts named in `http`, `https`, `ws` and `wss` URLs that\nstart a string literal or a configuration value, in first-party files that\nare not test code.\n\nConfiguration is `.properties`, `.env` files, `appsettings*.json`,\n`appSettings` in XML, `vars` in Wrangler files at any depth, and YAML and\nJSON that is a compose file, sits in a configuration directory or has a\nconfiguration name. JSON counts as well when code that is not a test names\nthe file in a string, such as an import. Also read: URLs in a Dockerfile, and\nin the markup of pages and templates outside documentation what a page\nloads or posts to (`script`, `iframe`, `form`, `img`, media and\n`link rel=\"stylesheet\"` and the like).\nNot counted: `localhost`, names with no dot, loopback, private and\nlink-local addresses, reserved names (`example.com`, `.test`, `.internal`,\n`.local`, ...), XML namespaces, schema and license sites, package\nregistries, URLs in comments, links (`href`) in markup and JSX, a string that\ngoes on in words after the URL, and a host built at run time with no literal\ndomain. A leading `www.` is dropped.",
       "properties": {
+        "only_in_json": {
+          "description": "Of `unrecognized`, hosts seen in no place but JSON files. They can be\ndata, such as the addresses of pictures, and not systems.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "own": {
+          "description": "The product's own addresses, in neither count: a host that a canonical\nlink, `og:url`, a sitemap, `robots.txt`, a `CNAME` file, `homepage` of a\n`package.json`, a route of a Wrangler file, `site` of a site generator's\nconfig, or a setting named like `SITE_URL`, `APP_URL` or `PUBLIC_URL`\ngives. A host that a table knows, and a host that many projects share\n(`github.com`), is never one.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "recognized": {
           "description": "Hosts that a table maps to a provider, cloud, store or queue kind, and\nother hosts of a domain whose provider is in `providers`.",
           "format": "uint64",
@@ -4870,7 +5700,9 @@
       },
       "required": [
         "recognized",
-        "unrecognized"
+        "unrecognized",
+        "only_in_json",
+        "own"
       ],
       "type": "object"
     },
@@ -6797,6 +7629,12 @@
           "description": "Evidence of authentication, by kind, from imports, manifest packages,\nguards and header reads. It shows that a mechanism is in use, not that\nevery route is behind it. A hand-written check can be missed. Empty when\nnone is found.",
           "type": "object"
         },
+        "middleware_paths": {
+          "description": "Distinct paths that each middleware file compares by hand (`middleware.*`,\n`hooks.server.*`, `proxy.*` at the top of the source, and files in a\n`middleware` directory): rules in front of the routes, such as who may\nenter. They are not handlers and are not in `routes`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "pages": {
           "additionalProperties": {
             "format": "uint64",
@@ -6821,6 +7659,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "webhook_handlers_by_signature": {
+          "description": "Files that serve a request, name no webhook in a path and check a webhook\nsignature themselves, by the rule of `webhook_signature_checks`: webhook\nreceivers under another name. None of them is in `webhook_handlers`, so\nthe two add up.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "webhook_signature_checks": {
           "description": "Uses of a webhook signature: a known signature header name passed to a\ncall or used as an index (`stripe-signature`, `x-hub-signature-256`,\n`x-line-signature`, `x-slack-signature`, `svix-signature`, ...), and\ncalls of a vendor's verify function (`constructEvent`,\n`validateSignature`).",
           "format": "uint64",
@@ -6832,7 +7676,9 @@
         "routes",
         "pages",
         "webhook_handlers",
+        "webhook_handlers_by_signature",
         "webhook_signature_checks",
+        "middleware_paths",
         "authentication"
       ],
       "type": "object"
@@ -7556,6 +8402,108 @@
           },
           "type": "object"
         },
+        "migration_tools": {
+          "additionalProperties": false,
+          "description": "Database migration tools in use, by tool: the number of files that show\nit. A file shows a tool by its name or place (`prisma.config.ts`,\n`migration_lock.toml`, `drizzle.config.ts`, `V1__a.sql`, `alembic.ini`),\nby what a migration of the tool always holds (`MigrationInterface`,\n`down_revision`, `ActiveRecord::Migration`), or by its command (`prisma\nmigrate`, `wrangler d1 migrations`) in a manifest, script, CI or compose\nfile. SQL files in a `migrations` directory beside a Wrangler file are\n`cloudflare_d1`, unless they are another tool's. Empty when none is found.",
+          "properties": {
+            "alembic": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cloudflare_d1": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "diesel": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "django": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "doctrine": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "drizzle": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "entity_framework": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "flyway": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "golang_migrate": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "goose": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "knex": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "laravel": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "liquibase": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "prisma": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rails": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sequelize": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sqlx": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "supabase": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "typeorm": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
         "node_versions": {
           "additionalProperties": {
             "format": "uint64",
@@ -7640,6 +8588,7 @@
         "ci_release_jobs",
         "release_channels",
         "scripts",
+        "migration_tools",
         "ops",
         "node_versions"
       ],
@@ -7651,7 +8600,7 @@
       "properties": {
         "application_targets": {
           "additionalProperties": false,
-          "description": "What the tree builds, by kind: `android_app`, `ios_app`, `macos_app`,\n`windows_desktop`, `desktop_app`, `browser_extension`,\n`command_line_tool`, `web_app` and `web_service`. Every kind is present; one\nwith zero `files` was looked for and not found. Test, vendored,\ngenerated and ignored files are not evidence.",
+          "description": "What the tree builds, by kind: `android_app`, `ios_app`, `macos_app`,\n`windows_desktop`, `desktop_app`, `browser_extension`,\n`command_line_tool`, `web_app`, `web_service` and `event_worker`. Every kind\nis present; one with zero `files` was looked for and not found. Test, vendored,\ngenerated and ignored files are not evidence.",
           "properties": {
             "android_app": {
               "$ref": "#/$defs/ApplicationTarget"
@@ -7663,6 +8612,9 @@
               "$ref": "#/$defs/ApplicationTarget"
             },
             "desktop_app": {
+              "$ref": "#/$defs/ApplicationTarget"
+            },
+            "event_worker": {
               "$ref": "#/$defs/ApplicationTarget"
             },
             "ios_app": {
@@ -8685,6 +9637,42 @@
             },
             "jq": {
               "$ref": "#/$defs/ComponentCode"
+            }
+          },
+          "type": "object"
+        },
+        "content_locales": {
+          "$ref": "#/$defs/ContentLocales",
+          "description": "Languages of the content: folders and files named by a language code below\na content, documentation, page or translation directory (`content/ja/`,\n`locales/en.json`, `app_ja.arb`, `ja.lproj`, `values-ja`), when the same\nplace holds at least two of them. Test, vendored, generated and ignored\nfiles are not counted, and neither is a database or a remote service that\nholds texts."
+        },
+        "domain_files": {
+          "additionalProperties": false,
+          "description": "Files of formats that belong to a trade (`cad`, `gis`,\n`medical_imaging`, `audio`, `three_d`), by extension, binary files\nincluded. Every kind is present. Vendored and ignored files are not\ncounted. A file can be a test sample or an asset: the count says that the\nformat is there, not that the software reads it.",
+          "properties": {
+            "audio": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cad": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "gis": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "medical_imaging": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "three_d": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -9806,6 +10794,38 @@
           },
           "description": "Recognized version inventories, keyed by a normalized format identifier\nsuch as `cargo_lock` or `packages_config`. Includes unsupported or\nunreadable formats. A file contributes if it yielded at least one\nversion, not necessarily every version. The key identifies a format,\nnot a path.",
           "type": "object"
+        },
+        "worker_handlers": {
+          "additionalProperties": false,
+          "description": "Entry files of Cloudflare Workers by the handler they export (`fetch`,\n`email`, `scheduled`, `queue`, `tail`): the file that `main` of a Wrangler\nfile names. Every handler is present. An entry whose default export is\nnot an object or a class in the file itself, such as a framework's\napplication, is not counted.",
+          "properties": {
+            "email": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "fetch": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "queue": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scheduled": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tail": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -9817,6 +10837,7 @@
         "languages",
         "roles",
         "application_targets",
+        "worker_handlers",
         "components",
         "generated",
         "vendored",
@@ -9824,6 +10845,8 @@
         "encodings",
         "line_endings",
         "unrecognized_files",
+        "domain_files",
+        "content_locales",
         "gitignored_files"
       ],
       "type": "object"
@@ -9831,6 +10854,10 @@
     "InvisibleLogic": {
       "description": "The `invisible_logic` section: counts of logic that reading the source\ndoes not show, by closed kind. Only counts are kept, never SQL text, string\nliterals or names, so the section is the same at `plain`, `hashed` and\n`aggregate` privacy. A kind with a count of zero is absent from its map.\nCounts are heuristics over syntax. Generated files are read only for\ngenerator headers, and vendored files are not read.",
       "properties": {
+        "created_tables": {
+          "$ref": "#/$defs/CreatedTables",
+          "description": "Tables by where the statement that creates them stands."
+        },
         "dynamic_code": {
           "additionalProperties": false,
           "description": "Reflection, `eval` and other late-bound calls, keyed by language\n(`java`, `csharp`, `js`, `php`) and then by pattern (for example\n`class_lookup`, `member_invoke`, `code_eval`, `variable_call`). Each\nvalue counts occurrences in that language's first-party files.",
@@ -9932,6 +10959,7 @@
       },
       "required": [
         "sql",
+        "created_tables",
         "embedded_sql",
         "dynamic_code",
         "wiring",
@@ -12293,14 +13321,38 @@
     "MigrationFacts": {
       "description": "Database migration evidence. `tools` reads the same places as\n`ObservabilityFacts`, by the same word rule.",
       "properties": {
+        "altering": {
+          "description": "Of `scripts`, those that change a table that exists: add, alter or rename\na column or table. A script counts in each of the three groups it fits.\nThe part or file that takes a change back (`down`) is not read, and SQLite's\ncopy into a new table that then takes the old name is an alteration, not\na drop or a data change.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changing_data": {
+          "description": "Of `scripts`, those that write rows: insert, update, delete, truncate, or\na data step of the tool (`RunPython`, `InsertData`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dropping": {
+          "description": "Of `scripts`, those that drop a table or a column.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
         "files": {
-          "description": "Migration files: a file under a `migrations`, `migrate` or `migration`\ndirectory, a Flyway `V<number>__` name, or a Liquibase changelog under\n`db/changelog`.",
+          "description": "Migration files: a file under a `migrations`, `Migrations`, `migrate` or\n`migration` directory, a Flyway `V<number>__` or `R__` name, a Liquibase\nchangelog, an Alembic revision under `versions`, or a SQL file beside\nDrizzle's `meta/_journal.json`. Snapshots and journals in those\ndirectories count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scripts": {
+          "description": "Of `files`, those that hold a change: SQL, code or a changelog, without\nsnapshots, journals, lock files and designer files.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
         },
         "tools": {
-          "description": "Migration tool evidence: flyway, liquibase, alembic, prisma migrate,\nknex, typeorm, sequelize, django migrations, diesel_migrations,\nsqlx migrate, refinery, goose, golang-migrate, entityframeworkcore\nmigrations, activerecord migrations, doctrine migrations.",
+          "description": "Migration tool evidence: flyway, liquibase, alembic, prisma migrate,\nknex, typeorm, sequelize, django migrations, diesel_migrations,\nsqlx migrate, refinery, goose, golang-migrate, entityframeworkcore\nmigrations, activerecord migrations, doctrine migrations. A file that\nshows a tool of `migration_tools` and holds none of these words adds one.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -12308,7 +13360,11 @@
       },
       "required": [
         "tools",
-        "files"
+        "files",
+        "scripts",
+        "altering",
+        "dropping",
+        "changing_data"
       ],
       "type": "object"
     },
@@ -12328,7 +13384,7 @@
           "type": "integer"
         },
         "gitignored": {
-          "description": "Count of files a `.gitignore` matches, such as downloaded models and\nsamples of installed packages. They are not in `files` or `bytes`, and\nPyTorch checkpoints are left out because an ignored file is not read.",
+          "description": "Count of files a `.gitignore` matches, such as downloaded models. Files\nof installed packages and build output (`.venv`, `site-packages`,\n`node_modules`, `dist`, `build`, `target`, ...) are left out: the project\ndoes not miss them. They are not in `files` or `bytes`, and\nPyTorch checkpoints are left out because an ignored file is not read.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -12970,7 +14026,7 @@
       "type": "string"
     },
     "ProviderKind": {
-      "description": "An external API or application-service provider. Recognized from a package\nan import names, a package a manifest declares, a created client type, or\nan `http`, `https`, `ws` or `wss` URL whose host is the provider's API host\nor a subdomain of it, in a string literal or a configuration value of a\nfile that is not test code. A vendor name in prose, a comment or a string\nthat is not such a URL is not evidence. Browser automation libraries are\ntools and are counted under `browser_automation`.",
+      "description": "An external API or application-service provider. Recognized from a package\nan import names, a package a manifest declares, a created client type, or\nan `http`, `https`, `ws` or `wss` URL whose host is the provider's API host\nor a subdomain of it, in a string literal or a configuration value of a\nfile; or a token variable of the provider (`GITHUB_TOKEN`) together with a\nhost of its domain (`https://github.com/...`); or its command line tool (`gh pr\ncreate`) in code that starts a program, a script or a Dockerfile, but not in\nCI. A vendor name in prose, a comment or a string\nthat is not such a URL is not evidence. Browser automation libraries are\ntools and are counted under `browser_automation`.",
       "oneOf": [
         {
           "enum": [
@@ -14732,6 +15788,26 @@
           "const": "kubernetes_cron_job",
           "description": "A Kubernetes `CronJob` resource.",
           "type": "string"
+        },
+        {
+          "const": "durable_object_alarm",
+          "description": "`storage.setAlarm(...)` of a Cloudflare Durable Object.",
+          "type": "string"
+        },
+        {
+          "const": "android_alarm",
+          "description": "Android's `AlarmManager`.",
+          "type": "string"
+        },
+        {
+          "const": "android_work",
+          "description": "Android's WorkManager (`androidx.work`), or Flutter's `workmanager`.",
+          "type": "string"
+        },
+        {
+          "const": "android_job",
+          "description": "Android's `JobScheduler` (`android.app.job`).",
+          "type": "string"
         }
       ]
     },
@@ -15151,6 +16227,28 @@
         "entropy",
         "rules",
         "history"
+      ],
+      "type": "object"
+    },
+    "SessionReplay": {
+      "description": "Session replay: what a visitor does on a page or screen, recorded for the\nowner to watch.",
+      "properties": {
+        "files": {
+          "description": "Files outside tests that turn it on in an analytics or error reporting\nlibrary: a recording option of PostHog, Sentry, Datadog or Mixpanel that\nis not off or 0, `sessionReplay = true` in a mobile application, or the\nstart of LogRocket, FullStory, Clarity or rrweb. A recording that only the\nprovider's web page turns on is not seen.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_masking_off": {
+          "description": "Settings in those files that show what people type in the recording:\n`maskAllInputs: false` and its like, `inputSanitizer: false`, or\n`defaultPrivacyLevel: \"allow\"`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "input_masking_off"
       ],
       "type": "object"
     },
@@ -17545,6 +18643,10 @@
           "$ref": "#/$defs/HttpSurface",
           "description": "Routes, pages, webhooks and authentication evidence."
         },
+        "outbound_webhooks": {
+          "$ref": "#/$defs/Tally",
+          "description": "Files and evidence that code outside tests sends messages to a webhook\naddress it is given: a request, or a call named `send...`, `post...` or\n`notify...`, whose address is a variable or setting with the word\n`webhook`; a webhook client of a chat library; or a setting that names a\nchat service or another receiver and a webhook (`SLACK_WEBHOOK`,\n`ALERT_WEBHOOK_URL`). `WEBHOOK_URL` alone, and a name for a secret, key or\npath, are not evidence. Zeros when none is found."
+        },
         "protocols": {
           "additionalProperties": false,
           "description": "Mail, file transfer and directory protocols in use, keyed by `smtp`,\n`ftp`, `sftp` or `ldap`. Evidence includes client imports, manifest\npackages,\ncreated types, PHP functions such as `mail`, URL schemes, a\n`<mailSettings><smtp>` element in .NET configuration, and a bare `smtp`\nvalue under a driver key such as `MAIL_MAILER` or a PHP config\n`'mailer'`. Each value is the files and evidence showing that\nprotocol.",
@@ -17568,7 +18670,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "External API and application-service providers in use, keyed by\nprovider, from a closed list. Evidence is a package an import names, a\npackage a manifest declares, a created type (`ApifyClient`,\n`GoogleGenAI`), or a URL of the provider's API host in a string literal\nor configuration value outside test code. A provider outside the list is\nnot named: see `external_hosts.unrecognized` and\n`runtime_dependencies.unclassified`. Browser automation libraries are\ntools and are under `browser_automation`. Names, accounts, actor ids and\ncredentials are never recorded. Each value is the files and evidence\nshowing that provider.",
+          "description": "External API and application-service providers that the product uses,\nkeyed by provider, from a closed list. Evidence is a package an import\nnames, a package a manifest declares, a created type (`ApifyClient`,\n`GoogleGenAI`), a URL of the provider's API host in a string literal,\nmarkup or configuration value, or one of the other signs that\n`ProviderKind` lists. A provider seen only in tests, tooling or\ndocumentation is not here: see `providers_by_role`. A provider outside the list is\nnot named: see `external_hosts.unrecognized` and\n`runtime_dependencies.unclassified`. Browser automation libraries are\ntools and are under `browser_automation`. Names, accounts, actor ids and\ncredentials are never recorded. Each value is the files and evidence\nshowing that provider.",
           "type": "object"
         },
         "providers_by_category": {
@@ -17578,6 +18680,28 @@
             "type": "integer"
           },
           "description": "Number of distinct providers in `providers` per category. Every category\nis present, with 0 when no listed provider of that kind was found.",
+          "type": "object"
+        },
+        "providers_by_role": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "documentation": {
+                "$ref": "#/$defs/Tally"
+              },
+              "product": {
+                "$ref": "#/$defs/Tally"
+              },
+              "test": {
+                "$ref": "#/$defs/Tally"
+              },
+              "tooling": {
+                "$ref": "#/$defs/Tally"
+              }
+            },
+            "type": "object"
+          },
+          "description": "The same evidence for every part of the repository: per provider, the\nparts it was seen in (`product`, `test`, `tooling`, `documentation`). The\n`product` value is the one in `providers`. A provider with no `product`\nentry is not something the running system needs.",
           "type": "object"
         },
         "queues": {
@@ -17595,8 +18719,12 @@
           "additionalProperties": {
             "$ref": "#/$defs/Tally"
           },
-          "description": "Scheduled and batch job mechanisms in use, keyed by mechanism\n(`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,\n`js_scheduler`, `python_scheduler`, `celery_beat`, `laravel_schedule`,\n`crontab`, `windows_task`, `systemd_timer`, `kubernetes_cron_job`,\n`cloudflare_cron`, `ci_schedule`, ...). `recurring_timer` is an in-process\ntimer in server code (`setInterval` and equivalents), and\n`cron_expression` is a cron-shaped value in YAML, compose or an\nenvironment file, which can be a setting no code reads. Evidence\nincludes scheduler imports and annotations,\nmanifest packages, the Hangfire `RecurringJob` and `BackgroundJob`\ntypes, Laravel `$schedule` calls, and file kinds such as a `crontab`,\n`*.cron` or `*.crontab` file or a `.timer` unit. Each value is the files\nand evidence showing that mechanism.",
+          "description": "Scheduled and batch job mechanisms in use, keyed by mechanism\n(`quartz`, `spring_scheduled`, `spring_batch`, `hangfire`,\n`js_scheduler`, `python_scheduler`, `celery_beat`, `laravel_schedule`,\n`crontab`, `windows_task`, `systemd_timer`, `kubernetes_cron_job`,\n`cloudflare_cron`, `ci_schedule`, `durable_object_alarm`,\n`android_alarm`, `android_work`, ...). `recurring_timer` is an in-process\ntimer in server code (`setInterval` and equivalents), and\n`cron_expression` is a cron-shaped value in YAML, compose or an\nenvironment file, which can be a setting no code reads. Evidence\nincludes scheduler imports and annotations,\nmanifest packages, the Hangfire `RecurringJob` and `BackgroundJob`\ntypes, Laravel `$schedule` calls, and file kinds such as a `crontab`,\n`*.cron` or `*.crontab` file or a `.timer` unit. Each value is the files\nand evidence showing that mechanism.",
           "type": "object"
+        },
+        "session_replay": {
+          "$ref": "#/$defs/SessionReplay",
+          "description": "Session replay in analytics libraries. Zeros when none is turned on."
         },
         "storage": {
           "additionalProperties": {
@@ -17632,12 +18760,15 @@
         "storage",
         "cloudflare_bindings",
         "providers",
+        "providers_by_role",
         "providers_by_category",
         "external_hosts",
         "runtime_dependencies",
         "environment_variables",
         "http_surface",
         "devices",
+        "session_replay",
+        "outbound_webhooks",
         "web_scraping",
         "browser_automation",
         "config_keys"

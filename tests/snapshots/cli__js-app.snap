@@ -420,6 +420,7 @@ expression: report
     "iac": {},
     "kubernetes_files": 0,
     "kubernetes_kinds": {},
+    "migration_tools": {},
     "node_versions": {},
     "ops": {
       "ci_test_commands": 0,
@@ -430,7 +431,11 @@ expression: report
       },
       "lint_format_configs": 0,
       "migrations": {
+        "altering": 0,
+        "changing_data": 0,
+        "dropping": 0,
         "files": 0,
+        "scripts": 0,
         "tools": 0
       },
       "observability": {
@@ -465,50 +470,87 @@ expression: report
       "android_app": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "browser_extension": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "command_line_tool": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "desktop_app": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
+      },
+      "event_worker": {
+        "evidence": {},
+        "files": 0,
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "ios_app": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "macos_app": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "web_app": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "web_service": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       },
       "windows_desktop": {
         "evidence": {},
         "files": 0,
-        "versions": {}
+        "possible_files": 0,
+        "versions": {},
+        "without_backend_files": 0
       }
     },
     "components": {},
+    "content_locales": {
+      "files": 0,
+      "lines": {},
+      "locales": 0
+    },
+    "domain_files": {
+      "audio": 0,
+      "cad": 0,
+      "gis": 0,
+      "medical_imaging": 0,
+      "three_d": 0
+    },
     "encodings": {
       "utf8": 3
     },
@@ -684,9 +726,21 @@ expression: report
       "comments": 0,
       "files": 0
     },
-    "version_sources": {}
+    "version_sources": {},
+    "worker_handlers": {
+      "email": 0,
+      "fetch": 0,
+      "queue": 0,
+      "scheduled": 0,
+      "tail": 0
+    }
   },
   "invisible_logic": {
+    "created_tables": {
+      "in_both": 0,
+      "in_code": 0,
+      "in_sql_files": 0
+    },
     "dynamic_code": {},
     "embedded_sql": {},
     "generators": {},
@@ -1796,6 +1850,8 @@ expression: report
       "names": 0
     },
     "external_hosts": {
+      "only_in_json": 0,
+      "own": 0,
       "recognized": 0,
       "unrecognized": 0
     },
@@ -1806,12 +1862,18 @@ expression: report
     "http_clients": {},
     "http_surface": {
       "authentication": {},
+      "middleware_paths": 0,
       "pages": {},
       "routes": {
         "express": 2
       },
       "webhook_handlers": 0,
+      "webhook_handlers_by_signature": 0,
       "webhook_signature_checks": 0
+    },
+    "outbound_webhooks": {
+      "evidence": 0,
+      "files": 0
     },
     "protocols": {},
     "providers": {},
@@ -1830,12 +1892,17 @@ expression: report
       "vector_store": 0,
       "web_scraping": 0
     },
+    "providers_by_role": {},
     "queues": {},
     "runtime_dependencies": {
       "classified": 0,
       "unclassified": 0
     },
     "schedules": {},
+    "session_replay": {
+      "files": 0,
+      "input_masking_off": 0
+    },
     "storage": {},
     "web_scraping": {},
     "web_services": {}
