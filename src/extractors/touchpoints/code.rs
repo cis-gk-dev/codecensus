@@ -21,7 +21,7 @@ use super::names::{
     driver_hit, function_hits, member_hit, name_hits, names_a_server, type_hits, value_hits, Hit,
     Lang,
 };
-use super::{scope, surface, Seen};
+use super::{hosts, scope, surface, Seen};
 
 const JAVA: &[&str] = &["java"];
 const CSHARP: &[&str] = &["cs"];
@@ -167,7 +167,9 @@ pub(super) fn read(
             .retain(|(ty, _)| !matches!(ty.as_str(), "D1Database" | "R2Bucket" | "KVNamespace"));
     }
     decide(lang, &signals, seen);
-    if !scope::is_test(file) {
+    if scope::is_test(file) {
+        providers_of_urls(&signals, seen);
+    } else {
         surface::read(
             lang,
             &[(root, None)],
@@ -199,6 +201,21 @@ pub(super) fn read(
         RustSignals::default()
     };
     Ok((root.has_error(), rust))
+}
+
+/// The providers whose API host a test names. The host itself is not kept: what
+/// a test calls is not a system the product talks to.
+fn providers_of_urls(signals: &Signals, seen: &mut Seen) {
+    for (string, line) in &signals.strings {
+        let hits = hosts::external(string).map_or(Vec::new(), |found| found.hits);
+        for hit in hits
+            .into_iter()
+            .filter(|hit| matches!(hit, Hit::Provider(_)))
+        {
+            seen.line = *line;
+            seen.use_of(hit);
+        }
+    }
 }
 
 /// Reads the JavaScript and TypeScript inside a component file as one module.

@@ -15,7 +15,7 @@ use crate::report::{
 
 use super::lines::QuotedLines;
 use super::names::Hit;
-use super::Seen;
+use super::{hosts, Seen};
 
 /// `name` is the last part of a lowercase file name.
 pub(super) fn is_config(name: &str) -> bool {
@@ -72,6 +72,16 @@ pub(super) struct Bindings {
     pub names: BTreeSet<String>,
 }
 
+/// Every text in a value, at any depth. The parser bounds the depth.
+pub(super) fn strings(value: &Value, visit: &mut impl FnMut(&str)) {
+    match value {
+        Value::String(text) => visit(text),
+        Value::Array(items) => items.iter().for_each(|item| strings(item, visit)),
+        Value::Object(map) => map.values().for_each(|item| strings(item, visit)),
+        _ => {}
+    }
+}
+
 /// Reads one Wrangler file. False when it does not parse.
 pub(super) fn read(name: &str, text: &str, found: &mut Bindings, seen: &mut Seen) -> bool {
     seen.line = 1;
@@ -123,10 +133,28 @@ pub(super) fn read(name: &str, text: &str, found: &mut Bindings, seen: &mut Seen
                 .filter_map(Value::as_str)
                 .map(str::to_string),
         );
-        if let Some(vars) = scope.get("vars").and_then(Value::as_object) {
-            for value in vars.values().filter_map(Value::as_str) {
+        for (name, value) in scope
+            .get("vars")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            strings(value, &mut |value| {
                 seen.line = line_of(value);
+                if hosts::names_itself(name) {
+                    seen.own_url(value);
+                }
                 seen.url(value);
+            });
+        }
+        let routes = [scope.get("route"), scope.get("routes")];
+        for route in routes.into_iter().flatten() {
+            let all = route
+                .as_array()
+                .map_or(std::slice::from_ref(route), Vec::as_slice);
+            for route in all {
+                let pattern = route.get("pattern").unwrap_or(route);
+                seen.own_url(pattern.as_str().unwrap_or(""));
             }
         }
     }

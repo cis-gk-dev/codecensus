@@ -383,7 +383,7 @@ fn reading(file: &FileInput, name: &str, text: &str, is_ci: bool) -> Reading {
     if file.has_extension("yml") || file.has_extension("yaml") {
         let resource = text.lines().any(|line| line.starts_with("apiVersion:"));
         let known = resource
-            || scope::is_config_yaml(file)
+            || scope::is_config_data(file)
             || matches!(name, "pubspec.yaml" | "chart.yaml")
             || OBSERVABILITY_CONFIG_FILES.contains(&name);
         return if known {

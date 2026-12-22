@@ -17,7 +17,10 @@ use crate::report::ecosystems::Tally;
 /// an import names, a package a manifest declares, a created client type, or
 /// an `http`, `https`, `ws` or `wss` URL whose host is the provider's API host
 /// or a subdomain of it, in a string literal or a configuration value of a
-/// file that is not test code. A vendor name in prose, a comment or a string
+/// file; or a token variable of the provider (`GITHUB_TOKEN`) together with a
+/// host of its domain (`https://github.com/...`); or its command line tool (`gh pr
+/// create`) in code that starts a program, a script or a Dockerfile, but not in
+/// CI. A vendor name in prose, a comment or a string
 /// that is not such a URL is not evidence. Browser automation libraries are
 /// tools and are counted under `browser_automation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
@@ -498,18 +501,40 @@ pub struct HttpSurface {
     pub authentication: BTreeMap<AuthKind, Tally>,
 }
 
+/// The part of a repository that a provider was seen in. The first that fits:
+/// `test` is test code, fixtures and mocks; `documentation` is prose, content
+/// data and anything below a `docs`, `doc` or `documentation` directory;
+/// `tooling` is scripts, tools and build configuration (role `tooling` of
+/// `inventory`); `product` is the rest. A manifest and a Dockerfile are
+/// `product` wherever `inventory` puts them, unless a `scripts` or `tools`
+/// directory holds them, because what they name ships.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceRole {
+    Product,
+    Test,
+    Tooling,
+    Documentation,
+}
+
 /// Distinct external hosts named in `http`, `https`, `ws` and `wss` URLs that
 /// start a string literal or a configuration value, in first-party files that
 /// are not test code.
 ///
 /// Configuration is `.properties`, `.env` files, `appsettings*.json`,
-/// `appSettings` in XML, `vars` in Wrangler files, and YAML that is a compose
-/// file, sits in a configuration directory or has a configuration name.
+/// `appSettings` in XML, `vars` in Wrangler files at any depth, and YAML and
+/// JSON that is a compose file, sits in a configuration directory or has a
+/// configuration name. JSON counts as well when code that is not a test names
+/// the file in a string, such as an import. Also read: URLs in a Dockerfile, and
+/// in the markup of pages and templates outside documentation what a page
+/// loads or posts to (`script`, `iframe`, `form`, `img`, media and
+/// `link rel="stylesheet"` and the like).
 /// Not counted: `localhost`, names with no dot, loopback, private and
 /// link-local addresses, reserved names (`example.com`, `.test`, `.internal`,
 /// `.local`, ...), XML namespaces, schema and license sites, package
-/// registries, URLs in comments and markup, JSX links (`href`), and a host
-/// built at run time with no literal domain. A leading `www.` is dropped.
+/// registries, URLs in comments, links (`href`) in markup and JSX, a string that
+/// goes on in words after the URL, and a host built at run time with no literal
+/// domain. A leading `www.` is dropped.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct ExternalHosts {
     /// Hosts that a table maps to a provider, cloud, store or queue kind, and
@@ -518,6 +543,16 @@ pub struct ExternalHosts {
     /// Hosts no table maps: systems the report cannot name. Some can be plain
     /// links the code prints.
     pub unrecognized: u64,
+    /// Of `unrecognized`, hosts seen in no place but JSON files. They can be
+    /// data, such as the addresses of pictures, and not systems.
+    pub only_in_json: u64,
+    /// The product's own addresses, in neither count: a host that a canonical
+    /// link, `og:url`, a sitemap, `robots.txt`, a `CNAME` file, `homepage` of a
+    /// `package.json`, a route of a Wrangler file, `site` of a site generator's
+    /// config, or a setting named like `SITE_URL`, `APP_URL` or `PUBLIC_URL`
+    /// gives. A host that a table knows, and a host that many projects share
+    /// (`github.com`), is never one.
+    pub own: u64,
     /// The unrecognized hosts, in `plain` privacy only. Absent in `hashed` and
     /// `aggregate`, and when there is none.
     #[serde(skip_serializing_if = "Vec::is_empty")]

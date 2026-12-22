@@ -81,6 +81,8 @@ fn providers_categories_hosts_dependencies_and_variables() {
         json!({
             "recognized": 1,
             "unrecognized": 1,
+            "only_in_json": 0,
+            "own": 0,
             "unrecognized_names": ["external:billing-partner.co.jp"]
         })
     );
@@ -100,7 +102,7 @@ fn host_names_stay_out_of_every_level_but_plain() {
         let report = scan(CLIENTS, &["--privacy", level]);
         assert_eq!(
             report["touchpoints"]["external_hosts"],
-            json!({"recognized": 1, "unrecognized": 1}),
+            json!({"recognized": 1, "unrecognized": 1, "only_in_json": 0, "own": 0}),
             "{level}"
         );
         let text = report.to_string();

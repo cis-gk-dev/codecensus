@@ -89,6 +89,11 @@ fn split(value: &str) -> Option<(String, String)> {
         return None;
     }
     let rest = mark_runtime(rest);
+    // `https://acme.io/a, as published` is a sentence, `https://a https://b` a list.
+    let mut words = rest.split_whitespace().skip(1);
+    if words.next().is_some_and(|word| !word.contains("://")) {
+        return None;
+    }
     let end = rest
         .find(|c: char| matches!(c, '/' | '?' | '#' | '"' | '\'' | '\\' | ',') || c.is_whitespace())
         .unwrap_or(rest.len());
@@ -250,6 +255,79 @@ pub(super) fn siblings(host: &str) -> impl Iterator<Item = Hit> + '_ {
         .map(|(_, _, hit)| *hit)
 }
 
+/// Hosts that many projects share: an address there is not a product's own.
+const SHARED: &[&str] = &[
+    "github.com",
+    "gitlab.com",
+    "bitbucket.org",
+    "codeberg.org",
+    "npmjs.com",
+    "notion.site",
+    "google.com",
+];
+
+/// Names of settings that hold the product's own address, in upper case and
+/// without `_`.
+const SELF_NAMES: &[&str] = &[
+    "SITEURL",
+    "SITEORIGIN",
+    "SITEBASEURL",
+    "SITEDOMAIN",
+    "APPURL",
+    "APPORIGIN",
+    "APPBASEURL",
+    "PUBLICURL",
+    "PUBLICORIGIN",
+    "PUBLICBASEURL",
+    "WEBSITEURL",
+    "CANONICALURL",
+    "CANONICALORIGIN",
+    "HOMEPAGEURL",
+    "SELFURL",
+    "NEXTAUTHURL",
+    "BETTERAUTHURL",
+    "METADATABASE",
+];
+
+/// True for the name of a setting that holds the product's own address,
+/// whatever its case and with the prefix a bundler asks for.
+pub(super) fn names_itself(name: &str) -> bool {
+    if name.len() > 60 {
+        return false;
+    }
+    let name: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    [
+        "",
+        "NEXTPUBLIC",
+        "NUXTPUBLIC",
+        "NUXT",
+        "VITE",
+        "REACTAPP",
+        "PUBLIC",
+    ]
+    .iter()
+    .filter_map(|prefix| name.strip_prefix(prefix))
+    .any(|rest| SELF_NAMES.contains(&rest))
+}
+
+/// The product's own host in a value: a URL, or a bare host such as the line of
+/// a `CNAME` file or the pattern of a route (`acme.io/*`).
+pub(super) fn own(value: &str) -> Option<String> {
+    let value = value.trim();
+    let found = if value.contains("://") {
+        external(value)?
+    } else {
+        let bare = value.trim_start_matches("*.");
+        external(&format!("https://{bare}"))?
+    };
+    let shared = SHARED.iter().any(|domain| is_under(&found.host, domain));
+    (found.hits.is_empty() && !shared).then_some(found.host)
+}
+
 /// The external host a value names, or `None` when it names none: no URL, a
 /// local or reserved name, or one of [`NOT_SYSTEMS`].
 pub(super) fn external(value: &str) -> Option<External> {
@@ -292,7 +370,7 @@ pub(super) fn external(value: &str) -> Option<External> {
 
 #[cfg(test)]
 mod tests {
-    use super::{external, registered, siblings};
+    use super::{external, names_itself, own, registered, siblings};
     use crate::extractors::touchpoints::names::Hit;
     use crate::report::{CloudKind, ProviderKind as E, StorageKind};
 
@@ -347,9 +425,32 @@ mod tests {
             assert_eq!(hits(value), vec![], "{value}");
             assert!(host(value).is_some(), "{value}");
         }
+        for value in [
+            "https://acme.io/a.txt, as published",
+            "https://acme.io is the site",
+        ] {
+            assert_eq!(host(value), None, "{value}");
+        }
+        assert_eq!(
+            host("https://acme.io https://b.io").as_deref(),
+            Some("acme.io")
+        );
         for value in ["openai", "see https://api.openai.com", "api.openai.com"] {
             assert_eq!(host(value), None, "{value}");
         }
+    }
+
+    #[test]
+    fn a_setting_names_the_product_itself() {
+        for name in ["SITE_URL", "siteUrl", "NEXT_PUBLIC_APP_URL", "PUBLIC_URL"] {
+            assert!(names_itself(name), "{name}");
+        }
+        for name in ["BASE_URL", "API_URL", "baseURL", "WEBSITE", "URL"] {
+            assert!(!names_itself(name), "{name}");
+        }
+        assert_eq!(own("*.acme.io/*").as_deref(), Some("acme.io"));
+        assert_eq!(own("https://github.com/acme/a"), None);
+        assert_eq!(own("https://api.openai.com"), None);
     }
 
     #[test]

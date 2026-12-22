@@ -207,6 +207,11 @@ fn is_tooling(file: &FileInput) -> bool {
     {
         return true;
     }
+    is_below_tools(file)
+}
+
+/// A file below a directory of tools or scripts, by the last rule above.
+pub(super) fn is_below_tools(file: &FileInput) -> bool {
     if !file.root_has_product() {
         return false;
     }

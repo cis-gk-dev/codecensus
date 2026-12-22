@@ -2,6 +2,8 @@
 //! test code, user interface code, server code and configuration YAML.
 
 use crate::extract::FileInput;
+use crate::extractors::role;
+use crate::report::{CodeRole, EvidenceRole};
 
 const TEST_DIRS: &[&str] = &[
     "test",
@@ -112,10 +114,25 @@ const CONFIG_YAML_STEMS: &[&str] = &[
     "env",
 ];
 
-/// YAML whose values configure the software: compose files, files in a
+/// The part of the repository a file belongs to. `ships` is true for a file
+/// that says what goes into the product: a manifest or a Dockerfile.
+pub(super) fn evidence_role(file: &FileInput, ships: bool) -> EvidenceRole {
+    let role = role::role_of(file);
+    if is_test(file) || role == CodeRole::Test {
+        EvidenceRole::Test
+    } else if role == CodeRole::Content || in_any(file, &["docs", "doc", "documentation"]) {
+        EvidenceRole::Documentation
+    } else if role == CodeRole::Tooling && !(ships && !role::is_below_tools(file)) {
+        EvidenceRole::Tooling
+    } else {
+        EvidenceRole::Product
+    }
+}
+
+/// YAML and JSON whose values configure the software: compose files, files in a
 /// configuration directory, and conventional names (`application-prod.yml`,
 /// `values.yaml`). Content, translation and data YAML is not.
-pub(super) fn is_config_yaml(file: &FileInput) -> bool {
+pub(super) fn is_config_data(file: &FileInput) -> bool {
     let name = file.name_lowercase();
     if name.starts_with("docker-compose") || name.starts_with("compose.") {
         return true;

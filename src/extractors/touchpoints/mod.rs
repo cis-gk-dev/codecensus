@@ -41,21 +41,25 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan, ScanEntityKind};
 use crate::extractors::component;
 use crate::report::{
-    AuthKind, CloudKind, ConfigKey, DatabaseKind, Origin, ProviderCategory, ProviderKind,
-    QueueKind, RouteFramework, ScheduleKind, Sections, StorageKind, Tally, TouchpointFinding,
-    TouchpointTarget,
+    AuthKind, CloudKind, ConfigKey, DatabaseKind, EvidenceRole, Origin, ProviderCategory,
+    ProviderKind, QueueKind, RouteFramework, ScheduleKind, Sections, StorageKind, Tally,
+    TouchpointFinding, TouchpointTarget,
 };
 
 mod code;
+mod commands;
 mod config;
 mod delivery;
 mod devices;
 mod hosts;
 mod infra;
+mod json;
 mod lines;
 mod manifest;
+mod markup;
 mod names;
 mod ops;
+mod own;
 mod scope;
 mod surface;
 mod vendors;
@@ -92,8 +96,14 @@ pub(super) struct Seen {
     import_lines: BTreeMap<Hit, u64>,
     /// Current 1-based line set by the reader before recording.
     pub line: u64,
-    /// External hosts, and whether a table knows each.
-    hosts: BTreeMap<String, bool>,
+    /// External hosts, whether a table knows each, and where it first stands.
+    hosts: BTreeMap<String, (bool, u64)>,
+    /// Hosts that are the product's own addresses.
+    own_hosts: BTreeSet<String>,
+    /// Providers whose credential a variable here is named for.
+    tokens: BTreeSet<ProviderKind>,
+    /// Strings of code that end in `.json`: files it imports or reads.
+    json_refs: BTreeSet<String>,
     /// The storage product a host of this file belongs to.
     storage_host: Option<StorageKind>,
     /// Environment variable names the file reads.
@@ -112,6 +122,9 @@ impl Default for Seen {
             import_lines: BTreeMap::new(),
             line: 1,
             hosts: BTreeMap::new(),
+            own_hosts: BTreeSet::new(),
+            tokens: BTreeSet::new(),
+            json_refs: BTreeSet::new(),
             storage_host: None,
             env: BTreeSet::new(),
             worker_env: BTreeSet::new(),
@@ -144,7 +157,28 @@ impl Seen {
             }
             self.use_of(*hit);
         }
-        self.hosts.insert(found.host, !found.hits.is_empty());
+        let known = !found.hits.is_empty();
+        let host = self.hosts.entry(found.host).or_insert((known, self.line));
+        host.0 |= known;
+    }
+
+    /// Records the host of a value as an address of the product itself.
+    fn own_url(&mut self, value: &str) {
+        self.own_hosts.extend(hosts::own(value));
+    }
+
+    /// Takes over what another reading of the same file found.
+    fn absorb(&mut self, other: Seen) {
+        for (hit, n) in other.uses {
+            *self.uses.entry(hit).or_default() += n;
+        }
+        self.locations.extend(other.locations);
+        self.hosts.extend(other.hosts);
+        self.tokens.extend(other.tokens);
+    }
+
+    fn token(&mut self, name: &str) {
+        self.tokens.extend(vendors::token_provider(name));
     }
 
     fn key(&mut self, key: ConfigKey) {
@@ -176,6 +210,11 @@ pub struct Partial {
     dependencies: manifest::Dependencies,
     /// The framework whose page this file is, if the scan declares it.
     page: Option<RouteFramework>,
+    role: EvidenceRole,
+    /// A JSON file whose addresses count when code reads the file.
+    json: Option<json::Pending>,
+    /// The hosts of this file come from a JSON file.
+    only_json: bool,
     /// Crate names declared by this file when it is a `Cargo.toml`.
     cargo_crates: Vec<String>,
     /// The file identifier for plain findings (`None` in `aggregate`).
@@ -351,6 +390,8 @@ impl Extractor for TouchpointsExtractor {
                     || manifest::wants(file)
                     || infra::wants_text(file)
                     || page(file).is_some()
+                    || markup::wants(file)
+                    || own::wants(file)
                     || is_rails_routes(file)
                     || file.has_extension("prisma"))
                 || infra::wants_binary(file)
@@ -367,6 +408,9 @@ impl Extractor for TouchpointsExtractor {
             facts: surface::Facts::default(),
             dependencies: manifest::Dependencies::default(),
             page: page(file),
+            role: scope::evidence_role(file, manifest::wants(file) || infra::is_dockerfile(file)),
+            json: None,
+            only_json: false,
             cargo_crates: Vec::new(),
             file: file.id().cloned(),
         };
@@ -397,6 +441,16 @@ impl Extractor for TouchpointsExtractor {
             let wanted = config::wanted(file, kind, text, infra::ci_system(file).is_some());
             config::read(kind, text, wanted, &mut partial.seen);
         }
+        if !scope::is_test(file) {
+            if partial.role != EvidenceRole::Documentation && markup::wants(file) {
+                markup::read(text, &mut partial.seen);
+            }
+            own::read(file, text, &mut partial.seen);
+            partial.json = json::read(file, text);
+            for name in partial.seen.env.iter().chain(&partial.seen.worker_env) {
+                partial.seen.tokens.extend(vendors::token_provider(name));
+            }
+        }
         if file.has_extension("prisma") {
             prisma(text, &mut partial.seen);
         }
@@ -425,7 +479,9 @@ impl Extractor for TouchpointsExtractor {
         partial.syntax_errors
     }
 
-    fn finish(&self, partials: Vec<Partial>, scan: &Scan, report: &mut Sections) {
+    fn finish(&self, mut partials: Vec<Partial>, scan: &Scan, report: &mut Sections) {
+        json::resolve(&mut partials);
+        name_by_token(&mut partials);
         // Crates the scan's Cargo.toml files declare. A Rust scoped path
         // head only names an external crate when the file `use`s it (already
         // in `seen`) or a manifest of the scan declares that crate.
@@ -448,7 +504,12 @@ impl Extractor for TouchpointsExtractor {
             let page = partial
                 .page
                 .filter(|framework| whole.npm.contains(page_package(*framework)));
-            totals.add(&seen, partial.dependencies, &partial.infra.bindings);
+            totals.add(
+                &seen,
+                partial.only_json,
+                partial.dependencies,
+                &partial.infra.bindings,
+            );
             surface_counts(&partial.facts, page, report);
             for (kind, n) in &partial.infra.bindings.counts {
                 *report
@@ -467,11 +528,50 @@ impl Extractor for TouchpointsExtractor {
                     }
                 }
             }
-            fold(&seen, &whole, partial.file.as_ref(), plain, report);
+            fold(
+                &seen,
+                &whole,
+                partial.role,
+                partial.file.as_ref(),
+                plain,
+                report,
+            );
             partial.infra.fold(report.infra);
         }
         totals.write(scan, report);
         report.touchpoints.findings.sort();
+    }
+}
+
+/// A host of a provider's domain is a plain link until a credential of that
+/// provider is read somewhere too. Then each file with such a host uses it.
+fn name_by_token(partials: &mut [Partial]) {
+    let tokens: BTreeSet<ProviderKind> = partials
+        .iter()
+        .flat_map(|partial| partial.seen.tokens.iter().copied())
+        .collect();
+    if tokens.is_empty() {
+        return;
+    }
+    for partial in partials {
+        let seen = &mut partial.seen;
+        let mut named: BTreeMap<ProviderKind, u64> = BTreeMap::new();
+        for (host, (known, line)) in &mut seen.hosts {
+            for hit in hosts::siblings(host) {
+                if let Hit::Provider(provider) = hit {
+                    if !*known && tokens.contains(&provider) {
+                        named.entry(provider).or_insert(*line);
+                    }
+                }
+            }
+        }
+        for (provider, line) in named {
+            let hit = Hit::Provider(provider);
+            if !seen.uses.contains_key(&hit) {
+                seen.line = line;
+                seen.use_of(hit);
+            }
+        }
     }
 }
 
@@ -491,7 +591,9 @@ fn surface_counts(facts: &surface::Facts, page: Option<RouteFramework>, report: 
 /// Names that count once however many files hold them.
 #[derive(Default)]
 struct Totals {
-    hosts: BTreeMap<String, bool>,
+    /// Whether a table knows a host, and whether only JSON names it.
+    hosts: BTreeMap<String, (bool, bool)>,
+    own_hosts: BTreeSet<String>,
     env: BTreeSet<String>,
     worker_env: BTreeSet<String>,
     bindings: BTreeSet<String>,
@@ -503,12 +605,16 @@ impl Totals {
     fn add(
         &mut self,
         seen: &Seen,
+        json: bool,
         dependencies: manifest::Dependencies,
         bindings: &wrangler::Bindings,
     ) {
-        for (host, known) in &seen.hosts {
-            *self.hosts.entry(host.clone()).or_default() |= known;
+        for (host, (known, _)) in &seen.hosts {
+            let total = self.hosts.entry(host.clone()).or_insert((false, true));
+            total.0 |= known;
+            total.1 &= json;
         }
+        self.own_hosts.extend(seen.own_hosts.iter().cloned());
         self.env.extend(seen.env.iter().cloned());
         self.worker_env.extend(seen.worker_env.iter().cloned());
         self.bindings.extend(bindings.names.iter().cloned());
@@ -526,16 +632,21 @@ impl Totals {
                 .count() as u64;
             section.providers_by_category.insert(category, count);
         }
-        for (host, known) in &self.hosts {
+        section.external_hosts.own = self.own_hosts.len() as u64;
+        for (host, (known, only_json)) in &self.hosts {
+            if self.own_hosts.contains(host) {
+                continue;
+            }
+            let seen = &section.providers_by_role;
             let known = *known
-                || hosts::siblings(host).any(|hit| {
-                    matches!(hit, Hit::Provider(kind) if section.providers.contains_key(&kind))
-                });
+                || hosts::siblings(host)
+                    .any(|hit| matches!(hit, Hit::Provider(kind) if seen.contains_key(&kind)));
             if known {
                 section.external_hosts.recognized += 1;
                 continue;
             }
             section.external_hosts.unrecognized += 1;
+            section.external_hosts.only_in_json += u64::from(*only_json);
             if scan.privacy == PrivacyLevel::Plain {
                 section
                     .external_hosts
@@ -639,7 +750,14 @@ fn target_of(hit: Hit) -> Option<TouchpointTarget> {
     })
 }
 
-fn fold(seen: &Seen, whole: &Whole, file: Option<&Ident>, plain: bool, report: &mut Sections) {
+fn fold(
+    seen: &Seen,
+    whole: &Whole,
+    role: EvidenceRole,
+    file: Option<&Ident>,
+    plain: bool,
+    report: &mut Sections,
+) {
     use crate::report::Touchpoints;
     let section: &mut Touchpoints = report.touchpoints;
     let add = |tally: &mut Tally, n: u64| tally.add_file(n);
@@ -659,7 +777,7 @@ fn fold(seen: &Seen, whole: &Whole, file: Option<&Ident>, plain: bool, report: &
             _ => None,
         })
         .sum();
-    if hosted > 0 {
+    if hosted > 0 && role == EvidenceRole::Product {
         evidence.insert(Hit::Auth(AuthKind::HostedIdentityProvider), hosted);
     }
     for (hit, n) in evidence {
@@ -671,7 +789,13 @@ fn fold(seen: &Seen, whole: &Whole, file: Option<&Ident>, plain: bool, report: &
             Hit::Proto(k) => add(section.protocols.entry(k).or_default(), n),
             Hit::Sched(k) => add(section.schedules.entry(k).or_default(), n),
             Hit::Cloud(k) => add(section.cloud.entry(k).or_default(), n),
-            Hit::Provider(k) => add(section.providers.entry(k).or_default(), n),
+            Hit::Provider(k) => {
+                let roles = section.providers_by_role.entry(k).or_default();
+                add(roles.entry(role).or_default(), n);
+                if role == EvidenceRole::Product {
+                    add(section.providers.entry(k).or_default(), n);
+                }
+            }
             Hit::Browser(k) => add(section.browser_automation.entry(k).or_default(), n),
             Hit::Storage(k) => add(section.storage.entry(k).or_default(), n),
             Hit::Device(k) => add(section.devices.entry(k).or_default(), n),

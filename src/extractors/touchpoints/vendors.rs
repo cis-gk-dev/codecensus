@@ -825,11 +825,14 @@ pub(super) const HOSTS: &[(&str, &str, Hit)] = &[
     ),
     ("graph.microsoft.com", "", Hit::Provider(E::MicrosoftGraph)),
     ("api.notion.com", "", Hit::Provider(E::Notion)),
+    ("mcp.notion.com", "", Hit::Provider(E::Notion)),
     ("api.airtable.com", "", Hit::Provider(E::Airtable)),
     ("api.github.com", "", Hit::Provider(E::Github)),
     ("uploads.github.com", "", Hit::Provider(E::Github)),
+    ("api.githubcopilot.com", "", Hit::Provider(E::Github)),
     ("gitlab.com", "/api", Hit::Provider(E::Gitlab)),
     ("api.linear.app", "", Hit::Provider(E::Linear)),
+    ("mcp.linear.app", "", Hit::Provider(E::Linear)),
     ("atlassian.net", "", Hit::Provider(E::Atlassian)),
     ("api.hubapi.com", "", Hit::Provider(E::Hubspot)),
     ("salesforce.com", "/services", Hit::Provider(E::Salesforce)),
@@ -839,6 +842,8 @@ pub(super) const HOSTS: &[(&str, &str, Hit)] = &[
     ("api.cal.com", "", Hit::Provider(E::CalCom)),
     ("app.cal.com", "", Hit::Provider(E::CalCom)),
     ("maps.googleapis.com", "", Hit::Provider(E::GoogleMaps)),
+    ("maps.google.com", "", Hit::Provider(E::GoogleMaps)),
+    ("google.com", "/maps", Hit::Provider(E::GoogleMaps)),
     ("api.mapbox.com", "", Hit::Provider(E::Mapbox)),
     ("algolia.net", "", Hit::Provider(E::Algolia)),
     ("api.apify.com", "", Hit::Provider(E::Apify)),
@@ -874,6 +879,118 @@ pub(super) const HOSTS: &[(&str, &str, Hit)] = &[
     ("core.windows.net", "", Hit::Cloud(C::Azure)),
     ("azurewebsites.net", "", Hit::Cloud(C::Azure)),
     ("turso.io", "", Hit::Db(D::Libsql)),
+];
+
+/// Starts of variable names that hold a provider's credential, in front of a
+/// word that marks one (`GITHUB_TOKEN`, `STRIPE_SECRET_KEY`). A name alone is
+/// not evidence: see `token_provider`.
+const TOKENS: &[(&str, E)] = &[
+    ("GITHUB_", E::Github),
+    ("GH_", E::Github),
+    ("GITLAB_", E::Gitlab),
+    ("LINEAR_", E::Linear),
+    ("NOTION_", E::Notion),
+    ("AIRTABLE_", E::Airtable),
+    ("HUBSPOT_", E::Hubspot),
+    ("ZENDESK_", E::Zendesk),
+    ("SHOPIFY_", E::Shopify),
+    ("SLACK_", E::Slack),
+    ("DISCORD_", E::Discord),
+    ("TELEGRAM_", E::Telegram),
+    ("LINE_CHANNEL_", E::Line),
+    ("OPENAI_", E::Openai),
+    ("ANTHROPIC_", E::Anthropic),
+    ("GEMINI_", E::GoogleGemini),
+    ("XAI_", E::Xai),
+    ("MISTRAL_", E::Mistral),
+    ("GROQ_", E::Groq),
+    ("HF_", E::HuggingFace),
+    ("HUGGINGFACE_", E::HuggingFace),
+    ("REPLICATE_", E::Replicate),
+    ("ELEVENLABS_", E::Elevenlabs),
+    ("DEEPGRAM_", E::Deepgram),
+    ("STRIPE_", E::Stripe),
+    ("SENDGRID_", E::Sendgrid),
+    ("RESEND_", E::Resend),
+    ("TWILIO_", E::Twilio),
+    ("AUTH0_", E::Auth0),
+    ("CLERK_", E::Clerk),
+    ("SUPABASE_", E::Supabase),
+    ("MAPBOX_", E::Mapbox),
+    ("ALGOLIA_", E::Algolia),
+    ("APIFY_", E::Apify),
+    ("BROWSERBASE_", E::Browserbase),
+    ("FIRECRAWL_", E::Firecrawl),
+];
+
+/// The provider whose credential a variable of this name holds.
+pub(super) fn token_provider(name: &str) -> Option<E> {
+    TOKENS
+        .iter()
+        .find(|(start, _)| name.starts_with(start))
+        .filter(|_| super::surface::is_credential_name(name))
+        .map(|(_, provider)| *provider)
+}
+
+/// Command line tools of a provider, with the words that follow the name when
+/// it is a command and not prose.
+pub(super) const COMMANDS: &[(&str, E, &[&str])] = &[
+    (
+        "gh",
+        E::Github,
+        &[
+            "api", "auth", "gist", "issue", "pr", "project", "release", "repo", "run", "search",
+            "secret", "variable", "workflow",
+        ],
+    ),
+    (
+        "glab",
+        E::Gitlab,
+        &["api", "auth", "ci", "issue", "mr", "release", "repo"],
+    ),
+    (
+        "stripe",
+        E::Stripe,
+        &["events", "listen", "login", "trigger"],
+    ),
+    (
+        "supabase",
+        E::Supabase,
+        &[
+            "db",
+            "functions",
+            "gen",
+            "link",
+            "login",
+            "migration",
+            "secrets",
+            "start",
+        ],
+    ),
+    (
+        "firebase",
+        E::Firebase,
+        &[
+            "deploy",
+            "emulators:exec",
+            "emulators:start",
+            "functions:config:set",
+            "use",
+        ],
+    ),
+    (
+        "sentry-cli",
+        E::Sentry,
+        &[
+            "debug-files",
+            "releases",
+            "send-event",
+            "sourcemaps",
+            "upload-dif",
+        ],
+    ),
+    ("claude", E::Anthropic, &["-p", "--print", "mcp"]),
+    ("codex", E::Openai, &["exec", "mcp"]),
 ];
 
 #[cfg(test)]

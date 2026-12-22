@@ -19,9 +19,9 @@ mod services;
 
 pub use delivery::{CiRunner, ReleaseChannel, ScriptFacts};
 pub use services::{
-    AuthKind, CloudflareBindingKind, DeviceCapability, EnvironmentVariables, ExternalHosts,
-    HttpSurface, ProviderCategory, ProviderKind, RouteFramework, RuntimeDependencies, StorageKind,
-    WebScrapingKind,
+    AuthKind, CloudflareBindingKind, DeviceCapability, EnvironmentVariables, EvidenceRole,
+    ExternalHosts, HttpSurface, ProviderCategory, ProviderKind, RouteFramework,
+    RuntimeDependencies, StorageKind, WebScrapingKind,
 };
 
 /// What the code and configuration of first-party files reach out to. Each
@@ -138,17 +138,24 @@ pub struct Touchpoints {
     /// counts once. Cron triggers are under `schedules.cloudflare_cron`. Names
     /// and ids are not recorded. Empty when no Wrangler file binds anything.
     pub cloudflare_bindings: BTreeMap<CloudflareBindingKind, u64>,
-    /// External API and application-service providers in use, keyed by
-    /// provider, from a closed list. Evidence is a package an import names, a
-    /// package a manifest declares, a created type (`ApifyClient`,
-    /// `GoogleGenAI`), or a URL of the provider's API host in a string literal
-    /// or configuration value outside test code. A provider outside the list is
+    /// External API and application-service providers that the product uses,
+    /// keyed by provider, from a closed list. Evidence is a package an import
+    /// names, a package a manifest declares, a created type (`ApifyClient`,
+    /// `GoogleGenAI`), a URL of the provider's API host in a string literal,
+    /// markup or configuration value, or one of the other signs that
+    /// `ProviderKind` lists. A provider seen only in tests, tooling or
+    /// documentation is not here: see `providers_by_role`. A provider outside the list is
     /// not named: see `external_hosts.unrecognized` and
     /// `runtime_dependencies.unclassified`. Browser automation libraries are
     /// tools and are under `browser_automation`. Names, accounts, actor ids and
     /// credentials are never recorded. Each value is the files and evidence
     /// showing that provider.
     pub providers: BTreeMap<ProviderKind, Tally>,
+    /// The same evidence for every part of the repository: per provider, the
+    /// parts it was seen in (`product`, `test`, `tooling`, `documentation`). The
+    /// `product` value is the one in `providers`. A provider with no `product`
+    /// entry is not something the running system needs.
+    pub providers_by_role: BTreeMap<ProviderKind, BTreeMap<EvidenceRole, Tally>>,
     /// Number of distinct providers in `providers` per category. Every category
     /// is present, with 0 when no listed provider of that kind was found.
     pub providers_by_category: BTreeMap<ProviderCategory, u64>,

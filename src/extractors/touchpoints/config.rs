@@ -19,7 +19,7 @@ use super::names::{
     config_key, driver_hit, is_connection_strings_section, name_hits, provider_hit, value_hits,
     Hit, Lang, Reads,
 };
-use super::{scope, Seen};
+use super::{hosts, scope, Seen};
 use crate::extractors::yaml;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +72,7 @@ pub(super) fn wanted(file: &FileInput, kind: Kind, text: &str, is_ci: bool) -> E
     if is_ci || scope::is_test(file) {
         return Extras::default();
     }
-    let hosts = kind != Kind::Yaml || scope::is_config_yaml(file);
+    let hosts = kind != Kind::Yaml || scope::is_config_data(file);
     let kubernetes = kind == Kind::Yaml && text.lines().any(|line| line.starts_with("apiVersion:"));
     Extras {
         hosts,
@@ -129,6 +129,22 @@ fn extras(value: &str, wanted: Extras, seen: &mut Seen) {
     }
 }
 
+/// What a setting's name says: the product's own address, or a provider's
+/// credential. A compose list item is `NAME=value`.
+fn named(key: &str, value: &str, wanted: Extras, seen: &mut Seen) {
+    if !wanted.hosts {
+        return;
+    }
+    let (key, value) = match value.split_once('=') {
+        Some((name, rest)) if key.is_empty() => (name, rest),
+        _ => (key, value),
+    };
+    seen.token(key);
+    if hosts::names_itself(key) {
+        seen.own_url(value.trim_matches(['"', '\'']));
+    }
+}
+
 pub(super) fn read(kind: Kind, text: &str, wanted: Extras, seen: &mut Seen) {
     match kind {
         Kind::Crontab => {
@@ -140,6 +156,7 @@ pub(super) fn read(kind: Kind, text: &str, wanted: Extras, seen: &mut Seen) {
         Kind::Yaml => {
             for entry in yaml::entries(text) {
                 seen.line = entry.line;
+                named(&entry.key, &entry.value, wanted, seen);
                 pair(&entry.path(), &entry.value, seen);
                 extras(&entry.value, wanted, seen);
             }
@@ -204,7 +221,9 @@ fn lines(text: &str, wanted: Extras, seen: &mut Seen, properties: bool) {
             continue;
         };
         let value = line[at + 1..].trim().trim_matches(['"', '\'']);
-        pair(line[..at].trim(), value, seen);
+        let key = line[..at].trim();
+        named(key, value, wanted, seen);
+        pair(key, value, seen);
         extras(value, wanted, seen);
     }
 }

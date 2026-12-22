@@ -228,3 +228,242 @@ fn a_model_of_an_installed_package_is_not_a_missing_model() {
     assert_eq!(onnx["files"], 1);
     assert_eq!(onnx["gitignored"], 1, "models/c.onnx");
 }
+
+fn hosts(report: &Value) -> (u64, u64, Vec<String>) {
+    let hosts = &report["touchpoints"]["external_hosts"];
+    let names = hosts["unrecognized_names"].as_array();
+    (
+        hosts["recognized"].as_u64().unwrap(),
+        hosts["own"].as_u64().unwrap(),
+        names
+            .into_iter()
+            .flatten()
+            .map(|name| name.as_str().unwrap().replace("external:", ""))
+            .collect(),
+    )
+}
+
+#[test]
+fn markup_shows_what_a_page_loads_and_where_it_posts() {
+    let report = plain(&[
+        (
+            "index.html",
+            "<!doctype html>\n<head>\n<link rel=\"canonical\" href=\"https://acme-shop.jp/\">\n\
+             <link href='https://fonts.acme-cdn.com/a.css' rel=stylesheet>\n\
+             <script src=\"//widgets.acme-chat.io/v1.js\" async></script>\n\
+             <script>const u = '<img src=\"https://in-a-script.co/x\">';</script>\n</head>\n\
+             <!-- <script src=\"https://in-a-comment.co/x.js\"></script> -->\n\
+             <a href=\"https://a-link.co/\">x</a>\n\
+             <iframe src=\"https://www.google.com/maps?q=a\"></iframe>\n\
+             <form method=post action=\"https://forms.acme-mail.co/f/1\"></form>\n\
+             <img src=\"/logo.png\"><img src=\"https://acme-shop.jp/og.png\">\n",
+        ),
+        (
+            "src/Card.vue",
+            "<template><img src=\"https://img.acme-photos.co/a.png\"></template>\n<script>\nexport default {};\n</script>\n",
+        ),
+        ("docs/api.html", "<script src=\"https://in-the-docs.co/a.js\"></script>\n"),
+    ]);
+    assert_eq!(
+        hosts(&report),
+        (
+            1,
+            1,
+            [
+                "fonts.acme-cdn.com",
+                "forms.acme-mail.co",
+                "img.acme-photos.co",
+                "widgets.acme-chat.io"
+            ]
+            .map(String::from)
+            .to_vec()
+        )
+    );
+    assert_eq!(
+        report["touchpoints"]["providers"]["google_maps"]["files"],
+        1
+    );
+}
+
+#[test]
+fn hosts_of_json_the_code_reads_docker_and_nested_variables() {
+    let report = plain(&[
+        (
+            "src/app.ts",
+            "import photos from './photos.json';\nimport more from '@/data/more.json';\n\
+             const bundles = JSON.parse(readFileSync(join(root, 'bundles.json'), 'utf8'));\n",
+        ),
+        ("src/photos.json", "{\"a\": [\"https://img.brand-one.co/1.jpg\", \"https://img.brand-one.co/2.jpg\"]}\n"),
+        ("src/data/more.json", "{\"a\": \"https://img.brand-two.co/1.jpg\"}\n"),
+        ("other/more.json", "{\"a\": \"https://not-imported.co\"}\n"),
+        ("src/unread.json", "{\"a\": \"https://unread.co\"}\n"),
+        ("etc/bundles.json", "{\"mcp\": {\"url\": \"https://mcp.linear.app/mcp\"}}\n"),
+        (
+            "wrangler.jsonc",
+            "{ \"vars\": { \"SITE_URL\": \"https://shop.acme.workers.dev\",\n\
+             \"MAP\": { \"a\": { \"webhooks\": [\"https://hooks.acme-inside.co/x\"] } } },\n\
+             \"routes\": [{ \"pattern\": \"acme-shop.jp/*\", \"zone_name\": \"acme-shop.jp\" }] }\n",
+        ),
+        (
+            "Dockerfile",
+            "FROM node:22\n# https://in-a-comment.co\nRUN curl -fsSL https://get.acme-tool.co/install.sh | sh\n\
+             RUN git config --system credential.https://git.acme-code.co.helper '!x'\n",
+        ),
+    ]);
+    let hosts_found = hosts(&report);
+    assert_eq!((hosts_found.0, hosts_found.1), (1, 2));
+    assert_eq!(
+        hosts_found.2,
+        [
+            "get.acme-tool.co",
+            "git.acme-code.co",
+            "hooks.acme-inside.co",
+            "img.brand-one.co",
+            "img.brand-two.co"
+        ]
+    );
+    assert_eq!(report["touchpoints"]["external_hosts"]["only_in_json"], 2);
+    assert_eq!(report["touchpoints"]["providers"]["linear"]["files"], 1);
+}
+
+#[test]
+fn the_products_own_address_is_not_an_external_system() {
+    let own = |files: &[(&str, &str)]| {
+        let mut files = files.to_vec();
+        files.push(("src/a.js", "fetch('https://acme-shop.jp/api');\n"));
+        let found = hosts(&plain(&files));
+        (found.1, found.2.len())
+    };
+    for files in [
+        &[("CNAME", "acme-shop.jp\n")][..],
+        &[(
+            "public/robots.txt",
+            "User-agent: *\nSitemap: https://acme-shop.jp/sitemap.xml\n",
+        )],
+        &[(
+            "public/sitemap.xml",
+            "<urlset><url><loc>https://acme-shop.jp/a</loc></url></urlset>\n",
+        )],
+        &[("package.json", "{\"homepage\": \"https://acme-shop.jp\"}\n")],
+        &[(
+            "astro.config.mjs",
+            "export default defineConfig({ site: 'https://acme-shop.jp' });\n",
+        )],
+        &[(
+            ".env.example",
+            "NEXT_PUBLIC_SITE_URL=https://acme-shop.jp\n",
+        )],
+        &[(
+            "src/site.ts",
+            "export const SITE_URL = 'https://acme-shop.jp';\n",
+        )],
+    ] {
+        assert_eq!(own(files), (1, 0), "{}", files[0].0);
+    }
+    assert_eq!(own(&[("README.md", "https://acme-shop.jp\n")]), (0, 1));
+    // The home page of a repository on a shared host names no address of its own.
+    let shared = hosts(&plain(&[
+        (
+            "package.json",
+            "{\"homepage\": \"https://github.com/acme/shop#readme\"}\n",
+        ),
+        ("src/a.js", "open('https://github.com/acme/other');\n"),
+    ]));
+    assert_eq!((shared.1, shared.2.len()), (0, 1));
+    // A sentence with an address in it is not an address the code calls.
+    let prose = hosts(&plain(&[(
+        "src/a.js",
+        "const source = 'https://papers.acme.co/chart.txt, as published';\n",
+    )]));
+    assert_eq!(prose.2.len(), 0);
+}
+
+#[test]
+fn a_service_behind_a_command_or_a_token_is_named() {
+    let github = |files: &[(&str, &str)]| {
+        plain(files)["touchpoints"]["providers"]["github"]["files"].clone()
+    };
+    for (name, files) in [
+        ("spawned", &[("src/a.ts", "spawn('gh', ['pr', 'create']);\n")][..]),
+        ("shell line", &[("src/a.py", "subprocess.run('cd x && gh pr list', shell=True)\n")]),
+        ("list", &[("src/a.py", "subprocess.run(['gh', 'api', path])\n")]),
+        (
+            "image",
+            &[("Dockerfile", "FROM node:22\nRUN git config --system a.helper '!gh auth git-credential'\n")],
+        ),
+        (
+            "token and clone",
+            &[(
+                "src/a.ts",
+                "const t = process.env.GITHUB_TOKEN;\nexec(`git clone ${u}`);\nconst u = `https://x:${t}@github.com/acme/a.git`;\n",
+            )],
+        ),
+        (
+            "token elsewhere",
+            &[
+                ("config/bundles.json", "{\"tokenEnv\": \"GITHUB_TOKEN\"}\n"),
+                ("src/a.ts", "export const base = 'https://github.com';\n"),
+            ],
+        ),
+    ] {
+        assert_eq!(github(files), 1, "{name}");
+    }
+    for (name, files) in [
+        ("token alone", &[("src/a.ts", "const t = process.env.GITHUB_TOKEN;\n")][..]),
+        ("link alone", &[("src/a.ts", "open('https://github.com/acme/a');\n")]),
+        ("a word", &[("src/a.ts", "run('gh');\nlog('gh pr');\n")]),
+        (
+            "CI",
+            &[(
+                ".github/workflows/a.yml",
+                "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: gh pr list\n        env:\n          GITHUB_TOKEN: a\n",
+            )],
+        ),
+    ] {
+        assert_eq!(github(files), Value::Null, "{name}");
+    }
+}
+
+#[test]
+fn a_provider_says_in_which_part_it_was_seen() {
+    let report = plain(&[
+        (
+            "src/a.ts",
+            "import Stripe from 'stripe';\nfetch('https://api.openai.com/v1');\n",
+        ),
+        (
+            "tests/a.test.ts",
+            "fetch('https://api.openai.com/v1');\nfetch('https://api.x.ai/v1');\n",
+        ),
+        (
+            "scripts/seed.ts",
+            "import { Client } from '@notionhq/client';\n",
+        ),
+        ("scripts/pr.sh", "#!/bin/sh\ngh pr create --fill\n"),
+        (
+            "docs/board/app.js",
+            "fetch('https://api.linear.app/graphql');\n",
+        ),
+        ("Dockerfile", "FROM node:22\nRUN gh auth status\n"),
+    ]);
+    let touchpoints = &report["touchpoints"];
+    let one = json!({"files": 1, "evidence": 1});
+    assert_eq!(
+        touchpoints["providers_by_role"],
+        json!({
+            "openai": {"product": one, "test": one},
+            "stripe": {"product": one},
+            "xai": {"test": one},
+            "notion": {"tooling": one},
+            "github": {"product": one, "tooling": one},
+            "linear": {"documentation": one},
+        })
+    );
+    let product: Vec<&String> = touchpoints["providers"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .collect();
+    assert_eq!(product, ["github", "openai", "stripe"]);
+    assert_eq!(touchpoints["providers_by_category"]["business_data"], 1);
+}

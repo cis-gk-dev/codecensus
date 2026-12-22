@@ -17,7 +17,7 @@ use crate::report::{
 };
 
 use super::names::Hit;
-use super::{delivery, devices, ops, wrangler, Seen};
+use super::{commands, delivery, devices, ops, wrangler, Seen};
 use crate::extractors::yaml;
 
 #[derive(Default)]
@@ -86,7 +86,7 @@ fn is_yaml(file: &FileInput) -> bool {
     file.has_extension("yml") || file.has_extension("yaml")
 }
 
-fn is_dockerfile(file: &FileInput) -> bool {
+pub(super) fn is_dockerfile(file: &FileInput) -> bool {
     let name = file.name_lowercase();
     name == "dockerfile"
         || name == "containerfile"
@@ -249,6 +249,9 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
         delivery::count_channels(text, &mut found.delivery);
         ci_schedules(system, text, seen);
     }
+    if ci.is_none() && delivery::is_script(file) {
+        commands::of_script(text, seen);
+    }
     if delivery::is_script(file) {
         delivery::script(text, &mut found.delivery);
     } else if name == "package.json" {
@@ -269,6 +272,7 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
     if is_dockerfile(file) {
         found.dockerfiles += 1;
         dockerfile(text, found);
+        commands::of_dockerfile(text, seen);
     }
     if file.has_extension("tf") {
         bump(&mut found.iac, IacKind::Terraform, 1);

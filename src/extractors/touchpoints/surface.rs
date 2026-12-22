@@ -18,7 +18,7 @@ use crate::report::{
 };
 
 use super::names::{driver_hit, Hit, Lang};
-use super::{hosts, scope, Seen};
+use super::{commands, hosts, markup, scope, Seen};
 
 /// How the clients of one SDK are created: at the vendor's own endpoint, at
 /// another one, or with options that cannot be read.
@@ -253,6 +253,30 @@ const VERIFY_FUNCTIONS: &[&str] = &[
     "validateExpressRequest",
 ];
 
+/// Functions that start a program. `run` and `call` count for `subprocess` only.
+const STARTERS: &[&str] = &[
+    "exec",
+    "execSync",
+    "execAsync",
+    "execFile",
+    "execFileSync",
+    "execa",
+    "execaSync",
+    "spawn",
+    "spawnSync",
+    "check_output",
+    "check_call",
+    "Popen",
+    "create_subprocess_exec",
+    "create_subprocess_shell",
+    "system",
+    "popen",
+    "shell_exec",
+    "passthru",
+    "proc_open",
+    "ProcessBuilder",
+];
+
 const GUARD_FUNCTIONS: &[&str] = &[
     "bearerAuth",
     "basicAuth",
@@ -406,7 +430,13 @@ impl<'a> Walk<'a> {
         }
         self.at(node);
         if value.contains("://") && !self.is_link(node) {
+            if self.names_itself(node) {
+                self.seen.own_url(value);
+            }
             self.seen.url(value);
+        }
+        if value.len() <= 200 && value.ends_with(".json") {
+            self.seen.json_refs.insert(value.to_string());
         }
         if value.len() > 40 && is_queue_query(value) {
             self.seen.use_of(Hit::Queue(QueueKind::DatabaseQueue));
@@ -436,9 +466,43 @@ impl<'a> Walk<'a> {
                 return false;
             };
             if parent.kind() == "jsx_attribute" {
-                return parent
+                let href = parent
                     .named_child(0)
                     .is_some_and(|name| self.text(name) == "href");
+                return href && !self.up(parent).is_some_and(|tag| self.is_loading_link(tag));
+            }
+            up = self.up(parent);
+        }
+        false
+    }
+
+    /// `<link rel="stylesheet" ...>` and the like, whose `href` a page loads.
+    fn is_loading_link(&self, tag: Node<'a>) -> bool {
+        let is_link = tag
+            .child_by_field_name("name")
+            .is_some_and(|name| self.text(name) == "link");
+        is_link
+            && markup::LOADING_RELS
+                .iter()
+                .any(|rel| self.compact(tag).contains(rel))
+    }
+
+    /// A string that a setting for the product's own address holds: a variable
+    /// or property of such a name, or `site` in a config file.
+    fn names_itself(&self, node: Node<'a>) -> bool {
+        let mut up = self.up(node);
+        for _ in 0..4 {
+            let Some(parent) = up else {
+                return false;
+            };
+            let name = parent
+                .child_by_field_name("name")
+                .or_else(|| parent.child_by_field_name("key"))
+                .or_else(|| parent.child_by_field_name("left"));
+            if let Some(name) = name.filter(|name| name.byte_range().len() <= 60) {
+                let name = literal(self.text(name));
+                return hosts::names_itself(name)
+                    || (name == "site" && self.file.file_stem().ends_with(".config"));
             }
             up = self.up(parent);
         }
@@ -595,6 +659,7 @@ impl<'a> Walk<'a> {
         if GUARD_FUNCTIONS.contains(&last.as_str()) || callee == "passport.authenticate" {
             self.hit(node, Hit::Auth(AuthKind::RouteGuard));
         }
+        self.program(node, &callee, &last, &args, first);
         match self.lang {
             Lang::Js => self.js_call(node, &callee, &last, &args, first),
             Lang::Python => self.python_call(node, &callee, &last, &args, first),
@@ -652,6 +717,41 @@ impl<'a> Walk<'a> {
                     self.env(first);
                 }
             }
+        }
+    }
+
+    /// A provider's command line tool that the code starts: `spawn('gh', args)`,
+    /// `run(['gh', 'pr'])`, `exec('gh pr create')`.
+    fn program(
+        &mut self,
+        node: Node<'a>,
+        callee: &str,
+        last: &str,
+        args: &[Node<'a>],
+        first: Option<&'a str>,
+    ) {
+        let starts = match last {
+            "run" | "call" => callee.contains("subprocess"),
+            "new" => callee.ends_with("Command::new"),
+            _ => STARTERS.contains(&last),
+        };
+        if !starts {
+            return;
+        }
+        let list = args
+            .first()
+            .filter(|arg| matches!(arg.kind(), "array" | "list" | "array_creation_expression"))
+            .and_then(|list| list.named_child(0))
+            .map(|item| literal(self.text(item)));
+        let found: Vec<ProviderKind> = match (first, list) {
+            (Some(line), _) if line.contains(' ') => commands::in_line(line).collect(),
+            (Some(program), _) | (None, Some(program)) => {
+                commands::named(program).into_iter().collect()
+            }
+            _ => Vec::new(),
+        };
+        for provider in found {
+            self.hit(node, Hit::Provider(provider));
         }
     }
 
