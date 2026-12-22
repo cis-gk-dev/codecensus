@@ -566,9 +566,12 @@ fn placeholder_flag_is_true_for_placeholder_words_and_templates() {
 
 #[test]
 fn path_classes_cover_test_fixture_example_config_and_source() {
-    use crate::extract::FileInput;
     use crate::report::PathClass;
-    let class = |path: &str| super::path_class(&FileInput::for_test(path, ""));
+    let class = |path: &str| {
+        let mut dirs: Vec<String> = path.to_lowercase().split('/').map(str::to_string).collect();
+        let name = dirs.pop().unwrap();
+        super::path_class(&dirs, &name)
+    };
     assert_eq!(class("tests/orders.py"), PathClass::Test);
     assert_eq!(class("src/order.spec.js"), PathClass::Test);
     assert_eq!(class("fixtures/credentials.json"), PathClass::Fixture);
@@ -578,4 +581,73 @@ fn path_classes_cover_test_fixture_example_config_and_source() {
     assert_eq!(class(".env"), PathClass::Config);
     assert_eq!(class("src/settings.properties"), PathClass::Config);
     assert_eq!(class("src/orders.py"), PathClass::Source);
+}
+
+#[test]
+fn webhook_urls_count_with_a_real_token_only() {
+    let token = ["q7Zr_2Lk", "Vw9-Xb4N", "tYp0Mh6J"].concat().repeat(3)[..68].to_string();
+    for host in ["discord.com", "discordapp.com", "ptb.discord.com"] {
+        for version in ["", "v10/"] {
+            let url = [
+                "https://",
+                host,
+                "/api/",
+                version,
+                "webhooks/1234567890123456789/",
+                &token,
+            ]
+            .concat();
+            one(&format!("hook = \"{url}\""), CODE, SecretKind::WebhookUrl);
+            // Under a key that the config rules read, still one finding.
+            one(
+                &format!("  \"webhook_token\": \"{url}\","),
+                CONFIG,
+                SecretKind::WebhookUrl,
+            );
+        }
+    }
+    let base = ["https://discord", ".com/api/webhooks/"].concat();
+    // Documentation: too short, a template, one repeated character.
+    none(&format!("{base}123/abc"), CONFIG);
+    none(&format!("{base}1234567890123456789/${{TOKEN}}"), CONFIG);
+    none(
+        &format!("{base}1234567890123456789/{}", "x".repeat(68)),
+        CONFIG,
+    );
+    // Another path of the same API, and another host.
+    none(
+        &format!("https://discord.com/api/channels/1234567890123456789/{token}"),
+        CODE,
+    );
+    none(
+        &format!("https://example.test/api/webhooks/1234567890123456789/{token}"),
+        CODE,
+    );
+
+    let workflow = [
+        "https://prod-12.westus.logic.",
+        "azure.com:443/workflows/0123456789abcdef0123456789abcdef/triggers/manual/paths/invoke",
+        "?api-version=2016-06-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=",
+    ]
+    .concat();
+    one(
+        &format!("url: {workflow}{}", &token[..43]),
+        CONFIG,
+        SecretKind::WebhookUrl,
+    );
+    none(&format!("url: {workflow}<signature>"), CONFIG);
+}
+
+#[test]
+fn a_documentation_slack_webhook_does_not_count() {
+    let url = ["https://hooks.", "slack.com/services/T00000000/B00000000/"].concat();
+    none(&format!("{url}{}", "X".repeat(24)), CONFIG);
+}
+
+#[test]
+fn equal_values_share_a_fingerprint_and_different_ones_do_not() {
+    let print = |text: &str| scan(text, CODE).details[0].fingerprint;
+    let first = print("password = \"Hunt3rTw0Qz\"");
+    assert_eq!(first, print("db.password: 'Hunt3rTw0Qz'"));
+    assert_ne!(first, print("password = \"Hunt3rTw0Qy\""));
 }

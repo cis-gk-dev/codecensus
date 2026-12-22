@@ -3,7 +3,8 @@
 //!
 //! The syntax tree tells a comment from a string and an identifier from a
 //! keyword, so a `//` inside a string is not a comment and a Japanese string
-//! literal is neither. Java, C#, JavaScript, TypeScript, PHP, Dart, Rust, Python, Kotlin and Swift are read. The
+//! literal is neither. Java, C#, JavaScript, TypeScript, PHP, Dart, Rust, Python, Kotlin and Swift are read, and
+//! the scripts of component files. The
 //! engine has already decoded Shift-JIS and EUC-JP files to UTF-8, so the text
 //! seen here does not depend on the file's encoding.
 //!
@@ -12,7 +13,7 @@
 
 use tree_sitter::Node;
 
-use super::parse::{source_language, syntax_tree};
+use super::parse::{is_source, source_trees};
 use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{permille, Sections, SourceLanguage, TextCounts, TextShares};
 
@@ -78,12 +79,12 @@ fn is_identifier(language: SourceLanguage, kind: &str) -> bool {
     }
 }
 
-fn read(language: SourceLanguage, root: Node<'_>, source: &str) -> TextCounts {
+fn read(language: SourceLanguage, roots: Vec<Node<'_>>, source: &str) -> TextCounts {
     let mut counts = TextCounts {
         files: 1,
         ..TextCounts::default()
     };
-    let mut stack = vec![root];
+    let mut stack = roots;
     while let Some(node) = stack.pop() {
         let kind = node.kind();
         if kind.ends_with("comment") {
@@ -115,7 +116,8 @@ fn read(language: SourceLanguage, root: Node<'_>, source: &str) -> TextCounts {
 }
 
 impl Extractor for TextExtractor {
-    type Partial = Read;
+    /// `None` for a component whose only code is in its markup.
+    type Partial = Option<Read>;
 
     fn name(&self) -> &'static str {
         "text"
@@ -124,28 +126,29 @@ impl Extractor for TextExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == crate::report::Origin::FirstParty
-            && source_language(file).is_some()
+            && is_source(file)
     }
 
-    fn extract(&self, file: &FileInput) -> Result<Read, Failure> {
+    fn extract(&self, file: &FileInput) -> Result<Option<Read>, Failure> {
         let text = file.text().ok_or_else(Failure::internal)?;
-        let (language, grammar) = source_language(file).ok_or_else(Failure::internal)?;
-        let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
-        let root = tree.root_node();
-        Ok(Read {
-            language,
-            counts: read(language, root, text),
-            syntax_errors: root.has_error(),
-        })
+        let Some(source) = source_trees(file)? else {
+            return Ok(None);
+        };
+        let roots = source.trees.iter().map(|t| t.root_node()).collect();
+        Ok(Some(Read {
+            language: source.language,
+            counts: read(source.language, roots, text),
+            syntax_errors: source.syntax_errors,
+        }))
     }
 
-    fn has_syntax_errors(&self, partial: &Read) -> bool {
-        partial.syntax_errors
+    fn has_syntax_errors(&self, partial: &Option<Read>) -> bool {
+        partial.as_ref().is_some_and(|read| read.syntax_errors)
     }
 
-    fn finish(&self, partials: Vec<Read>, _: &Scan, report: &mut Sections) {
+    fn finish(&self, partials: Vec<Option<Read>>, _: &Scan, report: &mut Sections) {
         let section = &mut *report.text;
-        for read in partials {
+        for read in partials.into_iter().flatten() {
             section.totals.add(&read.counts);
             section
                 .languages
@@ -173,7 +176,7 @@ mod tests {
 
     fn counts(path: &str, text: &str) -> TextCounts {
         let file = FileInput::for_test(path, text);
-        TextExtractor.extract(&file).unwrap().counts
+        TextExtractor.extract(&file).unwrap().unwrap().counts
     }
 
     #[test]

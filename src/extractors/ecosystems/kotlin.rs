@@ -11,6 +11,7 @@
 
 use tree_sitter::Node;
 
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::manifests::gradle;
 use crate::extractors::parse::syntax_tree;
@@ -191,6 +192,7 @@ fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
                     .trim_end_matches(';');
                 let name = raw.split(" as ").next().unwrap_or(raw).trim();
                 let name: String = name.chars().filter(|c| !c.is_whitespace()).collect();
+                found.ml(ml::jvm(&name));
                 for indicator in indicators_for_import(name.trim_end_matches(".*")) {
                     found.evidence(indicator, 1);
                 }

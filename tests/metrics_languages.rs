@@ -496,7 +496,10 @@ fn hashed_and_aggregate_reports_leak_no_name() {
     ];
     for (name, leaks) in names {
         for level in ["hashed", "aggregate"] {
-            let text = scan(name, &["--privacy", level]);
+            // Keys of `touchpoints.http_surface`, not names from the fixture.
+            let text = scan(name, &["--privacy", level])
+                .replace("\"express\":", "")
+                .replace("\"routes\":", "");
             for leak in leaks {
                 assert!(!text.contains(leak), "{name} {level}: leaked {leak}");
             }

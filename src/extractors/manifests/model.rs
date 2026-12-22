@@ -5,8 +5,27 @@
 
 use std::collections::HashMap;
 
-use crate::extract::{Dialect, FileKey, PackageSystem, RegistryKind};
-use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, RuntimeKind, Scope};
+use crate::extract::{Dialect, FileKey, PackageSystem, RegistryKind, Spec};
+use crate::report::{
+    BuildSystem, DependencyRole, OtherSource, Platform, RegistrySource, RuntimeKind, Scope,
+};
+
+/// Stand-ins for a version, written by the readers whose format names a source
+/// in a field of its own. `Spec::parse` reads the first as `local` and the
+/// others as `external`, like the npm versions they are the start of.
+pub(super) const LOCAL: &str = "file:";
+pub(super) const GIT: &str = "git+https:";
+pub(super) const URL: &str = "https://";
+pub(super) const REGISTRY: &str = "registry+https://";
+
+/// The marker of a source that is a repository of this kind.
+pub(super) fn marker(kind: RegistryKind) -> &'static str {
+    match kind {
+        RegistryKind::Vcs => GIT,
+        RegistryKind::Local => LOCAL,
+        _ => REGISTRY,
+    }
+}
 
 /// One declared dependency, plugin, parent or bill of materials.
 #[derive(Debug, Clone)]
@@ -19,6 +38,50 @@ pub(super) struct RawDep {
     pub version: Option<String>,
     /// How many `features` a Cargo dependency enables. 0 for the others.
     pub features: u64,
+}
+
+impl RawDep {
+    /// The source the version text names, when it is not a version. An npm
+    /// alias (`npm:other@1`) comes from the registry, under another name.
+    pub fn other_source(&self) -> Option<OtherSource> {
+        if !names_a_source(self.system) {
+            return None;
+        }
+        let text = self.version.as_deref()?.trim();
+        match Spec::parse(Dialect::Npm, text) {
+            Spec::Local => Some(OtherSource::Local),
+            Spec::External if text.starts_with("npm:") => None,
+            Spec::External if text.starts_with(REGISTRY) => Some(OtherSource::OtherRegistry),
+            Spec::External => Some(url_source(text)),
+            _ => None,
+        }
+    }
+}
+
+/// Whether a version of this system can be a source reference.
+pub(super) fn names_a_source(system: PackageSystem) -> bool {
+    matches!(
+        system,
+        PackageSystem::Npm
+            | PackageSystem::Pub
+            | PackageSystem::Cargo
+            | PackageSystem::Pypi
+            | PackageSystem::SwiftPm
+    )
+}
+
+/// A source reference that is not local: a plain URL to a file, or git. What
+/// has no scheme is a git host shorthand (`acme/lib`, `git@host:acme/lib`).
+pub(super) fn url_source(text: &str) -> OtherSource {
+    let path = text.split(['#', '?']).next().unwrap_or("");
+    let file = (text.starts_with("https://") || text.starts_with("http://"))
+        && !path.ends_with(".git")
+        && !path.contains("://codeload.github.com/");
+    if file {
+        OtherSource::Url
+    } else {
+        OtherSource::Git
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -68,6 +131,8 @@ pub(super) struct Project {
     /// `finish` resolves properties and splits `a;b`.
     pub tfms: Vec<String>,
     pub engines: Vec<RawEngine>,
+    /// Pinned tool versions (`packageManager` of a `package.json`).
+    pub pins: Vec<RawPin>,
     /// Rust editions as written (`2021`).
     pub editions: Vec<String>,
     pub local_file_deps: u64,
@@ -98,6 +163,7 @@ impl Project {
             runtimes: Vec::new(),
             tfms: Vec::new(),
             engines: Vec::new(),
+            pins: Vec::new(),
             editions: Vec::new(),
             local_file_deps: 0,
             references: Vec::new(),
@@ -117,4 +183,18 @@ pub(super) struct Links {
     /// The project that owns the children, when it exists.
     pub root: Option<FileKey>,
     pub children: Vec<FileKey>,
+    /// npm scopes (`@acme`) an `.npmrc` or `.yarnrc.yml` sends to another
+    /// registry, for `root` and the projects below it.
+    pub scopes: Vec<String>,
+    /// Plugin versions of a `settings.gradle`.
+    pub runtimes: Vec<RawRuntime>,
+}
+
+/// A version that a pin file or a CI workflow states, as written; `finish`
+/// keeps it when it is a `Version`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct RawPin {
+    pub platform: Platform,
+    pub kind: RuntimeKind,
+    pub value: String,
 }

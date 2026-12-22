@@ -5,12 +5,13 @@
 //! Every key is a variant of a closed enum and every value is a count. No test
 //! name, comment, identifier or secret value can be held by these types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::ecosystems::Tally;
+use crate::extract::FileKey;
 use crate::privacy::Ident;
 
 /// A source language the `tests` and `text` sections read with a parser: Java,
@@ -44,8 +45,13 @@ pub enum SourceLanguage {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Tests {
     /// Count of first-party source files that are test files by file-name or
-    /// directory convention.
+    /// directory convention, by the same rule as the `test` role of
+    /// `inventory.roles`.
     pub test_files: u64,
+    /// Of `test_files`, those in which no test function is recognized: helpers,
+    /// fixtures and setup files, scripts kept in a test folder, and tests of a
+    /// framework the extractor does not know.
+    pub test_files_without_tests: u64,
     /// Count of test functions in test files: methods with a test attribute
     /// or annotation (such as JUnit `@Test`, xUnit `[Fact]`, NUnit `[Test]`,
     /// MSTest `[TestMethod]`), PHPUnit methods (a `test*` method of a class that
@@ -59,10 +65,25 @@ pub struct Tests {
     /// or `@Ignore`, TestNG `@Test(enabled = false)`, xUnit `Fact`/`Theory`
     /// with `Skip = ...`, NUnit or MSTest `[Ignore]`, JS `it.skip`,
     /// `test.skip`, `xit` or `xtest`, Dart `skip:`, PHPUnit `markTestSkipped`
-    /// or `#[Ignore]`, Python `@pytest.mark.skip`, `skipif`, `@unittest.skip`
+    /// or `#[Ignore]`, Python `@pytest.mark.skip`, `@unittest.skip`
     /// or `skipTest(...)`, Rust `#[ignore]`, Kotlin `@Disabled` or `@Ignore`,
-    /// Swift `XCTSkip` or `.disabled(...)`.
+    /// Swift `XCTSkip` or `.disabled(...)`. A JS test inside `describe.skip` or
+    /// `xdescribe` counts. A test skipped only under a condition does not: see
+    /// `conditionally_skipped_tests`.
     pub skipped_tests: u64,
+    /// Count of places in JS and Python test files where a condition decides
+    /// whether tests run: JS `skipIf(...)` and `runIf(...)`, `cond ? it :
+    /// it.skip`, `test.skip(cond, 'reason')`, a `skip` option that is an
+    /// expression and a skipped test or suite inside an `if`; Python `skipif`,
+    /// `skipIf` and `skipUnless` decorators and a module's `pytestmark` with
+    /// `skipif`. Test files include helpers, so a guard written once in a
+    /// helper counts once.
+    pub conditional_skips: u64,
+    /// Count of test functions under a condition that `conditional_skips`
+    /// counts in the same file. They are not in `skipped_tests`: whether they
+    /// run is known only where they run. Tests declared through a helper of
+    /// another file are not counted.
+    pub conditionally_skipped_tests: u64,
     /// Count of focused test functions: JS `it.only`, `test.only`, `fit`
     /// and `ftest`.
     pub focused_tests: u64,
@@ -132,6 +153,8 @@ pub struct Tests {
 pub struct LanguageTests {
     /// Count of test files in this language.
     pub test_files: u64,
+    /// Of `test_files`, those in which no test function is recognized.
+    pub test_files_without_tests: u64,
     /// Count of lines with code in this language's test files.
     pub test_lines: u64,
     /// Count of first-party source files in this language that are not test
@@ -402,7 +425,11 @@ pub struct TextShares {
 /// The `secrets` section: likely secrets counted by kind. Only counts: no
 /// value, no part of one, no file name and no location is kept. Detection is
 /// by patterns and entropy over readable first-party text files, comments
-/// included. Files that `coverage` lists as skipped are not read. The section is the same at every privacy level.
+/// included. A minified file is searched for token formats, and line by line
+/// where its lines are short enough; other files that `coverage` lists as
+/// skipped are not read. The section is the same at every privacy level,
+/// except for `findings`. A count of zero means that no known pattern matched,
+/// not that there is no secret.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Secrets {
     /// Readable first-party text files scanned.
@@ -412,10 +439,21 @@ pub struct Secrets {
     /// Count of likely secrets of all kinds. The sum of
     /// `kinds[..].occurrences`.
     pub total: u64,
+    /// Findings by whether the file that holds them has a file at its
+    /// relative path in the `HEAD` tree, with fixed keys `present_at_head`,
+    /// `absent_at_head` and `unknown`. `present_at_head` means `HEAD`'s tree
+    /// holds a blob or symlink at the path; the working file may differ from
+    /// `HEAD`. `absent_at_head` means `HEAD` was read and has no file at the
+    /// path, so the file is untracked or staged only. `unknown` means
+    /// `--no-git`, no repository at the scan root, or `HEAD` or its tree
+    /// could not be read. A key with no finding is absent. The sums of
+    /// `files` and `occurrences` equal `files_with_secrets` and `total`. Only
+    /// counts; no path is kept. The same at every privacy level.
+    pub tracking: BTreeMap<String, SecretCount>,
     /// Files and occurrences by secret kind: `aws_access_key`,
     /// `private_key_pem`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
-    /// `google_api_key`, `connection_string_password`, `password_assignment`
-    /// and `high_entropy_value`. A kind with no hit is absent. Values are
+    /// `google_api_key`, `webhook_url`, `connection_string_password`,
+    /// `password_assignment` and `high_entropy_value`. A kind with no hit is absent. Values are
     /// never recorded. The per-line rules run in the order listed above, from
     /// `aws_access_key` to `high_entropy_value` (config files only), and a
     /// later rule skips text an earlier one took. A token or connection URL
@@ -452,6 +490,124 @@ pub struct Secrets {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schemars(default)]
     pub findings: Vec<SecretFinding>,
+    /// Per-file hit counts for the engine's Git membership join. Never
+    /// serialized or described in the schema.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) file_hits: BTreeMap<FileKey, u64>,
+    /// Likely secrets that git history holds and the scanned files do not.
+    pub history: SecretHistory,
+    /// Hashes of the values found, under a key of this process, for telling
+    /// which history values are still in the tree. Never serialized or
+    /// described in the schema.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) fingerprints: HashSet<u64>,
+}
+
+/// Likely secrets in git history: values that a commit reachable from `HEAD`
+/// added and that no scanned file holds any more. The same rules as for the
+/// files read each version of a first-party text file that a non-merge commit
+/// added, changed or removed and that the working tree no longer has, deleted
+/// files included. Paths left out by `--include` / `--exclude` and vendored or
+/// generated files are not read. Counts only: no value, path or commit is
+/// kept. The same at every privacy level.
+///
+/// The cost is bounded: text over 1 MiB in one version is not searched, and the
+/// search ends after 512 MiB of file versions or a quarter of
+/// `--git-timeout`. `blobs_skipped` and `stopped` say when that left something
+/// out, and `commits_unreadable` when the repository itself lacks a part. History outside `HEAD` (other branches, a shallow clone's missing
+/// part) is not searched.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SecretHistory {
+    /// Whether the history of at least one repository was searched. False with
+    /// `--no-git`, with no repository at a scan root, and when none could be
+    /// read; the counts are then 0 and say nothing.
+    pub scanned: bool,
+    /// Non-merge commits whose changes were given to the search.
+    pub commits: u64,
+    /// Commits whose changes are unknown because the commit, its parent or one
+    /// of their trees could not be read: a damaged repository or a partial
+    /// clone without trees. Their file versions are in no other count here, and
+    /// what comes before an unreadable commit is not known at all. The boundary
+    /// of a shallow clone is not counted; `coverage.git.shallow_repositories`
+    /// says that there is one.
+    pub commits_unreadable: u64,
+    /// Distinct file versions read as text and searched.
+    pub blobs: u64,
+    /// Bytes of those versions.
+    pub bytes: u64,
+    /// Distinct file versions not searched: text over 1 MiB, any content over
+    /// 32 MiB, an object that could not be read (a partial clone), or what was
+    /// left when the time ran out. Binary versions are not counted.
+    pub blobs_skipped: u64,
+    /// Present when a limit ended the search early.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub stopped: Option<SecretHistoryLimit>,
+    /// Distinct values, placeholders left out. A value counts once, however
+    /// many commits or files hold it. The sum of `kinds`, and of
+    /// `path_classes`.
+    pub total: u64,
+    /// Those values by kind. A kind with no value is absent.
+    pub kinds: BTreeMap<SecretKind, u64>,
+    /// Those values by the kind of path that held them, as in
+    /// `secrets.path_classes`; the first one the search met, newest commits
+    /// first. A class with no value is absent.
+    pub path_classes: BTreeMap<PathClass, u64>,
+    /// Distinct values that look like a placeholder. In no other count.
+    pub placeholders: u64,
+}
+
+/// The limit that ended the search of git history for secrets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SecretHistoryLimit {
+    /// `--git-timeout` ran out, or the search used its quarter of it.
+    Timeout,
+    /// `--git-max-commits` was reached.
+    MaxCommits,
+    /// 512 MiB of file versions were read.
+    MaxBytes,
+}
+
+impl Secrets {
+    /// Records one file's likely-secret count for the engine's Git `HEAD`
+    /// membership join. Never serialized.
+    pub(crate) fn record_file_hits(&mut self, file: FileKey, occurrences: u64) {
+        if occurrences > 0 {
+            self.file_hits.insert(file, occurrences);
+        }
+    }
+
+    /// Folds the recorded per-file hit counts into `tracking`.
+    /// `in_head(file)` is `Some(true)` when the file is present in the `HEAD`
+    /// tree, `Some(false)` when `HEAD` was read and the file is absent, and
+    /// `None` when membership is unknown.
+    pub(crate) fn track_file_hits(&mut self, in_head: impl Fn(FileKey) -> Option<bool>) {
+        let hits = std::mem::take(&mut self.file_hits);
+        for (file, occurrences) in hits {
+            self.add_tracking(in_head(file), occurrences);
+        }
+    }
+
+    /// Adds one file with `occurrences` findings to the fixed tracking key
+    /// for `in_head`: `Some(true)` is `present_at_head`, `Some(false)` is
+    /// `absent_at_head`, and `None` is `unknown`.
+    pub(crate) fn add_tracking(&mut self, in_head: Option<bool>, occurrences: u64) {
+        if occurrences == 0 {
+            return;
+        }
+        let key = match in_head {
+            Some(true) => "present_at_head",
+            Some(false) => "absent_at_head",
+            None => "unknown",
+        };
+        self.tracking
+            .entry(key.to_string())
+            .or_default()
+            .add_file(occurrences);
+    }
 }
 
 /// One likely secret finding at a location, written in `plain` privacy only.
@@ -485,8 +641,8 @@ pub enum PathClass {
     /// `samples` or `demo` directory, or a file name containing `example`,
     /// `sample` or `demo`.
     Example,
-    /// Configuration: `.env*`, `.properties`, `.ini`, `.yml`, `.yaml`,
-    /// `.toml`, `.conf`, `.cfg`, `.json`, `.xml`, `.plist` or key files.
+    /// Configuration: `.env*`, `.dev.vars*`, `.properties`, `.ini`, `.yml`, `.yaml`,
+    /// `.toml`, `.conf`, `.cfg`, `.json`, `.jsonc`, `.xml`, `.plist` or key files.
     Config,
     /// Any other first-party source or data file.
     Source,
@@ -524,7 +680,7 @@ impl SecretCount {
 /// (`private_key_pem`) is found in the whole file, apart from the per-line
 /// rules. Each line is read by the other rules in order: the token formats
 /// (`aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`,
-/// `google_api_key`), then `connection_string_password`, then
+/// `google_api_key`, `webhook_url`), then `connection_string_password`, then
 /// `password_assignment`, then, in config files, `high_entropy_value`. A later
 /// rule skips text an earlier one took. `password_assignment` takes the key
 /// through the value, so a token or a connection URL assigned to a `password`
@@ -550,13 +706,20 @@ pub enum SecretKind {
     Jwt,
     /// `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_` tokens.
     GithubToken,
-    /// `xox?-` tokens and Slack incoming-webhook URLs.
+    /// `xox?-` tokens and Slack incoming-webhook URLs. A webhook URL whose
+    /// last part is a run of one character is documentation and does not count.
     SlackToken,
     /// `sk_live_`, `sk_test_`, `rk_live_` and `rk_test_` keys. Publishable
     /// `pk_` keys do not count.
     StripeKey,
     /// `AIza` and 35 key characters.
     GoogleApiKey,
+    /// A URL that anyone can post to: a Discord webhook (`discord.com` or
+    /// `discordapp.com`, with an id of 17 to 20 digits and a token of 60 or more
+    /// characters), or a Power Automate workflow URL with its `sig`, which is
+    /// what Microsoft Teams gives as an incoming webhook. A Slack webhook is a
+    /// `slack_token`; an older Teams one is found by a gitleaks rule.
+    WebhookUrl,
     /// A finding of an imported gitleaks rule (pinned to v8.30.1) that no
     /// other kind covers. The rule id is in `rules`.
     Gitleaks,
@@ -578,4 +741,61 @@ pub enum SecretKind {
 /// `numerator * 1000 / denominator`, or `None` for a zero denominator.
 pub(crate) fn permille(numerator: u64, denominator: u64) -> Option<u64> {
     (denominator > 0).then(|| numerator.saturating_mul(1000) / denominator)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tracking_uses_only_fixed_keys_and_counts() {
+        let mut secrets = Secrets::default();
+        secrets.add_tracking(Some(true), 2);
+        secrets.add_tracking(Some(true), 1);
+        secrets.add_tracking(Some(false), 3);
+        secrets.add_tracking(None, 4);
+        secrets.add_tracking(None, 0);
+
+        let keys: Vec<&str> = secrets.tracking.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["absent_at_head", "present_at_head", "unknown"]);
+        assert_eq!(
+            secrets.tracking["present_at_head"],
+            SecretCount {
+                files: 2,
+                occurrences: 3
+            }
+        );
+        assert_eq!(
+            secrets.tracking["absent_at_head"],
+            SecretCount {
+                files: 1,
+                occurrences: 3
+            }
+        );
+        assert_eq!(
+            secrets.tracking["unknown"],
+            SecretCount {
+                files: 1,
+                occurrences: 4
+            }
+        );
+
+        let value = serde_json::to_value(&secrets).unwrap();
+        assert!(value.get("file_hits").is_none());
+        for entry in value["tracking"].as_object().unwrap().values() {
+            let entry = entry.as_object().unwrap();
+            assert!(entry
+                .keys()
+                .all(|key| key == "files" || key == "occurrences"));
+        }
+    }
+
+    #[test]
+    fn tracking_omits_empty_buckets_and_is_serialized_when_empty() {
+        let mut secrets = Secrets::default();
+        secrets.add_tracking(Some(false), 0);
+        assert!(secrets.tracking.is_empty());
+        let value = serde_json::to_value(&secrets).unwrap();
+        assert_eq!(value["tracking"], serde_json::json!({}));
+    }
 }

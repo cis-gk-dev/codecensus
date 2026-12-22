@@ -1,14 +1,20 @@
 //! Tests extractor: whether a verification oracle exists.
 //!
-//! One decision function, [`is_test_file`], says which first-party source file
-//! is test code, by file name and directory convention per language:
+//! One decision function, `role::role_of`, says which first-party source file
+//! is test code. For a source language it asks [`is_test_file`], which goes by
+//! file name and directory convention, and adds the directories of test data:
 //!
 //! - Java: a `test` directory (and no `main` one), or a class named `*Test`,
 //!   `*Tests` or `*TestCase`.
 //! - C#: a `test`, `tests`, `Tests` or `UnitTests` directory, or a class named
 //!   `*Test` or `*Tests`.
-//! - JavaScript and TypeScript: `*.test.*`, `*.spec.*`, `*.cy.*`, or a
-//!   `__tests__` directory.
+//! - JavaScript and TypeScript, and component files: `*.test.*`, `*.spec.*`,
+//!   `*.cy.*`, `*.e2e.*`, `*.e2e-spec.*`; a `__tests__`, `__mocks__` or
+//!   `__fixtures__` directory; a `test`, `tests`, `e2e` or `cypress` directory
+//!   that is not below a directory of pages, screens or features (an exam
+//!   site's `app/tests/page.tsx` is product); or a test runner's helper by name
+//!   (`test-utils`, `test-helpers`, `test-setup`, `setupTests`, `jest.setup`,
+//!   `vitest.setup`).
 //! - PHP: a `tests` or `Tests` directory, or a class named `*Test`.
 //! - Dart and Flutter: a file named `*_test.dart`, or one under a `test`
 //!   (outside `lib`), `integration_test` or `test_driver` directory.
@@ -40,10 +46,11 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
-use super::parse::{code_rows, source_language, syntax_tree};
+use super::parse::{code_rows, is_source, source_language, source_trees};
+use super::{component, role};
 use crate::extract::{Extractor, Failure, FileInput, Scan};
 use crate::report::{
-    Assertion, E2eFramework, MockLibrary, Origin, Sections, SourceLanguage, TestFramework,
+    Assertion, CodeRole, E2eFramework, MockLibrary, Origin, Sections, SourceLanguage, TestFramework,
 };
 
 mod csharp;
@@ -65,6 +72,10 @@ pub(super) struct Found {
     functions: BTreeMap<TestFramework, u64>,
     skipped: u64,
     focused: u64,
+    /// Places where a condition decides whether tests run.
+    conditional_skips: u64,
+    /// Tests under such a condition, not counting `skipped` ones.
+    conditionally_skipped: u64,
     without_assertions: u64,
     /// Byte ranges of the current file's test bodies (with a skipped flag)
     /// and the offsets of its assertions; drained by `finish_file`.
@@ -160,6 +171,25 @@ struct Source {
     found: Found,
 }
 
+/// Lower-case stems of the files a JavaScript test runner is set up with.
+const JS_TEST_HELPERS: &[&str] = &[
+    "test-utils",
+    "test-helpers",
+    "test-setup",
+    "setuptests",
+    "jest.setup",
+    "vitest.setup",
+];
+
+/// Whether the convention makes a source file test code. `None` when the file
+/// is not in a language the extractor reads.
+pub(in crate::extractors) fn is_test_source(file: &FileInput) -> Option<bool> {
+    let language = source_language(file)
+        .map(|(language, _)| language)
+        .or_else(|| component::holds_code(file).then_some(SourceLanguage::Typescript))?;
+    Some(is_test_file(language, file))
+}
+
 /// The convention that makes a first-party source file test code.
 fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
     let stem = file.file_stem();
@@ -179,7 +209,14 @@ fn is_test_file(language: SourceLanguage, file: &FileInput) -> bool {
         }
         SourceLanguage::Javascript | SourceLanguage::Typescript => {
             let stem = stem.to_ascii_lowercase();
-            [".test", ".spec", ".cy"].iter().any(|s| stem.ends_with(s)) || file.in_dir("__tests__")
+            [".test", ".spec", ".cy", ".e2e", ".e2e-spec"]
+                .iter()
+                .any(|s| stem.ends_with(s))
+                || JS_TEST_HELPERS.contains(&stem.as_str())
+                || ["__tests__", "__mocks__", "__fixtures__"]
+                    .iter()
+                    .any(|d| file.in_dir(d))
+                || role::below_test_dir(file, &["test", "tests", "e2e", "cypress"])
         }
         SourceLanguage::Php => {
             file.in_dir("tests") || file.in_dir("Tests") || stem.ends_with("Test")
@@ -280,7 +317,7 @@ impl Extractor for TestingExtractor {
     fn wants(&self, file: &FileInput) -> bool {
         file.text().is_some()
             && file.origin() == Origin::FirstParty
-            && (source_language(file).is_some() || is_declaring_file(file))
+            && (is_source(file) || is_declaring_file(file))
     }
 
     fn extract(&self, file: &FileInput) -> Result<Read, Failure> {
@@ -291,16 +328,19 @@ impl Extractor for TestingExtractor {
             syntax_errors: false,
         };
         read_declared(file, text, &mut read.declared);
-        let Some((language, grammar)) = source_language(file) else {
+        let Some(source) = source_trees(file)? else {
             return Ok(read);
         };
-        let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
-        let root = tree.root_node();
-        read.syntax_errors = root.has_error();
-        let is_test = is_test_file(language, file);
+        let language = source.language;
+        read.syntax_errors = source.syntax_errors;
+        let is_test = role::role_of(file) == CodeRole::Test;
         let mut found = Found::default();
         let mut inline_test_lines = 0;
-        let mut rows = code_rows(root);
+        let mut rows = std::collections::BTreeSet::new();
+        for tree in &source.trees {
+            rows.append(&mut code_rows(tree.root_node()));
+        }
+        let root = source.trees[0].root_node();
         if language == SourceLanguage::Rust {
             let inline = rust::read(root, text, is_test, &mut found);
             if !inline.is_empty() {
@@ -314,7 +354,9 @@ impl Extractor for TestingExtractor {
                 SourceLanguage::Java => java::read(root, text, &mut found),
                 SourceLanguage::Csharp => csharp::read(root, text, &mut found),
                 SourceLanguage::Javascript | SourceLanguage::Typescript => {
-                    js::read(root, text, &mut found);
+                    for tree in &source.trees {
+                        js::read(tree.root_node(), text, &mut found);
+                    }
                 }
                 SourceLanguage::Php => php::read(root, text, &mut found),
                 SourceLanguage::Dart => dart::read(root, text, &mut found),
@@ -329,7 +371,7 @@ impl Extractor for TestingExtractor {
         read.source = Some(Source {
             language,
             is_test,
-            lines: std::mem::take(&mut rows).len() as u64,
+            lines: rows.len() as u64,
             inline_test_lines,
             found,
         });
@@ -364,6 +406,10 @@ fn fold(partials: Vec<Read>, tests: &mut crate::report::Tests) {
                     source.lines - source.inline_test_lines,
                 )
             };
+            if source.is_test && source.found.functions.is_empty() {
+                language.test_files_without_tests += 1;
+                tests.test_files_without_tests += 1;
+            }
             language.test_lines += test_lines;
             language.production_lines += production_lines;
             tests.test_lines += test_lines;
@@ -373,6 +419,8 @@ fn fold(partials: Vec<Read>, tests: &mut crate::report::Tests) {
             fold_found(&source.found, tests);
             tests.skipped_tests += source.found.skipped;
             tests.focused_tests += source.found.focused;
+            tests.conditional_skips += source.found.conditional_skips;
+            tests.conditionally_skipped_tests += source.found.conditionally_skipped;
             tests.tests_without_assertions += source.found.without_assertions;
             for (framework, n) in source.found.functions {
                 *tests.functions.entry(framework).or_default() += n;

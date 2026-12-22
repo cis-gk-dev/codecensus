@@ -310,3 +310,44 @@ fn php_superglobals_counts_and_tags() {
     assert_eq!(c[&PC::ShortOpenTags], 1);
     assert!(f.source);
 }
+
+#[test]
+fn a_dollar_the_file_binds_itself_is_not_jquery() {
+    let jquery = |source: &str| {
+        js::read_for_test("a.js", source)
+            .base
+            .indicators
+            .get(&JI::Jquery)
+            .copied()
+    };
+    for source in [
+        "const $ = (s, root = document) => root.querySelector(s);\n$('#a').hidden = true;\n",
+        "function $(id) { return document.getElementById(id); }\n$('a');\n",
+        "import { $ } from 'bun';\nawait $('ls');\n",
+        "import { load as $ } from 'cheerio';\n$('a');\n",
+        "const $ = cheerio.load(html);\n$('a').text();\n",
+        "function read($) { return $('a').text(); }\n",
+    ] {
+        assert_eq!(jquery(source), None, "{source}");
+    }
+    for (source, n) in [
+        ("$('#a').hide();\n", 1),
+        ("import $ from 'jquery';\n$('#a').hide();\n", 2),
+        ("(function ($) { $('#a').hide(); })(jQuery);\n", 1),
+        ("const $ = window.jQuery;\n$('#a');\n", 1),
+    ] {
+        assert_eq!(jquery(source), Some(n), "{source}");
+    }
+}
+
+#[test]
+fn a_component_shows_what_its_scripts_import() {
+    let f = js::read_for_test(
+        "src/A.vue",
+        "<script setup lang=\"ts\">\nimport { ref } from 'vue'\nconst a: any = ref(1)\n</script>\n",
+    );
+    assert_eq!(f.base.indicators[&JI::Vue], 1);
+    assert_eq!(f.base.counts[&JC::AnyTypes], 1);
+    assert_eq!(f.base.counts[&JC::ComponentFiles], 1);
+    assert!(!f.base.source);
+}

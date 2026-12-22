@@ -15,7 +15,8 @@
 //! Python: web, data, task and tooling libraries by import and by manifest,
 //! `async`, decorators, Python 2 statements. Kotlin: Android, Compose, Ktor,
 //! Spring, coroutines, Multiplatform, `data` and `sealed` classes, `suspend`.
-//! The `report::ecosystems` types document the output.
+//! Machine learning model files and frameworks, for every language, are in
+//! `ml.rs`. The `report::ecosystems` types document the output.
 //!
 //! Facts, not verdicts, and no text from the tree. Every key is a variant of a
 //! closed enum picked by a `match` on a fixed string in this folder. An
@@ -36,7 +37,7 @@
 use std::collections::BTreeMap;
 
 use crate::extract::{Extractor, Failure, FileInput, Scan};
-use crate::report::{Origin, Sections, Tally};
+use crate::report::{MlFramework, Origin, Sections, Tally};
 
 mod csharp;
 mod dart;
@@ -44,6 +45,7 @@ mod java;
 mod js;
 mod kotlin;
 mod markup;
+mod ml;
 mod php;
 mod python;
 mod rust;
@@ -62,6 +64,8 @@ pub(super) struct Found<I, A, N, C> {
     annotations: BTreeMap<A, u64>,
     namespaces: BTreeMap<N, u64>,
     counts: BTreeMap<C, u64>,
+    /// Machine learning libraries, which one section holds for all languages.
+    ml: BTreeMap<MlFramework, u64>,
 }
 
 impl<I: Ord, A: Ord, N: Ord, C: Ord> Found<I, A, N, C> {
@@ -73,6 +77,14 @@ impl<I: Ord, A: Ord, N: Ord, C: Ord> Found<I, A, N, C> {
             annotations: BTreeMap::new(),
             namespaces: BTreeMap::new(),
             counts: BTreeMap::new(),
+            ml: BTreeMap::new(),
+        }
+    }
+
+    /// One import or declaration of a machine learning library.
+    fn ml(&mut self, framework: Option<MlFramework>) {
+        if let Some(framework) = framework {
+            *self.ml.entry(framework).or_default() += 1;
         }
     }
 
@@ -133,6 +145,7 @@ fn fold<I: Ord, A: Ord, N: Ord, C: Ord>(
     }
 }
 
+#[derive(Default)]
 pub struct Partial {
     java: Option<java::Found>,
     csharp: Option<csharp::Found>,
@@ -143,6 +156,49 @@ pub struct Partial {
     rust: Option<rust::Found>,
     python: Option<python::Found>,
     swift: Option<swift::Found>,
+    model: Option<ml::Model>,
+}
+
+impl Partial {
+    /// Takes the machine learning libraries the language readers found.
+    fn take_ml(&mut self) -> BTreeMap<MlFramework, u64> {
+        fn of<I, A, N, C>(found: &mut Option<Found<I, A, N, C>>) -> BTreeMap<MlFramework, u64> {
+            found
+                .as_mut()
+                .map(|f| std::mem::take(&mut f.ml))
+                .unwrap_or_default()
+        }
+        let mut all = of(&mut self.java);
+        for part in [
+            of(&mut self.csharp),
+            self.js.as_mut().map(js::Found::take_ml).unwrap_or_default(),
+            of(&mut self.dart),
+            of(&mut self.kotlin),
+            of(&mut self.rust),
+            of(&mut self.python),
+            of(&mut self.swift),
+        ] {
+            for (framework, n) in part {
+                *all.entry(framework).or_default() += n;
+            }
+        }
+        all
+    }
+}
+
+/// A first-party text file some language reader wants.
+fn is_read(file: &FileInput) -> bool {
+    file.text().is_some()
+        && file.origin() == Origin::FirstParty
+        && (java::wants(file)
+            || csharp::wants(file)
+            || js::wants(file)
+            || php::wants(file)
+            || dart::wants(file)
+            || rust::wants(file)
+            || python::wants(file)
+            || kotlin::wants(file)
+            || swift::wants(file))
 }
 
 impl Extractor for EcosystemsExtractor {
@@ -153,20 +209,17 @@ impl Extractor for EcosystemsExtractor {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        file.text().is_some()
-            && file.origin() == Origin::FirstParty
-            && (java::wants(file)
-                || csharp::wants(file)
-                || js::wants(file)
-                || php::wants(file)
-                || dart::wants(file)
-                || rust::wants(file)
-                || python::wants(file)
-                || kotlin::wants(file)
-                || swift::wants(file))
+        is_read(file) || ml::read_model(file).is_some()
     }
 
     fn extract(&self, file: &FileInput) -> Result<Partial, Failure> {
+        let model = ml::read_model(file);
+        if !is_read(file) {
+            return Ok(Partial {
+                model,
+                ..Partial::default()
+            });
+        }
         let text = file.text().ok_or_else(Failure::internal)?;
         let java = if java::wants(file) {
             Some(java::read(file, text)?)
@@ -223,6 +276,7 @@ impl Extractor for EcosystemsExtractor {
             rust,
             python,
             swift,
+            model,
         })
     }
 
@@ -240,7 +294,22 @@ impl Extractor for EcosystemsExtractor {
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
         let section = &mut *report.ecosystems;
-        for partial in partials {
+        for mut partial in partials {
+            for (framework, evidence) in partial.take_ml() {
+                let tally = section.machine_learning.frameworks.entry(framework);
+                tally.or_default().add_file(evidence);
+            }
+            if let Some(model) = partial.model.take() {
+                let part = model.files;
+                let ml = &mut section.machine_learning;
+                ml.model_files += part.files;
+                ml.model_bytes += part.bytes;
+                let all = ml.formats.entry(model.format).or_default();
+                all.files += part.files;
+                all.bytes += part.bytes;
+                all.gitignored += part.gitignored;
+                all.lfs_pointers += part.lfs_pointers;
+            }
             if let Some(found) = partial.java.filter(|f| !f.is_empty()) {
                 let java = &mut section.java;
                 fold(

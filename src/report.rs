@@ -12,12 +12,16 @@ use serde::{Deserialize, Serialize};
 use crate::privacy::{Ident, PrivacyLevel};
 
 pub use clones::{CloneBucket, CloneLocation, CloneParameters, CloneStats, Clones, FileClones};
+pub use composition::{
+    CodeRole, ComponentCode, ContentLanguage, ContentLocales, DomainFormat, RoleLines,
+};
 pub use ecosystems::{
     CsharpAttribute, CsharpCount, CsharpFacts, CsharpIndicator, CsharpNamespace, Ecosystems,
     JavaAnnotation, JavaCount, JavaFacts, JavaIndicator, JavaNamespace, Tally,
 };
 pub use ecosystems_dart::{DartCount, DartFacts, DartIndicator};
 pub use ecosystems_kotlin::{KotlinCount, KotlinFacts, KotlinIndicator};
+pub use ecosystems_ml::{MachineLearningFacts, MlFramework, ModelFiles, ModelFormat};
 pub use ecosystems_python::{PythonCount, PythonFacts, PythonIndicator};
 pub use ecosystems_rust::{RustCount, RustFacts, RustIndicator};
 pub use ecosystems_swift::{SwiftCount, SwiftFacts, SwiftIndicator};
@@ -26,30 +30,32 @@ pub use ecosystems_web::{
     PhpRemovedApi, PhpSuperglobal,
 };
 pub use git::{
-    AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
-    GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
+    AreaAuthor, AreaHistory, AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor,
+    FileHistory, Git, GitCoverage, GitLimit, GitStatus, MonthCommits, MAX_PAIRS,
 };
 pub use invisible::{
-    CodeLanguage, DdlKind, DynamicKind, EmbeddedSql, GeneratorKind, InvisibleLogic, OrmMappingKind,
-    QueryApi, RoutineKind, SqlDialect, SqlFacts, TemplateKind, WiringKind,
+    CodeLanguage, CreatedTables, DdlKind, DynamicKind, EmbeddedSql, GeneratorKind, InvisibleLogic,
+    OrmMappingKind, QueryApi, RoutineKind, SqlDialect, SqlFacts, TemplateKind, WiringKind,
 };
 pub use manifests::{
     Artifact, ArtifactKind, BuildSystem, DeclaredVersion, Dependencies, Dependency, DependencyRole,
-    DependencySummary, LockedPackage, Lockfile, LockfileKind, Manifest, ModuleStats, Platform,
-    PrivateIndicators, Registry, RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope,
-    VersionStatus,
+    DependencySummary, LockedNaming, LockedPackage, Lockfile, LockfileKind, LockfileResults,
+    Manifest, ModuleStats, OtherSource, OtherSources, Platform, PrivateIndicators, Registry,
+    RegistrySource, RuntimeKind, RuntimeTarget, Runtimes, Scope, SourceCounts, VersionStatus,
 };
 pub(crate) use verification::permille;
 pub use verification::{
     Assertion, E2eFramework, EntropyBucket, LanguageTests, MockLibrary, PathClass, SecretCount,
-    SecretFinding, SecretKind, Secrets, SourceLanguage, TestFramework, Tests, Text, TextCounts,
-    TextShares,
+    SecretFinding, SecretHistory, SecretHistoryLimit, SecretKind, Secrets, SourceLanguage,
+    TestFramework, Tests, Text, TextCounts, TextShares,
 };
 
 mod clones;
+mod composition;
 mod ecosystems;
 mod ecosystems_dart;
 mod ecosystems_kotlin;
+mod ecosystems_ml;
 mod ecosystems_python;
 mod ecosystems_rust;
 mod ecosystems_swift;
@@ -57,19 +63,27 @@ mod ecosystems_web;
 mod git;
 mod invisible;
 mod manifests;
+mod targets;
 mod touchpoints;
 mod verification;
 
+pub use targets::{
+    ApplicationEvidence, ApplicationKind, ApplicationTarget, ApplicationVersion, WorkerHandler,
+};
 pub use touchpoints::{
-    AppServer, BaseImageFamily, CiSystem, CloudKind, ConfigKey, DatabaseKind, DeploymentKind,
-    HttpClientKind, IacKind, ImagePinning, Infra, KubernetesKind, MigrationFacts,
-    ObservabilityFacts, OpsFacts, ProtocolKind, QueueKind, ScheduleKind, SigningFacts,
-    TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget, Touchpoints,
-    WebServiceKind,
+    AppServer, AuthKind, BaseImageFamily, BrowserToolKind, CiRunner, CiSystem, CloudKind,
+    CloudflareBindingKind, ConfigKey, DatabaseKind, DeploymentKind, DeviceCapability,
+    EnvironmentVariables, EvidenceRole, ExternalHosts, HttpClientKind, HttpSurface, IacKind,
+    ImagePinning, Infra, KubernetesKind, MigrationFacts, MigrationTool, ObservabilityFacts,
+    OpsFacts, ProtocolKind, ProviderCategory, ProviderKind, QueueKind, ReleaseChannel,
+    RouteFramework, RuntimeDependencies, ScheduleKind, ScriptFacts, SessionReplay, SigningFacts,
+    StorageKind, TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget,
+    Touchpoints, WebScrapingKind, WebServiceKind,
 };
 
 pub use crate::engine::coords::{
-    Coordinate, PackageSystem, PublicName, Purl, RegistryKind, Version, Visibility,
+    CatalogNames, Coordinate, PackageSystem, PublicCatalog, PublicName, Purl, RegistryKind,
+    Version, Visibility,
 };
 pub use crate::engine::vocab::{
     Encoding, ExtensionToken, FailureKind, KnownExtension, LanguageKey, LanguageKind, LineEnding,
@@ -78,7 +92,7 @@ pub use crate::engine::vocab::{
 
 /// Semver of the Report format. Minor versions only add fields; removing or
 /// renaming a field needs a major bump.
-pub const SCHEMA_VERSION: &str = "0.39.0";
+pub const SCHEMA_VERSION: &str = "0.41.0";
 
 /// Version of the collector binary that produced the Report.
 pub const COLLECTOR_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -252,10 +266,73 @@ pub struct Source {
     /// ignore.
     pub dirty: bool,
     /// Commits the remote-tracking ref of the branch has that `HEAD` does
-    /// not, as of the last fetch. Absent when there is no upstream ref.
+    /// not, as of the last fetch. Absent when there is no upstream ref, when a
+    /// limit ended the count, and when a shallow clone or an unreadable commit
+    /// hides history that the count needs.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default)]
     pub commits_behind_upstream: Option<u64>,
+    /// Where `HEAD` stands against the remote's default branch.
+    pub mainline: Mainline,
+}
+
+/// Where the scanned `HEAD` stands against the mainline: the branch that
+/// `refs/remotes/<remote>/HEAD` names, or when that is missing or dangling,
+/// `main` and then `master` of that remote. `origin` is asked first, then the
+/// other remotes in the local config by name. Read from local refs, so it is as
+/// old as the last fetch. No branch or remote name is recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Mainline {
+    /// Whether the two could be compared.
+    pub status: MainlineStatus,
+    /// How the mainline was found. Absent when `status` is
+    /// `no_remote_default`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub default_branch: Option<MainlineBranch>,
+    /// Commits reachable from `HEAD` and not from the mainline, merges
+    /// included. Present when `status` is `compared`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub ahead: Option<u64>,
+    /// Commits reachable from the mainline and not from `HEAD`, merges
+    /// included: work that the scan did not see. Present when `status` is
+    /// `compared`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub behind: Option<u64>,
+}
+
+/// Whether `HEAD` was compared with the mainline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MainlineStatus {
+    /// `ahead` and `behind` are known. Both are 0 when `HEAD` is the mainline.
+    Compared,
+    /// No local ref says what the mainline is: no remote, or one with neither
+    /// a default branch nor `main` nor `master`.
+    NoRemoteDefault,
+    /// `--git-timeout` or `--git-max-commits` ended the history walk, or the
+    /// mainline has over 100,000 commits.
+    LimitHit,
+    /// The history of `HEAD` or of the mainline is not all there: it ends at
+    /// the boundary of a shallow clone or at a commit that could not be read.
+    /// Counts would be wrong, so there are none. When both are the same commit
+    /// the status is `compared` all the same.
+    HistoryIncomplete,
+}
+
+/// How the mainline branch was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MainlineBranch {
+    /// `refs/remotes/<remote>/HEAD` names it: the default branch of the remote
+    /// when it was cloned, or when that ref was last set.
+    RemoteHead,
+    /// That ref is missing or names no commit, so the remote's `main`, else its
+    /// `master`, was taken. The remote may work on another branch and this one
+    /// may be stale: read `ahead` and `behind` as a guess.
+    GuessedFromName,
 }
 
 /// Operating system family of the host that ran the scan: `linux`, `macos`,
@@ -286,7 +363,7 @@ impl HostOsFamily {
 pub struct Options {
     /// Number of scan roots. The roots themselves are identifiers and are not recorded.
     pub root_count: u64,
-    /// Files larger than this many bytes are skipped as `oversized`.
+    /// Text files larger than this many bytes are skipped as `oversized`.
     pub max_file_size_bytes: u64,
 }
 
@@ -311,8 +388,8 @@ pub struct Coverage {
     /// Read and counted (lines, encoding), but no extractor parsed it.
     pub counted_only: u64,
     /// Files recorded but not counted or parsed, by reason (`binary`,
-    /// `oversized`, `minified`, `symlink`, `special`, `excluded`). Only
-    /// reasons that occurred appear.
+    /// `oversized`, `minified`, `symlink`, `special`, `excluded`,
+    /// `gitignored`, `nested_repository`). Only reasons that occurred appear.
     pub skipped: BTreeMap<SkipReason, u64>,
     /// Files that failed, by error kind (`io`, `parse`, `internal`). Only
     /// kinds that occurred appear.
@@ -320,17 +397,55 @@ pub struct Coverage {
     /// Directories that could not be listed. Their contents are unknown, so
     /// they are counted here and in no per-file field.
     pub unreadable_directories: u64,
-    /// First-party files, not matched by a `.gitignore`, that failed or were
-    /// skipped as `oversized`. A subset of `failed` and `skipped.oversized`.
+    /// First-party files, not ignored by git, that failed or were skipped as
+    /// `oversized`. A subset of `failed` and `skipped.oversized`.
     /// Non-zero (or non-zero `unreadable_directories`) means partial coverage.
     pub incomplete_first_party: u64,
+    /// The files of `incomplete_first_party` by extension, whether or not the
+    /// language is recognized, so the values sum to it. Only well-known
+    /// extensions appear by name; see `ExtensionToken`. Empty when no file is
+    /// missing.
+    pub incomplete_by_extension: BTreeMap<ExtensionToken, u64>,
+    /// Files that a `.gitignore` matches and the git index holds. Git tracks
+    /// them, so they are the repository's own files: read like any other, and
+    /// in no `gitignored` count. The index is read with `--no-git` too.
+    pub tracked_ignored_files: u64,
+    /// Clones of other projects inside a scanned repository: directories with
+    /// their own `.git` that the repository around them neither tracks nor
+    /// names as a submodule and that no `.gitignore` matches, outermost only.
+    /// Their files are skipped as `nested_repository`. Linked worktrees of the
+    /// scanned repository are skipped too and not counted. A scan root with
+    /// no `.git` of its own is a folder of projects: the repositories directly
+    /// inside it are scanned and not counted here.
+    pub nested_repositories: u64,
+    /// The same, for clones that a `.gitignore` matches: package checkouts and
+    /// caches, or the parts of a project that keeps each part in a repository
+    /// of its own. Their files are skipped as `gitignored`.
+    pub ignored_nested_repositories: u64,
+    /// Submodules that the indexes under the scan roots name, those of
+    /// submodules included. The files of a checked-out submodule are read as
+    /// part of the repository that pins it; its own history is not.
+    pub submodules: u64,
+    /// Submodules whose directory is missing, empty or a symbolic link: their
+    /// code is not in the scan. A subset of `submodules`. Does not make a scan
+    /// partial.
+    pub submodules_missing: u64,
+    /// Repositories whose index exists and was not read: it is damaged or in an
+    /// unknown format, another directory with the same git directory was read
+    /// before, submodules are over 16 deep, or the indexes of the root are over
+    /// 512 MiB together. For these, tracked files that a `.gitignore` matches
+    /// are skipped as `gitignored`, and nested repositories and submodules are
+    /// not recognized.
+    pub unreadable_indexes: u64,
     /// First-party readable text files with no recognized language, by
     /// extension or by name and shebang for extensionless files. Ignored,
     /// generated and vendored files are not counted, and these files add no
     /// lines to `inventory.totals`. Same files as `inventory.unrecognized_files`.
     pub unclassified_first_party: u64,
-    /// Files with no recognized language, by extension. Only well-known
-    /// extensions appear by name; see `ExtensionToken`.
+    /// The repository's own files with no recognized language, by extension:
+    /// binaries and vendored files too, but no file that a `.gitignore` matches
+    /// and no file of a nested repository. Only well-known extensions appear by
+    /// name; see `ExtensionToken`.
     pub unknown_extensions: BTreeMap<ExtensionToken, u64>,
     /// One record per file. Empty in `aggregate`.
     pub files: Vec<FileCoverage>,
@@ -375,11 +490,34 @@ pub enum FileStatus {
     },
 }
 
+/// Coverage of one recognized lockfile or exact-version manifest format.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct VersionSources {
+    /// Files detected by name outside vendor and ignored directories.
+    pub detected: u64,
+    /// Unknown when source identifiers are unavailable.
+    pub contributing: Option<u64>,
+    // Internal join keys. Do not emit an additional per-file array.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub files: Vec<Ident>,
+}
+
 /// Files, line counts, encodings and origin. Counts in `totals`, `kinds` and
 /// `languages` cover first-party files only; generated and vendored files are
 /// counted in their own buckets.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Inventory {
+    /// Recognized version inventories, keyed by a normalized format identifier
+    /// such as `cargo_lock` or `packages_config`. Includes unsupported or
+    /// unreadable formats. A file contributes if it yielded at least one
+    /// version, not necessarily every version. The key identifies a format,
+    /// not a path.
+    pub version_sources: BTreeMap<String, VersionSources>,
+    /// First-party C# files absent from an explicit project compile list. This is not a build result.
+    pub unmatched_compile_count: u64,
+    /// File identifiers for the above count, omitted in aggregate mode.
+    pub unmatched_compile_files: Vec<Ident>,
     /// One identifier per scan root, in command-line order. Empty in `aggregate`.
     pub roots: Vec<Ident>,
     /// First-party files with a recognized language that were read: not
@@ -393,8 +531,34 @@ pub struct Inventory {
     /// `programming`, `markup`, `data` or `prose` (GitHub Linguist's types).
     /// A kind with no files has no entry. Summed, the entries equal `totals`.
     pub kinds: BTreeMap<LanguageKind, LineCounts>,
-    /// First-party counts keyed by language name, sorted by name.
+    /// First-party counts keyed by language name, sorted by name. The scripts
+    /// of a component file count under their own language (`lang="ts"` is
+    /// TypeScript) and add no file.
     pub languages: BTreeMap<LanguageKey, LineCounts>,
+    /// The lines of `totals` and `generated` split by what a file is for:
+    /// `product`, `test`, `tooling`, `generated` or `content`. Every role is
+    /// present. The roles other than `generated` sum to `totals`. Test code
+    /// inside a production file (a Rust `#[cfg(test)]` module) stays with its
+    /// file; `tests.test_lines` counts it.
+    pub roles: BTreeMap<CodeRole, RoleLines>,
+    /// What the tree builds, by kind: `android_app`, `ios_app`, `macos_app`,
+    /// `windows_desktop`, `desktop_app`, `browser_extension`,
+    /// `command_line_tool`, `web_app`, `web_service` and `event_worker`. Every kind
+    /// is present; one with zero `files` was looked for and not found. Test, vendored,
+    /// generated and ignored files are not evidence.
+    pub application_targets: BTreeMap<ApplicationKind, ApplicationTarget>,
+    /// Entry files of Cloudflare Workers by the handler they export (`fetch`,
+    /// `email`, `scheduled`, `queue`, `tail`): the file that `main` of a Wrangler
+    /// file names. Every handler is present. An entry whose default export is
+    /// not an object or a class in the file itself, such as a framework's
+    /// application, or takes a part of itself from elsewhere (a spread, a base
+    /// class other than `WorkerEntrypoint`, a computed name) is not counted, and
+    /// is a `web_service`.
+    pub worker_handlers: BTreeMap<WorkerHandler, u64>,
+    /// The code inside component files (Vue, Svelte, Astro and HTML), keyed by
+    /// the component's language. A format with no files is absent. MDX, Razor,
+    /// JSP, Blade and other templates are not read as components.
+    pub components: BTreeMap<LanguageKey, ComponentCode>,
     /// Generated files with a recognized language that were read, as for
     /// `totals`.
     pub generated: LineCounts,
@@ -411,7 +575,23 @@ pub struct Inventory {
     pub line_endings: BTreeMap<LineEnding, u64>,
     /// First-party readable text files with no recognized language.
     pub unrecognized_files: u64,
-    /// Files matched by a `.gitignore`. They are counted like any other file.
+    /// Files of formats that belong to a trade (`cad`, `gis`,
+    /// `medical_imaging`, `audio`, `three_d`), by extension, binary files
+    /// included. Every kind is present. Vendored and ignored files are not
+    /// counted. A file can be a test sample or an asset: the count says that the
+    /// format is there, not that the software reads it.
+    pub domain_files: BTreeMap<DomainFormat, u64>,
+    /// Languages of the content: folders and files named by a language code below
+    /// a content, documentation, page or translation directory (`content/ja/`,
+    /// `locales/en.json`, `_locales/ja/`, `app_ja.arb`, `a.ja.md` beside `a.md`,
+    /// `ja.lproj`, `values-ja`), when the same place holds at least two of them.
+    /// In content and page directories a code that is also a common word (`id`,
+    /// `no`, `it`) counts only beside one that is not. Test, vendored, generated and ignored
+    /// files are not counted, and neither is a database or a remote service that
+    /// holds texts.
+    pub content_locales: ContentLocales,
+    /// Files matched by a `.gitignore` that git does not track. They are listed
+    /// and not read.
     pub gitignored_files: u64,
     /// One record per file. Empty in `aggregate`.
     pub files: Vec<FileFacts>,
@@ -427,7 +607,9 @@ pub struct FileFacts {
     pub language: Option<LanguageKey>,
     /// Whether the file is first-party, generated or vendored.
     pub origin: Origin,
-    /// Whether a `.gitignore` matches the file.
+    /// What the file is for. `null` for a vendored file.
+    pub role: Option<CodeRole>,
+    /// Whether a `.gitignore` matches the file and git does not track it.
     pub gitignored: bool,
     /// File size in bytes on disk.
     pub size_bytes: u64,
@@ -436,7 +618,7 @@ pub struct FileFacts {
     /// Line ending style of the file. `null` when the file was not read.
     pub line_endings: Option<LineEnding>,
     /// Line counts. `null` when the file has no recognized language or was
-    /// skipped. A binary or oversized file is not read at all; a minified
+    /// skipped. A binary or oversized file is not counted; a minified
     /// file is read to detect it, so it has `encoding` and `line_endings`,
     /// but is not counted.
     pub lines: Option<Lines>,
@@ -578,6 +760,24 @@ pub struct LanguageMetrics {
     /// Distributions over every function of the language.
     pub functions: FunctionStats,
     /// Distributions over every type of the language.
+    pub types: TypeStats,
+    /// The same files, functions and types split by the role of their file
+    /// (`product`, `test`, `tooling`, `content`), by the rule of
+    /// `inventory.roles`. `product` and `test` are always present; another role
+    /// with no parsed file is absent. Counts and sums add up to those of the
+    /// language. Test functions inside a production file (a Rust
+    /// `#[cfg(test)]` module) stay with their file.
+    pub roles: BTreeMap<CodeRole, RoleMetrics>,
+}
+
+/// Function and type distributions for the files of one role in one language.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, JsonSchema)]
+pub struct RoleMetrics {
+    /// Files parsed.
+    pub files: u64,
+    /// Distributions over the functions of those files.
+    pub functions: FunctionStats,
+    /// Distributions over the types of those files.
     pub types: TypeStats,
 }
 
@@ -730,6 +930,8 @@ pub struct FunctionRecord {
     pub id: Ident,
     /// The file holding the function.
     pub file: Ident,
+    /// Role of the file, the same as its `inventory.files[].role`.
+    pub role: CodeRole,
     /// What kind of function it is.
     pub kind: FunctionKind,
     /// Lines from the first line of the declaration to its last.
@@ -756,6 +958,8 @@ pub struct TypeRecord {
     pub id: Ident,
     /// The file holding the type.
     pub file: Ident,
+    /// Role of the file, the same as its `inventory.files[].role`.
+    pub role: CodeRole,
     /// What kind of type declaration it is.
     pub kind: TypeKind,
     /// Lines from the first line of the declaration to its last.

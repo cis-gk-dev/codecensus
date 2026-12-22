@@ -78,8 +78,9 @@ pub enum JsIndicator {
     Apollo,
     /// An import or `require` of `jquery`, a call of `$(...)`, `jQuery(...)`,
     /// `$.x(...)` or `jQuery.x(...)`, or a `<script src>` of a file named
-    /// `jquery`, `jquery.*` or `jquery-*`. A `$` the code binds itself is not
-    /// told apart.
+    /// `jquery`, `jquery.*` or `jquery-*`. A `$` the file declares, or imports
+    /// from another module, is not jQuery; one that is only a parameter counts
+    /// when the file also names `jQuery`.
     Jquery,
     /// An import or `require` of `angular`, or a call of `angular.module(...)`.
     Angularjs,
@@ -146,6 +147,9 @@ pub enum JsCount {
     JsFiles,
     /// `.ts`, `.tsx`, `.mts` and `.cts` files (`.d.ts` included).
     TsFiles,
+    /// Vue, Svelte, Astro and HTML files with script that is read. They are not
+    /// in `source_files`.
+    ComponentFiles,
     /// Classes that extend `React.Component`, `React.PureComponent`, or
     /// `Component` or `PureComponent` imported from `react`.
     ClassComponents,

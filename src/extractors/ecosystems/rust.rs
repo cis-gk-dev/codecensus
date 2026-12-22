@@ -15,6 +15,7 @@
 
 use tree_sitter::Node;
 
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::manifests::cargo;
 use crate::extractors::parse::syntax_tree;
@@ -52,6 +53,7 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
         walk(root, text.as_bytes(), &mut found);
     } else {
         for name in cargo::names(text) {
+            found.ml(ml::cargo(&name));
             if let Some(indicator) = indicator_for(&name) {
                 found.evidence(indicator, 1);
             }
@@ -109,6 +111,7 @@ fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
             "use_declaration" => {
                 if let Some(argument) = node.child_by_field_name("argument") {
                     for leaf in rust_use::leaves(argument, source) {
+                        found.ml(leaf.segments.first().and_then(|s| ml::cargo(s)));
                         if let Some(indicator) =
                             leaf.segments.first().and_then(|s| indicator_for(s))
                         {
@@ -128,7 +131,9 @@ fn walk(root: Node<'_>, source: &[u8], found: &mut Found) {
                 continue;
             }
             "scoped_identifier" | "scoped_type_identifier" => {
-                if let Some(indicator) = leftmost(node, source).and_then(|n| indicator_for(&n)) {
+                let first = leftmost(node, source);
+                found.ml(first.as_deref().and_then(ml::cargo));
+                if let Some(indicator) = first.and_then(|n| indicator_for(&n)) {
                     found.evidence(indicator, 1);
                 }
                 continue;

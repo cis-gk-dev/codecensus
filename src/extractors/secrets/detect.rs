@@ -15,6 +15,7 @@
 //! `BEGIN` line and an `END` line.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{BuildHasher, RandomState};
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -57,6 +58,17 @@ pub(super) struct DetailedFinding {
     pub line_end: u64,
     pub kind: SecretKind,
     pub rule: String,
+    pub placeholder: bool,
+    /// Says whether two findings hold the same value. See [`fingerprint`].
+    pub fingerprint: u64,
+}
+
+/// A hash of a value under a random key that lives as long as the process, so
+/// equal values can be counted once without keeping them. It means nothing
+/// outside this run and is never written.
+fn fingerprint(value: &str) -> u64 {
+    static KEY: OnceLock<RandomState> = OnceLock::new();
+    KEY.get_or_init(RandomState::new).hash_one(value)
 }
 
 impl Hits {
@@ -106,6 +118,8 @@ impl Hits {
             line_end,
             kind,
             rule: rule.to_string(),
+            placeholder,
+            fingerprint: fingerprint(value),
         });
     }
 }
@@ -130,6 +144,7 @@ fn builtin_rule(kind: SecretKind) -> &'static str {
         SecretKind::SlackToken => "builtin_slack_token",
         SecretKind::StripeKey => "builtin_stripe_key",
         SecretKind::GoogleApiKey => "builtin_google_api_key",
+        SecretKind::WebhookUrl => "builtin_webhook_url",
         SecretKind::ConnectionStringPassword => "builtin_connection_string_password",
         SecretKind::PasswordAssignment => "builtin_password_assignment",
         SecretKind::HighEntropyValue => "builtin_high_entropy_value",
@@ -138,6 +153,9 @@ fn builtin_rule(kind: SecretKind) -> &'static str {
 }
 
 struct Rules {
+    /// A pattern with a group names the part that is secret: the rest of the
+    /// match (the host and id of a webhook URL) says nothing about whether the
+    /// value is a placeholder.
     tokens: Vec<(SecretKind, Regex)>,
     conn_marker: Regex,
     conn_password: Regex,
@@ -148,6 +166,8 @@ struct Rules {
 fn rules() -> &'static Rules {
     static RULES: OnceLock<Rules> = OnceLock::new();
     RULES.get_or_init(|| {
+        // ASCII word boundaries: a Unicode one makes every line of Japanese
+        // text take the slow engine.
         let re = |pattern: &str| Regex::new(pattern).expect("pattern is valid");
         Rules {
             tokens: vec![
@@ -165,7 +185,7 @@ fn rules() -> &'static Rules {
                 ),
                 (
                     SecretKind::SlackToken,
-                    re(r"(?:xox[abposr]-[A-Za-z0-9-]{10,}|https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+)"),
+                    re(r"(?:xox[abposr]-[A-Za-z0-9-]{10,}|https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/([A-Za-z0-9]+))"),
                 ),
                 (
                     SecretKind::StripeKey,
@@ -175,13 +195,21 @@ fn rules() -> &'static Rules {
                     SecretKind::GoogleApiKey,
                     re(r"AIza[0-9A-Za-z_-]{35}"),
                 ),
+                (
+                    SecretKind::WebhookUrl,
+                    re(r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v[0-9]{1,2}/)?webhooks/[0-9]{17,20}/([A-Za-z0-9_-]{60,100})"),
+                ),
+                (
+                    SecretKind::WebhookUrl,
+                    re(r#"https://[A-Za-z0-9.-]+\.(?:logic\.azure\.com|api\.powerplatform\.com)(?::[0-9]{1,5})?/[^\s"'<>`]{0,400}?[?&;]sig=([A-Za-z0-9_-]{40,60})"#),
+                ),
             ],
             conn_marker: re(
-                r"(?i)(?:\b(?:server|data source|host|uid|user id|userid|initial catalog|database|dsn)\s*=|jdbc:)",
+                r"(?i)(?:(?-u:\b)(?:server|data source|host|uid|user id|userid|initial catalog|database|dsn)\s*=|jdbc:)",
             ),
-            conn_password: re(r#"(?i)\b(?:password|pwd)\s*=\s*([^;"'\s&]{3,})"#),
+            conn_password: re(r#"(?i)(?-u:\b)(?:password|pwd)\s*=\s*([^;"'\s&]{3,})"#),
             conn_url: re(
-                r#"(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|oracle|ftps?|sftp|smtps?|ldaps?)://[^/\s:@"'<>]+:([^/\s@"'<>]{3,})@"#,
+                r#"(?i)(?-u:\b)(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|oracle|ftps?|sftp|smtps?|ldaps?)://[^/\s:@"'<>]+:([^/\s@"'<>]{3,})@"#,
             ),
             xml_password: re(
                 r"(?i)<[A-Za-z0-9_.:-]*(?:password|passwd|passphrase)>([^<>\s]{4,})</",
@@ -193,18 +221,28 @@ fn rules() -> &'static Rules {
 /// Counts the likely secrets in one file's text, by kind.
 #[cfg(test)]
 pub(super) fn scan(text: &str, style: Style) -> Hits {
-    scan_in(text, style, "")
+    scan_file(text, style, "")
 }
 
 /// Like `scan`, with the lower-case file name for path-restricted rules.
 pub(super) fn scan_file(text: &str, style: Style, file_name: &str) -> Hits {
-    scan_in(text, style, &file_name.to_ascii_lowercase())
+    scan_new_lines(text, style, file_name, |_| true)
 }
 
-fn scan_in(text: &str, style: Style, file_name: &str) -> Hits {
+/// Like [`scan_file`], over the lines that `is_new` accepts and every private
+/// key block.
+pub(super) fn scan_new_lines(
+    text: &str,
+    style: Style,
+    file_name: &str,
+    mut is_new: impl FnMut(&str) -> bool,
+) -> Hits {
     let mut hits = Hits::new();
     let inside_blocks = private_keys(text, &mut hits);
     for (index, line) in text.lines().enumerate() {
+        if !is_new(line) {
+            continue;
+        }
         hits.line = index as u64 + 1;
         let mut taken = Vec::new();
         tokens(line, &mut taken, &mut hits);
@@ -265,19 +303,25 @@ fn bounded(line: &str, range: &Range<usize>) -> bool {
 
 fn tokens(line: &str, taken: &mut Vec<Range<usize>>, hits: &mut Hits) {
     for (kind, re) in &rules().tokens {
-        for m in re.find_iter(line) {
-            let range = m.range();
-            let value = m.as_str();
+        for whole in re.find_iter(line) {
+            let range = whole.range();
+            let part = re
+                .captures_at(line, range.start)
+                .and_then(|caps| caps.get(1));
+            let secret = part.unwrap_or(whole).as_str();
             if !bounded(line, &range) || overlaps(taken, &range) {
                 continue;
             }
-            if *kind == SecretKind::AwsAccessKey && value.ends_with("EXAMPLE") {
+            if *kind == SecretKind::AwsAccessKey && secret.ends_with("EXAMPLE") {
                 taken.push(range);
                 continue;
             }
-            if distinct(value) >= MIN_DISTINCT {
+            if distinct(secret) >= MIN_DISTINCT {
                 taken.push(range);
-                hit(hits, *kind, value, is_placeholder(value));
+                hit(hits, *kind, secret, is_placeholder(secret));
+            } else if part.is_some() {
+                // `.../services/T000/B000/XXXX`: no later rule takes it either.
+                taken.push(range);
             }
         }
     }

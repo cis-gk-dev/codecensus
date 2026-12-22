@@ -10,15 +10,23 @@
 use crate::extract::Registry;
 
 pub mod clones;
+mod component;
 pub mod ecosystems;
 pub mod graph;
+#[cfg(test)]
+mod growth_tests;
 pub mod inventory;
 pub mod invisible;
+mod jsonc;
+mod locales;
 pub mod manifests;
 pub mod metrics;
 mod parse;
+mod role;
 mod rust_use;
 pub mod secrets;
+mod sql;
+pub mod targets;
 pub mod testing;
 pub mod text;
 pub mod tokens;
@@ -28,6 +36,7 @@ pub(in crate::extractors) mod yaml;
 /// All extractors, in finish order.
 pub fn registry() -> Registry {
     let mut registry = Registry::default();
+    registry.product_test(role::is_product_program);
     registry.register(inventory::InventoryExtractor);
     registry.register(tokens::TokensExtractor);
     registry.register(metrics::MetricsExtractor);
@@ -40,5 +49,6 @@ pub fn registry() -> Registry {
     registry.register(text::TextExtractor);
     registry.register(secrets::SecretsExtractor);
     registry.register(touchpoints::TouchpointsExtractor);
+    registry.register(targets::TargetsExtractor);
     registry
 }

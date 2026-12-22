@@ -26,15 +26,21 @@
 //! (Halstead operators and operands, McCabe cyclomatic) and write the walk
 //! against `tree-sitter` directly. No source from it is copied, so no MPL-2.0
 //! file enters the tree.
+//!
+//! Vue, Svelte and Astro components and HTML files are measured only in the
+//! regions `extractors::component` finds: supported `<script>` blocks, and
+//! Astro's frontmatter and expressions. Each region is read in the original
+//! file's coordinates, so function records keep the component file and its
+//! lines.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use tokei::LanguageType;
 
 use crate::extract::{Depth, EntityKind, Extractor, Failure, FileInput, Ident, Scan};
 use crate::report::{
-    Distribution, FunctionRecord, FunctionStats, HalsteadStats, LanguageKey, LanguageMetrics,
-    Sections, TypeRecord, TypeStats,
+    CodeRole, Distribution, FunctionRecord, FunctionStats, HalsteadStats, LanguageKey,
+    LanguageMetrics, RoleMetrics, Sections, TypeRecord, TypeStats,
 };
 
 mod common;
@@ -49,8 +55,10 @@ pub(in crate::extractors) mod python;
 mod rust;
 pub(in crate::extractors) mod swift;
 
+use crate::extractors::component::{self, ScriptLanguage, Scripts};
 use crate::extractors::parse::syntax_tree;
-use measure::{FunctionMeasure, Syntax, TypeMeasure};
+use crate::extractors::role::role_of;
+use measure::{FunctionMeasure, Measured, Syntax, TypeMeasure};
 
 pub struct MetricsExtractor;
 
@@ -76,6 +84,15 @@ fn syntax_for(language: LanguageType) -> Option<&'static dyn Syntax> {
     }
 }
 
+/// The syntax for one region of a component file.
+fn script_syntax(language: ScriptLanguage) -> &'static dyn Syntax {
+    match language {
+        ScriptLanguage::JavaScript => &JAVASCRIPT,
+        ScriptLanguage::TypeScript => &TYPESCRIPT,
+        ScriptLanguage::Tsx => &TSX,
+    }
+}
+
 /// A function in a parsed file: the name metrics qualifies it by, and where it
 /// sits in the source.
 pub(crate) struct FunctionSpan {
@@ -87,17 +104,32 @@ pub(crate) struct FunctionSpan {
 /// A parsed source file and its functions, named as the metrics extractor
 /// names them so identifiers minted from `name` match.
 pub(crate) struct ParsedFile {
-    pub tree: tree_sitter::Tree,
+    /// One tree for a source file, one per region for a component.
+    pub trees: Vec<tree_sitter::Tree>,
     pub functions: Vec<FunctionSpan>,
+    /// The JavaScript-family language of a component's code.
+    pub(in crate::extractors) script: Option<ScriptLanguage>,
+    pub syntax_errors: bool,
 }
 
-/// The file's tree and functions. `None` when we do not measure the file's
+/// The file's trees and functions. `None` when we do not measure the file's
 /// language, it has no text, or the parser gives up.
 pub(crate) fn parse_file(file: &FileInput) -> Option<ParsedFile> {
-    let syntax = syntax_for(file.language()?)?;
     let source = file.text()?;
-    let tree = syntax_tree(file, &syntax.grammar())?;
-    let measured = measure::measure_tree(syntax, &tree, source);
+    let (trees, measured, script) = match syntax_for(file.language()?) {
+        Some(syntax) => {
+            let tree = syntax_tree(file, &syntax.grammar())?;
+            let measured = measure::measure_tree(syntax, &tree, source);
+            (vec![tree], measured, None)
+        }
+        None => {
+            let scripts = component::scripts_of(file).ok()?;
+            let measured = measure_scripts(&scripts, source);
+            let script = component::main_language(&scripts.trees);
+            let trees = scripts.trees.into_iter().map(|t| t.tree).collect();
+            (trees, measured, script)
+        }
+    };
     let functions = measured
         .functions
         .into_iter()
@@ -107,17 +139,23 @@ pub(crate) fn parse_file(file: &FileInput) -> Option<ParsedFile> {
             end_byte: f.span.1,
         })
         .collect();
-    Some(ParsedFile { tree, functions })
+    Some(ParsedFile {
+        trees,
+        functions,
+        script,
+        syntax_errors: measured.syntax_errors,
+    })
 }
 
-/// Languages we parse, for other extractors that walk the same trees.
-pub(crate) fn is_parsed(language: LanguageType) -> bool {
-    syntax_for(language).is_some()
+/// Files we parse, for other extractors that walk the same trees.
+pub(crate) fn is_parsed(file: &FileInput) -> bool {
+    file.language().and_then(syntax_for).is_some() || component::holds_code(file)
 }
 
 /// What one file contributes.
 pub struct Parsed {
     file: Option<Ident>,
+    role: CodeRole,
     language: LanguageKey,
     syntax_errors: bool,
     functions: Vec<(Option<Ident>, FunctionMeasure)>,
@@ -136,22 +174,31 @@ impl Extractor for MetricsExtractor {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        file.text().is_some()
-            && file.origin() == crate::report::Origin::FirstParty
+        if file.text().is_none()
+            || !file.in_build_scope()
+            || file.origin() != crate::report::Origin::FirstParty
             // TypeScript declaration files hold no bodies; some TS 5.x
             // syntax in them is newer than the grammar.
-            && !file.name_lowercase().ends_with(".d.ts")
-            && file.language().and_then(syntax_for).is_some()
+            || file.name_lowercase().ends_with(".d.ts")
+        {
+            return false;
+        }
+        is_parsed(file)
     }
 
     fn extract(&self, file: &FileInput) -> Result<Parsed, Failure> {
         let language = file.language().ok_or_else(Failure::internal)?;
-        let syntax = syntax_for(language).ok_or_else(Failure::internal)?;
         let text = file.text().ok_or_else(Failure::internal)?;
-        let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
-        let measured = measure::measure_tree(syntax, &tree, text);
+        let measured = match syntax_for(language) {
+            Some(syntax) => {
+                let tree = syntax_tree(file, &syntax.grammar()).ok_or_else(Failure::parse)?;
+                measure::measure_tree(syntax, &tree, text)
+            }
+            None => measure_scripts(&component::scripts_of(file)?, text),
+        };
         Ok(Parsed {
             file: file.id().cloned(),
+            role: role_of(file),
             language: language.into(),
             syntax_errors: measured.syntax_errors,
             functions: measured
@@ -172,9 +219,10 @@ impl Extractor for MetricsExtractor {
     }
 
     fn finish(&self, partials: Vec<Parsed>, _: &Scan, report: &mut Sections) {
-        let mut by_language: BTreeMap<LanguageKey, Values> = BTreeMap::new();
+        let mut by_language: BTreeMap<LanguageKey, BTreeMap<CodeRole, Values>> = BTreeMap::new();
         for parsed in partials {
-            let values = by_language.entry(parsed.language).or_default();
+            let roles = by_language.entry(parsed.language).or_default();
+            let values = roles.entry(parsed.role).or_default();
             values.files += 1;
             for (id, f) in parsed.functions {
                 values.function(&f);
@@ -182,6 +230,7 @@ impl Extractor for MetricsExtractor {
                     report.metrics.functions.push(FunctionRecord {
                         id,
                         file,
+                        role: parsed.role,
                         kind: f.kind,
                         length_lines: f.length_lines,
                         parameters: f.parameters,
@@ -198,6 +247,7 @@ impl Extractor for MetricsExtractor {
                     report.metrics.types.push(TypeRecord {
                         id,
                         file,
+                        role: parsed.role,
                         kind: t.kind,
                         length_lines: t.length_lines,
                         methods: t.methods,
@@ -206,13 +256,84 @@ impl Extractor for MetricsExtractor {
                 }
             }
         }
-        for (language, values) in by_language {
-            report.metrics.languages.insert(language, values.stats());
+        for (language, mut roles) in by_language {
+            for role in [CodeRole::Product, CodeRole::Test] {
+                roles.entry(role).or_default();
+            }
+            let mut all = Values::default();
+            let roles = roles
+                .into_iter()
+                .map(|(role, values)| {
+                    all.append(&values);
+                    (role, values.stats())
+                })
+                .collect();
+            let RoleMetrics {
+                files,
+                functions,
+                types,
+            } = all.stats();
+            let metrics = LanguageMetrics {
+                files,
+                functions,
+                types,
+                roles,
+            };
+            report.metrics.languages.insert(language, metrics);
         }
     }
 }
 
-/// Every value of one language, kept until the distributions are computed.
+/// Measures every region of a component and merges the measurements, which
+/// count under the file's primary language.
+fn measure_scripts(scripts: &Scripts, text: &str) -> Measured {
+    let mut all = Measured {
+        functions: Vec::new(),
+        types: Vec::new(),
+        syntax_errors: scripts.syntax_errors,
+    };
+    let mut function_names = HashSet::new();
+    let mut type_names = HashSet::new();
+    for script in &scripts.trees {
+        let measured = measure::measure_tree(script_syntax(script.language), &script.tree, text);
+        for mut function in measured.functions {
+            function.name = unique_name(&mut function_names, function.name);
+            all.functions.push(function);
+        }
+        for mut type_ in measured.types {
+            type_.name = unique_name(&mut type_names, type_.name);
+            all.types.push(type_);
+        }
+    }
+    all
+}
+
+/// Keeps names unique among the blocks of one component file, using the same
+/// `#2`, `#3` suffix convention as the measuring walk uses within one tree.
+fn unique_name(seen: &mut HashSet<String>, name: String) -> String {
+    if seen.insert(name.clone()) {
+        return name;
+    }
+    let (base, start) = split_suffix(&name).unwrap_or((name.as_str(), 2));
+    let mut suffix = start;
+    loop {
+        let candidate = format!("{base}#{suffix}");
+        if seen.insert(candidate.clone()) {
+            return candidate;
+        }
+        suffix += 1;
+    }
+}
+
+fn split_suffix(name: &str) -> Option<(&str, u64)> {
+    let (base, digits) = name.rsplit_once('#')?;
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Some((base, digits.parse::<u64>().ok()?.max(2)))
+}
+
+/// Every value of one group of files, kept until the distributions are computed.
 #[derive(Default)]
 struct Values {
     files: u64,
@@ -249,8 +370,28 @@ impl Values {
         self.fields.push(t.fields);
     }
 
-    fn stats(self) -> LanguageMetrics {
-        LanguageMetrics {
+    fn append(&mut self, other: &Self) {
+        self.files += other.files;
+        for (all, part) in [
+            (&mut self.length, &other.length),
+            (&mut self.parameters, &other.parameters),
+            (&mut self.cyclomatic, &other.cyclomatic),
+            (&mut self.cognitive, &other.cognitive),
+            (&mut self.max_nesting, &other.max_nesting),
+            (&mut self.operators, &other.operators),
+            (&mut self.operands, &other.operands),
+            (&mut self.total_operators, &other.total_operators),
+            (&mut self.total_operands, &other.total_operands),
+            (&mut self.type_length, &other.type_length),
+            (&mut self.methods, &other.methods),
+            (&mut self.fields, &other.fields),
+        ] {
+            all.extend(part);
+        }
+    }
+
+    fn stats(self) -> RoleMetrics {
+        RoleMetrics {
             files: self.files,
             functions: FunctionStats {
                 count: self.length.len() as u64,
@@ -276,6 +417,8 @@ impl Values {
     }
 }
 
+#[cfg(test)]
+mod component_tests;
 #[cfg(test)]
 mod csharp_tests;
 #[cfg(test)]

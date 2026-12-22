@@ -5,7 +5,7 @@
 
 use tokei::LanguageType;
 
-use super::vocab::{LineEnding, Origin};
+use super::vocab::{LanguageKey, LanguageKind, LineEnding, Origin};
 
 /// Extensionless file names (`Dockerfile`, `Jenkinsfile`, `Podfile` and the
 /// like) with a well-known language that tokei's name table does not know.
@@ -43,6 +43,12 @@ pub(super) fn well_known_language(name: &str) -> Option<LanguageType> {
         .iter()
         .find(|(known, _)| *known == lower)
         .map(|(_, language)| *language)
+}
+
+/// Whether a file named `*.pro`, which tokei calls Prolog, is a program: it has
+/// a clause. ProGuard rules and Qt project files share the extension.
+pub(super) fn is_prolog(name: &str, text: &str) -> bool {
+    !name.to_ascii_lowercase().ends_with(".pro") || text.contains(":-")
 }
 
 /// The language an interpreter path or name runs: `python3.12`,
@@ -203,13 +209,44 @@ fn is_vendored_bundle(lower_name: &str) -> bool {
         || (lower_name.ends_with(".js") && lower_name.starts_with("jquery"))
 }
 
-/// True when a comment in the first lines says a tool wrote the file.
-pub(super) fn has_generated_header(text: &str) -> bool {
-    text.lines().take(HEADER_LINES).any(|line| {
+/// True when a comment in the first lines says a tool wrote the file, or
+/// an HTML file declares a generator with non-empty content in its head.
+pub(super) fn has_generated_header(file_name: &str, text: &str) -> bool {
+    let comment = text.lines().take(HEADER_LINES).any(|line| {
         let line = line.trim_start().to_ascii_lowercase();
         COMMENT_STARTS.iter().any(|start| line.starts_with(start))
             && GENERATED_MARKERS.iter().any(|marker| line.contains(marker))
-    })
+    });
+    if comment {
+        return true;
+    }
+    let lower_name = file_name.to_ascii_lowercase();
+    if !(lower_name.ends_with(".html") || lower_name.ends_with(".htm")) {
+        return false;
+    }
+    let head: String = text
+        .lines()
+        .take(HEADER_LINES)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_ascii_lowercase();
+    let mut rest = head.as_str();
+    while let Some(start) = rest.find("<meta") {
+        rest = &rest[start + 5..];
+        let end = rest.find('>').unwrap_or(rest.len());
+        let compact: String = rest[..end].chars().filter(|c| !c.is_whitespace()).collect();
+        rest = &rest[end..];
+        let names_generator = compact.contains("name=\"generator\"")
+            || compact.contains("name='generator'")
+            || compact.contains("name=generator");
+        let has_content = compact.contains("content=")
+            && !compact.contains("content=\"\"")
+            && !compact.contains("content=''");
+        if names_generator && has_content {
+            return true;
+        }
+    }
+    false
 }
 
 pub(super) fn line_ending(text: &str) -> LineEnding {
@@ -237,28 +274,62 @@ pub(super) fn line_ending(text: &str) -> LineEnding {
     }
 }
 
-/// Formats whose long lines are the format, not minification: a mysqldump
-/// `INSERT` holds thousands of rows on one line, and a committed API dump is
-/// one line of JSON. Their facts are still wanted.
-fn is_line_shape_exempt(file_name: &str) -> bool {
-    file_name
-        .rsplit_once('.')
-        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("sql") || ext.eq_ignore_ascii_case("json"))
+/// Formats whose long lines are the format or its values, not minification: a
+/// mysqldump `INSERT` holds thousands of rows on one line, a committed API dump
+/// is one line of JSON, and an environment file can hold a whole key file in
+/// one value. Prose with one paragraph per line is the same case. Their facts
+/// are still wanted.
+fn is_line_shape_exempt(file_name: &str, language: Option<LanguageType>) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "sql",
+        "json",
+        "env",
+        "properties",
+        "ini",
+        "toml",
+        "yml",
+        "yaml",
+    ];
+    let lower = file_name.to_ascii_lowercase();
+    language.is_some_and(|l| LanguageKey::from(l).kind() == LanguageKind::Prose)
+        || lower.starts_with(".env")
+        || lower
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| EXTENSIONS.contains(&ext))
 }
 
+/// Longest average line, in characters, that a person or a formatter writes.
+const MAX_AVERAGE_LINE: usize = 200;
+
 /// Minified or machine-flattened text: a kilobyte or more at an average line
-/// length no human editor produces. `.sql` and `.json` are exempt.
-pub(super) fn is_minified(file_name: &str, text: &str) -> bool {
+/// length no human editor produces. Characters count, not bytes, so Japanese
+/// text gets the same limit as English. A long line of prose, such as a
+/// paragraph in a string literal, counts as an empty one.
+pub(super) fn is_minified(file_name: &str, language: Option<LanguageType>, text: &str) -> bool {
     const MIN_BYTES: usize = 1024;
-    if is_line_shape_exempt(file_name) {
+    if text.len() < MIN_BYTES || is_line_shape_exempt(file_name, language) {
         return false;
     }
-    const MAX_AVERAGE_LINE: usize = 200;
-    if text.len() < MIN_BYTES {
-        return false;
+    let (mut lines, mut chars) = (0usize, 0usize);
+    for line in text.lines() {
+        lines += 1;
+        let length = line.chars().count();
+        if length <= MAX_AVERAGE_LINE || !is_prose(line, length) {
+            chars += length;
+        }
     }
-    let lines = text.lines().count().max(1);
-    text.len() / lines > MAX_AVERAGE_LINE
+    chars / lines.max(1) > MAX_AVERAGE_LINE
+}
+
+/// At least four in five characters are letters, spaces or not ASCII. Minified
+/// code, markup and path data stay under seven in ten: the rest is punctuation
+/// and digits.
+fn is_prose(line: &str, length: usize) -> bool {
+    let words = line
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic() || *c == ' ' || !c.is_ascii())
+        .count();
+    words * 5 >= length * 4
 }
 
 #[cfg(test)]
@@ -356,15 +427,32 @@ mod tests {
     #[test]
     fn generated_header_only_counts_in_a_top_comment() {
         assert!(has_generated_header(
+            "Api.java",
             "// Code generated by protoc. DO NOT EDIT.\npackage a\n"
         ));
-        assert!(has_generated_header("/* <auto-generated> */\nclass A {}\n"));
-        assert!(has_generated_header("# @generated\nx = 1\n"));
+        assert!(has_generated_header(
+            "A.java",
+            "/* <auto-generated> */\nclass A {}\n"
+        ));
+        assert!(has_generated_header("a.py", "# @generated\nx = 1\n"));
         assert!(!has_generated_header(
+            "A.java",
             "class A {\n  String s = \"generated by hand\";\n}\n"
         ));
+        assert!(has_generated_header(
+            "docs/architecture.html",
+            "<html><head><meta content=\"archify 2.0\" name=\"generator\"></head></html>"
+        ));
+        assert!(!has_generated_header(
+            "site/index.html",
+            "<meta name=\"generator\" content=\"\">"
+        ));
+        assert!(!has_generated_header(
+            "src/app.js",
+            "<meta name=\"generator\" content=\"x\">"
+        ));
         let deep = format!("{}// generated by x\n", "int a;\n".repeat(30));
-        assert!(!has_generated_header(&deep));
+        assert!(!has_generated_header("A.java", &deep));
     }
 
     #[test]
@@ -381,10 +469,62 @@ mod tests {
     #[test]
     fn minified_needs_size_and_long_lines() {
         let flat = "a=1;".repeat(600);
-        assert!(is_minified("a.js", &flat));
-        assert!(!is_minified("a.js", "a=1;"));
-        assert!(!is_minified("a.js", &"var x = 1;\n".repeat(500)));
-        assert!(!is_minified("dump.sql", &flat));
-        assert!(!is_minified("api.JSON", &flat));
+        let js = Some(LanguageType::JavaScript);
+        assert!(is_minified("a.js", js, &flat));
+        assert!(!is_minified("a.js", js, "a=1;"));
+        assert!(!is_minified("a.js", js, &"var x = 1;\n".repeat(500)));
+        assert!(!is_minified("dump.sql", Some(LanguageType::Sql), &flat));
+        assert!(!is_minified("api.JSON", Some(LanguageType::Json), &flat));
+        assert!(!is_minified(".env.local", None, &flat));
+        assert!(is_minified("rows.xyz", None, &flat));
+    }
+
+    #[test]
+    fn long_prose_lines_are_not_minified_code() {
+        let english = "You are a patient tutor, and you explain each step before the next. ";
+        let japanese = "あなたは丁寧な家庭教師です。次の手順に進む前に、必ず説明してください。";
+        for paragraph in [english.repeat(8), japanese.repeat(12)] {
+            let source = format!(
+                "export const PROMPT = `\n{}`;\n",
+                format!("{paragraph}\n").repeat(6)
+            );
+            assert!(!is_minified(
+                "prompt.ts",
+                Some(LanguageType::TypeScript),
+                &source
+            ));
+            assert!(!is_minified(
+                "notes.md",
+                Some(LanguageType::Markdown),
+                &source
+            ));
+        }
+    }
+
+    #[test]
+    fn a_japanese_line_gets_the_same_limit_as_an_english_one() {
+        let row = "番号1;状態=済;担当=営業;".repeat(8);
+        assert!(row.len() > 200 && row.chars().count() < 200);
+        assert!(!is_minified(
+            "rows.txt2",
+            None,
+            &format!("{row}\n").repeat(9)
+        ));
+    }
+
+    #[test]
+    fn a_bundle_with_text_in_it_is_still_minified() {
+        let code = "function a(b,c){return b[c]||(b[c]=d(e(c),{f:1,g:2}))}".repeat(40);
+        let bundle = format!(
+            "{code}\nvar t=\"{}\";{code}\n",
+            "Try again later. ".repeat(40)
+        );
+        assert!(is_minified(
+            "app.js",
+            Some(LanguageType::JavaScript),
+            &bundle
+        ));
+        let path = "<path d=\"M12 3.5 L4.2 5 C1 2 3 4 5 6Z\"/>".repeat(60);
+        assert!(is_minified("logo.svg", Some(LanguageType::Svg), &path));
     }
 }

@@ -26,19 +26,30 @@ use crate::report::{Assertion, E2eFramework, MockLibrary, TestFramework};
 struct Context {
     unittest_class: bool,
     in_function: bool,
+    /// Inside a class or module that a condition skips.
+    conditional: bool,
 }
 
 pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
-    let mut stack = vec![(root, Context::default())];
+    let mut context = Context::default();
+    if module_guard(root, source) {
+        found.conditional_skips += 1;
+        context.conditional = true;
+    }
+    let mut stack = vec![(root, context)];
     while let Some((node, context)) = stack.pop() {
         let mut inner = context;
         match node.kind() {
             "import_statement" => import(node, source, found),
             "import_from_statement" => import_from(node, source, found),
+            "decorator" if decorator_skip(node, source) == Some(Skip::Conditional) => {
+                found.conditional_skips += 1;
+            }
             "class_definition" => {
                 inner = Context {
                     unittest_class: has_test_case_base(node, source),
                     in_function: false,
+                    conditional: context.conditional || decorated(node, source, Skip::Conditional),
                 };
             }
             "function_definition" => {
@@ -59,6 +70,9 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
                         found.skipped_function(framework, body);
                     } else {
                         found.function_at(framework, body);
+                        found.conditionally_skipped += u64::from(
+                            context.conditional || decorated(node, source, Skip::Conditional),
+                        );
                     }
                 }
                 if has_mocker_parameter(node, source) {
@@ -84,18 +98,58 @@ pub(super) fn read(root: Node<'_>, source: &str, found: &mut Found) {
     }
 }
 
-/// Whether decorators or the body skip a test: `@pytest.mark.skip`,
-/// `@pytest.mark.skipif`, `@unittest.skip`, or `skipTest(`/`pytest.skip(`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Skip {
+    Always,
+    Conditional,
+}
+
+/// `skipif` (pytest), `skipIf` and `skipUnless` (unittest) are conditions.
+fn is_condition(marker: &str) -> bool {
+    ["skipif", "skipIf", "skipUnless"]
+        .iter()
+        .any(|name| marker.contains(name))
+}
+
+fn decorator_skip(decorator: Node<'_>, source: &str) -> Option<Skip> {
+    let marker = text(decorator, source);
+    if is_condition(marker) {
+        Some(Skip::Conditional)
+    } else {
+        marker.contains("skip").then_some(Skip::Always)
+    }
+}
+
+/// Whether a decorator of the function or class skips it that way.
+fn decorated(definition: Node<'_>, source: &str, skip: Skip) -> bool {
+    let Some(parent) = definition
+        .parent()
+        .filter(|p| p.kind() == "decorated_definition")
+    else {
+        return false;
+    };
+    let mut cursor = parent.walk();
+    let found = parent
+        .children(&mut cursor)
+        .any(|c| c.kind() == "decorator" && decorator_skip(c, source) == Some(skip));
+    found
+}
+
+/// A module's `pytestmark = pytest.mark.skipif(...)`.
+fn module_guard(root: Node<'_>, source: &str) -> bool {
+    let mut cursor = root.walk();
+    let found = root.children(&mut cursor).any(|statement| {
+        let statement = text(statement, source);
+        statement.starts_with("pytestmark") && is_condition(statement)
+    });
+    found
+}
+
+/// Whether a decorator or the body skips a test: `@pytest.mark.skip`,
+/// `@unittest.skip`, or `skipTest(`/`pytest.skip(`.
 fn python_skipped(function: Node<'_>, source: &str) -> bool {
-    if let Some(parent) = function.parent() {
-        if parent.kind() == "decorated_definition" {
-            let mut cursor = parent.walk();
-            for child in parent.children(&mut cursor) {
-                if child.kind() == "decorator" && text(child, source).contains("skip") {
-                    return true;
-                }
-            }
-        }
+    if decorated(function, source, Skip::Always) {
+        return true;
     }
     let body = function
         .child_by_field_name("body")

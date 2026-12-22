@@ -42,6 +42,10 @@ fn test_files_are_found_by_convention_per_language() {
         "tests/OrderTest.php",
         "app/Orders/OrderTest.php",
         "tests/helper.php",
+        "tests/support/world.ts",
+        "src/__mocks__/api.ts",
+        "src/test-utils.tsx",
+        "e2e/login.ts",
     ];
     let production = [
         "src/main/java/a/Test/B.java",
@@ -53,6 +57,8 @@ fn test_files_are_found_by_convention_per_language() {
         "src/test.js",
         "src/testing.js",
         "src/spec.ts",
+        "app/tests/page.tsx",
+        "src/pages/test/index.ts",
         "src/Order.php",
         "app/Contest.php",
     ];
@@ -746,5 +752,104 @@ fn skipped_focused_and_assertionless_tests_are_counted_per_framework() {
     assert_eq!(
         tests.tests_without_assertions, 9,
         "one assertionless per framework file"
+    );
+}
+
+#[test]
+fn a_test_file_without_a_test_is_told_apart() {
+    let tests = run(&[
+        ("tests/a.test.ts", "it('a', () => {});\n"),
+        ("tests/support.ts", "export const a = 1;\n"),
+        ("tests/scripts/check.py", "print(1)\n"),
+        ("src/a.ts", "export const a = 1;\n"),
+    ]);
+    assert_eq!(tests.test_files, 3);
+    assert_eq!(tests.test_files_without_tests, 2);
+    let language = |key| tests.languages[&key].test_files_without_tests;
+    assert_eq!(language(SourceLanguage::Typescript), 1);
+    assert_eq!(language(SourceLanguage::Python), 1);
+}
+
+#[test]
+fn js_skips_decided_by_a_condition_are_told_from_plain_skips() {
+    let case = |source: &str| {
+        let tests = one("a.test.ts", source);
+        (
+            tests.test_functions,
+            tests.skipped_tests,
+            tests.conditional_skips,
+            tests.conditionally_skipped_tests,
+        )
+    };
+    assert_eq!(case("it.skipIf(!ready)('a', () => {});\n"), (1, 0, 1, 1));
+    assert_eq!(
+        case("describe.runIf(ready)('s', () => { it('a', () => {}); it.skip('b', () => {}); });\n"),
+        (2, 1, 1, 1)
+    );
+    assert_eq!(
+        case("const dbIt = hasDb ? it : it.skip;\ndbIt('a', () => {});\nit('b', () => {});\n"),
+        (2, 0, 1, 1)
+    );
+    assert_eq!(
+        case(
+            "const suite = has() ? describe : describe.skip;\nsuite('s', () => { it('a', f); });\n"
+        ),
+        (1, 0, 1, 1)
+    );
+    assert_eq!(
+        case("if (!ready) { it.skip('a', () => {}); }\n"),
+        (1, 0, 1, 1)
+    );
+    assert_eq!(
+        case("test('a', { skip: !ready }, () => {});\ntest('b', { skip: true }, () => {});\n"),
+        (2, 1, 1, 1)
+    );
+    // Playwright, inside a test.
+    assert_eq!(
+        case("test('a', () => { test.skip(browser === 'x', 'no'); });\n"),
+        (1, 0, 1, 0)
+    );
+    // A helper that other files call.
+    assert_eq!(
+        case("export const dbSuite = (name, fn) => describe.skipIf(!has())(name, fn);\n"),
+        (0, 0, 1, 0)
+    );
+    // Nothing here is a condition on a test.
+    assert_eq!(
+        case("describe.skip('s', () => { it('a', () => {}); });\nlist.skipIf(x);\nconst a = b ? c : d;\n"),
+        (1, 1, 0, 0)
+    );
+}
+
+#[test]
+fn python_skipif_is_a_condition_and_skip_is_not() {
+    let tests = one(
+        "tests/test_a.py",
+        "import pytest\n@pytest.mark.skipif(True, reason='x')\ndef test_a():\n    assert 1\n\
+         @pytest.mark.skip\ndef test_b():\n    assert 1\n\
+         @unittest.skipUnless(x, 'y')\nclass TestC:\n    def test_c(self):\n        assert 1\n\
+         def test_d():\n    assert 1\n",
+    );
+    assert_eq!(tests.test_functions, 4);
+    assert_eq!(tests.skipped_tests, 1);
+    assert_eq!(tests.conditional_skips, 2);
+    assert_eq!(tests.conditionally_skipped_tests, 2);
+    let module = one(
+        "tests/test_a.py",
+        "pytestmark = pytest.mark.skipif(not x, reason='y')\ndef test_a():\n    assert 1\n",
+    );
+    assert_eq!(module.conditional_skips, 1);
+    assert_eq!(module.conditionally_skipped_tests, 1);
+}
+
+#[test]
+fn only_the_scripts_of_a_component_are_source_lines() {
+    let tests = one(
+        "src/A.vue",
+        "<script setup lang=\"ts\">\nconst a = 1\nconst b = 2\n</script>\n<template>\n<p>a</p>\n</template>\n",
+    );
+    assert_eq!(
+        tests.languages[&SourceLanguage::Typescript].production_lines,
+        2
     );
 }

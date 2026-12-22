@@ -152,7 +152,8 @@ fn ops_and_build_facts_are_counted_for_the_ops_fixture() {
     assert_eq!(ops["observability"]["error_reporting"], 2);
     assert_eq!(ops["observability"]["alerting"], 1);
     assert_eq!(ops["observability"]["config_files"], 2);
-    assert_eq!(ops["migrations"]["tools"], 2);
+    assert_eq!(ops["migrations"]["tools"], 3, "two words and a Flyway file");
+    assert_eq!(report["infra"]["migration_tools"]["flyway"], 1);
     assert_eq!(ops["migrations"]["files"], 1);
     assert_eq!(ops["signing"]["android_signing_configs"], 1);
     assert_eq!(ops["signing"]["ios_export_options"], 1);
@@ -169,6 +170,36 @@ fn ops_and_build_facts_are_counted_for_the_ops_fixture() {
     let empty: Value =
         serde_json::from_str(&scan_text(&fixtures_dir().join("mixed-small"))).unwrap();
     assert_eq!(empty["infra"]["ops"]["toolchain_pins"], 0);
+}
+
+#[test]
+fn version_source_coverage_includes_unparsed_inputs_without_disclosing_paths() {
+    let root = tempfile::tempdir().unwrap();
+    let sub = root.path().join("sensitive-project-name");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("bun.lockb"), b"\0\0\0").unwrap();
+    fs::write(sub.join("Cargo.lock"), "version = 3\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n").unwrap();
+    for mode in ["plain", "hashed", "aggregate"] {
+        let mut args = vec!["--privacy", mode];
+        if mode == "plain" {
+            args.push("--confirm-plain");
+        }
+        let raw = scan_with(root.path(), &args);
+        let report = json(&raw);
+        let sources = &report["inventory"]["version_sources"];
+        assert_eq!(sources["bun_lockb"]["detected"], 1);
+        assert_eq!(sources["cargo_lock"]["detected"], 1);
+        if mode != "plain" {
+            assert!(!raw.contains("sensitive-project-name"));
+        }
+        if mode == "aggregate" {
+            assert!(sources["bun_lockb"]["contributing"].is_null());
+            assert!(sources["cargo_lock"].get("files").is_none());
+        } else {
+            assert_eq!(sources["bun_lockb"]["contributing"], 0);
+            assert_eq!(sources["cargo_lock"]["contributing"], 1);
+        }
+    }
 }
 
 #[test]
@@ -338,6 +369,8 @@ fn fixture_reports_match_snapshots_and_validate_against_schema() {
 
         // The host differs between CI machines; everything else is fixed.
         report["meta"]["host_os_family"] = Value::String("<host>".into());
+        // The same in every report, and new with every advisory dump.
+        report["dependencies"]["public_catalog"] = Value::String("<public catalog>".into());
         insta::assert_json_snapshot!(name, report);
     }
 }

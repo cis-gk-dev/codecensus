@@ -10,14 +10,17 @@ use roxmltree::Node;
 use serde_json::Value;
 
 use crate::extract::FileInput;
+use crate::extractors::component::LineStarts;
+use crate::extractors::jsonc::strip_jsonc;
 use crate::extractors::manifests::xml;
 use crate::report::{ProtocolKind, ScheduleKind, WebServiceKind};
 
+use super::lines::QuotedLines;
 use super::names::{
     config_key, driver_hit, is_connection_strings_section, name_hits, provider_hit, value_hits,
     Hit, Lang, Reads,
 };
-use super::Seen;
+use super::{hosts, scope, Seen};
 use crate::extractors::yaml;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,26 +57,124 @@ pub(super) fn kind(file: &FileInput) -> Option<Kind> {
     None
 }
 
-pub(super) fn read(kind: Kind, text: &str, seen: &mut Seen) {
+/// What the values of a configuration file may show besides a kind.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Extras {
+    /// External hosts of URL values.
+    pub hosts: bool,
+    /// Cron-shaped values.
+    pub crons: bool,
+}
+
+/// Hosts and crons count in configuration only: not in test files, content
+/// YAML, CI files or Kubernetes manifests, whose schedules have kinds of
+/// their own.
+pub(super) fn wanted(file: &FileInput, kind: Kind, text: &str, is_ci: bool) -> Extras {
+    if is_ci || scope::is_test(file) {
+        return Extras::default();
+    }
+    let hosts = kind != Kind::Yaml || scope::is_config_data(file);
+    let kubernetes = kind == Kind::Yaml && text.lines().any(|line| line.starts_with("apiVersion:"));
+    Extras {
+        hosts,
+        crons: hosts && !kubernetes,
+    }
+}
+
+/// The variable name and value of a compose list item `NAME=value`, or the
+/// whole value.
+fn assigned(value: &str) -> &str {
+    match value.split_once('=') {
+        Some((name, rest))
+            if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') =>
+        {
+            rest
+        }
+        _ => value,
+    }
+}
+
+/// True for five or six cron fields, one of them `*` or a step of it, alone or
+/// as the default of `${NAME:-...}`.
+fn is_cron(value: &str) -> bool {
+    let value = assigned(value.trim()).trim_matches(['"', '\'']);
+    let value = match value.strip_prefix("${").and_then(|v| v.strip_suffix('}')) {
+        Some(inner) => inner
+            .split_once(":-")
+            .or_else(|| inner.split_once(':'))
+            .map_or("", |(_, default)| default),
+        None => value,
+    };
+    let fields: Vec<&str> = value.split_whitespace().collect();
+    matches!(fields.len(), 5 | 6)
+        && fields
+            .iter()
+            .any(|field| *field == "*" || field.starts_with("*/"))
+        && fields.iter().all(|field| {
+            field.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '*' | '?'))
+                || ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+                    .iter()
+                    .any(|day| field.to_ascii_uppercase().starts_with(day))
+        })
+        && value.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '*' | '/' | ',' | '-' | '?' | ' ' | '#')
+        })
+}
+
+fn extras(value: &str, wanted: Extras, seen: &mut Seen) {
+    if wanted.hosts {
+        seen.url(assigned(value).trim_matches(['"', '\'']));
+    }
+    if wanted.crons && is_cron(value) {
+        seen.use_of(Hit::Sched(ScheduleKind::CronExpression));
+    }
+}
+
+/// What a setting's name says: the product's own address, or a provider's
+/// credential. A compose list item is `NAME=value`.
+fn named(key: &str, value: &str, in_list: bool, wanted: Extras, seen: &mut Seen) {
+    if !wanted.hosts {
+        return;
+    }
+    let (key, value) = match value.split_once('=') {
+        Some((name, rest)) if key.is_empty() => (name, rest),
+        _ => (key, value),
+    };
+    seen.token(key);
+    let itself = if in_list {
+        hosts::names_only_itself(key)
+    } else {
+        hosts::names_itself(key)
+    };
+    if itself {
+        seen.own_url(value.trim_matches(['"', '\'']));
+    }
+}
+
+pub(super) fn read(kind: Kind, text: &str, wanted: Extras, seen: &mut Seen) {
     match kind {
         Kind::Crontab => {
             seen.line = 1;
             seen.use_of(Hit::Sched(ScheduleKind::Crontab));
         }
-        Kind::Properties => lines(text, seen, true),
-        Kind::Env => lines(text, seen, false),
+        Kind::Properties => lines(text, wanted, seen, true),
+        Kind::Env => lines(text, wanted, seen, false),
         Kind::Yaml => {
             for entry in yaml::entries(text) {
                 seen.line = entry.line;
-                pair(&entry.path, &entry.value, seen);
+                named(&entry.key, &entry.value, entry.in_list, wanted, seen);
+                pair(&entry.path(), &entry.value, seen);
+                extras(&entry.value, wanted, seen);
             }
         }
         Kind::Json => {
-            if let Ok(value) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
-                json(&value, "", false, 1, text, seen);
+            // .NET reads its settings with comments.
+            if let Ok(value) = serde_json::from_str::<Value>(&strip_jsonc(text)) {
+                json(&value, "", false, 1, &QuotedLines::new(text), seen);
+                json_urls(&value, wanted, seen);
             }
         }
-        Kind::Xml => xml_config(text, seen),
+        Kind::Xml => xml_config(text, wanted, seen),
     }
 }
 
@@ -98,7 +199,35 @@ fn pair(key: &str, value: &str, seen: &mut Seen) {
     }
 }
 
-fn lines(text: &str, seen: &mut Seen, properties: bool) {
+/// The URL and cron values of `appsettings.json`.
+fn json_urls(value: &Value, wanted: Extras, seen: &mut Seen) {
+    match value {
+        Value::Object(map) => map
+            .values()
+            .for_each(|child| json_urls(child, wanted, seen)),
+        Value::Array(items) => items.iter().for_each(|item| json_urls(item, wanted, seen)),
+        Value::String(text) => extras(text, wanted, seen),
+        _ => {}
+    }
+}
+
+/// The value of a line: what its quotes hold, or the text before a ` #`.
+fn setting(raw: &str) -> &str {
+    let raw = raw.trim();
+    if let Some(quote) = raw.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+        if let Some((value, _)) = raw[1..].split_once(quote) {
+            return value;
+        }
+    }
+    let comment = raw
+        .match_indices('#')
+        .find(|(at, _)| raw[..*at].ends_with([' ', '\t']));
+    raw[..comment.map_or(raw.len(), |(at, _)| at)]
+        .trim()
+        .trim_matches(['"', '\''])
+}
+
+fn lines(text: &str, wanted: Extras, seen: &mut Seen, properties: bool) {
     for (index, raw) in text.lines().enumerate() {
         seen.line = index as u64 + 1;
         let line = raw.trim();
@@ -114,32 +243,22 @@ fn lines(text: &str, seen: &mut Seen, properties: bool) {
         let Some(at) = split else {
             continue;
         };
-        let value = line[at + 1..].trim().trim_matches(['"', '\'']);
-        pair(line[..at].trim(), value, seen);
+        let value = setting(&line[at + 1..]);
+        let key = line[..at].trim();
+        named(key, value, false, wanted, seen);
+        pair(key, value, seen);
+        extras(value, wanted, seen);
     }
 }
 
 /// JSON: every string leaf is a pair keyed by its path. Under a
 /// `ConnectionStrings` object every string is a connection string.
-/// The 1-based line of the first line naming `key` (or `value`) in JSON text.
-fn json_line(source: &str, key: &str, value: &str) -> u64 {
-    let needle = format!("\"{key}\"");
-    source
-        .lines()
-        .position(|line| line.contains(&needle))
-        .or_else(|| {
-            let needle = format!("\"{value}\"");
-            source.lines().position(|line| line.contains(&needle))
-        })
-        .map_or(1, |index| index as u64 + 1)
-}
-
 fn json(
     value: &Value,
     path: &str,
     in_connection_strings: bool,
     line: u64,
-    source: &str,
+    lines: &QuotedLines<'_>,
     seen: &mut Seen,
 ) {
     seen.line = line;
@@ -151,20 +270,20 @@ fn json(
                 } else {
                     format!("{path}.{key}")
                 };
-                let child_line = json_line(source, key, "");
+                let child_line = lines.of(key).unwrap_or(1);
                 json(
                     child,
                     &child_path,
                     in_connection_strings || is_connection_strings_section(key),
                     child_line,
-                    source,
+                    lines,
                     seen,
                 );
             }
         }
         Value::Array(items) => {
             for item in items {
-                json(item, path, in_connection_strings, line, source, seen);
+                json(item, path, in_connection_strings, line, lines, seen);
             }
         }
         Value::String(text) if in_connection_strings => {
@@ -179,7 +298,8 @@ fn json(
             }
         }
         Value::String(text) => {
-            seen.line = json_line(source, path.rsplit('.').next().unwrap_or(path), text);
+            let key = path.rsplit('.').next().unwrap_or(path);
+            seen.line = lines.of(key).or_else(|| lines.of(text)).unwrap_or(1);
             pair(path, text, seen);
         }
         _ => {}
@@ -200,18 +320,11 @@ const XML_MARKERS: &[&str] = &[
     "<add ",
 ];
 
-fn line_at(source: &str, offset: usize) -> u64 {
-    1 + source[..offset.min(source.len())]
-        .bytes()
-        .filter(|&byte| byte == b'\n')
-        .count() as u64
+fn node_line(lines: &LineStarts, node: &Node<'_, '_>) -> u64 {
+    lines.point(node.range().start).row as u64 + 1
 }
 
-fn node_line(source: &str, node: &Node<'_, '_>) -> u64 {
-    line_at(source, node.range().start)
-}
-
-fn xml_config(text: &str, seen: &mut Seen) {
+fn xml_config(text: &str, wanted: Extras, seen: &mut Seen) {
     if !XML_MARKERS.iter().any(|marker| text.contains(marker)) {
         return;
     }
@@ -220,7 +333,8 @@ fn xml_config(text: &str, seen: &mut Seen) {
     };
     let root = doc.root_element();
     let namespace = root.tag_name().namespace().unwrap_or("");
-    let root_line = node_line(text, &root);
+    let lines = LineStarts::new(text.as_bytes());
+    let root_line = node_line(&lines, &root);
     seen.line = root_line;
     if root.tag_name().name() == "Task" && namespace.contains("windows/2004/02/mit/task") {
         seen.use_of(Hit::Sched(ScheduleKind::WindowsTask));
@@ -231,7 +345,7 @@ fn xml_config(text: &str, seen: &mut Seen) {
     let mut batch = false;
     for node in doc.descendants().filter(Node::is_element) {
         batch |= node.tag_name().namespace() == Some("http://www.springframework.org/schema/batch");
-        element(text, node, seen);
+        element(&lines, node, wanted, seen);
     }
     if batch {
         seen.use_of(Hit::Sched(ScheduleKind::SpringBatch));
@@ -254,16 +368,18 @@ fn parent_is(node: Node<'_, '_>, name: &str) -> bool {
         .is_some_and(|p| p.is_element() && p.tag_name().name().eq_ignore_ascii_case(name))
 }
 
-fn element(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
-    seen.line = node_line(source, &node);
+fn element(lines: &LineStarts, node: Node<'_, '_>, wanted: Extras, seen: &mut Seen) {
+    seen.line = node_line(lines, &node);
     let tag = node.tag_name().name();
     if tag == "add" && parent_is(node, "connectionStrings") {
-        connection_string(source, node, seen);
+        connection_string(node, seen);
         return;
     }
     if tag == "add" && parent_is(node, "appSettings") {
         if let Some(key) = attribute(node, "key") {
-            pair(key, attribute(node, "value").unwrap_or(""), seen);
+            let value = attribute(node, "value").unwrap_or("");
+            pair(key, value, seen);
+            extras(value, wanted, seen);
         }
         return;
     }
@@ -308,8 +424,7 @@ fn element(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
 
 /// A `web.config` or `app.config` connection string: the provider decides the
 /// kind, else the string's shape, else `other`.
-fn connection_string(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
-    seen.line = node_line(source, &node);
+fn connection_string(node: Node<'_, '_>, seen: &mut Seen) {
     seen.key(crate::report::ConfigKey::ConnectionString);
     let provider = attribute(node, "providerName").map(provider_hit);
     let by_provider = provider.filter(|h| *h != Hit::Db(crate::report::DatabaseKind::Other));
@@ -322,15 +437,33 @@ fn connection_string(source: &str, node: Node<'_, '_>, seen: &mut Seen) {
 
 #[cfg(test)]
 mod tests {
-    use super::{read, Kind};
+    use super::{read, Extras, Kind};
     use crate::extractors::touchpoints::names::Hit;
     use crate::extractors::touchpoints::Seen;
-    use crate::report::DatabaseKind;
+    use crate::report::{DatabaseKind, ScheduleKind};
 
     fn kinds(kind: Kind, text: &str) -> Seen {
         let mut seen = Seen::default();
-        read(kind, text, &mut seen);
+        let wanted = Extras {
+            hosts: true,
+            crons: true,
+        };
+        read(kind, text, wanted, &mut seen);
         seen
+    }
+
+    #[test]
+    fn cron_values_and_hosts_of_configuration_are_read() {
+        let seen = kinds(
+            Kind::Yaml,
+            "services:\n  app:\n    environment:\n      SYNC: ${SYNC_CRON:-*/3 * * * *}\n      \
+             API: https://api.acme.io/v1\n      - NIGHTLY=0 3 * * *\n      NOTE: '* a b c d'\n      RANGE: 1 2 3 4 5\n",
+        );
+        assert_eq!(
+            seen.uses.get(&Hit::Sched(ScheduleKind::CronExpression)),
+            Some(&2)
+        );
+        assert_eq!(seen.hosts.keys().collect::<Vec<_>>(), ["api.acme.io"]);
     }
 
     #[test]

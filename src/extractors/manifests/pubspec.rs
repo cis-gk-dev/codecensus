@@ -2,8 +2,8 @@
 //!
 //! - `name` and `version` are the project's own.
 //! - `environment.sdk` is an engine constraint on the Dart SDK, read with
-//!   `Spec` in `finish` (`^3.2.0` and `">=3.0.0 <4.0.0"` give bounds). The
-//!   `flutter` constraint is not a Dart version and is not read.
+//!   `Spec` in `finish` (`^3.2.0` and `">=3.0.0 <4.0.0"` give bounds), and
+//!   `environment.flutter` one on the Flutter SDK.
 //! - `dependencies` and `dev_dependencies` are dependencies in the `Compile`
 //!   and `Dev` scopes. `dependency_overrides` pin a version for the whole
 //!   resolution, so they are `Managed` entries, as a Maven
@@ -37,14 +37,10 @@ use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind};
 use crate::extractors::yaml;
 use crate::report::{BuildSystem, DependencyRole, Platform, RegistrySource, Scope};
 
-use super::model::{Project, RawDep, RawEngine, RawRepo};
+use super::model::{marker, Project, RawDep, RawEngine, RawRepo, GIT, LOCAL};
 
 /// Most dependencies read from one file.
 const MAX_ENTRIES: usize = 20_000;
-
-/// Versions `Spec::parse` reads as a local and as an external source.
-const LOCAL: &str = "file:";
-const EXTERNAL: &str = "git+https:";
 
 const SECTIONS: &[(&str, DependencyRole, Scope)] = &[
     ("dependencies", DependencyRole::Dependency, Scope::Compile),
@@ -82,13 +78,13 @@ impl Declared {
         let (version, repo) = if self.path {
             (Some(LOCAL.to_string()), repo(RegistryKind::Local))
         } else if self.git {
-            (Some(EXTERNAL.to_string()), repo(RegistryKind::Vcs))
+            (Some(GIT.to_string()), repo(RegistryKind::Vcs))
         } else if self.sdk {
             (None, None)
         } else if self.hosted && !self.url.is_empty() {
             match RegistryKind::from_url(&self.url) {
                 RegistryKind::PubDev => (self.constraint_or_none(), repo(RegistryKind::PubDev)),
-                kind => (Some(EXTERNAL.to_string()), repo(kind)),
+                kind => (Some(marker(kind).to_string()), repo(kind)),
             }
         } else {
             (self.constraint_or_none(), None)
@@ -116,12 +112,12 @@ fn dependencies(entries: &[yaml::Entry]) -> (Vec<RawDep>, Vec<RawRepo>) {
     let mut declared: Vec<Declared> = Vec::new();
     let mut open = false;
     for entry in entries {
-        let Some(section) = entry.parents.first() else {
+        let Some(section) = entry.parent(0) else {
             // A top-level key ends the section the last dependency was in.
             open = false;
             continue;
         };
-        let Some(&(_, role, scope)) = SECTIONS.iter().find(|(name, ..)| name == section) else {
+        let Some(&(_, role, scope)) = SECTIONS.iter().find(|(name, ..)| *name == section) else {
             open = false;
             continue;
         };
@@ -140,7 +136,7 @@ fn dependencies(entries: &[yaml::Entry]) -> (Vec<RawDep>, Vec<RawRepo>) {
         let Some(current) = declared.last_mut().filter(|_| open) else {
             continue;
         };
-        if entry.parents.get(1) != Some(&current.name) {
+        if entry.parent(1) != Some(&current.name) {
             continue;
         }
         match (entry.depth(), entry.key.as_str()) {
@@ -152,7 +148,7 @@ fn dependencies(entries: &[yaml::Entry]) -> (Vec<RawDep>, Vec<RawRepo>) {
                 current.hosted = true;
                 current.url = entry.value.clone();
             }
-            (3, "url") if entry.parents.get(2).is_some_and(|p| p == "hosted") => {
+            (3, "url") if entry.parent(2) == Some("hosted") => {
                 current.url = entry.value.clone();
             }
             _ => {}
@@ -172,14 +168,18 @@ pub(super) fn manifest(file: &FileInput, text: &str) -> Option<Project> {
     let mut project = Project::new(BuildSystem::Pub);
     let entries = yaml::entries(text);
     for entry in &entries {
-        match (entry.path.as_str(), entry.depth()) {
+        match (entry.path().as_str(), entry.depth()) {
             ("name", 0) if !entry.value.is_empty() => project.artifact = Some(entry.value.clone()),
             ("version", 0) if !entry.value.is_empty() => {
                 project.version = Some(entry.value.clone())
             }
-            ("environment.sdk", 1) if !entry.value.is_empty() => {
+            ("environment.sdk" | "environment.flutter", 1) if !entry.value.is_empty() => {
                 project.engines.push(RawEngine {
-                    platform: Platform::Dart,
+                    platform: if entry.key == "sdk" {
+                        Platform::Dart
+                    } else {
+                        Platform::Flutter
+                    },
                     dialect: Dialect::Pub,
                     value: entry.value.clone(),
                 });

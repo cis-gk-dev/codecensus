@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
+use super::ml;
 use crate::extract::{Failure, FileInput};
 use crate::extractors::manifests;
 use crate::extractors::parse::syntax_tree;
@@ -47,6 +48,7 @@ pub(super) fn read(file: &FileInput, text: &str) -> Result<Found, Failure> {
         walk(root, text.as_bytes(), &mut found);
     } else {
         for name in manifests::python::dependency_names(file, text) {
+            found.ml(ml::python(&name));
             if let Some(indicator) = indicator_for(&name) {
                 found.evidence(indicator, 1);
             }
@@ -94,6 +96,7 @@ fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
 
 fn module(name: &str, found: &mut Found) {
     let top = name.split('.').next().unwrap_or("");
+    found.ml(ml::python(top));
     if let Some(indicator) = indicator_for(top) {
         found.evidence(indicator, 1);
     }

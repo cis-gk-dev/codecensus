@@ -99,6 +99,8 @@
   "skipExcludedExplanation": "The content was not read because the file was excluded by the specified conditions.",
   "skipGitignoredLabel": "Excluded by .gitignore",
   "skipGitignoredExplanation": "The content was not read because .gitignore excludes the file, such as build output or node_modules.",
+  "skipNestedRepositoryLabel": "Another project's repository",
+  "skipNestedRepositoryExplanation": "The content was not read because the file is in a clone of another project inside this folder.",
   "failIoLabel": "Failed to read",
   "failIoExplanation": "The file or folder could not be read.",
   "failParseLabel": "Failed to parse",

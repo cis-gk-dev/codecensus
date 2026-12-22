@@ -107,9 +107,17 @@ fn leaf(node: Node<'_>) -> u64 {
     }
 }
 
-/// The normalized tokens of `tree`, in source order.
-pub(super) fn normalize(tree: &Tree) -> Vec<Token> {
+/// The normalized tokens of `trees`, in source order: a component file has a
+/// tree per script region.
+pub(super) fn normalize(trees: &[Tree]) -> Vec<Token> {
     let mut tokens = Vec::new();
+    for tree in trees {
+        push_tokens(tree, &mut tokens);
+    }
+    tokens
+}
+
+fn push_tokens(tree: &Tree, tokens: &mut Vec<Token>) {
     let mut cursor = tree.walk();
     'walk: loop {
         let node = cursor.node();
@@ -139,7 +147,6 @@ pub(super) fn normalize(tree: &Tree) -> Vec<Token> {
             }
         }
     }
-    tokens
 }
 
 #[cfg(test)]
@@ -164,7 +171,7 @@ mod tests {
             other => panic!("no test path for {other:?}"),
         };
         let parsed = parse_file(&FileInput::for_test(path, source)).expect("parses");
-        normalize(&parsed.tree).iter().map(|t| t.class).collect()
+        normalize(&parsed.trees).iter().map(|t| t.class).collect()
     }
 
     #[test]

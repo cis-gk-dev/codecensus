@@ -1,226 +1,13 @@
 //! SQL files: DDL counts and routine definitions by dialect.
 //!
-//! A light tokenizer, not a parser. It skips comments, string literals,
-//! quoted names and dollar-quoted bodies, so a keyword inside one is never a
-//! hit, and it keeps only the keywords, symbols and the *kind* of every other
-//! token. Object names are never kept, not even in memory past the token.
+//! A walk over the tokens of `crate::extractors::sql`, which keep comments,
+//! string literals, quoted names and dollar-quoted bodies whole, so a keyword
+//! inside one is never a hit. Object names are never kept.
 
 use std::collections::BTreeMap;
 
+use crate::extractors::sql::{tokens, Tok, Token};
 use crate::report::{DdlKind, RoutineKind, SqlDialect, SqlFacts};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Tok {
-    /// An unquoted word, uppercased. Keywords and names alike; only keywords
-    /// are ever compared.
-    Word(String),
-    /// A `"..."` name.
-    Quoted,
-    /// A `` `...` `` name (MySQL).
-    Backtick,
-    /// A `[...]` name (T-SQL).
-    Bracket,
-    /// A `'...'` literal.
-    Str,
-    /// A `$$...$$` or `$tag$...$tag$` body (PostgreSQL).
-    Dollar,
-    /// `@name`, `@@name`.
-    Var,
-    Sym(char),
-}
-
-struct Token {
-    tok: Tok,
-    line_start: bool,
-}
-
-fn is_word_start(c: u8) -> bool {
-    c.is_ascii_alphabetic() || c == b'_'
-}
-
-fn is_word_char(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'#')
-}
-
-fn tokenize(text: &str) -> Vec<Token> {
-    let b = text.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    let mut line_start = true;
-    let mut executable_depth = 0usize;
-    while i < b.len() {
-        let c = b[i];
-        if c == b'\n' {
-            line_start = true;
-            i += 1;
-            continue;
-        }
-        if c.is_ascii_whitespace() {
-            i += 1;
-            continue;
-        }
-        let prev_word = i > 0 && (is_word_char(b[i - 1]) || matches!(b[i - 1], b']' | b')'));
-        let start = i;
-        let tok = if c == b'-' && b.get(i + 1) == Some(&b'-') {
-            while i < b.len() && b[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        } else if c == b'/' && b.get(i + 1) == Some(&b'*') {
-            if let Some(opener) = executable_comment_opener(&b[i..]) {
-                // MySQL and MariaDB run the body of `/*!NNNNN ... */`; so
-                // does mysqldump's output for triggers and views.
-                i += opener;
-                executable_depth += 1;
-            } else {
-                i = text[i + 2..]
-                    .find("*/")
-                    .map_or(b.len(), |close| i + 2 + close + 2);
-            }
-            continue;
-        } else if c == b'*' && executable_depth > 0 && b.get(i + 1) == Some(&b'/') {
-            executable_depth -= 1;
-            i += 2;
-            continue;
-        } else if c == b'#' && !prev_word && is_hash_comment(&out, line_start, b.get(i + 1)) {
-            while i < b.len() && b[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        } else if c == b'\'' {
-            i = skip_quoted(b, i, b'\'');
-            Tok::Str
-        } else if c == b'"' {
-            i = skip_quoted(b, i, b'"');
-            Tok::Quoted
-        } else if c == b'`' {
-            i = skip_quoted(b, i, b'`');
-            Tok::Backtick
-        } else if c == b'[' && !prev_word {
-            match b[i..].iter().take(130).position(|&x| x == b']') {
-                Some(close) if !b[i..i + close].contains(&b'\n') => {
-                    i += close + 1;
-                    Tok::Bracket
-                }
-                _ => {
-                    i += 1;
-                    Tok::Sym('[')
-                }
-            }
-        } else if c == b'$' && !prev_word {
-            match dollar_tag_len(&b[i..]) {
-                Some(tag) => {
-                    let delimiter = &text[i..i + tag];
-                    i = text[i + tag..]
-                        .find(delimiter)
-                        .map_or(b.len(), |close| i + tag + close + tag);
-                    Tok::Dollar
-                }
-                None => {
-                    i += 1;
-                    Tok::Sym('$')
-                }
-            }
-        } else if c == b'@'
-            && !prev_word
-            && b.get(i + 1).is_some_and(|&n| is_word_start(n) || n == b'@')
-        {
-            i += 1;
-            while i < b.len() && (is_word_char(b[i]) || b[i] == b'@') {
-                i += 1;
-            }
-            Tok::Var
-        } else if is_word_start(c) || c.is_ascii_digit() {
-            while i < b.len() && is_word_char(b[i]) {
-                i += 1;
-            }
-            Tok::Word(text[start..i].to_ascii_uppercase())
-        } else {
-            // One whole character, so multi-byte text never splits.
-            let ch = text[i..].chars().next().unwrap_or(' ');
-            i += ch.len_utf8();
-            Tok::Sym(ch)
-        };
-        out.push(Token { tok, line_start });
-        line_start = false;
-    }
-    out
-}
-
-/// The length of the `/*!`, `/*!NNNNN` or `/*M!NNNNN` opener at the start of
-/// `b`, if it is one. A `/*+` hint and a plain comment are not.
-fn executable_comment_opener(b: &[u8]) -> Option<usize> {
-    let mut i = 2;
-    if b.get(i) == Some(&b'M') {
-        i += 1;
-    }
-    if b.get(i) != Some(&b'!') {
-        return None;
-    }
-    i += 1;
-    while b.get(i).is_some_and(u8::is_ascii_digit) {
-        i += 1;
-    }
-    Some(i)
-}
-
-/// Words after which a `#` starts a T-SQL temporary name (`#tmp`), not a
-/// MySQL line comment.
-const BEFORE_TEMP_NAME: &[&str] = &[
-    "TABLE",
-    "INTO",
-    "FROM",
-    "JOIN",
-    "UPDATE",
-    "EXISTS",
-    "PROC",
-    "PROCEDURE",
-    "FUNCTION",
-    "VIEW",
-    "EXEC",
-    "EXECUTE",
-    "ON",
-    "TRUNCATE",
-    "DELETE",
-    "INDEX",
-    "TRIGGER",
-];
-
-/// A `#` outside a word is a MySQL line comment, except where it begins a
-/// T-SQL temporary name: right after one of the words that take a name,
-/// on the same line, and followed by a name character.
-fn is_hash_comment(out: &[Token], line_start: bool, next: Option<&u8>) -> bool {
-    let name_follows = next.is_some_and(|&n| is_word_char(n));
-    let after_name_keyword = !line_start
-        && matches!(out.last().map(|t| &t.tok),
-            Some(Tok::Word(w)) if BEFORE_TEMP_NAME.contains(&w.as_str()));
-    !(name_follows && after_name_keyword)
-}
-
-/// The index after the closing quote. A doubled quote is an escaped one.
-fn skip_quoted(b: &[u8], open: usize, quote: u8) -> usize {
-    let mut i = open + 1;
-    while i < b.len() {
-        if b[i] == quote {
-            if b.get(i + 1) == Some(&quote) {
-                i += 2;
-                continue;
-            }
-            return i + 1;
-        }
-        i += 1;
-    }
-    b.len()
-}
-
-/// The length of a `$tag$` opener at the start of `b`, if it is one.
-fn dollar_tag_len(b: &[u8]) -> Option<usize> {
-    let mut i = 1;
-    while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
-        i += 1;
-    }
-    (b.get(i) == Some(&b'$') && (i == 1 || is_word_start(b[1]))).then_some(i + 1)
-}
 
 fn word(t: &Token) -> Option<&str> {
     match &t.tok {
@@ -346,7 +133,10 @@ const BODY_WINDOW: usize = 80;
 
 pub(super) fn analyze(text: &str, facts: &mut SqlFacts) {
     facts.files += 1;
-    let tokens = tokenize(text);
+    let tokens: Vec<Token> = tokens(text)
+        .into_iter()
+        .filter(|token| token.tok != Tok::Comment)
+        .collect();
     let has_delimiter = tokens
         .iter()
         .any(|t| t.line_start && t.tok == Tok::Word("DELIMITER".into()));

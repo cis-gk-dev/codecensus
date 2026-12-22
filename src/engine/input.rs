@@ -27,6 +27,8 @@ use super::vocab::{Encoding, EntityKind, LineEnding, Origin, ScanEntityKind, Ski
 pub(in crate::engine) enum Content {
     /// Decoded UTF-8 text.
     Text(String),
+    /// Decoded, but too machine-made to measure: only searched for secrets.
+    Minified(String),
     /// Recorded but not read for content.
     Skipped(SkipReason),
 }
@@ -98,6 +100,10 @@ impl std::fmt::Debug for PathOrder {
 pub struct FileKey(usize);
 
 impl FileKey {
+    pub(in crate::engine) fn index(self) -> usize {
+        self.0
+    }
+
     pub(in crate::engine) fn new(index: usize) -> Self {
         Self(index)
     }
@@ -256,6 +262,9 @@ pub struct FileInput {
     pub(in crate::engine) line_endings: Option<LineEnding>,
     pub(in crate::engine) origin: Origin,
     pub(in crate::engine) gitignored: bool,
+    pub(in crate::engine) nested: bool,
+    pub(in crate::engine) in_build_scope: bool,
+    pub(in crate::engine) root_has_product: bool,
     pub(in crate::engine) size_bytes: u64,
     pub(in crate::engine) content: Content,
     pub(in crate::engine) syntax: SyntaxCache,
@@ -327,9 +336,37 @@ impl FileInput {
         self.origin
     }
 
-    /// Listed in a `.gitignore`. Marked, never skipped.
+    /// A `.gitignore` matches the file and git does not track it.
     pub fn is_gitignored(&self) -> bool {
         self.gitignored
+    }
+
+    /// Inside another project's repository. Only an extractor that lists such
+    /// files is given one; see `Extractor::lists_nested`.
+    pub fn is_nested(&self) -> bool {
+        self.nested
+    }
+
+    /// Not one of the scanned repository's own files: ignored, or inside
+    /// another project's repository. Listed, never read.
+    pub fn is_foreign(&self) -> bool {
+        self.gitignored || self.nested
+    }
+
+    /// False when the engine's prepass found this C# file under an explicit,
+    /// unconditional legacy project compile list that omits it. True for every
+    /// other file, including SDK projects, conditional or wildcard lists and
+    /// missing or incomplete project data. A scope hint, never a verified
+    /// build result.
+    pub fn in_build_scope(&self) -> bool {
+        self.in_build_scope
+    }
+
+    /// Whether the file's scan root holds a program outside the directories of
+    /// tools and scripts. When it does not, what those directories hold is the
+    /// product itself.
+    pub fn root_has_product(&self) -> bool {
+        self.root_has_product
     }
 
     pub fn size_bytes(&self) -> u64 {
@@ -342,6 +379,15 @@ impl FileInput {
     pub fn text(&self) -> Option<&str> {
         match &self.content {
             Content::Text(text) => Some(text),
+            Content::Minified(_) | Content::Skipped(_) => None,
+        }
+    }
+
+    /// [`text`](Self::text), and also the text of a minified file. For
+    /// searching, never for measuring: a minified file is skipped in coverage.
+    pub fn searchable_text(&self) -> Option<&str> {
+        match &self.content {
+            Content::Text(text) | Content::Minified(text) => Some(text),
             Content::Skipped(_) => None,
         }
     }
@@ -369,6 +415,7 @@ impl FileInput {
     pub fn skip_reason(&self) -> Option<SkipReason> {
         match &self.content {
             Content::Skipped(reason) => Some(*reason),
+            Content::Minified(_) => Some(SkipReason::Minified),
             Content::Text(_) => None,
         }
     }
@@ -530,6 +577,9 @@ impl FileInput {
             line_endings: Some(super::classify::line_ending(text)),
             origin: Origin::FirstParty,
             gitignored: false,
+            nested: false,
+            in_build_scope: true,
+            root_has_product: true,
             size_bytes: text.len() as u64,
             content: Content::Text(text.to_string()),
             syntax: SyntaxCache::default(),

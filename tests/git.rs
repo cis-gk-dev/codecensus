@@ -369,6 +369,201 @@ fn meta_source_counts_the_commits_the_upstream_has_ahead() {
     assert_eq!(report["meta"]["source"]["commits_behind_upstream"], 1);
 }
 
+/// `HEAD` on a branch with one commit of its own (`c4`), while `mainline` has
+/// two that `HEAD` lacks. Returns the repository and the mainline commit.
+fn diverged_repo(dir: &Path) -> (Repo, gix_hash::ObjectId) {
+    let mut repo = Repo::init(dir);
+    repo.put("a.txt", "a\n");
+    let c1 = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.put("b.txt", "b\n");
+    let c2 = repo.commit(&BOB, day(1), "SECRETMSG two", &[c1]);
+    repo.put("b.txt", "b\nb\n");
+    let c3 = repo.commit(&BOB, day(2), "SECRETMSG three", &[c2]);
+    repo.put("c.txt", "c\n");
+    let c4 = repo.commit(&ALICE, day(3), "SECRETMSG four", &[c1]);
+    repo.set_branch("main", c4);
+    (repo, c3)
+}
+
+fn mainline(dir: &Path, args: &[&str]) -> Value {
+    scan(dir, args)["meta"]["source"]["mainline"].clone()
+}
+
+#[test]
+fn mainline_compares_head_with_the_default_branch_of_the_remote() {
+    let counts = |found: &str| {
+        serde_json::json!({
+            "status": "compared", "default_branch": found, "ahead": 1, "behind": 2,
+        })
+    };
+    let compared = counts("remote_head");
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, tip) = diverged_repo(dir.path());
+    let remotes = dir.path().join(".git/refs/remotes/origin");
+    repo.set_remote_branch("origin", "secret-branch-name", tip);
+    fs::write(
+        remotes.join("HEAD"),
+        "ref: refs/remotes/origin/secret-branch-name\n",
+    )
+    .unwrap();
+    for privacy in ["hashed", "aggregate"] {
+        let text = scan_text(dir.path(), &["--privacy", privacy]);
+        let report: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(report["meta"]["source"]["mainline"], compared, "{privacy}");
+        assert!(!text.contains("secret-branch-name"), "{privacy}");
+    }
+
+    // The default branch was deleted: `HEAD` dangles, `master` is asked.
+    fs::remove_file(remotes.join("secret-branch-name")).unwrap();
+    assert_eq!(
+        mainline(dir.path(), &[]),
+        serde_json::json!({"status": "no_remote_default"})
+    );
+    repo.set_remote_branch("origin", "master", tip);
+    assert_eq!(mainline(dir.path(), &[]), counts("guessed_from_name"));
+
+    assert_eq!(
+        mainline(dir.path(), &["--git-max-commits", "1"]),
+        serde_json::json!({"status": "limit_hit", "default_branch": "guessed_from_name"})
+    );
+}
+
+#[test]
+fn mainline_is_unknown_without_a_remote_and_zero_on_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (repo, _) = diverged_repo(dir.path());
+    assert_eq!(
+        mainline(dir.path(), &[]),
+        serde_json::json!({"status": "no_remote_default"})
+    );
+    // A remote with another name counts when the config names it.
+    repo.set_upstream("main", "upstream");
+    let head = fs::read_to_string(dir.path().join(".git/refs/heads/main")).unwrap();
+    let head = gix_hash::ObjectId::from_hex(head.trim().as_bytes()).unwrap();
+    repo.set_remote_branch("upstream", "main", head);
+    assert_eq!(
+        mainline(dir.path(), &[]),
+        serde_json::json!({
+            "status": "compared", "default_branch": "guessed_from_name", "ahead": 0, "behind": 0,
+        })
+    );
+}
+
+#[test]
+fn a_history_that_ends_early_gives_no_ahead_or_behind() {
+    // `HEAD` is four commits ahead of the mainline and none behind.
+    let build = |root: &Path| {
+        let mut repo = Repo::init(root);
+        let mut ids = Vec::new();
+        for n in 0..6 {
+            repo.put("a.txt", &format!("{n}\n"));
+            let parents: Vec<_> = ids.last().copied().into_iter().collect();
+            ids.push(repo.commit(&ALICE, day(n), "SECRETMSG", &parents));
+        }
+        repo.set_branch("main", ids[5]);
+        repo.set_remote_branch("origin", "main", ids[1]);
+        (repo, ids)
+    };
+    let source = |root: &Path| scan(root, &[])["meta"]["source"].clone();
+    let whole = tempfile::tempdir().unwrap();
+    build(whole.path());
+    assert_eq!(source(whole.path())["mainline"]["ahead"], 4);
+    assert_eq!(source(whole.path())["mainline"]["behind"], 0);
+    assert_eq!(source(whole.path())["commits_behind_upstream"], 0);
+
+    // `git clone --depth 1 --no-single-branch`: each branch is cut at its tip.
+    let shallow = tempfile::tempdir().unwrap();
+    let (repo, ids) = build(shallow.path());
+    fs::write(
+        shallow.path().join(".git/shallow"),
+        format!("{}\n{}\n", ids[5], ids[1]),
+    )
+    .unwrap();
+    let ends_early = serde_json::json!({
+        "status": "history_incomplete", "default_branch": "guessed_from_name",
+    });
+    let found = source(shallow.path());
+    assert_eq!(found["mainline"], ends_early);
+    assert!(found.get("commits_behind_upstream").is_none());
+    // The same commit is neither ahead nor behind, however little is there.
+    repo.set_remote_branch("origin", "main", ids[5]);
+    let found = source(shallow.path());
+    assert_eq!(found["mainline"]["status"], "compared");
+    assert_eq!(found["mainline"]["ahead"], 0);
+    assert_eq!(found["mainline"]["behind"], 0);
+    assert_eq!(found["commits_behind_upstream"], 0);
+
+    // A commit in the middle is missing.
+    let damaged = tempfile::tempdir().unwrap();
+    let (repo, ids) = build(damaged.path());
+    repo.forget(ids[3]);
+    let found = source(damaged.path());
+    assert_eq!(found["mainline"], ends_early);
+    assert!(found.get("commits_behind_upstream").is_none());
+}
+
+#[test]
+fn areas_count_each_commit_once_and_say_who_is_recent() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut repo = Repo::init(dir.path());
+    repo.put("src/a.txt", "a\n");
+    repo.put("src/deep/b.txt", "b\n");
+    repo.put("README.md", "r\n");
+    let c1 = repo.commit(&ALICE, day(0), "SECRETMSG one", &[]);
+    repo.put("src/a.txt", "a\nb\nc\n");
+    repo.put("src/deep/b.txt", "b\nc\n");
+    let c2 = repo.commit(&BOB, NOW - 10 * DAY, "SECRETMSG two", &[c1]);
+    repo.set_branch("main", c2);
+
+    let report = scan(dir.path(), &["--privacy", "plain", "--confirm-plain"]);
+    let git = &report["git"];
+    let areas = git["areas"].as_array().unwrap();
+    assert_eq!(areas.len(), 2);
+    assert_eq!(areas[0]["id"], ".");
+    assert_eq!(areas[0]["commits"], 1);
+    assert_eq!(areas[0]["recent_commits"], 0);
+    assert_eq!(areas[0]["recent_authors"], 0);
+    let src = &areas[1];
+    assert_eq!(src["id"], "src");
+    assert_eq!(src["commits"], 2);
+    assert_eq!(src["recent_commits"], 1);
+    assert_eq!(src["distinct_authors"], 2);
+    assert_eq!(src["recent_authors"], 1);
+    let recent: Vec<&Value> = src["authors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|author| author["recent_commits"] == 1)
+        .collect();
+    assert_eq!(recent.len(), 1);
+    assert_eq!(recent[0]["commits"], 1);
+    assert_eq!(recent[0]["lines_added"], 3);
+
+    assert_eq!(git["authors"]["recent_count"], 1);
+    let ages: Vec<u64> = git["authors"]["commits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|author| author["last_commit_age_days"].as_u64().unwrap())
+        .collect();
+    assert!(ages.contains(&10) && ages.contains(&364), "{ages:?}");
+
+    let hashed = scan_text(dir.path(), &[]);
+    let report: Value = serde_json::from_str(&hashed).unwrap();
+    let ids: Vec<&str> = report["git"]["areas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|area| area["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.iter().all(|id| id.len() == 16), "{ids:?}");
+
+    let aggregate = scan(dir.path(), &["--privacy", "aggregate"]);
+    assert_eq!(aggregate["git"]["areas"], serde_json::json!([]));
+    assert_eq!(aggregate["git"]["authors"]["recent_count"], 1);
+}
+
 #[test]
 fn meta_source_is_absent_without_a_repository() {
     let dir = tempfile::tempdir().unwrap();
@@ -500,6 +695,56 @@ fn a_corrupt_repository_is_recorded_as_unreadable() {
     fs::write(dir.path().join("a.txt"), "x\n").unwrap();
     let report = scan(dir.path(), &[]);
     assert_eq!(report["coverage"]["git"]["status"], "unreadable");
+}
+
+#[test]
+fn a_repository_in_a_format_the_scan_does_not_know_is_unreadable() {
+    let status = |root: &Path| {
+        let report = scan(root, &[]);
+        assert_eq!(report["git"]["commits"], 0);
+        assert_eq!(report["coverage"]["git"]["repositories_found"], 1);
+        report["coverage"]["git"]["status"].clone()
+    };
+    let sha256 = tempfile::tempdir().unwrap();
+    support::sha256_repository(sha256.path());
+    assert_eq!(status(sha256.path()), "unreadable");
+
+    // The refs are in `reftable/`; the files stand in to stop older programs.
+    let reftable = |config: &str, head: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let mut repo = Repo::init(dir.path());
+        repo.put("a.txt", "a\n");
+        repo.commit(&ALICE, day(0), "SECRETMSG", &[]);
+        fs::write(dir.path().join(".git/config"), config).unwrap();
+        fs::write(dir.path().join(".git/HEAD"), head).unwrap();
+        status(dir.path())
+    };
+    let stub = "ref: refs/heads/.invalid\n";
+    let unborn = "ref: refs/heads/main\n";
+    for config in [
+        "[extensions]\n\trefStorage = reftable\n",
+        "[Extensions] refstorage = \"reftable\" ; note\n",
+    ] {
+        assert_eq!(reftable(config, stub), "unreadable", "{config}");
+        assert_eq!(reftable(config, unborn), "unreadable", "{config}");
+    }
+    assert_eq!(reftable("", stub), "unreadable");
+    // The formats git had from the start, named or not, are read.
+    for config in [
+        "[extensions]\n\tobjectformat = sha1\n\trefstorage = files\n",
+        "[other]\n\trefstorage = reftable\n[extensions]\n# refstorage = reftable\n",
+    ] {
+        assert_eq!(reftable(config, unborn), "analyzed", "{config}");
+    }
+}
+
+#[test]
+fn a_branch_that_cannot_be_read_is_not_an_empty_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    Repo::init(dir.path());
+    fs::write(dir.path().join(".git/refs/heads/main"), "not an id\n").unwrap();
+    let coverage = &scan(dir.path(), &[])["coverage"]["git"];
+    assert_eq!(coverage["status"], "unreadable");
 }
 
 #[test]

@@ -130,6 +130,8 @@
   "skipExcludedExplanation": "指定された条件で対象から外されたため、内容を読み取りませんでした。",
   "skipGitignoredLabel": ".gitignore で除外",
   "skipGitignoredExplanation": ".gitignore で除外されたファイル(ビルド成果物や node_modules など)のため、内容を読み取りませんでした。",
+  "skipNestedRepositoryLabel": "別プロジェクトのリポジトリ",
+  "skipNestedRepositoryExplanation": "このフォルダー内にある別プロジェクトのクローンに含まれるファイルのため、内容を読み取りませんでした。",
   "failIoLabel": "読み取りに失敗",
   "failIoExplanation": "ファイルまたはフォルダーを読み取れませんでした。",
   "failParseLabel": "解析に失敗",

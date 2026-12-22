@@ -692,6 +692,18 @@ abstract class AppLocalizations {
   /// **'.gitignore で除外されたファイル(ビルド成果物や node_modules など)のため、内容を読み取りませんでした。'**
   String get skipGitignoredExplanation;
 
+  /// No description provided for @skipNestedRepositoryLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'別プロジェクトのリポジトリ'**
+  String get skipNestedRepositoryLabel;
+
+  /// No description provided for @skipNestedRepositoryExplanation.
+  ///
+  /// In ja, this message translates to:
+  /// **'このフォルダー内にある別プロジェクトのクローンに含まれるファイルのため、内容を読み取りませんでした。'**
+  String get skipNestedRepositoryExplanation;
+
   /// No description provided for @failIoLabel.
   ///
   /// In ja, this message translates to:

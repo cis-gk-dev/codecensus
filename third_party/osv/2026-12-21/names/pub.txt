@@ -1,0 +1,11 @@
+agent_dart
+archive
+dio
+dio_http2_adapter
+http
+jose
+personnummer
+pubnub
+serverpod_auth_server
+serverpod_client
+shared_preferences_android

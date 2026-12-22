@@ -1,16 +1,21 @@
 //! Lockfiles: counted, and read for the exact package versions they pin.
 //!
 //! The count says how many packages a lockfile pins. The listed packages
-//! carry a package URL, the resolved version and whether a manifest of the
-//! scan declares them directly; no other field of the lockfile leaves this
-//! module, and a resource name or integrity hash is never read.
+//! carry a package URL, the resolved version, whether a project declares them
+//! directly, whether only development needs them, and the kind of source they
+//! come from; no other field of the lockfile leaves this module, and a
+//! resource name or integrity hash is never read. The JavaScript lockfiles are
+//! in `lock_js.rs`. A legacy NuGet `packages.config` manifest contributes
+//! exact literal pins with kind `packages_config` (not counted as a lockfile).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::Value;
 
-use crate::extract::{FileInput, PackageSystem};
-use crate::report::{Lockfile, LockfileKind};
+use super::lock_js;
+use super::python::group_scope;
+use crate::extract::{FileInput, PackageSystem, RegistryKind, Version};
+use crate::report::{Lockfile, LockfileKind, OtherSource, Scope};
 
 /// One package a lockfile pins, before the privacy layer and version grammar.
 #[derive(Debug, Clone)]
@@ -25,14 +30,64 @@ pub(super) struct RawLocked {
     /// Directness the lockfile states itself; `None` defers to the manifests
     /// of the scan.
     pub direct: Option<bool>,
+    /// Whether only development needs the package, when the lockfile says so.
+    pub dev: Option<bool>,
+    /// A source that is not the public registry, when the lockfile says so.
+    pub source: Option<OtherSource>,
+}
+
+impl RawLocked {
+    pub(super) fn new(system: PackageSystem, name: String, version: String) -> Self {
+        Self {
+            system,
+            namespace: None,
+            name,
+            version,
+            foreign: false,
+            direct: None,
+            dev: None,
+            source: None,
+        }
+    }
+}
+
+/// Whether a lockfile could be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum State {
+    Read,
+    /// Not valid JSON or TOML.
+    Malformed,
+    NotRead,
 }
 
 /// A lockfile read once: the count and the packages it pins.
 #[derive(Debug, Clone)]
 pub(super) struct Parsed {
     pub kind: LockfileKind,
+    pub state: State,
     pub packages: u64,
     pub locked: Vec<RawLocked>,
+    /// Yarn only: what the manifests are matched against.
+    pub yarn: Option<lock_js::YarnGraph>,
+}
+
+/// The count and the packages of a well-formed lockfile, or `None`.
+pub(super) type Contents = Option<(u64, Vec<RawLocked>)>;
+
+/// For each package, whether only the `dev` roots reach it over `edges`.
+/// `None` for a package no root reaches.
+pub(super) fn dev_only(edges: &[Vec<usize>], prod: &[usize], dev: &[usize]) -> Vec<Option<bool>> {
+    let mut found = vec![None; edges.len()];
+    for (roots, only_dev) in [(prod, false), (dev, true)] {
+        let mut queue = roots.to_vec();
+        while let Some(at) = queue.pop() {
+            if found[at].is_none() {
+                found[at] = Some(only_dev);
+                queue.extend(&edges[at]);
+            }
+        }
+    }
+    found
 }
 
 impl Parsed {
@@ -50,6 +105,8 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
     }
     if file.has_name("package-lock.json") || file.has_name("npm-shrinkwrap.json") {
         Some(LockfileKind::Npm)
+    } else if file.has_name("bun.lock") {
+        Some(LockfileKind::Bun)
     } else if file.has_name("pnpm-lock.yaml") {
         Some(LockfileKind::Pnpm)
     } else if file.has_name("composer.lock") {
@@ -73,154 +130,493 @@ pub(super) fn kind_of(file: &FileInput) -> Option<LockfileKind> {
         Some(LockfileKind::GradleLock)
     } else if file.has_name("packages.lock.json") {
         Some(LockfileKind::NugetLock)
+    } else if super::python::is_requirements_lock(&file.name_lowercase()) {
+        Some(LockfileKind::RequirementsLock)
     } else {
         None
     }
 }
 
-/// The lockfile as the text says; `packages` is 0 when there is no text.
+/// The lockfile as the text says; nothing is known of a file without text.
 pub(super) fn read(kind: LockfileKind, text: Option<&str>) -> Parsed {
-    let Some(text) = text else {
-        return Parsed {
-            kind,
-            packages: 0,
-            locked: Vec::new(),
-        };
+    let mut parsed = Parsed {
+        kind,
+        state: State::NotRead,
+        packages: 0,
+        locked: Vec::new(),
+        yarn: None,
     };
-    let (kind, packages, locked) = match kind {
-        LockfileKind::Npm => (kind, npm(text), npm_locked(text)),
-        LockfileKind::Composer => (kind, composer(text), composer_locked(text)),
-        LockfileKind::Cargo => (kind, cargo(text), cargo_locked(text)),
-        LockfileKind::Pnpm => (kind, pnpm(text), pnpm_locked(text, "packages:")),
-        LockfileKind::Pub => (kind, pnpm(text), pub_locked(text)),
-        LockfileKind::Poetry => (kind, toml_packages(text), poetry_locked(text)),
-        LockfileKind::Uv => (kind, toml_packages(text), uv_locked(text)),
-        LockfileKind::Pipenv => (kind, pipenv(text), pipenv_locked(text)),
-        LockfileKind::SwiftPm => (kind, swiftpm(text), swiftpm_locked(text)),
-        LockfileKind::GradleLock => (kind, gradle(text), gradle_locked(text)),
-        LockfileKind::NugetLock => (kind, nuget(text), nuget_locked(text)),
+    let Some(text) = text else {
+        return parsed;
+    };
+    let contents = match kind {
+        LockfileKind::Npm => lock_js::npm(text),
+        LockfileKind::Bun => lock_js::bun(text),
+        LockfileKind::Pnpm => Some(lock_js::pnpm(text)),
         LockfileKind::YarnClassic | LockfileKind::YarnBerry => {
-            let berry = text.lines().any(|line| line.starts_with("__metadata:"));
-            let kind = if berry {
-                LockfileKind::YarnBerry
-            } else {
-                LockfileKind::YarnClassic
-            };
-            (kind, yarn(text), yarn_locked(text))
+            let (kind, locked, graph) = lock_js::yarn(text);
+            parsed.kind = kind;
+            parsed.yarn = Some(graph);
+            Some((locked.len() as u64, locked))
+        }
+        LockfileKind::PackagesConfig => None,
+        LockfileKind::Composer => composer(text),
+        LockfileKind::Cargo => cargo(text),
+        LockfileKind::Pub => Some((lock_js::count_packages(text), pub_locked(text))),
+        LockfileKind::Poetry => poetry(text),
+        LockfileKind::Uv => uv(text),
+        LockfileKind::Pipenv => pipenv(text),
+        LockfileKind::SwiftPm => swiftpm(text),
+        LockfileKind::GradleLock => {
+            let locked = gradle(text);
+            Some((locked.len() as u64, locked))
+        }
+        LockfileKind::NugetLock => nuget(text),
+        LockfileKind::RequirementsLock => {
+            let locked = super::python::requirements_locked(text);
+            Some((locked.len() as u64, locked))
         }
     };
-    Parsed {
-        kind,
-        packages,
-        locked,
+    parsed.state = State::Malformed;
+    if let Some((packages, locked)) = contents {
+        parsed.state = State::Read;
+        parsed.packages = packages;
+        parsed.locked = locked;
+    }
+    parsed
+}
+
+fn json(text: &str) -> Option<serde_json::Map<String, Value>> {
+    serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
+}
+
+fn registry_source(url: &str, public: RegistryKind) -> Option<OtherSource> {
+    (RegistryKind::from_url(url) != public).then_some(OtherSource::OtherRegistry)
+}
+
+/// `composer.lock`. A package from Packagist or another Composer registry
+/// carries the `notification-url` of that registry; one from a `vcs` or `path`
+/// repository carries none.
+fn composer(text: &str) -> Contents {
+    let root = json(text)?;
+    let mut out = Vec::new();
+    let mut count = 0;
+    for (section, dev) in [("packages", false), ("packages-dev", true)] {
+        for package in root
+            .get(section)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            count += 1;
+            let text = |path: &[&str]| {
+                let mut at = package;
+                for key in path {
+                    at = at.get(*key)?;
+                }
+                at.as_str()
+            };
+            let Some(full) = text(&["name"]) else {
+                continue;
+            };
+            let (namespace, name) = match full.split_once('/') {
+                Some((vendor, name)) => (Some(vendor.to_string()), name),
+                None => (None, full),
+            };
+            let source = if text(&["dist", "type"]) == Some("path") {
+                Some(OtherSource::Local)
+            } else if let Some(url) = text(&["notification-url"]) {
+                registry_source(url, RegistryKind::Packagist)
+            } else {
+                match (text(&["source", "type"]), text(&["dist", "type"])) {
+                    (Some(_), _) => Some(OtherSource::Git),
+                    (None, Some(_)) => Some(OtherSource::Url),
+                    (None, None) => None,
+                }
+            };
+            let version = text(&["version"]).unwrap_or("");
+            let version = version.trim_start_matches(['v', 'V']).to_string();
+            out.push(RawLocked {
+                namespace,
+                dev: Some(dev),
+                source,
+                foreign: source.is_some_and(|source| source != OtherSource::OtherRegistry),
+                ..RawLocked::new(PackageSystem::Packagist, name.to_string(), version)
+            });
+        }
+    }
+    Some((count, out))
+}
+
+/// The `[[package]]` tables of a TOML lockfile.
+fn toml_packages(text: &str) -> Option<Vec<toml::Table>> {
+    let mut root: toml::Table = text.parse().ok()?;
+    Some(match root.remove("package") {
+        Some(toml::Value::Array(list)) => list
+            .into_iter()
+            .filter_map(|package| match package {
+                toml::Value::Table(table) => Some(table),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    })
+}
+
+fn text_of<'a>(table: &'a toml::Table, key: &str) -> &'a str {
+    table
+        .get(key)
+        .and_then(toml::Value::as_str)
+        .unwrap_or("")
+        .trim()
+}
+
+/// Packages by name, to follow a lockfile's own dependency lists. What an
+/// entry names is one node: a package by its place in the list, or past the
+/// end of it a group, for the packages that share a name. Listing a group for
+/// every entry that names it would be quadratic.
+struct ByName<'a> {
+    packages: usize,
+    nodes: HashMap<(&'a str, Option<&'a str>), usize>,
+    groups: Vec<Vec<usize>>,
+}
+
+impl<'a> ByName<'a> {
+    fn new(packages: &'a [RawLocked]) -> Self {
+        let mut index: HashMap<(&str, Option<&str>), Vec<usize>> = HashMap::new();
+        for (at, package) in packages.iter().enumerate() {
+            for version in [None, Some(package.version.as_str())] {
+                index.entry((&package.name, version)).or_default().push(at);
+            }
+        }
+        let mut groups = Vec::new();
+        let nodes = index
+            .into_iter()
+            .map(|(name, members)| match members.as_slice() {
+                [only] => (name, *only),
+                _ => {
+                    groups.push(members);
+                    (name, packages.len() + groups.len() - 1)
+                }
+            })
+            .collect();
+        Self {
+            packages: packages.len(),
+            nodes,
+            groups,
+        }
+    }
+
+    /// The node of a dependency entry. A lockfile writes the version only
+    /// where it holds several of the name; every one is meant when it does not.
+    fn find(&self, name: &'a str, version: Option<&'a str>) -> Option<usize> {
+        self.nodes.get(&(name, version)).copied()
+    }
+
+    /// The packages that nodes stand for, each once.
+    fn packages(&self, nodes: &[usize]) -> BTreeSet<usize> {
+        let nodes: BTreeSet<usize> = nodes.iter().copied().collect();
+        nodes
+            .into_iter()
+            .flat_map(|node| match node.checked_sub(self.packages) {
+                Some(group) => self.groups[group].clone(),
+                None => vec![node],
+            })
+            .collect()
     }
 }
 
-fn nested(dependencies: &serde_json::Map<String, Value>, depth: usize) -> u64 {
-    dependencies
-        .values()
-        .map(|entry| {
-            1 + match (depth < MAX_DEPTH, entry.get("dependencies")) {
-                (true, Some(Value::Object(inner))) => nested(inner, depth + 1),
-                _ => 0,
+/// `Cargo.lock`. A crate without a `source` is in the tree: it is not a
+/// package the build pins, and what it depends on is direct.
+fn cargo(text: &str) -> Contents {
+    let packages = toml_packages(text)?;
+    let mut out = Vec::new();
+    for package in &packages {
+        let source = text_of(package, "source");
+        let registry = source.starts_with("registry+") || source.starts_with("sparse+");
+        out.push(RawLocked {
+            foreign: !registry,
+            source: if source.is_empty() {
+                Some(OtherSource::Local)
+            } else if !registry {
+                Some(OtherSource::Git)
+            } else if source.contains("github.com/rust-lang/crates.io-index") {
+                None
+            } else {
+                registry_source(
+                    source.trim_start_matches("registry+"),
+                    RegistryKind::CratesIo,
+                )
+            },
+            ..RawLocked::new(
+                PackageSystem::Cargo,
+                text_of(package, "name").to_string(),
+                text_of(package, "version").to_string(),
+            )
+        });
+    }
+    let by_name = ByName::new(&out);
+    let mut direct = Vec::new();
+    for package in packages.iter().filter(|p| !p.contains_key("source")) {
+        let listed = package.get("dependencies").and_then(toml::Value::as_array);
+        for entry in listed.into_iter().flatten().filter_map(toml::Value::as_str) {
+            // `name`, `name 1.2.3` or `name 1.2.3 (source)`.
+            let mut words = entry.split(' ');
+            direct.extend(by_name.find(words.next().unwrap_or(""), words.next()));
+        }
+    }
+    let direct = by_name.packages(&direct);
+    mark_direct(&mut out, &direct);
+    let pinned = packages.iter().filter(|p| p.contains_key("source")).count();
+    Some((pinned as u64, out))
+}
+
+/// Marks what the projects in a lockfile list as direct and the rest as not.
+/// Nothing is known when they list nothing.
+fn mark_direct(packages: &mut [RawLocked], direct: &BTreeSet<usize>) {
+    if direct.is_empty() {
+        return;
+    }
+    for package in packages.iter_mut() {
+        package.direct = Some(false);
+    }
+    for at in direct {
+        packages[*at].direct = Some(true);
+    }
+}
+
+fn poetry(text: &str) -> Contents {
+    let packages = toml_packages(text)?;
+    let locked: Vec<RawLocked> = packages
+        .iter()
+        .map(|package| {
+            let source = package.get("source").and_then(toml::Value::as_table);
+            let source = source.and_then(|source| match text_of(source, "type") {
+                "git" => Some(OtherSource::Git),
+                "url" => Some(OtherSource::Url),
+                "directory" | "file" => Some(OtherSource::Local),
+                "legacy" => registry_source(text_of(source, "url"), RegistryKind::Pypi),
+                _ => None,
+            });
+            // `groups` since Poetry 2, `category` before 1.5.
+            let groups = package.get("groups").and_then(toml::Value::as_array);
+            let dev = match (groups, text_of(package, "category")) {
+                (Some(groups), _) => Some(!groups.iter().any(|g| g.as_str() == Some("main"))),
+                (None, "") => None,
+                (None, category) => Some(category == "dev"),
+            };
+            RawLocked {
+                foreign: source.is_some(),
+                dev,
+                source,
+                ..RawLocked::new(
+                    PackageSystem::Pypi,
+                    pypi_name(text_of(package, "name")),
+                    text_of(package, "version").to_string(),
+                )
             }
         })
-        .sum()
+        .collect();
+    Some((locked.len() as u64, locked))
 }
 
-const MAX_DEPTH: usize = 16;
-
-fn npm(text: &str) -> u64 {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return 0;
-    };
-    if let Some(Value::Object(packages)) = root.get("packages") {
-        // The empty key is the root project itself.
-        return packages.keys().filter(|key| !key.is_empty()).count() as u64;
-    }
-    match root.get("dependencies") {
-        Some(Value::Object(dependencies)) => nested(dependencies, 0),
-        _ => 0,
-    }
-}
-
-fn composer(text: &str) -> u64 {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return 0;
-    };
-    ["packages", "packages-dev"]
+/// `uv.lock`. A package with a path source is a project in the tree: what it
+/// lists is direct, and only its `dev-dependencies` are for development.
+fn uv(text: &str) -> Contents {
+    let packages = toml_packages(text)?;
+    let locked: Vec<RawLocked> = packages
         .iter()
-        .filter_map(|key| root.get(*key).and_then(Value::as_array))
-        .map(|list| list.len() as u64)
-        .sum()
-}
-
-/// Yarn 1 and Yarn 2+: an entry is an unindented line that ends with `:`.
-fn yarn(text: &str) -> u64 {
-    text.lines()
-        .filter(|line| {
-            !line.starts_with([' ', '\t', '#'])
-                && line.trim_end().ends_with(':')
-                && !line.starts_with("__metadata:")
+        .map(|package| {
+            let source = match package.get("source") {
+                Some(toml::Value::Table(source)) => {
+                    let has = |keys: &[&str]| keys.iter().any(|key| source.contains_key(*key));
+                    if has(&["registry"]) {
+                        registry_source(text_of(source, "registry"), RegistryKind::Pypi)
+                    } else if has(&["editable", "virtual", "directory", "path"]) {
+                        Some(OtherSource::Local)
+                    } else if has(&["git"]) {
+                        Some(OtherSource::Git)
+                    } else {
+                        has(&["url"]).then_some(OtherSource::Url)
+                    }
+                }
+                _ => None,
+            };
+            RawLocked {
+                foreign: source.is_some(),
+                source,
+                ..RawLocked::new(
+                    PackageSystem::Pypi,
+                    pypi_name(text_of(package, "name")),
+                    text_of(package, "version").to_string(),
+                )
+            }
         })
-        .count() as u64
+        .collect();
+    let by_name = ByName::new(&locked);
+    let targets = |value: Option<&toml::Value>| -> Vec<usize> {
+        // A list of dependencies, or a table of such lists by extra or group.
+        let lists: Vec<&toml::Value> = match value {
+            Some(toml::Value::Table(groups)) => groups.values().collect(),
+            other => other.into_iter().collect(),
+        };
+        lists
+            .into_iter()
+            .filter_map(toml::Value::as_array)
+            .flatten()
+            .filter_map(toml::Value::as_table)
+            .filter_map(|entry| {
+                let version = entry.get("version").and_then(toml::Value::as_str);
+                by_name.find(text_of(entry, "name"), version)
+            })
+            .collect()
+    };
+    let (mut prod, mut dev) = (Vec::new(), Vec::new());
+    let mut edges = Vec::new();
+    for (package, raw) in packages.iter().zip(&locked) {
+        let mut needs = targets(package.get("dependencies"));
+        let project = raw.source == Some(OtherSource::Local);
+        let extras = package.get("optional-dependencies");
+        for (extra, list) in extras.and_then(toml::Value::as_table).into_iter().flatten() {
+            // The scope a `pyproject.toml` extra of that name has.
+            let shipped = group_scope(extra, Scope::Optional) == Scope::Optional;
+            if shipped || !project {
+                needs.extend(targets(Some(list)));
+            } else {
+                dev.extend(targets(Some(list)));
+            }
+        }
+        if project {
+            prod.extend(&needs);
+            dev.extend(targets(package.get("dev-dependencies")));
+        }
+        edges.push(needs);
+    }
+    edges.extend(by_name.groups.iter().cloned());
+    let only_dev = dev_only(&edges, &prod, &dev);
+    prod.extend(&dev);
+    let direct = by_name.packages(&prod);
+    let mut locked = locked;
+    for (package, only_dev) in locked.iter_mut().zip(only_dev) {
+        package.dev = only_dev;
+    }
+    mark_direct(&mut locked, &direct);
+    Some((locked.len() as u64, locked))
 }
 
-/// `Cargo.lock`: the `[[package]]` tables that name a `source`. A crate of the
-/// workspace itself has none, and is not a package the build pins.
-fn cargo(text: &str) -> u64 {
-    let (mut count, mut in_package) = (0, false);
-    for line in text.lines() {
-        let line = line.trim_end();
-        if line == "[[package]]" {
-            in_package = true;
-        } else if line.starts_with('[') {
-            in_package = false;
-        } else if in_package && line.starts_with("source = ") {
-            count += 1;
-            in_package = false;
+fn pypi_name(name: &str) -> String {
+    super::python::normalize(name)
+}
+
+/// `Pipfile.lock`: a package in both sections is needed outside development.
+fn pipenv(text: &str) -> Contents {
+    let root = json(text)?;
+    let section = |name: &str| root.get(name).and_then(Value::as_object);
+    let index_url = |name: &str| {
+        let sources = root.get("_meta")?.get("sources")?.as_array()?;
+        let source = sources.iter().find(|s| s["name"] == name)?;
+        source.get("url")?.as_str()
+    };
+    let mut out = Vec::new();
+    for (key, develop) in [("default", false), ("develop", true)] {
+        for (name, entry) in section(key).into_iter().flatten() {
+            let field = |key: &str| entry.get(key).and_then(Value::as_str);
+            let version = entry.as_str().or_else(|| field("version")).unwrap_or("");
+            let source = if field("path").is_some() || field("file").is_some() {
+                Some(OtherSource::Local)
+            } else if field("git").is_some() {
+                Some(OtherSource::Git)
+            } else {
+                field("index")
+                    .and_then(index_url)
+                    .and_then(|url| registry_source(url, RegistryKind::Pypi))
+            };
+            let in_default = section("default").is_some_and(|d| d.contains_key(name));
+            out.push(RawLocked {
+                foreign: matches!(source, Some(OtherSource::Local | OtherSource::Git)),
+                dev: Some(develop && !in_default),
+                source,
+                ..RawLocked::new(
+                    PackageSystem::Pypi,
+                    pypi_name(name),
+                    version.trim_start_matches('=').to_string(),
+                )
+            });
         }
     }
-    count
-}
-
-/// `poetry.lock` and `uv.lock`: one `[[package]]` table per pinned package.
-fn toml_packages(text: &str) -> u64 {
-    text.lines()
-        .filter(|line| line.trim_end() == "[[package]]")
-        .count() as u64
+    Some((out.len() as u64, out))
 }
 
 /// `Package.resolved`: the pins of version 2 and 3, or of the `object` of
-/// version 1.
-fn swiftpm(text: &str) -> u64 {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return 0;
-    };
+/// version 1. A pin on a branch or a revision has no version.
+fn swiftpm(text: &str) -> Contents {
+    let root = json(text)?;
     let pins = root
         .get("pins")
-        .or_else(|| root.get("object").and_then(|o| o.get("pins")));
-    pins.and_then(Value::as_array).map_or(0, |p| p.len() as u64)
-}
-
-/// `Pipfile.lock`: the entries of `default` and `develop`.
-fn pipenv(text: &str) -> u64 {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return 0;
-    };
-    ["default", "develop"]
-        .iter()
-        .filter_map(|section| root.get(*section)?.as_object())
-        .map(|packages| packages.len() as u64)
-        .sum()
+        .or_else(|| root.get("object").and_then(|o| o.get("pins")))
+        .and_then(Value::as_array);
+    let mut out = Vec::new();
+    let mut count = 0;
+    for pin in pins.into_iter().flatten() {
+        count += 1;
+        let version = pin
+            .get("state")
+            .and_then(|state| state.get("version"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let location = pin
+            .get("location")
+            .or_else(|| pin.get("repositoryURL"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let location = location.trim_end_matches(".git");
+        let on_github = location
+            .split(['/', '@', ':'])
+            .any(|part| part == "github.com");
+        let segments: Vec<&str> = location
+            .split(['/', ':'])
+            .filter(|part| !part.is_empty())
+            .collect();
+        let name = match segments.as_slice() {
+            [.., owner, repo] if on_github && !owner.contains("github.com") => {
+                format!("{owner}/{repo}")
+            }
+            [.., repo] => (*repo).to_string(),
+            [] => continue,
+        };
+        let local = location.starts_with("file:") || location.starts_with(['.', '/']);
+        out.push(RawLocked {
+            foreign: local,
+            source: if local {
+                Some(OtherSource::Local)
+            } else {
+                (!on_github).then_some(OtherSource::Git)
+            },
+            ..RawLocked::new(
+                PackageSystem::SwiftPm,
+                name,
+                version.trim_start_matches(['v', 'V']).to_string(),
+            )
+        });
+    }
+    Some((count, out))
 }
 
 /// `gradle.lockfile`: one `group:artifact:version=configurations` line per
 /// pinned module. Comment lines and the `empty=` line do not count.
-fn gradle(text: &str) -> u64 {
+fn gradle(text: &str) -> Vec<RawLocked> {
     text.lines()
-        .filter(|line| !line.trim_start().starts_with('#') && gradle_entry(line).is_some())
-        .count() as u64
+        .filter_map(gradle_entry)
+        .map(|(group, artifact, version)| RawLocked {
+            namespace: Some(group.to_string()),
+            ..RawLocked::new(
+                PackageSystem::Maven,
+                artifact.to_string(),
+                version.to_string(),
+            )
+        })
+        .collect()
 }
 
 fn gradle_entry(line: &str) -> Option<(&str, &str, &str)> {
@@ -239,570 +635,71 @@ fn gradle_entry(line: &str) -> Option<(&str, &str, &str)> {
     Some((group, artifact, version))
 }
 
-/// `packages.lock.json`: every resolved entry of every target framework.
-fn nuget(text: &str) -> u64 {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return 0;
-    };
-    let Some(Value::Object(frameworks)) = root.get("dependencies") else {
-        return 0;
-    };
-    frameworks
-        .values()
-        .filter_map(Value::as_object)
-        .map(|packages| packages.len() as u64)
-        .sum()
-}
-
-/// `pnpm-lock.yaml` and `pubspec.lock`: each key two spaces in, under the top-level `packages:`.
-fn pnpm(text: &str) -> u64 {
-    count_two_space_keys(text, "packages:")
-}
-
-fn count_two_space_keys(text: &str, header: &str) -> u64 {
-    let mut in_packages = false;
+/// `packages.lock.json`: the count is every resolved entry of every target
+/// framework; the packages are one per name and version, direct when any
+/// framework says so.
+fn nuget(text: &str) -> Contents {
+    let root = json(text)?;
+    let frameworks = root.get("dependencies").and_then(Value::as_object);
     let mut count = 0;
-    for line in text.lines() {
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        if !line.starts_with(' ') {
-            in_packages = line.trim_end() == header;
-            continue;
-        }
-        if in_packages
-            && line.starts_with("  ")
-            && !line.starts_with("   ")
-            && line.trim_end().ends_with(':')
-        {
-            count += 1;
-        }
-    }
-    count
-}
-
-fn toml_version(value: Option<&toml::Value>) -> Option<String> {
-    value
-        .and_then(toml::Value::as_str)
-        .map(|v| v.trim().to_string())
-}
-
-fn pypi_name(name: &str) -> String {
-    super::python::normalize(name)
-}
-
-fn split_npm(full: &str) -> (Option<String>, String) {
-    let full = full.trim();
-    if let Some(rest) = full.strip_prefix('@') {
-        if let Some((scope, name)) = rest.split_once('/') {
-            if !scope.is_empty() && !name.is_empty() {
-                return (Some(format!("@{scope}")), name.to_string());
-            }
-        }
-    }
-    (None, full.to_string())
-}
-
-fn npm_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    if let Some(Value::Object(packages)) = root.get("packages") {
-        for (key, entry) in packages {
-            if key.is_empty() {
-                continue;
-            }
-            let Some(version) = entry.get("version").and_then(Value::as_str) else {
-                continue;
-            };
-            let name = key.rsplit("node_modules/").next().unwrap_or(key);
-            if name.is_empty() {
-                continue;
-            }
-            let (namespace, bare) = split_npm(name);
-            let link = entry.get("link").and_then(Value::as_bool) == Some(true);
-            let resolved = entry.get("resolved").and_then(Value::as_str);
-            let foreign = link
-                || resolved.is_some_and(|r| r.starts_with("file:") || r.starts_with("link:"))
-                || resolved.is_none();
-            out.push(RawLocked {
-                system: PackageSystem::Npm,
-                namespace,
-                name: bare,
-                version: version.to_string(),
-                foreign,
-                direct: None,
-            });
-        }
-    } else if let Some(Value::Object(dependencies)) = root.get("dependencies") {
-        npm_v1(dependencies, &mut out, 0);
-    }
-    out
-}
-
-fn npm_v1(deps: &serde_json::Map<String, Value>, out: &mut Vec<RawLocked>, depth: usize) {
-    if depth > MAX_DEPTH {
-        return;
-    }
-    for (name, entry) in deps {
-        let Some(version) = entry.get("version").and_then(Value::as_str) else {
-            continue;
-        };
-        let (namespace, bare) = split_npm(name);
-        let foreign = entry
-            .get("resolved")
-            .and_then(Value::as_str)
-            .is_some_and(|r| {
-                r.starts_with("file:") || r.starts_with("git+") || r.starts_with("link:")
-            });
-        out.push(RawLocked {
-            system: PackageSystem::Npm,
-            namespace,
-            name: bare,
-            version: version.to_string(),
-            foreign,
-            direct: None,
-        });
-        if let Some(Value::Object(inner)) = entry.get("dependencies") {
-            npm_v1(inner, out, depth + 1);
-        }
-    }
-}
-
-fn composer_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for section in ["packages", "packages-dev"] {
-        let Some(list) = root.get(section).and_then(Value::as_array) else {
-            continue;
-        };
-        for package in list {
-            let (Some(full), Some(version)) = (
-                package.get("name").and_then(Value::as_str),
-                package.get("version").and_then(Value::as_str),
-            ) else {
-                continue;
-            };
-            let (namespace, name) = match full.split_once('/') {
-                Some((vendor, name)) => (Some(vendor.to_string()), name.to_string()),
-                None => (None, full.to_string()),
-            };
-            out.push(RawLocked {
-                system: PackageSystem::Packagist,
-                namespace,
-                name,
-                version: version.trim_start_matches(['v', 'V']).to_string(),
-                foreign: false,
-                direct: None,
-            });
-        }
-    }
-    out
-}
-
-fn cargo_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(root) = text.parse::<toml::Table>() else {
-        return Vec::new();
-    };
-    let Some(packages) = root.get("package").and_then(toml::Value::as_array) else {
-        return Vec::new();
-    };
-    packages
-        .iter()
-        .filter_map(|package| {
-            let name = package.get("name")?.as_str()?.to_string();
-            let version = toml_version(package.get("version"))?;
-            let source = package.get("source").and_then(toml::Value::as_str);
-            let foreign =
-                !source.is_some_and(|s| s.starts_with("registry+") || s.starts_with("sparse+"));
-            Some(RawLocked {
-                system: PackageSystem::Cargo,
-                namespace: None,
-                name,
-                version,
-                foreign,
-                direct: None,
-            })
-        })
-        .collect()
-}
-
-fn poetry_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(root) = text.parse::<toml::Table>() else {
-        return Vec::new();
-    };
-    let Some(packages) = root.get("package").and_then(toml::Value::as_array) else {
-        return Vec::new();
-    };
-    packages
-        .iter()
-        .filter_map(|package| {
-            let name = pypi_name(package.get("name")?.as_str()?);
-            let version = toml_version(package.get("version"))?;
-            let foreign = package
-                .get("source")
-                .and_then(toml::Value::as_table)
-                .is_some_and(|s| {
-                    let kind = s.get("type").and_then(toml::Value::as_str).unwrap_or("");
-                    let url = s.get("url").and_then(toml::Value::as_str).unwrap_or("");
-                    matches!(kind, "git" | "directory" | "file" | "url")
-                        || (kind == "legacy" && !url.is_empty() && !url.contains("pypi.org"))
-                });
-            Some(RawLocked {
-                system: PackageSystem::Pypi,
-                namespace: None,
-                name,
-                version,
-                foreign,
-                direct: None,
-            })
-        })
-        .collect()
-}
-
-fn uv_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(root) = text.parse::<toml::Table>() else {
-        return Vec::new();
-    };
-    let Some(packages) = root.get("package").and_then(toml::Value::as_array) else {
-        return Vec::new();
-    };
-    packages
-        .iter()
-        .filter_map(|package| {
-            let name = pypi_name(package.get("name")?.as_str()?);
-            let version = toml_version(package.get("version"))?;
-            let foreign = match package.get("source") {
-                Some(toml::Value::Table(source)) => {
-                    if let Some(registry) = source.get("registry").and_then(toml::Value::as_str) {
-                        !registry.contains("pypi.org")
-                    } else {
-                        source.keys().any(|key| {
-                            matches!(
-                                key.as_str(),
-                                "editable" | "virtual" | "directory" | "path" | "git" | "url"
-                            )
-                        })
-                    }
-                }
-                Some(toml::Value::String(text)) => !text.contains("pypi.org"),
-                _ => false,
-            };
-            Some(RawLocked {
-                system: PackageSystem::Pypi,
-                namespace: None,
-                name,
-                version,
-                foreign,
-                direct: None,
-            })
-        })
-        .collect()
-}
-
-fn pipenv_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for section in ["default", "develop"] {
-        let Some(Value::Object(packages)) = root.get(section) else {
-            continue;
-        };
-        for (name, entry) in packages {
-            let raw_version = match entry {
-                Value::String(version) => Some(version.as_str()),
-                Value::Object(spec) => spec.get("version").and_then(Value::as_str),
-                _ => None,
-            };
-            let Some(version) = raw_version else {
-                continue;
-            };
-            let version = version.trim_start_matches('=');
-            if version.is_empty() {
-                continue;
-            }
-            let foreign = entry.as_object().is_some_and(|spec| {
-                ["path", "git", "file"]
-                    .iter()
-                    .any(|key| spec.contains_key(*key))
-            });
-            out.push(RawLocked {
-                system: PackageSystem::Pypi,
-                namespace: None,
-                name: pypi_name(name),
-                version: version.to_string(),
-                foreign,
-                direct: None,
-            });
-        }
-    }
-    out
-}
-
-fn swift_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
-    let Some(pins) = root
-        .get("pins")
-        .or_else(|| root.get("object").and_then(|o| o.get("pins")))
-        .and_then(Value::as_array)
-    else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for pin in pins {
-        let Some(version) = pin
-            .get("state")
-            .and_then(|state| state.get("version"))
-            .and_then(Value::as_str)
-        else {
-            continue;
-        };
-        let location = pin
-            .get("location")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        let location = location.trim_end_matches(".git");
-        let name = if let Some(rest) = location.split("github.com/").nth(1) {
-            let parts: Vec<&str> = rest.trim_matches('/').split('/').collect();
-            if parts.len() >= 2 {
-                format!("{}/{}", parts[0], parts[1])
-            } else {
-                rest.trim_matches('/').to_string()
-            }
-        } else {
-            location
-                .rsplit('/')
-                .next()
-                .unwrap_or("")
-                .trim_matches('/')
-                .to_string()
-        };
-        if name.is_empty() {
-            continue;
-        }
-        let foreign = location.starts_with("file:") || location.starts_with(".");
-        out.push(RawLocked {
-            system: PackageSystem::SwiftPm,
-            namespace: None,
-            name,
-            version: version.trim_start_matches(['v', 'V']).to_string(),
-            foreign,
-            direct: None,
-        });
-    }
-    out
-}
-
-fn swiftpm_locked(text: &str) -> Vec<RawLocked> {
-    swift_locked(text)
-}
-
-fn gradle_locked(text: &str) -> Vec<RawLocked> {
-    text.lines()
-        .filter_map(|line| {
-            let (group, artifact, version) = gradle_entry(line)?;
-            Some(RawLocked {
-                system: PackageSystem::Maven,
-                namespace: Some(group.to_string()),
-                name: artifact.to_string(),
-                version: version.to_string(),
-                foreign: false,
-                direct: None,
-            })
-        })
-        .collect()
-}
-
-fn nuget_locked(text: &str) -> Vec<RawLocked> {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
-        return Vec::new();
-    };
-    let Some(Value::Object(frameworks)) = root.get("dependencies") else {
-        return Vec::new();
-    };
-    // One entry per (name, version), direct if any framework declares it direct.
     let mut by_key: BTreeMap<(String, String), RawLocked> = BTreeMap::new();
-    for packages in frameworks.values().filter_map(Value::as_object) {
+    for packages in frameworks
+        .into_iter()
+        .flat_map(|f| f.values())
+        .filter_map(Value::as_object)
+    {
         for (name, entry) in packages {
-            let Some(version) = entry.get("resolved").and_then(Value::as_str) else {
-                continue;
-            };
+            count += 1;
             let kind = entry.get("type").and_then(Value::as_str).unwrap_or("");
-            let direct = kind == "Direct";
-            let key = (name.to_ascii_lowercase(), version.to_string());
-            let foreign = kind == "Project";
-            let slot = by_key.entry(key).or_insert_with(|| RawLocked {
-                system: PackageSystem::Nuget,
-                namespace: None,
-                name: name.clone(),
-                version: version.to_string(),
-                foreign,
-                direct: Some(direct),
-            });
-            if direct {
+            let resolved = entry.get("resolved").and_then(Value::as_str);
+            if resolved.is_none() && kind != "Project" {
+                continue;
+            }
+            let version = resolved.unwrap_or("").to_string();
+            let project = kind == "Project";
+            let slot = by_key
+                .entry((name.to_ascii_lowercase(), version.clone()))
+                .or_insert_with(|| RawLocked {
+                    foreign: project,
+                    direct: Some(false),
+                    source: project.then_some(OtherSource::Local),
+                    ..RawLocked::new(PackageSystem::Nuget, name.clone(), version)
+                });
+            if kind == "Direct" {
                 slot.direct = Some(true);
             }
         }
     }
-    by_key.into_values().collect()
+    Some((count, by_key.into_values().collect()))
 }
 
-/// One entry of a Yarn 1 or Berry lockfile: header line, body lines.
-struct YarnBlock<'a> {
-    header: &'a str,
-    body: &'a str,
+/// Exact literal versions a legacy `packages.config` declares. The file is a
+/// manifest, not a lockfile; its pins keep a distinct kind in the report.
+pub(super) fn packages_config_locked(project: &super::model::Project) -> Vec<RawLocked> {
+    project
+        .deps
+        .iter()
+        .filter_map(|dep| {
+            let version = dep.version.as_deref()?;
+            Version::parse(version)?;
+            Some(RawLocked {
+                direct: Some(true),
+                dev: (dep.scope == Scope::Dev).then_some(true),
+                ..RawLocked::new(PackageSystem::Nuget, dep.name.clone(), version.to_string())
+            })
+        })
+        .collect()
 }
 
-fn yarn_blocks(text: &str) -> Vec<YarnBlock<'_>> {
-    let mut blocks = Vec::new();
-    let mut start: Option<(usize, &str)> = None;
-    let mut offset = 0;
-    for line in text.lines() {
-        let header = !line.starts_with([' ', '\t', '#'])
-            && line.trim_end().ends_with(':')
-            && !line.starts_with("__metadata:");
-        if header {
-            if let Some((at, head)) = start.take() {
-                blocks.push(YarnBlock {
-                    header: head,
-                    body: &text[at..offset],
-                });
-            }
-            start = Some((offset, line));
-        }
-        offset += line.len() + 1;
-    }
-    if let Some((at, head)) = start {
-        let end = offset.min(text.len());
-        blocks.push(YarnBlock {
-            header: head,
-            body: &text[at..end],
-        });
-    }
-    blocks
+/// One package block of `pubspec.lock`.
+#[derive(Default)]
+struct PubFields {
+    name: String,
+    version: Option<String>,
+    source: Option<String>,
+    dependency: Option<String>,
+    url: Option<String>,
 }
-
-fn yarn_locked(text: &str) -> Vec<RawLocked> {
-    let berry = text.lines().any(|line| line.starts_with("__metadata:"));
-    let mut out = Vec::new();
-    for block in yarn_blocks(text) {
-        let header = block.header.trim().trim_end_matches(':').trim_matches('"');
-        let first = header.split(',').next().unwrap_or("").trim();
-        let Some(at) = first.rfind('@') else {
-            continue;
-        };
-        if at == 0 {
-            continue;
-        }
-        let name = &first[..at];
-        if name.is_empty() {
-            continue;
-        }
-        let version = block.body.lines().find_map(|line| {
-            let line = line.trim();
-            let rest = if berry {
-                line.strip_prefix("version:")?
-            } else {
-                line.strip_prefix("version ")?
-            };
-            Some(rest.trim().trim_matches('"').to_string())
-        });
-        let Some(version) = version else {
-            continue;
-        };
-        let foreign = header.contains("@workspace:")
-            || block.body.lines().any(|line| {
-                let line = line.trim();
-                (line.starts_with("resolved ") || line.starts_with("resolution:"))
-                    && (line.contains("file:")
-                        || line.contains("portal:")
-                        || line.contains("link:"))
-            });
-        let (namespace, bare) = split_npm(name);
-        out.push(RawLocked {
-            system: PackageSystem::Npm,
-            namespace,
-            name: bare,
-            version,
-            foreign,
-            direct: None,
-        });
-    }
-    out
-}
-
-fn parse_pnpm_key(raw: &str) -> Option<(Option<String>, String, String)> {
-    let mut key = raw
-        .trim()
-        .trim_end_matches(':')
-        .trim_matches('\'')
-        .trim_matches('"');
-    if let Some(at) = key.find('(') {
-        key = &key[..at];
-    }
-    let key = key.strip_prefix('/').unwrap_or(key);
-    if let Some(at) = key.rfind('@') {
-        if at > 0 {
-            let version = &key[at + 1..];
-            if version.starts_with(|c: char| c.is_ascii_digit()) {
-                let (namespace, name) = split_npm(&key[..at]);
-                return Some((namespace, name, version.to_string()));
-            }
-        }
-    }
-    let (name, version) = key.rsplit_once('/')?;
-    if !version.starts_with(|c: char| c.is_ascii_digit()) {
-        return None;
-    }
-    let name = name.strip_prefix('/').unwrap_or(name);
-    let (namespace, bare) = split_npm(name);
-    Some((namespace, bare, version.to_string()))
-}
-
-fn pnpm_locked(text: &str, header: &str) -> Vec<RawLocked> {
-    let mut out = Vec::new();
-    let mut in_packages = false;
-    for line in text.lines() {
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        if !line.starts_with(' ') {
-            in_packages = line.trim_end() == header;
-            continue;
-        }
-        if !in_packages || !line.starts_with("  ") || line.starts_with("   ") {
-            continue;
-        }
-        let trimmed = line.trim_end();
-        if !trimmed.ends_with(':') {
-            continue;
-        }
-        let key = trimmed.trim().trim_end_matches(':');
-        let Some((namespace, name, version)) = parse_pnpm_key(key) else {
-            continue;
-        };
-        let foreign = key.contains("file:") || key.contains("link:") || key.contains("workspace:");
-        out.push(RawLocked {
-            system: PackageSystem::Npm,
-            namespace,
-            name,
-            version,
-            foreign,
-            direct: None,
-        });
-    }
-    out
-}
-
-/// One package block of `pubspec.lock`: name, version, source, dependency.
-type PubFields = (String, Option<String>, Option<String>, Option<String>);
 
 /// `pubspec.lock`: each package block names its version, source, dependency
 /// kind (direct or transitive) and hosted, path or git source.
@@ -810,21 +707,37 @@ fn pub_locked(text: &str) -> Vec<RawLocked> {
     let mut out = Vec::new();
     let mut current: Option<PubFields> = None;
     let flush = |current: &mut Option<PubFields>, out: &mut Vec<RawLocked>| {
-        let Some((name, version, source, dependency)) = current.take() else {
+        let Some(PubFields {
+            name,
+            version,
+            source,
+            dependency,
+            url,
+        }) = current.take()
+        else {
             return;
         };
         let Some(version) = version else {
             return;
         };
         let foreign = source.as_deref().is_some_and(|source| source != "hosted");
-        let direct = dependency.as_deref().map(|d| d.starts_with("direct"));
+        let source = match source.as_deref() {
+            Some("git") => Some(OtherSource::Git),
+            Some("path") => Some(OtherSource::Local),
+            Some("hosted") => url.and_then(|url| registry_source(&url, RegistryKind::PubDev)),
+            _ => None,
+        };
+        let dev = match dependency.as_deref() {
+            Some("direct main") => Some(false),
+            Some("direct dev") => Some(true),
+            _ => None,
+        };
         out.push(RawLocked {
-            system: PackageSystem::Pub,
-            namespace: None,
-            name,
-            version,
             foreign,
-            direct,
+            direct: dependency.as_deref().map(|d| d.starts_with("direct")),
+            dev,
+            source,
+            ..RawLocked::new(PackageSystem::Pub, name, version)
         });
     };
     let mut in_packages = false;
@@ -844,18 +757,20 @@ fn pub_locked(text: &str) -> Vec<RawLocked> {
         }
         if indent == 2 && trimmed.trim_end().ends_with(':') {
             flush(&mut current, &mut out);
-            let name = trimmed.trim().trim_end_matches(':').to_string();
-            current = Some((name, None, None, None));
-        } else if indent == 4 {
-            if let Some((_, version, source, dependency)) = &mut current {
-                let field = trimmed.trim();
-                if let Some(value) = field.strip_prefix("version:") {
-                    *version = Some(value.trim().trim_matches(['"', '\'']).to_string());
-                } else if let Some(value) = field.strip_prefix("source:") {
-                    *source = Some(value.trim().trim_matches(['"', '\'']).to_string());
-                } else if let Some(value) = field.strip_prefix("dependency:") {
-                    *dependency = Some(value.trim().trim_matches(['"', '\'']).to_string());
-                }
+            current = Some(PubFields {
+                name: trimmed.trim().trim_end_matches(':').to_string(),
+                ..PubFields::default()
+            });
+        } else if let (4 | 6, Some(block), Some((key, value))) =
+            (indent, &mut current, trimmed.trim().split_once(':'))
+        {
+            let value = Some(value.trim().trim_matches(['"', '\'']).to_string());
+            match (indent, key) {
+                (4, "version") => block.version = value,
+                (4, "source") => block.source = value,
+                (4, "dependency") => block.dependency = value,
+                (6, "url") => block.url = value,
+                _ => {}
             }
         }
     }

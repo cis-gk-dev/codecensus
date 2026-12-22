@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use gix_hash::ObjectId;
 use gix_object::bstr::BString;
 use gix_object::tree::{Entry, EntryKind};
-use gix_object::{Blob, Commit, Tree, Write};
+use gix_object::{Blob, Commit, FindExt, Tree, Write};
 
 pub struct Repo {
     pub root: PathBuf,
@@ -96,6 +96,20 @@ impl Repo {
         // so a scan of the repository sees a clean tree.
         self.write_index();
         id
+    }
+
+    /// Deletes a loose object, as a partial clone or a damaged one lacks it.
+    pub fn forget(&self, id: ObjectId) {
+        let hex = id.to_string();
+        let objects = self.root.join(".git/objects");
+        fs::remove_file(objects.join(&hex[..2]).join(&hex[2..])).unwrap();
+    }
+
+    /// The top tree of a commit.
+    pub fn tree_of(&self, commit: ObjectId) -> ObjectId {
+        let mut buffer = Vec::new();
+        let commit = self.odb.find_commit(&commit, &mut buffer).unwrap();
+        commit.tree()
     }
 
     /// Writes `.git/index` (version 2) for the current `files`, stage 0. The
@@ -237,4 +251,30 @@ impl Repo {
         entries.sort();
         self.odb.write(&Tree { entries }).unwrap()
     }
+}
+
+/// What `git init --object-format=sha256` and a commit of `ignored.py` leave
+/// behind, without the objects. A `.gitignore` matches the file.
+pub fn sha256_repository(root: &Path) {
+    let git = root.join(".git");
+    fs::create_dir_all(git.join("objects")).unwrap();
+    fs::create_dir_all(git.join("refs/heads")).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(git.join("refs/heads/main"), "ab".repeat(32) + "\n").unwrap();
+    fs::write(
+        git.join("config"),
+        "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectFormat = sha256\n",
+    )
+    .unwrap();
+    fs::write(root.join(".gitignore"), "ignored.py\n").unwrap();
+    fs::write(root.join("ignored.py"), "print(1)\n").unwrap();
+    let mut index = b"DIRC\0\0\0\x02\0\0\0\x01".to_vec();
+    for value in [0u32, 0, 0, 0, 0, 0, 0o100644, 0, 0, 9] {
+        index.extend_from_slice(&value.to_be_bytes());
+    }
+    index.extend_from_slice(&[0xab; 32]);
+    index.extend_from_slice(&10u16.to_be_bytes());
+    index.extend_from_slice(b"ignored.py\0\0\0\0");
+    index.extend_from_slice(&[0; 32]);
+    fs::write(git.join("index"), index).unwrap();
 }

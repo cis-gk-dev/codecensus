@@ -32,7 +32,8 @@ pub enum GitStatus {
     NoRepository,
     /// `--no-git`.
     Disabled,
-    /// A repository was found but none could be read.
+    /// A repository was found but none could be read: it is damaged, or it uses
+    /// SHA-256 object ids or the reftable ref storage, which are not supported.
     Unreadable,
     /// At least one repository was read. See `stopped` for a partial read.
     Analyzed,
@@ -103,6 +104,47 @@ pub struct Git {
     pub files: Vec<FileHistory>,
     /// Pairs of files that changed in the same commits.
     pub co_change: CoChange,
+    /// Who changed each top-level directory of the scan roots, sorted by
+    /// identifier. Empty in `aggregate`.
+    pub areas: Vec<AreaHistory>,
+}
+
+/// The commit history of one area: the scanned files under one top-level
+/// directory of a scan root, or those directly at the root. A commit counts
+/// once however many of the area's files it changed, unlike a sum over
+/// `files`. Changes to paths that are no longer in the scan do not count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AreaHistory {
+    /// Identifier of the directory: a salted hash in `hashed`, its name in
+    /// `plain` (`.` for the files directly at the root).
+    pub id: Ident,
+    /// Non-merge commits that changed at least one scanned file of the area.
+    pub commits: u64,
+    /// Those commits whose author date is at most 90 days before the scan.
+    pub recent_commits: u64,
+    /// Distinct authors of `commits`, after merging identity variants.
+    pub distinct_authors: u64,
+    /// Distinct authors of `recent_commits`.
+    pub recent_authors: u64,
+    /// What each author changed in the area, most commits first, ties by
+    /// identifier.
+    pub authors: Vec<AreaAuthor>,
+}
+
+/// One author's work in one area.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AreaAuthor {
+    /// Salted hash of the author, never a name or email. Matches an
+    /// `authors.commits[].id`.
+    pub author: Ident,
+    /// Non-merge commits by this author that changed the area.
+    pub commits: u64,
+    /// Those commits whose author date is at most 90 days before the scan.
+    pub recent_commits: u64,
+    /// Lines those commits added to the area's scanned files, with the limits
+    /// of `files[].lines_added`. A branch squashed into one commit weighs
+    /// little in `commits` and its full size here.
+    pub lines_added: u64,
 }
 
 /// Non-merge commits in one calendar month.
@@ -128,6 +170,9 @@ pub struct Authors {
     /// with ASCII letters lowercased, or the commit name when the email is
     /// empty. Equals `count` when no mapping applies.
     pub raw_count: u64,
+    /// The authors in `count` with a commit whose author date is at most 90
+    /// days before the scan.
+    pub recent_count: u64,
     /// Commits per merged author, most first. Each entry is one author; `id`
     /// is absent in `aggregate`.
     pub commits: Vec<AuthorCommits>,
@@ -142,6 +187,11 @@ pub struct AuthorCommits {
     pub id: Option<Ident>,
     /// Non-merge commits by this author.
     pub commits: u64,
+    /// Days since this author's latest commit, at scan time. Absent when no
+    /// commit of theirs has a readable date.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default)]
+    pub last_commit_age_days: Option<u64>,
 }
 
 /// The commit history of one file under a scan root. A file left out by

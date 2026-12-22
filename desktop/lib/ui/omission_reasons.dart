@@ -31,6 +31,10 @@ final Map<(OmissionKind, String), _Reason> _reasons = {
       ReasonText(l.skipExcludedLabel, l.skipExcludedExplanation),
   (OmissionKind.skipped, 'gitignored'): (l) =>
       ReasonText(l.skipGitignoredLabel, l.skipGitignoredExplanation),
+  (OmissionKind.skipped, 'nested_repository'): (l) => ReasonText(
+    l.skipNestedRepositoryLabel,
+    l.skipNestedRepositoryExplanation,
+  ),
   (OmissionKind.failed, 'io'): (l) =>
       ReasonText(l.failIoLabel, l.failIoExplanation),
   (OmissionKind.failed, 'parse'): (l) =>

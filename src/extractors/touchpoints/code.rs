@@ -12,14 +12,16 @@ use std::collections::BTreeSet;
 use tree_sitter::Node;
 
 use crate::extract::{Failure, FileInput};
+use crate::extractors::component;
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::rust_use;
 use crate::report::{DatabaseKind, HttpClientKind, ScheduleKind};
 
 use super::names::{
-    driver_hit, function_hits, member_hit, name_hits, type_hits, value_hits, Hit, Lang,
+    driver_hit, function_hits, member_hit, name_hits, names_a_server, type_hits, value_hits, Hit,
+    Lang,
 };
-use super::Seen;
+use super::{hosts, scope, surface, Seen};
 
 const JAVA: &[&str] = &["java"];
 const CSHARP: &[&str] = &["cs"];
@@ -136,6 +138,7 @@ pub(super) fn read(
     file: &FileInput,
     text: &str,
     seen: &mut Seen,
+    facts: &mut surface::Facts,
 ) -> Result<(bool, RustSignals), Failure> {
     let grammar = match lang {
         Lang::Java => tree_sitter_java::LANGUAGE.into(),
@@ -157,7 +160,26 @@ pub(super) fn read(
     let mut signals = Signals::default();
     prepare_lines(text.as_bytes());
     walk(lang, root, text.as_bytes(), &mut signals);
+    if file.name_lowercase().ends_with(".d.ts") {
+        // Generated Worker types declare every binding type there is.
+        signals
+            .types
+            .retain(|(ty, _)| !matches!(ty.as_str(), "D1Database" | "R2Bucket" | "KVNamespace"));
+    }
     decide(lang, &signals, seen);
+    if scope::is_test(file) {
+        providers_of_urls(&signals, seen);
+    } else {
+        surface::read(
+            lang,
+            &[(root, None)],
+            text,
+            file,
+            &signals.imports,
+            seen,
+            facts,
+        );
+    }
     let rust = if lang == Lang::Rust {
         // A head the file also `use`s counts at once. The rest wait for
         // `finish`, which knows the crates the scan's Cargo.toml files declare.
@@ -179,6 +201,52 @@ pub(super) fn read(
         RustSignals::default()
     };
     Ok((root.has_error(), rust))
+}
+
+/// The providers whose API host a test names. The host itself is not kept: what
+/// a test calls is not a system the product talks to.
+fn providers_of_urls(signals: &Signals, seen: &mut Seen) {
+    for (string, line) in &signals.strings {
+        let hits = hosts::external(string).map_or(Vec::new(), |found| found.hits);
+        for hit in hits
+            .into_iter()
+            .filter(|hit| matches!(hit, Hit::Provider(_)))
+        {
+            seen.line = *line;
+            seen.use_of(hit);
+        }
+    }
+}
+
+/// Reads the JavaScript and TypeScript inside a component file as one module.
+/// True when a script has error nodes.
+pub(super) fn read_component(
+    file: &FileInput,
+    text: &str,
+    seen: &mut Seen,
+    facts: &mut surface::Facts,
+) -> Result<bool, Failure> {
+    let scripts = component::scripts_of(file)?;
+    let mut signals = Signals::default();
+    prepare_lines(text.as_bytes());
+    for script in &scripts.trees {
+        walk(
+            Lang::Js,
+            script.tree.root_node(),
+            text.as_bytes(),
+            &mut signals,
+        );
+    }
+    decide(Lang::Js, &signals, seen);
+    if !scope::is_test(file) {
+        let trees: Vec<_> = scripts
+            .trees
+            .iter()
+            .map(|script| (script.tree.root_node(), Some(script.kind)))
+            .collect();
+        surface::read(Lang::Js, &trees, text, file, &signals.imports, seen, facts);
+    }
+    Ok(scripts.syntax_errors)
 }
 
 fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
@@ -740,6 +808,12 @@ fn js_node(node: Node<'_>, source: &[u8], sig: &mut Signals) -> bool {
         "call_expression" => {
             if let Some(function) = node.child_by_field_name("function") {
                 match function.kind() {
+                    "import" => {
+                        if let Some(module) = js_literal_argument(node, source) {
+                            sig.imports
+                                .push((module, line_at(source, node.start_byte())));
+                        }
+                    }
                     "identifier" => {
                         let name = text(function, source);
                         if name == "require" {
@@ -867,6 +941,11 @@ fn js_required_module(call: Node<'_>, source: &[u8]) -> Option<String> {
     if call.kind() != "call_expression" || text(function, source) != "require" {
         return None;
     }
+    js_literal_argument(call, source)
+}
+
+/// The module name of `require("x")` or `import("x")`.
+fn js_literal_argument(call: Node<'_>, source: &[u8]) -> Option<String> {
     let arg = first_argument(call)?;
     matches!(arg.kind(), "string" | "template_string").then(|| unquote(text(arg, source)))
 }
@@ -1074,6 +1153,9 @@ fn decide(lang: Lang, sig: &Signals, seen: &mut Seen) {
         }
     }
     for (string, line) in &sig.strings {
+        if !names_a_server(string) {
+            continue;
+        }
         for hit in value_hits(string) {
             seen.line = *line;
             seen.use_of(hit);

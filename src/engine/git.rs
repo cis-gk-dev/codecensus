@@ -21,24 +21,32 @@
 //! nothing about who changed what. At a shallow boundary the commit counts for
 //! the timeline and its author, but its file changes are skipped, since a
 //! boundary commit "adds" every file the clone kept.
+//!
+//! The walk also offers each changed file version to `history_secrets`.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use gix_diff::blob::{Algorithm, Diff, InternedInput};
 use gix_diff::tree::recorder::Change;
 use gix_hash::ObjectId;
-use gix_object::FindExt;
+use gix_object::{FindExt, FindHeader};
 use gix_ref::file::ReferenceExt;
+use rayon::prelude::*;
 use time::OffsetDateTime;
 
+use super::history_secrets::BlobSearch;
+#[cfg(test)]
+use super::input::FileKey;
 use super::privacy::{Ident, Identifiers};
-use super::walk::Root;
+use super::walk::{Entry, Filters, Root};
 use crate::report::{
-    AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor, FileHistory, Git, GitCoverage,
-    GitLimit, GitStatus, MonthCommits, Source, MAX_PAIRS,
+    AreaAuthor, AreaHistory, AuthorCommits, Authors, CoChange, CoChangePair, FileAuthor,
+    FileHistory, Git, GitCoverage, GitLimit, GitStatus, Mainline, MainlineBranch, MainlineStatus,
+    MonthCommits, Secrets, Source, MAX_PAIRS,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -48,6 +56,8 @@ const MAX_FILES_PER_COMMIT: usize = 100;
 /// Blobs over this size are not line-diffed.
 const MAX_DIFF_BLOB: usize = 1024 * 1024;
 const SECONDS_PER_DAY: i64 = 86_400;
+/// Commits this many days old or younger are recent.
+const RECENT_DAYS: u64 = 90;
 
 /// Limits and settings of the history walk.
 #[derive(Debug, Clone)]
@@ -209,10 +219,49 @@ fn author_key(name: &[u8], email: &[u8]) -> Vec<u8> {
 pub(super) struct ScannedFile {
     pub root_index: usize,
     pub rel: String,
+    pub size: u64,
+    /// The scan opens it: a regular file that is the repository's own.
+    pub read: bool,
+}
+
+/// `HEAD` tree membership by scan root, for the secret-tracking join.
+/// `state` returns `Some(true)` when `HEAD`'s tree holds a blob or symlink at
+/// the file's relative path, `Some(false)` when `HEAD` was read and has no
+/// file there, and `None` when membership is unknown (`--no-git`, no
+/// repository at the root, or `HEAD` or its tree could not be read).
+#[derive(Debug, Default)]
+pub(super) struct SecretMembership {
+    head_files: BTreeMap<usize, BTreeSet<Vec<u8>>>,
+}
+
+impl SecretMembership {
+    pub(super) fn state(&self, root_index: usize, rel: &str) -> Option<bool> {
+        self.head_files
+            .get(&root_index)
+            .map(|paths| paths.contains(rel.as_bytes()))
+    }
+}
+
+/// Folds per-file secret hit counts in `secrets` into its fixed tracking
+/// buckets, using the `HEAD` membership of each walked file. Call after the
+/// secrets extractor has finished and before the report is serialized.
+pub(super) fn apply_secret_tracking(
+    membership: &SecretMembership,
+    secrets: &mut Secrets,
+    entries: &[Entry],
+) {
+    secrets.track_file_hits(|file| {
+        let entry = entries.get(file.index())?;
+        membership.state(entry.root_index, &entry.rel())
+    });
 }
 
 #[derive(Default)]
 struct FileAcc {
+    /// Size on disk.
+    size: u64,
+    /// See `ScannedFile::read`.
+    read: bool,
     commits: u64,
     added: u64,
     removed: u64,
@@ -227,6 +276,23 @@ struct FileAcc {
 struct AuthorAcc {
     id: Option<Ident>,
     commits: u64,
+    last: Option<i64>,
+}
+
+/// One top-level directory of a root.
+#[derive(Default)]
+struct AreaAcc {
+    commits: u64,
+    recent: u64,
+    /// By merged author index.
+    authors: BTreeMap<usize, AreaAuthorAcc>,
+}
+
+#[derive(Default)]
+struct AreaAuthorAcc {
+    commits: u64,
+    recent: u64,
+    added: u64,
 }
 
 /// Everything accumulated across repositories.
@@ -236,6 +302,8 @@ struct Acc<'a> {
     index: HashMap<(usize, String), usize>,
     file_ids: Vec<Option<Ident>>,
     files: Vec<FileAcc>,
+    /// By root index and top-level directory name (`.` for the root's files).
+    areas: BTreeMap<(usize, String), AreaAcc>,
     /// Merged author identity key to index in `authors`.
     author_index: HashMap<Vec<u8>, usize>,
     authors: Vec<AuthorAcc>,
@@ -250,30 +318,51 @@ struct Acc<'a> {
     last: Option<i64>,
     unscanned: u64,
     bulk: u64,
+    now: i64,
+    secrets: BlobSearch,
 }
 
-/// How many commits behind an upstream ref is counted before the count is
+/// How many commits of another ref are read before a comparison with it is
 /// given up as unknown.
 const MAX_BEHIND: u64 = 100_000;
 
+/// What the repositories at the scan roots gave.
+pub(super) struct Collected {
+    pub git: Git,
+    pub coverage: GitCoverage,
+    pub source: Option<Source>,
+    pub membership: SecretMembership,
+    pub secrets: BlobSearch,
+}
+
+/// Reads the repository at the top of each root. `filters` holds each root's
+/// `--include` / `--exclude` globs, in root order.
 pub(super) fn collect(
     roots: &[Root],
+    filters: &[Filters],
     scanned: &[ScannedFile],
     ids: &Identifiers,
     options: &GitOptions,
     now: i64,
     alias: &Mailmap,
-) -> (Git, GitCoverage, Option<Source>) {
+) -> Collected {
     let mut coverage = GitCoverage::default();
     if !options.enabled {
         coverage.status = GitStatus::Disabled;
-        return (Git::default(), coverage, None);
+        return Collected {
+            git: Git::default(),
+            coverage,
+            source: None,
+            membership: SecretMembership::default(),
+            secrets: BlobSearch::new(options.timeout),
+        };
     }
     let mut acc = Acc {
         ids,
         index: HashMap::new(),
         file_ids: Vec::new(),
         files: Vec::new(),
+        areas: BTreeMap::new(),
         author_index: HashMap::new(),
         authors: Vec::new(),
         raw_author_index: HashMap::new(),
@@ -285,17 +374,25 @@ pub(super) fn collect(
         last: None,
         unscanned: 0,
         bulk: 0,
+        now,
+        secrets: BlobSearch::new(options.timeout),
     };
     for file in scanned {
         acc.index
             .insert((file.root_index, file.rel.clone()), acc.files.len());
         acc.file_ids.push(ids.file(file.root_index, &file.rel));
-        acc.files.push(FileAcc::default());
+        acc.files.push(FileAcc {
+            size: file.size,
+            read: file.read,
+            ..FileAcc::default()
+        });
     }
 
     let deadline = Instant::now() + options.timeout;
+    let scanned_roots: HashSet<usize> = scanned.iter().map(|file| file.root_index).collect();
+    let mut head_files: BTreeMap<usize, BTreeSet<Vec<u8>>> = BTreeMap::new();
     let mut source = None;
-    for root in roots {
+    for (root, filters) in roots.iter().zip(filters) {
         let Some(git_dir) = git_dir_of(&root.path) else {
             continue;
         };
@@ -306,14 +403,17 @@ pub(super) fn collect(
         // Only the first repository, in root order, describes the scanned
         // commit; later ones are read for history only.
         let want_source = source.is_none();
+        let want_membership = scanned_roots.contains(&root.index);
         match read_repository(
             &git_dir,
             &root.path,
             root.index,
+            filters,
             &mut acc,
             options,
             deadline,
             want_source,
+            want_membership,
             alias,
         ) {
             Err(Unreadable) => {}
@@ -322,6 +422,9 @@ pub(super) fn collect(
                 coverage.shallow_repositories += u64::from(report.shallow);
                 coverage.commits_unreadable += report.unreadable;
                 coverage.stopped = coverage.stopped.or(report.stopped);
+                if let Some(paths) = report.head_files {
+                    head_files.insert(root.index, paths);
+                }
                 if source.is_none() {
                     source = report.source.map(|found| Source {
                         head: ids.commit(&found.head.to_string()),
@@ -332,6 +435,7 @@ pub(super) fn collect(
                         }),
                         dirty: found.dirty,
                         commits_behind_upstream: found.behind,
+                        mainline: found.mainline,
                     });
                 }
             }
@@ -345,7 +449,14 @@ pub(super) fn collect(
     } else {
         GitStatus::NoRepository
     };
-    (build(acc, options, now), coverage, source)
+    let (git, secrets) = build(acc, options);
+    Collected {
+        git,
+        coverage,
+        source,
+        membership: SecretMembership { head_files },
+        secrets,
+    }
 }
 
 impl GitCoverage {
@@ -356,7 +467,7 @@ impl GitCoverage {
 
 /// The git directory of a repository whose `.git` is directly under `root`: a
 /// directory, or a `gitdir:` file (a submodule or a linked worktree).
-fn git_dir_of(root: &Path) -> Option<PathBuf> {
+pub(super) fn git_dir_of(root: &Path) -> Option<PathBuf> {
     let dot_git = root.join(".git");
     let meta = fs::symlink_metadata(&dot_git).ok()?;
     if meta.is_dir() {
@@ -375,6 +486,22 @@ fn git_dir_of(root: &Path) -> Option<PathBuf> {
     })
 }
 
+/// The directory that holds a git directory's shared objects, refs and config:
+/// the one `commondir` names for a linked worktree, else `git_dir` itself.
+/// `None` when `commondir` exists and cannot be read.
+pub(super) fn common_dir_of(git_dir: &Path) -> Option<PathBuf> {
+    let path = git_dir.join("commondir");
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => {
+            let text = fs::read_to_string(path).ok()?;
+            let common = text.trim_end_matches(['\r', '\n']);
+            (!common.is_empty()).then(|| git_dir.join(common))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(git_dir.to_path_buf()),
+        _ => None,
+    }
+}
+
 struct Unreadable;
 
 struct RepoReport {
@@ -383,6 +510,9 @@ struct RepoReport {
     stopped: Option<GitLimit>,
     /// The HEAD commit and working-tree state, for `meta.source`.
     source: Option<RepoSource>,
+    /// Every file path in the `HEAD` tree, when it was read for secret
+    /// membership. `None` when the tree could not be read (unknown).
+    head_files: Option<BTreeSet<Vec<u8>>>,
 }
 
 /// Raw source facts of one repository, before the privacy layer.
@@ -391,6 +521,7 @@ struct RepoSource {
     head_time: Option<i64>,
     dirty: bool,
     behind: Option<u64>,
+    mainline: Mainline,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -398,34 +529,26 @@ fn read_repository(
     git_dir: &Path,
     root: &Path,
     root_index: usize,
+    filters: &Filters,
     acc: &mut Acc<'_>,
     options: &GitOptions,
     deadline: Instant,
     want_source: bool,
+    want_membership: bool,
     alias: &Mailmap,
 ) -> Result<RepoReport, Unreadable> {
     let hash = gix_hash::Kind::Sha1;
     if !git_dir.join("HEAD").is_file() {
         return Err(Unreadable);
     }
-    let common_path = git_dir.join("commondir");
-    let store = match fs::symlink_metadata(&common_path) {
-        Ok(meta) if meta.is_file() => {
-            let common = fs::read_to_string(common_path).map_err(|_| Unreadable)?;
-            let common = common.trim_end_matches(['\r', '\n']);
-            if common.is_empty() {
-                return Err(Unreadable);
-            }
-            gix_ref::file::Store::for_linked_worktree(
-                git_dir.to_path_buf(),
-                git_dir.join(common),
-                hash,
-            )
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            gix_ref::file::Store::at(git_dir.to_path_buf(), hash)
-        }
-        _ => return Err(Unreadable),
+    let common = common_dir_of(git_dir).ok_or(Unreadable)?;
+    if !has_known_format(&common) {
+        return Err(Unreadable);
+    }
+    let store = if common == git_dir {
+        gix_ref::file::Store::at(git_dir.to_path_buf(), hash)
+    } else {
+        gix_ref::file::Store::for_linked_worktree(git_dir.to_path_buf(), common, hash)
     };
     let common = store.common_dir_resolved();
     let odb = gix_odb::at(common.join("objects"), hash).map_err(|_| Unreadable)?;
@@ -441,9 +564,15 @@ fn read_repository(
         unreadable: 0,
         stopped: None,
         source: None,
+        head_files: None,
     };
 
     let Some(tip) = head_commit(&store, &odb, git_dir)? else {
+        if want_membership {
+            // A readable repository with no commit has no file in HEAD.
+            report.head_files = Some(BTreeSet::new());
+        }
+        acc.secrets.repository(HashSet::new());
         return Ok(report);
     };
     // A repository's own `.mailmap` wins; `--author-alias` stands in for
@@ -452,16 +581,41 @@ fn read_repository(
         Ok(text) => Mailmap::parse(&text),
         Err(_) => alias.clone(),
     };
-    let head = read_commit(&odb, &tip, &mut Vec::new());
-    let head_time = head.as_ref().and_then(|commit| commit.time);
-    let dirty = match (&head, want_source) {
-        (Some(commit), true) => is_dirty(root, git_dir, &odb, commit.tree, deadline),
-        _ => false,
-    };
+    let head = read_commit(&odb, &tip, &mut Vec::new()).ok_or(Unreadable)?;
+    let head_tree = head_tree_files(&odb, head.tree, deadline);
+    // The extractors read the version at `HEAD` when they read the file and
+    // the file on disk is that version. A deleted or edited file is not.
+    let same_size: Vec<_> = head_tree
+        .iter()
+        .flatten()
+        .filter(|(path, id)| {
+            let path = String::from_utf8_lossy(path).into_owned();
+            acc.index.get(&(root_index, path)).is_some_and(|&file| {
+                let file = &acc.files[file];
+                file.read && matches!(odb.try_header(id), Ok(Some(h)) if h.size == file.size)
+            })
+        })
+        .collect();
+    acc.secrets.repository(
+        same_size
+            .into_par_iter()
+            .filter(|(path, id)| {
+                Instant::now() < deadline
+                    && blob_id_of(&root.join(path_from_bytes(path))).as_ref() == Some(*id)
+            })
+            .map(|(_, id)| *id)
+            .collect(),
+    );
+    if want_membership {
+        report.head_files = head_tree.map(|files| files.into_keys().collect());
+    }
+    let dirty = want_source && is_dirty(root, git_dir, &odb, head.tree, deadline);
 
     let mut seen: HashSet<ObjectId> = HashSet::from([tip]);
     let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
     let mut state = gix_diff::tree::State::default();
+    // Whether the walk reached every commit that `HEAD` has.
+    let mut whole = true;
     let (mut commit_buf, mut tree_a, mut tree_b, mut blob_a, mut blob_b) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
@@ -476,9 +630,12 @@ fn read_repository(
         }
         let Some(info) = read_commit(&odb, &id, &mut commit_buf) else {
             report.unreadable += 1;
+            acc.secrets.unreadable_commit();
+            whole = false;
             continue;
         };
         let boundary = shallow.contains(&id);
+        whole &= !is_cut(&shallow, &id, &info);
         if !boundary {
             for parent in &info.parents {
                 if seen.insert(*parent) {
@@ -490,7 +647,7 @@ fn read_repository(
             acc.merges += 1;
             continue;
         }
-        let (author, raw_author) = acc.author(&info.author_name, &info.author_email, &mailmap);
+        let (author, raw_author) = acc.author(&info, &mailmap);
         acc.record_commit(info.time);
 
         if boundary {
@@ -501,6 +658,7 @@ fn read_repository(
             Some(parent) => read_commit(&odb, parent, &mut commit_buf).map(|p| Some(p.tree)),
         };
         let Some(parent_tree) = parent_tree else {
+            acc.secrets.unreadable_commit();
             continue;
         };
         let Some(changes) = tree_changes(
@@ -511,14 +669,23 @@ fn read_repository(
             (&mut tree_a, &mut tree_b),
         ) else {
             report.unreadable += 1;
+            acc.secrets.unreadable_commit();
             continue;
         };
+        acc.secrets.commit();
+        let recent = info
+            .time
+            .is_some_and(|time| age_days(acc.now, time) <= RECENT_DAYS);
         let mut touched: Vec<u32> = Vec::new();
+        // Lines added per area this commit touched.
+        let mut areas: BTreeMap<String, u64> = BTreeMap::new();
         for change in changes {
             let Some((path, prev, new)) = file_change(&change) else {
                 continue;
             };
             let key = (root_index, String::from_utf8_lossy(path).into_owned());
+            acc.secrets
+                .change(&odb, filters, &key.1, [new, prev].into_iter().flatten());
             let Some(&file) = acc.index.get(&key) else {
                 acc.unscanned += 1;
                 continue;
@@ -526,25 +693,85 @@ fn read_repository(
             let (added, removed) = count_lines(&odb, prev, new, &mut blob_a, &mut blob_b);
             acc.record_file(file, author, raw_author, info.time, added, removed);
             touched.push(file as u32);
+            let area = key.1.split_once('/').map_or(".", |(top, _)| top);
+            *areas.entry(area.to_string()).or_default() += added;
+        }
+        for (area, added) in areas {
+            let area = acc.areas.entry((root_index, area)).or_default();
+            area.commits += 1;
+            area.recent += u64::from(recent);
+            let by_author = area.authors.entry(author).or_default();
+            by_author.commits += 1;
+            by_author.recent += u64::from(recent);
+            by_author.added += added;
         }
         acc.record_cochange(touched);
     }
+    acc.secrets.run(common.join("objects"), report.stopped);
     if want_source {
-        // The behind count needs the commits reachable from HEAD, so it is
-        // only known after a walk that no limit cut short.
-        let behind = if report.stopped.is_none() {
-            commits_behind(&store, &odb, common, git_dir, &seen, deadline)
-        } else {
-            None
+        let walked = HeadHistory {
+            tip,
+            seen: &seen,
+            gap: match report.stopped {
+                Some(_) => Some(MainlineStatus::LimitHit),
+                None if !whole => Some(MainlineStatus::HistoryIncomplete),
+                None => None,
+            },
         };
+        let behind = commits_behind(&store, &odb, common, git_dir, &shallow, &walked, deadline);
+        let mainline = compare_with_mainline(&store, &odb, common, &shallow, &walked, deadline);
         report.source = Some(RepoSource {
             head: tip,
-            head_time,
+            head_time: head.time,
             dirty,
             behind,
+            mainline,
         });
     }
     Ok(report)
+}
+
+/// Whether the repository keeps its objects and refs the way this reads them.
+/// `config` names another object hash or ref storage under `extensions`.
+fn has_known_format(common: &Path) -> bool {
+    let config = fs::read(common.join("config")).unwrap_or_default();
+    let mut in_extensions = false;
+    String::from_utf8_lossy(&config).lines().all(|line| {
+        let mut line = line.trim();
+        if let Some((section, rest)) = line.strip_prefix('[').and_then(|l| l.split_once(']')) {
+            in_extensions = section.trim().eq_ignore_ascii_case("extensions");
+            line = rest;
+        }
+        let Some((key, value)) = line.split_once('=').filter(|_| in_extensions) else {
+            return true;
+        };
+        let value = value.split(['#', ';']).next().unwrap_or_default();
+        let value = value.trim().trim_matches('"');
+        match key.trim().to_ascii_lowercase().as_str() {
+            "objectformat" => value == "sha1",
+            "refstorage" => value == "files",
+            _ => true,
+        }
+    })
+}
+
+/// The id git gives the content of a regular file. `None` when it cannot be
+/// read.
+fn blob_id_of(path: &Path) -> Option<ObjectId> {
+    let meta = fs::symlink_metadata(path).ok().filter(|m| m.is_file())?;
+    let mut file = fs::File::open(path).ok()?;
+    let mut hasher = gix_hash::hasher(gix_hash::Kind::Sha1);
+    hasher.update(&gix_object::encode::loose_header(
+        gix_object::Kind::Blob,
+        meta.len(),
+    ));
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        match file.read(&mut buffer).ok()? {
+            0 => return hasher.try_finalize().ok(),
+            read => hasher.update(&buffer[..read]),
+        }
+    }
 }
 
 /// The commit `HEAD` points at. `Ok(None)` for an unborn branch (no commits).
@@ -560,47 +787,160 @@ fn head_commit(
             .map_err(|_| Unreadable),
         Ok(None) => Ok(None),
         Err(_) => {
-            // A symbolic HEAD whose branch does not exist yet: an empty repository.
+            // A symbolic HEAD whose branch does not exist yet: an empty
+            // repository. A branch that exists and cannot be read is not.
             let head = fs::read_to_string(git_dir.join("HEAD")).unwrap_or_default();
-            if head.starts_with("ref:") {
-                Ok(None)
-            } else {
-                Err(Unreadable)
+            match head.strip_prefix("ref:").map(|name| name.trim()) {
+                Some(branch) if matches!(store.try_find(branch), Ok(None)) => Ok(None),
+                _ => Err(Unreadable),
             }
         }
     }
 }
 
+/// What the walk from `HEAD` found.
+struct HeadHistory<'a> {
+    tip: ObjectId,
+    /// The commits reachable from `tip`, as far as the walk went.
+    seen: &'a HashSet<ObjectId>,
+    /// Why `seen` may lack some.
+    gap: Option<MainlineStatus>,
+}
+
+/// Whether the parents of a commit were left out by a shallow clone.
+fn is_cut(shallow: &HashSet<ObjectId>, id: &ObjectId, info: &CommitInfo) -> bool {
+    shallow.contains(id) && !info.parents.is_empty()
+}
+
 /// Commits the branch's upstream ref has that `HEAD` does not, as of the last
-/// fetch. `None` when there is no upstream ref, or the count hit a limit.
+/// fetch. `None` when there is no upstream ref, the count hit a limit, or the
+/// history needed for it is not all there.
 fn commits_behind(
     store: &gix_ref::file::Store,
     odb: &gix_odb::Handle,
     common: &Path,
     git_dir: &Path,
-    head_seen: &HashSet<ObjectId>,
+    shallow: &HashSet<ObjectId>,
+    head: &HeadHistory<'_>,
     deadline: Instant,
 ) -> Option<u64> {
     let name = upstream_ref(common, git_dir)?;
     let mut reference = store.try_find_resolved(name.as_str()).ok()??;
     let tip = reference.peel_to_id(store, odb).ok()?;
+    if tip == head.tip {
+        return Some(0);
+    }
+    if head.gap == Some(MainlineStatus::LimitHit) {
+        return None;
+    }
     let mut seen: HashSet<ObjectId> = HashSet::new();
     let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
     let mut buf = Vec::new();
     let mut count = 0u64;
     while let Some(id) = queue.pop_front() {
-        if head_seen.contains(&id) || !seen.insert(id) {
+        if head.seen.contains(&id) || !seen.insert(id) {
             continue;
         }
         count += 1;
         if count > MAX_BEHIND || Instant::now() >= deadline {
             return None;
         }
-        if let Some(info) = read_commit(odb, &id, &mut buf) {
-            queue.extend(info.parents);
+        let info = read_commit(odb, &id, &mut buf)?;
+        // A walk that does not end at a commit of `HEAD` may have passed one
+        // that the gap hides.
+        if is_cut(shallow, &id, &info) || (info.parents.is_empty() && head.gap.is_some()) {
+            return None;
         }
+        queue.extend(info.parents);
     }
     Some(count)
+}
+
+/// Where `HEAD` stands against the remote's default branch.
+fn compare_with_mainline(
+    store: &gix_ref::file::Store,
+    odb: &gix_odb::Handle,
+    common: &Path,
+    shallow: &HashSet<ObjectId>,
+    head: &HeadHistory<'_>,
+    deadline: Instant,
+) -> Mainline {
+    let Some((tip, branch)) = mainline_tip(store, odb, common) else {
+        return Mainline {
+            status: MainlineStatus::NoRemoteDefault,
+            default_branch: None,
+            ahead: None,
+            behind: None,
+        };
+    };
+    let unknown = |status| Mainline {
+        status,
+        default_branch: Some(branch),
+        ahead: None,
+        behind: None,
+    };
+    let compared = |ahead: usize, behind: usize| Mainline {
+        status: MainlineStatus::Compared,
+        default_branch: Some(branch),
+        ahead: Some(ahead as u64),
+        behind: Some(behind as u64),
+    };
+    if tip == head.tip {
+        return compared(0, 0);
+    }
+    if let Some(gap) = head.gap {
+        return unknown(gap);
+    }
+    let mut seen: HashSet<ObjectId> = HashSet::from([tip]);
+    let mut queue: VecDeque<ObjectId> = VecDeque::from([tip]);
+    let mut buf = Vec::new();
+    while let Some(id) = queue.pop_front() {
+        if seen.len() as u64 > MAX_BEHIND || Instant::now() >= deadline {
+            return unknown(MainlineStatus::LimitHit);
+        }
+        let Some(info) = read_commit(odb, &id, &mut buf).filter(|info| !is_cut(shallow, &id, info))
+        else {
+            return unknown(MainlineStatus::HistoryIncomplete);
+        };
+        for parent in info.parents {
+            if seen.insert(parent) {
+                queue.push_back(parent);
+            }
+        }
+    }
+    compared(
+        head.seen.difference(&seen).count(),
+        seen.difference(head.seen).count(),
+    )
+}
+
+/// The commit of the first remote ref that says what the mainline is and can
+/// be read, and how it was found. A `HEAD` that names a deleted branch does not
+/// resolve, so the next name is tried.
+fn mainline_tip(
+    store: &gix_ref::file::Store,
+    odb: &gix_odb::Handle,
+    common: &Path,
+) -> Option<(ObjectId, MainlineBranch)> {
+    let config = fs::read_to_string(common.join("config")).unwrap_or_default();
+    let named: BTreeSet<&str> = config
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("[remote \"")?.strip_suffix("\"]"))
+        .filter(|name| *name != "origin")
+        .collect();
+    let mut names = std::iter::once("origin").chain(named).flat_map(|remote| {
+        [
+            ("HEAD", MainlineBranch::RemoteHead),
+            ("main", MainlineBranch::GuessedFromName),
+            ("master", MainlineBranch::GuessedFromName),
+        ]
+        .map(|(name, branch)| (format!("refs/remotes/{remote}/{name}"), branch))
+    });
+    names.find_map(|(name, branch)| {
+        let mut reference = store.try_find_resolved(name.as_str()).ok()??;
+        let tip = reference.peel_to_id(store, odb).ok()?;
+        read_commit(odb, &tip, &mut Vec::new()).map(|_| (tip, branch))
+    })
 }
 
 /// The full ref name of the current branch's upstream, from local config and
@@ -749,6 +1089,45 @@ fn is_dirty(
         }
     }
     false
+}
+
+/// Every file (blob or symlink) in the `HEAD` tree with its blob id, by
+/// slash-separated raw path bytes. Submodule entries are left out. Returns `None` when the
+/// tree or any subtree cannot be read, or the deadline passes, so an unread
+/// tree never makes a path look absent.
+fn head_tree_files(
+    odb: &gix_odb::Handle,
+    tree: ObjectId,
+    deadline: Instant,
+) -> Option<BTreeMap<Vec<u8>, ObjectId>> {
+    use gix_object::bstr::ByteSlice;
+    use gix_object::tree::EntryKind;
+
+    let mut files = BTreeMap::new();
+    let mut stack = vec![(tree, Vec::new())];
+    let mut buf = Vec::new();
+    while let Some((id, prefix)) = stack.pop() {
+        if Instant::now() >= deadline {
+            return None;
+        }
+        let entries = odb.find_tree_iter(&id, &mut buf).ok()?;
+        for entry in entries {
+            let entry = entry.ok()?;
+            let mut path = prefix.clone();
+            path.extend_from_slice(entry.filename.as_bytes());
+            match entry.mode.kind() {
+                EntryKind::Tree => {
+                    path.push(b'/');
+                    stack.push((entry.oid.to_owned(), path));
+                }
+                EntryKind::Blob | EntryKind::BlobExecutable | EntryKind::Link => {
+                    files.insert(path, entry.oid.to_owned());
+                }
+                EntryKind::Commit => {}
+            }
+        }
+    }
+    Some(files)
 }
 
 /// Every file (blob or symlink) in a tree, by slash-separated path. Submodule
@@ -924,10 +1303,11 @@ fn is_binary(bytes: &[u8]) -> bool {
 }
 
 impl Acc<'_> {
-    /// Indices of the author: the merged identity (minted on first sight) and
-    /// the raw identity (counted separately for `raw_count`). `name` and
-    /// `email` are the commit's own, before the mailmap.
-    fn author(&mut self, name: &[u8], email: &[u8], mailmap: &Mailmap) -> (usize, usize) {
+    /// Counts the commit for its author. Returns the indices of the merged
+    /// identity (minted on first sight) and of the raw one (counted separately
+    /// for `raw_count`).
+    fn author(&mut self, commit: &CommitInfo, mailmap: &Mailmap) -> (usize, usize) {
+        let (name, email) = (&commit.author_name[..], &commit.author_email[..]);
         let raw_key = author_key(name, email);
         let raw = match self.raw_author_index.get(&raw_key) {
             Some(&index) => index,
@@ -939,16 +1319,22 @@ impl Acc<'_> {
         };
         let (mapped_name, mapped_email) = mailmap.map(name, email);
         let merged_key = author_key(&mapped_name, &mapped_email);
-        if let Some(&index) = self.author_index.get(&merged_key) {
-            self.authors[index].commits += 1;
-            return (index, raw);
-        }
-        let index = self.authors.len();
-        self.authors.push(AuthorAcc {
-            id: self.ids.author(&merged_key),
-            commits: 1,
-        });
-        self.author_index.insert(merged_key, index);
+        let index = match self.author_index.get(&merged_key) {
+            Some(&index) => index,
+            None => {
+                let index = self.authors.len();
+                self.authors.push(AuthorAcc {
+                    id: self.ids.author(&merged_key),
+                    commits: 0,
+                    last: None,
+                });
+                self.author_index.insert(merged_key, index);
+                index
+            }
+        };
+        let author = &mut self.authors[index];
+        author.commits += 1;
+        author.last = author.last.max(commit.time);
         (index, raw)
     }
 
@@ -1010,15 +1396,21 @@ fn age_days(now: i64, time: i64) -> u64 {
     ((now - time).max(0) / SECONDS_PER_DAY) as u64
 }
 
-fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
+fn build(acc: Acc<'_>, options: &GitOptions) -> (Git, BlobSearch) {
+    let now = acc.now;
     let mut authors: Vec<AuthorCommits> = acc
         .authors
         .iter()
         .map(|a| AuthorCommits {
             id: a.id.clone(),
             commits: a.commits,
+            last_commit_age_days: a.last.map(|last| age_days(now, last)),
         })
         .collect();
+    let recent_authors = authors
+        .iter()
+        .filter(|a| a.last_commit_age_days.is_some_and(|age| age <= RECENT_DAYS))
+        .count() as u64;
     authors.sort_by(|a, b| b.commits.cmp(&a.commits).then_with(|| a.id.cmp(&b.id)));
 
     let mut authors_per_file: BTreeMap<u64, u64> = BTreeMap::new();
@@ -1088,7 +1480,40 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
     });
     pairs.truncate(MAX_PAIRS);
 
-    Git {
+    let mut areas: Vec<AreaHistory> = acc
+        .areas
+        .iter()
+        .filter_map(|((root_index, dir), area)| {
+            let mut authors: Vec<AreaAuthor> = area
+                .authors
+                .iter()
+                .filter_map(|(&author, work)| {
+                    Some(AreaAuthor {
+                        author: acc.authors[author].id.clone()?,
+                        commits: work.commits,
+                        recent_commits: work.recent,
+                        lines_added: work.added,
+                    })
+                })
+                .collect();
+            authors.sort_by(|a, b| {
+                b.commits
+                    .cmp(&a.commits)
+                    .then_with(|| a.author.cmp(&b.author))
+            });
+            Some(AreaHistory {
+                id: acc.ids.directory(*root_index, dir)?,
+                commits: area.commits,
+                recent_commits: area.recent,
+                distinct_authors: area.authors.len() as u64,
+                recent_authors: area.authors.values().filter(|a| a.recent > 0).count() as u64,
+                authors,
+            })
+        })
+        .collect();
+    areas.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let git = Git {
         commits: acc.commits,
         merge_commits: acc.merges,
         first_commit_age_days: acc.last.map(|_| age_days(now, acc.first.unwrap_or(now))),
@@ -1105,6 +1530,7 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
         authors: Authors {
             count: authors.len() as u64,
             raw_count: acc.raw_author_index.len() as u64,
+            recent_count: recent_authors,
             commits: authors,
         },
         files_with_history,
@@ -1118,7 +1544,9 @@ fn build(acc: Acc<'_>, options: &GitOptions, now: i64) -> Git {
             pairs_total,
             pairs,
         },
-    }
+        areas,
+    };
+    (git, acc.secrets)
 }
 
 #[cfg(test)]
@@ -1201,5 +1629,62 @@ mod tests {
     fn an_alias_file_that_cannot_be_read_names_only_its_argument_path() {
         let error = load_alias(Path::new("/nonexistent/alias-file")).unwrap_err();
         assert!(error.contains("--author-alias file /nonexistent/alias-file"));
+    }
+
+    fn secret_entry(name: &str) -> Entry {
+        Entry {
+            root_index: 0,
+            path: PathBuf::from(name),
+            dirs: Vec::new(),
+            name: name.to_string(),
+            kind: super::super::walk::Kind::File,
+            size: 1,
+            gitignored: false,
+            nested: false,
+            excluded: false,
+        }
+    }
+
+    #[test]
+    fn secret_tracking_join_uses_walk_order_and_head_membership() {
+        let entries = vec![secret_entry("tracked.py"), secret_entry("local.py")];
+        let mut membership = SecretMembership::default();
+        membership
+            .head_files
+            .insert(0, BTreeSet::from([b"tracked.py".to_vec()]));
+
+        let mut secrets = Secrets::default();
+        secrets.record_file_hits(FileKey::new(0), 2);
+        secrets.record_file_hits(FileKey::new(1), 1);
+        apply_secret_tracking(&membership, &mut secrets, &entries);
+
+        use crate::report::SecretCount;
+        assert_eq!(
+            secrets.tracking["present_at_head"],
+            SecretCount {
+                files: 1,
+                occurrences: 2
+            }
+        );
+        assert_eq!(
+            secrets.tracking["absent_at_head"],
+            SecretCount {
+                files: 1,
+                occurrences: 1
+            }
+        );
+        assert!(!secrets.tracking.contains_key("unknown"));
+        assert!(secrets.file_hits.is_empty());
+    }
+
+    #[test]
+    fn secret_membership_is_unknown_without_a_readable_head_tree() {
+        let membership = SecretMembership::default();
+        assert_eq!(membership.state(0, "a.py"), None);
+
+        let mut membership = SecretMembership::default();
+        membership.head_files.insert(0, BTreeSet::new());
+        assert_eq!(membership.state(0, "a.py"), Some(false));
+        assert_eq!(membership.state(1, "a.py"), None);
     }
 }

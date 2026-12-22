@@ -1,6 +1,7 @@
 //! Secrets extractor: likely secrets counted by kind.
 //!
-//! Pattern and entropy based, over every readable first-party text file. The
+//! Pattern and entropy based, over every readable first-party text file,
+//! minified ones included. The
 //! kinds are the closed list [`SecretKind`](crate::report::SecretKind); the
 //! rules are in `detect`. Only counts leave a file: no value, no part of one
 //! and no location. A value is neither decoded (a JWT is not split) nor kept,
@@ -11,25 +12,31 @@
 //! comment is as leaked as one in code. A fake credential in a test fixture
 //! counts too; the extractor does not try to tell it from a real one, beyond
 //! the documentation keys and placeholders named in `detect`.
+//!
+//! [`HistorySearch`] runs the same rules over file versions that git history
+//! holds and the tree no longer does. The engine reads those and hands them in.
 
 use crate::extract::{Extractor, Failure, FileInput, Ident, PrivacyLevel, Scan};
 use crate::report::{Origin, PathClass, SecretFinding, Sections};
 
 mod detect;
 mod gitleaks;
+mod history;
+
+pub(crate) use history::{count_history, HistorySearch, HistoryValue};
 
 pub struct SecretsExtractor;
 
 pub struct Found {
+    key: crate::extract::FileKey,
     hits: detect::Hits,
     class: PathClass,
     file: Option<Ident>,
 }
 
-/// The kind of path a file is, from its directory and file name alone.
-fn path_class(file: &FileInput) -> PathClass {
-    let name = file.name_lowercase();
-    let in_any = |dirs: &[&str]| dirs.iter().any(|dir| file.in_dir(dir));
+/// The kind of path a file is, from its directories and lower-case file name.
+fn path_class(dirs: &[String], name: &str) -> PathClass {
+    let in_any = |names: &[&str]| dirs.iter().any(|dir| names.contains(&dir.as_str()));
     if in_any(&["test", "tests", "__tests__", "spec", "specs"])
         || name.contains("test")
         || name.contains("spec")
@@ -46,16 +53,28 @@ fn path_class(file: &FileInput) -> PathClass {
     {
         return PathClass::Example;
     }
-    if name.starts_with(".env")
-        || CONFIG_EXTENSIONS.iter().any(|e| file.has_extension(e))
-        || file.has_extension("xml")
-        || file.has_extension("plist")
+    if is_config(name)
+        || matches!(extension(name), Some("xml" | "plist"))
         || name == "dockerfile"
         || name.starts_with("dockerfile.")
     {
         return PathClass::Config;
     }
     PathClass::Source
+}
+
+fn extension(name: &str) -> Option<&str> {
+    name.rsplit_once('.')
+        .filter(|(stem, _)| !stem.is_empty())
+        .map(|(_, extension)| extension)
+}
+
+/// Whether a file holds `key = value` settings, by its lower-case name.
+/// `.dev.vars` is the local secrets file of Cloudflare Workers.
+fn is_config(name: &str) -> bool {
+    name.starts_with(".env")
+        || name.starts_with(".dev.vars")
+        || extension(name).is_some_and(|e| CONFIG_EXTENSIONS.contains(&e))
 }
 
 /// Extensions whose files are `key = value` or `key: value` config, which take
@@ -70,17 +89,14 @@ const CONFIG_EXTENSIONS: &[&str] = &[
     "conf",
     "cfg",
     "json",
+    "jsonc",
 ];
 
 /// Lock files that hold integrity hashes, not secrets.
 const HASH_FILES: &[&str] = &["package-lock.json", "npm-shrinkwrap.json"];
 
-fn style_of(file: &FileInput) -> detect::Style {
-    let name = file.name_lowercase();
-    if HASH_FILES.contains(&name.as_str()) {
-        return detect::Style::Code;
-    }
-    if name.starts_with(".env") || CONFIG_EXTENSIONS.iter().any(|e| file.has_extension(e)) {
+fn style_of(name: &str) -> detect::Style {
+    if is_config(name) && !HASH_FILES.contains(&name) {
         detect::Style::Config
     } else {
         detect::Style::Code
@@ -94,15 +110,18 @@ impl Extractor for SecretsExtractor {
         "secrets"
     }
 
+    /// Minified files are read too: a bundle can hold a key like any source.
     fn wants(&self, file: &FileInput) -> bool {
-        file.text().is_some() && file.origin() == Origin::FirstParty
+        file.searchable_text().is_some() && file.origin() == Origin::FirstParty
     }
 
     fn extract(&self, file: &FileInput) -> Result<Found, Failure> {
-        let text = file.text().ok_or_else(Failure::internal)?;
+        let text = file.searchable_text().ok_or_else(Failure::internal)?;
+        let name = file.name_lowercase();
         Ok(Found {
-            hits: detect::scan_file(text, style_of(file), &file.name_lowercase()),
-            class: path_class(file),
+            key: file.key(),
+            hits: detect::scan_file(text, style_of(&name), &name),
+            class: path_class(file.dir_names(), &name),
             file: file.id().cloned(),
         })
     }
@@ -111,6 +130,9 @@ impl Extractor for SecretsExtractor {
         let plain = scan.privacy == PrivacyLevel::Plain;
         let section = &mut *report.secrets;
         for found in partials {
+            section
+                .fingerprints
+                .extend(found.hits.details.iter().map(|d| d.fingerprint));
             if plain {
                 if let Some(id) = &found.file {
                     for detail in &found.hits.details {
@@ -130,6 +152,7 @@ impl Extractor for SecretsExtractor {
                 continue;
             }
             section.files_with_secrets += 1;
+            section.record_file_hits(found.key, total);
             section.total += total;
             section
                 .path_classes

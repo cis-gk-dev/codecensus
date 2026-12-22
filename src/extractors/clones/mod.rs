@@ -46,6 +46,7 @@ use crate::report::{
     Sections,
 };
 
+use super::component::ScriptLanguage;
 use super::metrics::{is_parsed, parse_file};
 
 mod normalize;
@@ -107,6 +108,15 @@ fn pool(language: LanguageType) -> u8 {
         LanguageType::Kotlin => 9,
         LanguageType::Swift => 10,
         _ => 0,
+    }
+}
+
+/// The pool of a component's code, so a block copied between a component and
+/// a source file matches.
+fn script_pool(language: ScriptLanguage) -> u8 {
+    match language {
+        ScriptLanguage::JavaScript => pool(LanguageType::JavaScript),
+        ScriptLanguage::TypeScript | ScriptLanguage::Tsx => pool(LanguageType::TypeScript),
     }
 }
 
@@ -184,16 +194,17 @@ impl Extractor for ClonesExtractor {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        file.text().is_some()
+        file.in_build_scope()
+            && file.text().is_some()
             && file.origin() == crate::report::Origin::FirstParty
-            && file.language().is_some_and(is_parsed)
+            && is_parsed(file)
     }
 
     fn extract(&self, file: &FileInput) -> Result<Fingerprinted, Failure> {
         let language = file.language().ok_or_else(Failure::internal)?;
         let parsed = parse_file(file).ok_or_else(Failure::parse)?;
-        let tokens = normalize::normalize(&parsed.tree);
-        let pool = pool(language);
+        let tokens = normalize::normalize(&parsed.trees);
+        let pool = parsed.script.map_or_else(|| pool(language), script_pool);
         let classes: Vec<u64> = tokens.iter().map(|t| t.class).collect();
         let hashes = winnow::window_hashes(&classes, self.window, u64::from(pool));
         let picks = winnow::winnow(&hashes, self.winnow);
@@ -221,7 +232,7 @@ impl Extractor for ClonesExtractor {
             language: language.into(),
             pool,
             tokens: tokens.len() as u32,
-            syntax_errors: parsed.tree.root_node().has_error(),
+            syntax_errors: parsed.syntax_errors,
             selected,
             functions: parsed
                 .functions

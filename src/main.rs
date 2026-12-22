@@ -46,10 +46,11 @@ enum Command {
         /// Required with `--privacy plain`, which writes real paths and names
         #[arg(long)]
         confirm_plain: bool,
-        /// Skip files larger than this many bytes (recorded as `oversized`)
+        /// Skip text files larger than this many bytes (recorded as `oversized`)
         #[arg(long, default_value_t = DEFAULT_MAX_FILE_SIZE, value_name = "BYTES")]
         max_file_size: u64,
-        /// Do not read git history
+        /// Do not read git history. The index is still read, to tell tracked
+        /// files from ignored ones
         #[arg(long)]
         no_git: bool,
         /// Stop reading git history after this many seconds (partial results are recorded in coverage)

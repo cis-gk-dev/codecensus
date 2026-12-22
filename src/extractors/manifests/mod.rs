@@ -5,10 +5,13 @@
 //! (`build.xml`), Ivy (`ivy.xml`, `ivysettings.xml`), .NET (`.csproj`,
 //! `.vbproj`, `.fsproj`, `.sln`, `Directory.Build.props`,
 //! `Directory.Packages.props`, `packages.config`, `nuget.config`), npm
-//! (`package.json`, `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`), composer
-//! (`composer.json`), Dart and Flutter (`pubspec.yaml`), Rust (`Cargo.toml`),
-//! Python (`pyproject.toml`, `requirements*.txt`, `setup.cfg`, `Pipfile`),
-//! lockfiles (counted) and committed jars and DLLs. It
+//! (`package.json`, Bun `bun.lock`, `.npmrc`, `.yarnrc.yml`,
+//! `pnpm-workspace.yaml`), composer (`composer.json`), Dart and Flutter
+//! (`pubspec.yaml`), Rust (`Cargo.toml`), Python (`pyproject.toml`,
+//! `requirements*.txt`, `setup.cfg`, `Pipfile`), lockfiles (counted and read
+//! for exact pins, as are exact literal `packages.config` versions),
+//! committed jars and DLLs, and the files that pin a runtime or tool version
+//! (see `pins.rs`). It
 //! parses; it never runs a build tool, a wrapper or a script, and it never
 //! evaluates Gradle (see `gradle.rs`) or MSBuild (see `dotnet.rs`). The
 //! `report::manifests` types document the output.
@@ -36,8 +39,9 @@ use crate::extract::{
 };
 use crate::extract::{Dialect, PrivacyLevel};
 use crate::report::{
-    Artifact, ArtifactKind, BuildSystem, Dependency, DependencyRole, Distribution, Lockfile,
-    Manifest, ModuleStats, Origin, Platform, Registry, RuntimeKind, RuntimeTarget, Sections,
+    Artifact, ArtifactKind, BuildSystem, Dependency, DependencyRole, Distribution, LockedPackage,
+    Lockfile, LockfileKind, Manifest, ModuleStats, Origin, OtherSource, Platform, Registry,
+    RuntimeKind, RuntimeTarget, Scope, Sections,
 };
 
 pub(in crate::extractors) mod cargo;
@@ -45,8 +49,10 @@ mod composer;
 mod dotnet;
 pub(in crate::extractors) mod gradle;
 mod lock;
+mod lock_js;
 mod model;
 mod npm;
+mod pins;
 mod pubspec;
 pub(in crate::extractors) mod python;
 mod resolve;
@@ -56,7 +62,7 @@ pub(in crate::extractors) mod xml;
 #[cfg(test)]
 mod tests;
 
-use model::{Links, Project};
+use model::{names_a_source, Links, Project, RawPin, RawRuntime};
 use resolve::Projects;
 
 pub struct ManifestsExtractor;
@@ -76,7 +82,12 @@ enum Body {
     Jar(Option<(String, String)>),
     /// A committed .NET assembly: its file name without the extension.
     Dll(String),
-    Lockfile(lock::Parsed),
+    Lockfile {
+        parsed: lock::Parsed,
+        ignored: bool,
+    },
+    /// A file that pins runtime or tool versions.
+    Pins(Vec<RawPin>),
     /// A file that has the name of a manifest but is not one.
     Other,
 }
@@ -135,7 +146,7 @@ const DLL_SKIP_DIRS: &[&str] = &["obj", ".vs", "node_modules", "target", ".git"]
 fn is_committed_dll(file: &FileInput) -> bool {
     file.has_extension("dll")
         && !DLL_SKIP_DIRS.iter().any(|dir| file.in_dir(dir))
-        && !file.is_gitignored()
+        && !file.is_foreign()
         && file.origin() != Origin::Generated
 }
 
@@ -146,6 +157,7 @@ fn is_manifest(file: &FileInput) -> bool {
         || dotnet::is_nuget_config(file)
         || python::is_manifest(file)
         || swift::is_manifest(file)
+        || pins::is_pin_file(file)
 }
 
 /// The package system a build system declares its dependencies in.
@@ -178,6 +190,7 @@ const JAR_SKIP_DIRS: &[&str] = &["target", "build", ".gradle", ".m2", "node_modu
 
 fn is_committed_jar(file: &FileInput) -> bool {
     file.has_extension("jar")
+        && !file.is_foreign()
         && !file.has_name("gradle-wrapper.jar")
         && !file.has_name("maven-wrapper.jar")
         && !JAR_SKIP_DIRS.iter().any(|dir| file.in_dir(dir))
@@ -213,7 +226,10 @@ impl Extractor for ManifestsExtractor {
 
     fn extract(&self, file: &FileInput) -> Result<ManifestFile, Failure> {
         let body = if let Some(kind) = lock::kind_of(file) {
-            Body::Lockfile(lock::read(kind, file.text()))
+            Body::Lockfile {
+                parsed: lock::read(kind, file.text()),
+                ignored: file.is_gitignored(),
+            }
         } else if file.has_extension("dll") {
             Body::Dll(file.file_stem().to_string())
         } else if file.text().is_none() {
@@ -263,6 +279,8 @@ impl Extractor for ManifestsExtractor {
                 parsed(dotnet::packages_config(text))
             } else if dotnet::is_nuget_config(file) {
                 links(dotnet::nuget_config(text))
+            } else if pins::is_pin_file(file) {
+                Body::Pins(pins::read(file, text))
             } else if name_is("build.gradle") || name_is("build.gradle.kts") {
                 parsed(Some(gradle::build(file, name_is("build.gradle.kts"), text)))
             } else if name_is("settings.gradle") || name_is("settings.gradle.kts") {
@@ -299,6 +317,10 @@ struct Builder<'a> {
     /// Namespaces and names the scan's own projects declare, by system.
     own: HashSet<(PackageSystem, String)>,
     lockfiles: HashMap<FileKey, Lockfile>,
+    /// npm scopes that come from another registry, by the project whose
+    /// settings say so.
+    scopes: HashSet<(FileKey, String)>,
+    keys: Vec<FileKey>,
 }
 
 impl<'a> Builder<'a> {
@@ -326,7 +348,19 @@ impl<'a> Builder<'a> {
                 _ => {}
             }
         }
-        let graph = Projects::new(projects, keys, &links, props_files);
+        let scopes = partials
+            .iter()
+            .filter_map(|p| match &p.body {
+                Body::Links(Links {
+                    root: Some(root),
+                    scopes,
+                    ..
+                }) => Some(scopes.iter().map(|scope| (*root, scope.clone()))),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let graph = Projects::new(projects, keys.clone(), &links, props_files);
         let mut own = HashSet::new();
         for i in 0..graph.projects.len() {
             let project = graph.projects[i];
@@ -384,7 +418,7 @@ impl<'a> Builder<'a> {
         let lockfiles = partials
             .iter()
             .filter_map(|p| match &p.body {
-                Body::Lockfile(parsed) => Some((p.key, parsed.lockfile())),
+                Body::Lockfile { parsed, .. } => Some((p.key, parsed.lockfile())),
                 _ => None,
             })
             .collect();
@@ -395,6 +429,8 @@ impl<'a> Builder<'a> {
             ids,
             own,
             lockfiles,
+            scopes,
+            keys,
         }
     }
 
@@ -450,14 +486,7 @@ impl<'a> Builder<'a> {
         // custom-hosted source, and a Cargo git, path or custom registry, is
         // not the public package its key spells.
         if !declared
-            && matches!(
-                dep.system,
-                PackageSystem::Npm
-                    | PackageSystem::Pub
-                    | PackageSystem::Cargo
-                    | PackageSystem::Pypi
-                    | PackageSystem::SwiftPm
-            )
+            && names_a_source(dep.system)
             && matches!(
                 dep.version.as_deref().map(|v| Spec::parse(Dialect::Npm, v)),
                 Some(Spec::External | Spec::Local)
@@ -469,6 +498,21 @@ impl<'a> Builder<'a> {
         }
         self.scan
             .coordinate(dep.system, group.as_deref(), &name, declared)
+    }
+
+    /// Where a declared dependency comes from, when that is not the public
+    /// registry: the declaration says so, or the settings of the project or of
+    /// one above it send its npm scope elsewhere.
+    fn other_source(&self, project: usize, dep: &model::RawDep) -> Option<OtherSource> {
+        dep.other_source().or_else(|| {
+            let scope = dep.group.as_ref()?;
+            let sent = dep.system == PackageSystem::Npm
+                && self
+                    .graph
+                    .chain(project)
+                    .any(|i| self.scopes.contains(&(self.keys[i], scope.clone())));
+            sent.then_some(OtherSource::OtherRegistry)
+        })
     }
 
     fn write(&self, report: &mut Sections) {
@@ -505,6 +549,15 @@ impl<'a> Builder<'a> {
                     .by_version_status
                     .entry(version.status)
                     .or_default() += 1;
+                let source = self.other_source(i, dep);
+                let sources = dependencies
+                    .summary
+                    .other_sources
+                    .entry(dep.system)
+                    .or_default();
+                if let Some(source) = source {
+                    sources.declared.add(source);
+                }
                 let indicators = &mut dependencies.summary.private_dependency_indicators;
                 match coordinate.visibility() {
                     Visibility::Public => {}
@@ -524,6 +577,7 @@ impl<'a> Builder<'a> {
                     scope: dep.scope,
                     coordinate,
                     version,
+                    source,
                     features: dep.features,
                 });
             }
@@ -532,24 +586,10 @@ impl<'a> Builder<'a> {
             }
             for runtime in &project.runtimes {
                 let resolved = self.graph.interpolate(i, &runtime.value);
-                if let Some(version) = resolved.as_deref().and_then(Version::parse) {
-                    let platform = match runtime.kind {
-                        RuntimeKind::KotlinVersion | RuntimeKind::KotlinJvmTarget => {
-                            Platform::Kotlin
-                        }
-                        RuntimeKind::AndroidMinSdk | RuntimeKind::AndroidTargetSdk => {
-                            Platform::Android
-                        }
-                        _ => Platform::Java,
-                    };
-                    add_runtime(
-                        report.runtimes,
-                        manifest.clone(),
-                        platform,
-                        runtime.kind,
-                        version,
-                    );
-                }
+                write_runtime(report.runtimes, &manifest, runtime, resolved.as_deref());
+            }
+            for pin in &project.pins {
+                write_pin(report.runtimes, &manifest, pin);
             }
             for edition in &project.editions {
                 if let Some(version) = Version::parse(edition) {
@@ -604,6 +644,22 @@ impl<'a> Builder<'a> {
                         );
                     }
                 }
+            }
+        }
+        for partial in self.partials {
+            match &partial.body {
+                Body::Pins(pins) => {
+                    for pin in pins {
+                        write_pin(report.runtimes, &partial.id, pin);
+                    }
+                }
+                Body::Links(links) => {
+                    for runtime in &links.runtimes {
+                        let value = Some(runtime.value.as_str());
+                        write_runtime(report.runtimes, &partial.id, runtime, value);
+                    }
+                }
+                _ => {}
             }
         }
         let dependencies = &mut *report.dependencies;
@@ -673,57 +729,176 @@ impl<'a> Builder<'a> {
     /// Every lockfile in the tree, by kind, whether or not a manifest sits
     /// beside it.
     fn write_lockfiles(&self, dependencies: &mut crate::report::Dependencies) {
-        // Every dependency a project of the scan declares, by system and name,
-        // so a locked package a manifest declares directly is `direct`.
-        let mut declared: HashSet<(PackageSystem, String)> = HashSet::new();
-        for project in self.graph.projects.iter() {
-            let Some(system) = package_system(project.system) else {
-                continue;
-            };
-            for dep in &project.deps {
-                declared.insert((system, dep_key(system, dep.group.as_deref(), &dep.name)));
-            }
-        }
+        let everywhere = self.declared_by(0..self.graph.projects.len());
         for partial in self.partials {
-            let Body::Lockfile(parsed) = &partial.body else {
+            let Body::Lockfile { parsed, ignored } = &partial.body else {
                 continue;
             };
-            *dependencies
-                .summary
-                .lockfiles
-                .entry(parsed.kind)
-                .or_default() += 1;
-            for raw in &parsed.locked {
-                let Some(version) = Version::parse(&raw.version) else {
-                    continue;
-                };
-                let own = self.declared_in_scan(raw.system, raw.namespace.as_deref(), &raw.name);
-                let Some(purl) = self.scan.purl(
-                    raw.system,
-                    raw.namespace.as_deref(),
-                    &raw.name,
-                    own,
-                    raw.foreign,
-                ) else {
-                    continue;
-                };
+            let owners = self.owners(partial.key);
+            let near = (!owners.is_empty()).then(|| self.declared_by(owners.iter().copied()));
+            let declared = near.as_ref().unwrap_or(&everywhere);
+            let mut locked = parsed.locked.clone();
+            if let Some(graph) = parsed.yarn.as_ref().filter(|_| !owners.is_empty()) {
+                self.match_yarn(graph, &owners, &mut locked);
+            }
+            let mut listed = 0;
+            for raw in &locked {
                 let direct = raw.direct.unwrap_or_else(|| {
                     declared.contains(&(
                         raw.system,
                         dep_key(raw.system, raw.namespace.as_deref(), &raw.name),
                     ))
                 });
-                dependencies
-                    .locked_packages
-                    .push(crate::report::LockedPackage {
-                        lockfile: partial.id.clone(),
-                        kind: parsed.kind,
-                        purl,
-                        version,
-                        direct,
-                    });
+                listed += u64::from(self.add_locked(
+                    dependencies,
+                    partial.id.as_ref(),
+                    parsed.kind,
+                    raw,
+                    direct,
+                ));
+            }
+            let summary = &mut dependencies.summary;
+            *summary.lockfiles.entry(parsed.kind).or_default() += 1;
+            let results = summary.lockfile_results.entry(parsed.kind).or_default();
+            *match parsed.state {
+                lock::State::Read if listed > 0 => &mut results.with_versions,
+                lock::State::Read => &mut results.without_versions,
+                lock::State::Malformed => &mut results.malformed,
+                lock::State::NotRead if *ignored => &mut results.ignored,
+                lock::State::NotRead => &mut results.not_read,
+            } += 1;
+        }
+        // Legacy `packages.config` is a manifest with exact literal versions,
+        // not a lockfile: its pins have their own kind and are not counted in
+        // `summary.lockfiles`.
+        for partial in self.partials {
+            let Body::Project(project) = &partial.body else {
+                continue;
+            };
+            if project.system != BuildSystem::PackagesConfig {
+                continue;
+            }
+            for raw in lock::packages_config_locked(project) {
+                self.add_locked(
+                    dependencies,
+                    partial.id.as_ref(),
+                    LockfileKind::PackagesConfig,
+                    &raw,
+                    raw.direct.unwrap_or(true),
+                );
             }
         }
+    }
+
+    /// The dependencies these projects declare, by system and name.
+    fn declared_by(
+        &self,
+        projects: impl Iterator<Item = usize>,
+    ) -> HashSet<(PackageSystem, String)> {
+        projects
+            .flat_map(|i| &self.graph.projects[i].deps)
+            .map(|dep| {
+                let key = dep_key(dep.system, dep.group.as_deref(), &dep.name);
+                (dep.system, key)
+            })
+            .collect()
+    }
+
+    /// The projects a lockfile is for: those beside it and the ones below them
+    /// in the workspace.
+    fn owners(&self, lockfile: FileKey) -> Vec<usize> {
+        let projects = &self.graph.projects;
+        (0..projects.len())
+            .filter(|&i| {
+                self.graph
+                    .chain(i)
+                    .any(|j| projects[j].locks.contains(&lockfile))
+            })
+            .collect()
+    }
+
+    /// Finds the entries of a `yarn.lock` that its projects ask for, by name
+    /// and range.
+    fn match_yarn(
+        &self,
+        graph: &lock_js::YarnGraph,
+        owners: &[usize],
+        locked: &mut [lock::RawLocked],
+    ) {
+        let (mut prod, mut dev) = (Vec::new(), Vec::new());
+        for dep in owners.iter().flat_map(|&i| &self.graph.projects[i].deps) {
+            let name = dep_key(dep.system, dep.group.as_deref(), &dep.name);
+            let range = dep.version.as_deref().unwrap_or("");
+            let roots = if dep.scope == Scope::Dev {
+                &mut dev
+            } else {
+                &mut prod
+            };
+            roots.extend(graph.find(&name, range));
+        }
+        if prod.is_empty() && dev.is_empty() {
+            return;
+        }
+        let only_dev = graph.dev_only(&prod, &dev);
+        for (package, only_dev) in locked.iter_mut().zip(only_dev) {
+            package.direct = Some(false);
+            package.dev = only_dev;
+        }
+        for at in prod.into_iter().chain(dev) {
+            locked[at].direct = Some(true);
+        }
+    }
+
+    /// Counts one lockfile entry, and lists it when it has a version. Returns
+    /// whether it has one.
+    fn add_locked(
+        &self,
+        dependencies: &mut crate::report::Dependencies,
+        lockfile: Option<&Ident>,
+        kind: LockfileKind,
+        raw: &lock::RawLocked,
+        direct: bool,
+    ) -> bool {
+        let namespace = raw.namespace.as_deref();
+        let summary = &mut dependencies.summary;
+        let sources = summary.other_sources.entry(raw.system).or_default();
+        if let Some(source) = raw.source {
+            sources.locked.add(source);
+        }
+        let naming = summary.locked_naming.entry(raw.system).or_default();
+        let Some(version) = Version::parse(&raw.version) else {
+            naming.version_unreadable += 1;
+            return false;
+        };
+        let own = self.declared_in_scan(raw.system, namespace, &raw.name);
+        let looked_up = || {
+            self.scan
+                .coordinate(raw.system, namespace, &raw.name, false)
+        };
+        *if own {
+            &mut naming.declared_in_scan
+        } else if raw.foreign {
+            &mut naming.other_source
+        } else if looked_up().visibility() == Visibility::Public {
+            &mut naming.public
+        } else {
+            &mut naming.not_listed
+        } += 1;
+        let purl = self
+            .scan
+            .purl(raw.system, namespace, &raw.name, own, raw.foreign);
+        if let Some(purl) = purl {
+            dependencies.locked_packages.push(LockedPackage {
+                lockfile: lockfile.cloned(),
+                kind,
+                purl,
+                version,
+                direct,
+                dev: raw.dev,
+                source: raw.source,
+            });
+        }
+        true
     }
 
     fn write_modules(&self, dependencies: &mut crate::report::Dependencies) {
@@ -847,6 +1022,31 @@ struct Tally {
     with_parent: u64,
     references: u64,
     in_scan: u64,
+}
+
+/// Adds a level or version a build script declares, when it is a `Version`.
+fn write_runtime(
+    runtimes: &mut crate::report::Runtimes,
+    manifest: &Option<Ident>,
+    runtime: &RawRuntime,
+    value: Option<&str>,
+) {
+    let platform = match runtime.kind {
+        RuntimeKind::KotlinVersion | RuntimeKind::KotlinJvmTarget => Platform::Kotlin,
+        RuntimeKind::AndroidMinSdk
+        | RuntimeKind::AndroidTargetSdk
+        | RuntimeKind::AndroidGradlePlugin => Platform::Android,
+        _ => Platform::Java,
+    };
+    if let Some(version) = value.and_then(Version::parse) {
+        add_runtime(runtimes, manifest.clone(), platform, runtime.kind, version);
+    }
+}
+
+fn write_pin(runtimes: &mut crate::report::Runtimes, file: &Option<Ident>, pin: &RawPin) {
+    if let Some(version) = Version::parse(&pin.value) {
+        add_runtime(runtimes, file.clone(), pin.platform, pin.kind, version);
+    }
 }
 
 fn add_runtime(

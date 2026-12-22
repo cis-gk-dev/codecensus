@@ -11,7 +11,7 @@ use encoding_rs::{EUC_JP, SHIFT_JIS, UTF_16BE, UTF_16LE};
 use super::vocab::Encoding;
 
 /// A NUL in this many leading bytes means binary (UTF-16 excepted).
-const BINARY_PROBE: usize = 8192;
+pub(super) const BINARY_PROBE: usize = 8192;
 
 pub(super) enum Decoded {
     Binary,

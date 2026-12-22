@@ -6,7 +6,7 @@ use super::model::{Project, RawDep};
 use super::resolve::Projects;
 use super::{cargo, composer, dotnet, gradle, lock, npm, pubspec, python, split_jar_name, xml};
 use crate::extract::{Dialect, FileInput, PackageSystem, RegistryKind, Spec};
-use crate::report::{BuildSystem, DependencyRole, RuntimeKind, Scope, VersionStatus};
+use crate::report::{BuildSystem, DependencyRole, Platform, RuntimeKind, Scope, VersionStatus};
 
 fn dep<'a>(project: &'a Project, name: &str) -> &'a RawDep {
     project
@@ -726,8 +726,18 @@ fn pubspec_reads_the_project_and_the_sdk_constraint_and_relates_the_lock() {
         (project.artifact.as_deref(), project.version.as_deref()),
         (Some("app"), Some("1.2.3+4"))
     );
-    assert_eq!(project.engines.len(), 1, "only the Dart SDK counts");
-    assert_eq!(project.engines[0].value, ">=3.0.0 <4.0.0");
+    let engines: Vec<_> = project
+        .engines
+        .iter()
+        .map(|e| (e.platform, e.value.as_str()))
+        .collect();
+    assert_eq!(
+        engines,
+        [
+            (Platform::Dart, ">=3.0.0 <4.0.0"),
+            (Platform::Flutter, ">=3.10.0")
+        ]
+    );
     assert_eq!(project.locks, [key_of(&tree, "pubspec.lock")]);
     assert!(pubspec::manifest(&file_in(&tree, "pubspec.yaml", "x: 1\n"), "x: 1\n").is_none());
 }
@@ -824,12 +834,15 @@ fn pubspec_reads_dependencies_scopes_and_every_source() {
     for (name, text) in [
         ("remote", "git+https:"),
         ("shorthand", "git+https:"),
-        ("internal", "git+https:"),
+        ("internal", "registry+https://"),
         ("core", "file:"),
     ] {
         assert_eq!(version(name), Some(text), "{name}");
     }
     assert_eq!(Spec::parse(Dialect::Npm, "git+https:"), Spec::External);
+    for marker in ["registry+https://", "https://"] {
+        assert_eq!(Spec::parse(Dialect::Npm, marker), Spec::External);
+    }
     assert_eq!(Spec::parse(Dialect::Npm, "file:"), Spec::Local);
 
     let kinds: Vec<_> = project.repos.iter().map(|r| r.kind).collect();
@@ -1049,7 +1062,7 @@ fn cargo_reads_dependencies_scopes_sources_and_features() {
     );
     assert_eq!(
         dep(&project, "private").version.as_deref(),
-        Some("git+https:"),
+        Some("registry+https://"),
         "a custom registry holds no public crate"
     );
     assert_eq!(dep(&project, "shared").version, None);
@@ -1328,7 +1341,7 @@ fn a_dependency_pinned_to_a_private_index_moves_off_the_public_registry() {
     let project = python_project(&["pyproject.toml"], "pyproject.toml", pyproject).unwrap();
     assert_eq!(
         dep(&project, "django").version.as_deref(),
-        Some("git+https:")
+        Some("registry+https://")
     );
     // A source on the public PyPI index stays public.
     assert_eq!(dep(&project, "flask").version, None);
@@ -1341,14 +1354,14 @@ django = {index = \"missing-from-sources\"}\n";
     let project = python_project(&["Pipfile"], "Pipfile", pipfile).unwrap();
     assert_eq!(
         dep(&project, "requests").version.as_deref(),
-        Some("git+https:")
+        Some("registry+https://")
     );
     // On the public index the declared version is kept.
     assert_eq!(dep(&project, "flask").version.as_deref(), Some(">=2"));
     // An index name the Pipfile does not define counts as private.
     assert_eq!(
         dep(&project, "django").version.as_deref(),
-        Some("git+https:")
+        Some("registry+https://")
     );
 }
 
@@ -1534,4 +1547,114 @@ fn swiftpm_resolved_pins_are_counted() {
         1
     );
     assert_eq!(count("nope"), 0);
+}
+
+#[test]
+fn bun_lock_reads_jsonc_scoped_versions_and_directness() {
+    use crate::report::LockfileKind::Bun;
+    let tree = ["package.json", "bun.lock"];
+    let text = r##"{
+      // Bun writes JSONC with comments and trailing commas.
+      "lockfileVersion": 1,
+      "workspaces": {
+        "": {
+          "devDependencies": {
+            "@scope/direct": "^2.0.0",
+            "dup": "^1.0.0",
+          },
+        },
+        "packages/app": {
+          "dependencies": { "local": "file:../local" }, /* block comment */
+        },
+      },
+      "packages": {
+        "@scope/direct": ["@scope/direct@2.1.0", "", {}, "sha512-ignored"],
+        "dup": ["dup@1.0.0", "", { "dependencies": { "helper": "^1" } }, "sha512-//not-a-comment"],
+        "parent/dup": ["dup@2.0.0", "", {}, "sha512-x"],
+        "helper": ["helper@1.2.3", "", {}, "sha512-y"],
+        "local": ["local@1.0.0", "file:../local", {}, "sha512-z"],
+      },
+    }"##;
+    let bun_file = file_in(&tree, "bun.lock", text);
+    assert_eq!(lock::kind_of(&bun_file), Some(Bun));
+    let parsed = lock::read(Bun, Some(text));
+    assert_eq!((parsed.kind, parsed.packages), (Bun, 5));
+    let by = |name: &str, version: &str| {
+        parsed
+            .locked
+            .iter()
+            .find(|p| p.name == name && p.version == version)
+            .unwrap_or_else(|| panic!("no {name}@{version}"))
+    };
+    let scoped = by("direct", "2.1.0");
+    assert_eq!(
+        (
+            scoped.system,
+            scoped.namespace.as_deref(),
+            scoped.name.as_str(),
+            scoped.foreign,
+            scoped.direct
+        ),
+        (
+            PackageSystem::Npm,
+            Some("@scope"),
+            "direct",
+            false,
+            Some(true)
+        )
+    );
+    assert_eq!(by("dup", "1.0.0").direct, Some(true));
+    assert_eq!(
+        by("dup", "2.0.0").direct,
+        Some(false),
+        "a nested duplicate is not directly declared"
+    );
+    assert_eq!(by("helper", "1.2.3").direct, Some(false));
+    assert_eq!(by("local", "1.0.0").direct, Some(true));
+    assert!(by("local", "1.0.0").foreign);
+    assert!(!by("dup", "1.0.0").foreign);
+
+    let no_workspaces = r#"{"packages":{"a":["a@1.0.0","",{},""]}}"#;
+    assert_eq!(
+        lock::read(Bun, Some(no_workspaces)).locked[0].direct,
+        None,
+        "without workspace declarations directness defers to manifests"
+    );
+    assert_eq!(lock::read(Bun, Some("not json")).packages, 0);
+    assert_eq!(lock::read(Bun, None).packages, 0);
+
+    let package = npm::package(&file_in(&tree, "package.json", "{}"), "{}").unwrap();
+    assert_eq!(package.locks, [key_of(&tree, "bun.lock")]);
+}
+
+#[test]
+fn legacy_packages_config_yields_exact_nuget_pins() {
+    let text = r#"<packages><package id="Newtonsoft.Json" version="13.0.3"/><package id="Range" version="[1.0,2.0)"/><package id="NoVersion"/></packages>"#;
+    let project = dotnet::packages_config(text).unwrap();
+    let pins = lock::packages_config_locked(&project);
+    assert_eq!(pins.len(), 1, "only exact literal versions are pins");
+    let pin = &pins[0];
+    assert_eq!(
+        (
+            pin.system,
+            pin.namespace.as_deref(),
+            pin.name.as_str(),
+            pin.version.as_str(),
+            pin.foreign,
+            pin.direct
+        ),
+        (
+            PackageSystem::Nuget,
+            None,
+            "Newtonsoft.Json",
+            "13.0.3",
+            false,
+            Some(true)
+        )
+    );
+    assert_eq!(
+        lock::kind_of(&file_in(&["packages.config"], "packages.config", "")),
+        None,
+        "packages.config is a manifest, not a counted lockfile"
+    );
 }

@@ -303,6 +303,8 @@ pub(super) fn nuget_config(text: &str) -> Option<Links> {
         repos,
         root: None,
         children: Vec::new(),
+        scopes: Vec::new(),
+        runtimes: Vec::new(),
     })
 }
 

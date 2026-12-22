@@ -1,6 +1,7 @@
 //! JavaScript and TypeScript: embedded SQL and string-evaluated code.
 //!
-//! Source is read with the tree-sitter grammar for the file's extension.
+//! Source is read with the tree-sitter grammar for the file's extension, and
+//! the scripts of a component file with the grammar of each region.
 //! `eval(...)`, `new Function(...)`, `Function(...)`, a string passed as the
 //! first argument of `setTimeout` or `setInterval`, and the `with` statement
 //! are counted. A member call named `eval` (`page.eval`) is not `eval`.
@@ -10,15 +11,13 @@ use tree_sitter::Node;
 use super::literal::looks_like_sql_node;
 use super::Counts;
 use crate::extract::{Failure, FileInput};
-use crate::extractors::parse::syntax_tree;
+use crate::extractors::component::{self, ScriptLanguage};
 use crate::report::{CodeLanguage, DynamicKind, InvisibleLogic};
 
 const LANGUAGE: CodeLanguage = CodeLanguage::Js;
 
 pub(super) fn wants(file: &FileInput) -> bool {
-    ["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"]
-        .iter()
-        .any(|e| file.has_extension(e))
+    ScriptLanguage::of_file(file).is_some() || component::holds_code(file)
 }
 
 pub(super) fn read(
@@ -26,16 +25,11 @@ pub(super) fn read(
     text: &str,
     out: &mut InvisibleLogic,
 ) -> Result<bool, Failure> {
-    let grammar = if file.has_extension("tsx") {
-        tree_sitter_typescript::LANGUAGE_TSX.into()
-    } else if ["ts", "mts", "cts"].iter().any(|e| file.has_extension(e)) {
-        tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
-    } else {
-        tree_sitter_javascript::LANGUAGE.into()
-    };
-    let tree = syntax_tree(file, &grammar).ok_or_else(Failure::parse)?;
-    walk(tree.root_node(), text.as_bytes(), out);
-    Ok(tree.root_node().has_error())
+    let scripts = component::scripts_of(file)?;
+    for script in &scripts.trees {
+        walk(script.tree.root_node(), text.as_bytes(), out);
+    }
+    Ok(scripts.syntax_errors)
 }
 
 fn text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {

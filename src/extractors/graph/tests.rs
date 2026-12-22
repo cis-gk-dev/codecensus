@@ -22,7 +22,7 @@ fn graph_file(
     FileGraph {
         file: None,
         key: input.key(),
-        language: super::graph_language(input.language().expect("known language")),
+        language: super::graph_language(&input).expect("known language"),
         root,
         order: PathOrder::for_test(tree.iter().filter(|t| **t < path).count()),
         type_ids: vec![None; facts.types.len()],
@@ -52,7 +52,7 @@ fn resolve_in(
         } else if js_config::is_config(&input) {
             let config = js_config::PathConfig::read(&input, source);
             configs.insert(config.key(), config);
-        } else if input.language().and_then(super::language_for).is_some() {
+        } else if super::graph_language(&input).is_some() {
             files.push(graph_file(reader, &tree, path, source, 0));
         }
     }
@@ -1440,4 +1440,26 @@ fn swift_imports_and_names_resolve_by_module() {
         ]
     );
     assert_eq!(of(3), [external("XCTest"), unit("App"), external("XCTest")]);
+}
+
+#[test]
+fn a_component_is_a_module_of_the_javascript_graph() {
+    let edges = resolve_in(
+        &js::Js,
+        &[
+            ("main.ts", "import App from './App.vue';\n"),
+            (
+                "App.vue",
+                "<script lang=\"ts\">import './a'</script>\n<script setup lang=\"ts\">\nimport Bare from './Bare.vue'\n</script>\n",
+            ),
+            ("a.ts", "export {};\n"),
+            ("Bare.vue", "<template><p>a</p></template>\n"),
+        ],
+    );
+    let targets: Vec<_> = edges.iter().map(|(from, _, to)| (*from, to)).collect();
+    assert_eq!(targets.len(), 3);
+    assert!(matches!(targets[0], (0, Resolution::Internal(_))));
+    assert!(matches!(targets[1], (1, Resolution::Internal(_))));
+    // A component with no script is not a module of the graph.
+    assert!(!matches!(targets[2], (1, Resolution::Internal(_))));
 }

@@ -345,6 +345,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '.gitignore で除外されたファイル(ビルド成果物や node_modules など)のため、内容を読み取りませんでした。';
 
   @override
+  String get skipNestedRepositoryLabel => '別プロジェクトのリポジトリ';
+
+  @override
+  String get skipNestedRepositoryExplanation =>
+      'このフォルダー内にある別プロジェクトのクローンに含まれるファイルのため、内容を読み取りませんでした。';
+
+  @override
   String get failIoLabel => '読み取りに失敗';
 
   @override

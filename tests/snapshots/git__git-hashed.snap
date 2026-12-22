@@ -12,19 +12,66 @@ expression: "serde_json::json!({\"git\": report[\"git\"], \"coverage\":\n    rep
     "status": "analyzed"
   },
   "git": {
+    "areas": [
+      {
+        "authors": [
+          {
+            "author": "fb1a4bfcbb9fa994",
+            "commits": 3,
+            "lines_added": 6,
+            "recent_commits": 0
+          },
+          {
+            "author": "06d2a71d6806c59b",
+            "commits": 1,
+            "lines_added": 2,
+            "recent_commits": 0
+          }
+        ],
+        "commits": 4,
+        "distinct_authors": 2,
+        "id": "2309d8cfd4cc4b32",
+        "recent_authors": 0,
+        "recent_commits": 0
+      },
+      {
+        "authors": [
+          {
+            "author": "06d2a71d6806c59b",
+            "commits": 1,
+            "lines_added": 1,
+            "recent_commits": 0
+          },
+          {
+            "author": "fb1a4bfcbb9fa994",
+            "commits": 1,
+            "lines_added": 1,
+            "recent_commits": 0
+          }
+        ],
+        "commits": 2,
+        "distinct_authors": 2,
+        "id": "aef010517ce3afc8",
+        "recent_authors": 0,
+        "recent_commits": 0
+      }
+    ],
     "authors": {
       "commits": [
         {
           "commits": 3,
-          "id": "fb1a4bfcbb9fa994"
+          "id": "fb1a4bfcbb9fa994",
+          "last_commit_age_days": 305
         },
         {
           "commits": 2,
-          "id": "06d2a71d6806c59b"
+          "id": "06d2a71d6806c59b",
+          "last_commit_age_days": 328
         }
       ],
       "count": 2,
-      "raw_count": 2
+      "raw_count": 2,
+      "recent_count": 0
     },
     "authors_per_file": {
       "2": 3

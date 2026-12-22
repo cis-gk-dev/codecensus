@@ -22,7 +22,7 @@ codecensus scan <path>... --out <dir> --summary-json
 - `--summary-only` writes `codecensus-summary.json` instead of the full report
   and HTML. It has the same sections and fields, except that the unbounded
   arrays of records are left out: `coverage.files`, `inventory.files`,
-  `tokens.files`, `metrics.functions`, `metrics.types`, `graph.nodes`,
+  `inventory.unmatched_compile_files`, `tokens.files`, `metrics.functions`, `metrics.types`, `graph.nodes`,
   `graph.edges`, `clones.buckets`, `clones.files`, `git.files`,
   `git.co_change.pairs`, `dependencies.manifests`, `dependencies.dependencies`,
   `dependencies.registries`, `dependencies.artifacts` and `runtimes.targets`.
@@ -54,7 +54,7 @@ which can be tens of megabytes.
 ```json
 {
   "collector_version": "0.1.0",
-  "schema_version": "0.39.0",
+  "schema_version": "0.41.0",
   "privacy": "hashed",
   "exit_code": 0,
   "outcome": "complete",
@@ -103,10 +103,10 @@ which can be tens of megabytes.
 | `files_total` | Files listed under the roots. A file under two roots, or a root passed twice, is counted once per root. |
 | `parsed` | Files read and parsed. |
 | `counted_only` | Files read and counted, but not parsed. |
-| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded or gitignored (a file that a `.gitignore` inside the root or the root's `.git/info/exclude` matches, such as build output or an installed `node_modules` package). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
+| `skipped` | Files recorded but not counted or parsed: binary, oversized, minified, symlink, special, excluded, gitignored (a file that a `.gitignore` inside the root or the root's `.git/info/exclude` matches and git does not track, such as build output or an installed `node_modules` package) or in a nested repository (a clone of another project inside the root). A minified file is read to detect it; the others are not read. Generated and vendored files land here too when they are binary, minified or oversized. |
 | `failed` | Files that failed, of any error kind. |
 | `unreadable_directories` | Directories that could not be listed. Their contents are unknown. |
-| `incomplete_first_party` | First-party files, not matched by a `.gitignore`, that failed or were over `--max-file-size`. Above zero gives exit code 3. |
+| `incomplete_first_party` | First-party files, not ignored by git, that failed or are text over `--max-file-size`. Above zero gives exit code 3. |
 
 The summary holds counts and the paths of the files you asked for. It holds no
 identifier that the Report at the same privacy level does not hold. For the
@@ -126,19 +126,19 @@ codecensus schema --summary > summary.schema.json
 
 | Code | Meaning | Stdout | What to do |
 | ---- | ------- | ------ | ---------- |
-| 0 | Scan complete. Every first-party file not matched by a `.gitignore` was read or skipped by design. | The summary, with `--summary-json`. | Read the report. |
+| 0 | Scan complete. Every first-party file that git does not ignore was read or skipped by design. | The summary, with `--summary-json`. | Read the report. |
 | 1 | Failure. No report is written, except the reports of earlier roots in a `--per-root` run. Causes include a missing scan path, a bad glob, `--privacy plain` without `--confirm-plain`, an `--out` inside a scan root that already holds other files, and an output file that cannot be written. | Nothing. | Read the `error:` line on stderr. Fix the input. Do not retry unchanged. |
 | 2 | Usage error: a flag or argument is missing, unknown, or has an invalid value. | Nothing. | Read the `error:` message on stderr. |
-| 3 | Report written, partial coverage. A first-party file not matched by a `.gitignore` failed or was over `--max-file-size`, or a directory was unreadable. With `--per-root`, any partial root gives 3. | The summary, with `outcome` set to `partial`. | Use the report with care. `coverage.incomplete_first_party` and `coverage.unreadable_directories` count the gaps. Raise `--max-file-size` or fix permissions and run again. |
+| 3 | Report written, partial coverage. A first-party file that git does not ignore failed or is text over `--max-file-size`, or a directory was unreadable. With `--per-root`, any partial root gives 3. | The summary, with `outcome` set to `partial`. | Use the report with care. `coverage.incomplete_first_party` and `coverage.unreadable_directories` count the gaps, and `coverage.incomplete_by_extension` in the report names their extensions. Raise `--max-file-size` or fix permissions and run again. |
 
 Exit code 1 can leave earlier reports of a `--per-root` run on disk. Treat the
 run as failed, and do not read the summary, because none is printed.
 
 A scan that exits 0 can still have skipped files: binary, minified, symlinked,
-special, excluded and gitignored files are not gaps. They are counted in `coverage.skipped`.
-A file over `--max-file-size` is also counted there, and a first-party one
-that no `.gitignore` matches makes the exit code 3. Generated and vendored
-files are not gaps either. A file that a `.gitignore` matches, such as an
+special, excluded, gitignored and nested repository files are not gaps. They are counted in `coverage.skipped`.
+A text file over `--max-file-size` is also counted there, and a first-party one
+that git does not ignore makes the exit code 3. Generated and vendored
+files are not gaps either. A file that a `.gitignore` matches and git does not track, such as an
 installed `node_modules` package, is not read and is skipped as
 `gitignored`. The others are read and count as `parsed` or
 `counted_only`, but a binary, minified or oversized one is skipped like any
@@ -179,7 +179,29 @@ score or grade. The thresholds in it are scan settings it records, such as
 
 ## Locked package versions
 
-`dependencies.locked_packages` lists the packages lockfiles pin: one record per package with the lockfile `kind` (`npm`, `yarn_classic`, `yarn_berry`, `pnpm`, `composer`, `pub`, `cargo`, `poetry`, `uv`, `pipenv`, `swift_pm`, `gradle_lock`, `nuget_lock`), `purl` (package URL without version, e.g. `pkg:npm/lodash`), resolved `version`, `direct` (declared by a project manifest of the scan, or by the lockfile's own direct/transitive marker for pub and NuGet) and `lockfile` (absent in `aggregate`). A public registry package is named in clear in `purl`; private, workspace, path and git packages are salted identifiers in `hashed` and named only in `plain`; `aggregate` lists only packages named in clear. The summary report leaves `locked_packages` out.
+`dependencies.locked_packages` lists exact package versions: one record per package with the source `kind` (`npm`, `bun`, `yarn_classic`, `yarn_berry`, `pnpm`, `composer`, `pub`, `cargo`, `poetry`, `uv`, `pipenv`, `swift_pm`, `gradle_lock`, `nuget_lock`, `requirements_lock`, `packages_config`), `purl` (package URL without version, e.g. `pkg:npm/lodash`), resolved `version`, `direct` (the version a project resolves to), `dev` (true when only development needs it, absent when the lockfile does not tell), `source` (`git`, `url`, `other_registry` or `local`, absent for the public registry) and `lockfile` (absent in `aggregate`). `packages_config` is a legacy manifest declaration, not a lockfile pin; its flat list does not establish dependency depth, and it is not counted in `summary.lockfiles`. A package whose name is in the lists of public names is named in clear in `purl`; others are salted identifiers in `hashed` and named only in `plain`; `aggregate` lists only packages named in clear. A package that is not named is not necessarily private: `dependencies.public_catalog` dates and sizes the lists of public names (common packages, and packages that a public advisory names), and `dependencies.summary.locked_naming` counts the reasons by package system. A package on the public registry that is hashed, and that no project of the scan declares, had no advisory in the OSV database on `public_catalog.advisory_date`, other than a malware one. `dependencies.summary.lockfile_results` counts lockfiles that gave no version, were malformed, were not read or are ignored by git, so a missing package list is not read as an empty one. The summary report leaves `locked_packages` out.
+
+A name on those lists can also come from somewhere else. A clear name says that the name is public, and `source` says where the package came from. The rule in `hashed` and `aggregate` differs by lockfile:
+
+| Lockfile | Another registry (`other_registry`) | Git, URL, path or workspace |
+| --- | --- | --- |
+| npm, Yarn, Bun, Composer, Cargo, Pipenv, pub | named in clear | not named |
+| Poetry, uv | not named | not named |
+| SwiftPM | does not apply | a listed `owner/repo` on github.com is named in clear, any other is not |
+| pnpm | not stated, so named in clear | not named |
+| requirements lockfile | not stated, so named in clear | not named |
+| NuGet | not stated, so named in clear | project references are not named |
+| Gradle, `packages.config` | not stated, so named in clear | not stated |
+
+`inventory.version_sources` reports extraction denominators independently of successful parsing. Keys are normalized format identifiers such as `cargo_lock`, `bun_lock` or `packages_config`; `detected` counts matching candidate files, and `contributing` counts files that supplied at least one package version. `contributing` is absent in `aggregate` because file identifiers are absent. A file that contributes at least one version can still contain unparsed entries. Unsupported candidates such as `bun.lockb` remain visible with zero contributing files. `inventory.unmatched_compile_count` and `inventory.unmatched_compile_files` identify first-party C# files outside explicit legacy project compile lists; the list is omitted in `aggregate` and summary output.
+
+`secrets.tracking` counts pattern matches by Git path membership at `HEAD` (`present_at_head`, `absent_at_head`, `unknown`). It is a path check only and makes no claim that a matched value was committed.
+
+`touchpoints.providers_by_category` counts the recognized providers per category and holds a zero for each category with none. `touchpoints.external_hosts`, `touchpoints.runtime_dependencies` and `touchpoints.environment_variables` count what the scanner saw, including what no table names: a high `unrecognized` or `unclassified` means that `providers` is incomplete for this repository. `external_hosts.own` counts the product's own addresses, which are in neither of the other two, and `external_hosts.only_in_json` is the part of `unrecognized` that can be data and not a system. `providers` holds what the product uses. A provider that only tests, tooling or documentation name is in `providers_by_role` alone. `external_hosts.unrecognized_names` is written in `plain` only. `touchpoints.http_surface` counts routes by framework convention, so routes that a framework builds at run time are missing from it. `webhook_handlers` and `webhook_handlers_by_signature` never count the same file, so add them. `middleware_paths` are rules in front of the routes and not handlers.
+
+`invisible_logic.created_tables` counts distinct tables: `in_code + in_sql_files - in_both`. `application_targets.<kind>.possible_files` is not in `files`: read it as a target that somebody has to confirm.
+
+`touchpoints.providers` and `touchpoints.browser_automation` separate service SDK or API evidence from browser automation tooling. Release-related file observations in `infra.deployment` (Cloudflare Wrangler configs and Durable Objects markers, Windows project types and installers) and `infra.node_versions` (Docker stages and version files) are paths and counts, not proof of deployments or builds.
 
 ## Findings with line ranges
 

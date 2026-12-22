@@ -3,6 +3,7 @@
 //! `package.json` (`name`, entry fields, `imports`). Read as data, never run.
 //! `js.rs` documents the rules.
 
+use crate::extractors::jsonc::strip_jsonc;
 use serde_json::Value;
 
 use super::{FileInput, FileKey, Index, Resolution, Target};
@@ -89,68 +90,6 @@ pub struct PathConfig {
     name: Option<String>,
     /// Where a workspace package's entry may be, relative to its directory.
     entries: Vec<String>,
-}
-
-/// JSON with comments and trailing commas, as `tsconfig.json` allows.
-fn strip_jsonc(text: &str) -> String {
-    let text = text.trim_start_matches('\u{feff}');
-    let chars: Vec<char> = text.chars().collect();
-    let mut plain = String::with_capacity(text.len());
-    let (mut i, mut in_string) = (0, false);
-    while i < chars.len() {
-        let c = chars[i];
-        if in_string {
-            plain.push(c);
-            if c == '\\' && i + 1 < chars.len() {
-                plain.push(chars[i + 1]);
-                i += 1;
-            } else if c == '"' {
-                in_string = false;
-            }
-        } else if c == '"' {
-            in_string = true;
-            plain.push(c);
-        } else if c == '/' && chars.get(i + 1) == Some(&'/') {
-            while i < chars.len() && chars[i] != '\n' {
-                i += 1;
-            }
-            continue;
-        } else if c == '/' && chars.get(i + 1) == Some(&'*') {
-            i += 2;
-            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
-                i += 1;
-            }
-            i += 1;
-            plain.push(' ');
-        } else {
-            plain.push(c);
-        }
-        i += 1;
-    }
-    // Trailing commas, now that no comment can sit between one and its bracket.
-    let chars: Vec<char> = plain.chars().collect();
-    let mut out = String::with_capacity(plain.len());
-    let mut in_string = false;
-    for (i, &c) in chars.iter().enumerate() {
-        if in_string {
-            out.push(c);
-            let escaped = i > 0 && chars[i - 1] == '\\' && (i < 2 || chars[i - 2] != '\\');
-            if c == '"' && !escaped {
-                in_string = false;
-            }
-        } else if c == '"' {
-            in_string = true;
-            out.push(c);
-        } else if c == ',' {
-            let next = chars[i + 1..].iter().find(|c| !c.is_whitespace());
-            if !matches!(next, Some('}' | ']')) {
-                out.push(c);
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
 }
 
 /// The string a package field names: the value, or the first string leaf of

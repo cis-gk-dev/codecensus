@@ -289,6 +289,32 @@ fn generated_and_vendored_files_are_flagged_and_kept_out_of_totals() {
 }
 
 #[test]
+fn tool_generated_html_is_flagged_and_excluded_from_metrics() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("html-fixture");
+    write(
+        &root,
+        "docs/architecture.html",
+        b"<!doctype html><html><head><meta name=\"generator\" content=\"archify 3.2\"><script>\nfunction diagram(){return 1;}\n</script></head></html>\n",
+    );
+    write(
+        &root,
+        "site/index.html",
+        b"<!doctype html><html><head><title>Site</title><script>\nfunction page(){return 1;}\n</script></head></html>\n",
+    );
+    let report = plain(&root).report;
+    assert_eq!(
+        file(&report, "docs/architecture.html")["origin"],
+        "generated"
+    );
+    assert_eq!(file(&report, "site/index.html")["origin"], "first_party");
+    assert_eq!(report["inventory"]["totals"]["files"], 1);
+    let functions = report["metrics"]["functions"].as_array().unwrap();
+    assert_eq!(functions.len(), 1);
+    assert_eq!(functions[0]["file"], "site/index.html");
+}
+
+#[test]
 fn gitignored_files_are_listed_but_not_read() {
     let tmp = tempfile::tempdir().unwrap();
     let report = plain(&build_tree(tmp.path())).report;
@@ -339,7 +365,10 @@ fn coverage_accounts_for_every_file_and_tallies_unknown_extensions() {
         .map(|(k, v)| (k.clone(), v.as_u64().unwrap()))
         .collect();
     assert_eq!(unknown["png"], 1);
-    assert_eq!(unknown["log"], 1);
+    assert!(
+        !unknown.contains_key("log"),
+        "an ignored file is not its own"
+    );
     assert_eq!(unknown["<other>"], 1, "{unknown:?}");
     assert!(unknown["<none>"] >= 1, "LICENSE has no extension");
     assert!(!unknown.contains_key("zzz"), "unvetted extensions stay out");
@@ -582,6 +611,8 @@ fn classified_fixture_report_matches_its_snapshot() {
     let tmp = tempfile::tempdir().unwrap();
     let mut report = scan(&build_tree(tmp.path()), &[]).report;
     report["meta"]["host_os_family"] = Value::String("<host>".into());
+    // The same in every report, and new with every advisory dump.
+    report["dependencies"]["public_catalog"] = Value::String("<public catalog>".into());
     insta::assert_json_snapshot!("classify-fixture", report);
 }
 

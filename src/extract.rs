@@ -220,6 +220,14 @@ pub trait Extractor: Send + Sync + 'static {
         file.text().is_some() && file.origin() == Origin::FirstParty
     }
 
+    /// Whether this extractor is given the files of another project's
+    /// repository inside a scan root. They are never read and are not the
+    /// scanned project's, so an extractor that counts by name or size must not
+    /// see them. Only the inventory, which lists every file, says yes.
+    fn lists_nested(&self) -> bool {
+        false
+    }
+
     /// Read one wanted file. Runs on any thread.
     fn extract(&self, file: &FileInput) -> Result<Self::Partial, Failure>;
 
@@ -252,7 +260,7 @@ impl<E: Extractor> Erased for E {
     }
 
     fn wants(&self, file: &FileInput) -> bool {
-        Extractor::wants(self, file)
+        (!file.is_nested() || self.lists_nested()) && Extractor::wants(self, file)
     }
 
     /// A panic in an extractor fails that one file, not the scan.
@@ -284,11 +292,23 @@ impl<E: Extractor> Erased for E {
 #[derive(Default)]
 pub struct Registry {
     extractors: Vec<Box<dyn Erased>>,
+    product: Option<fn(&FileInput) -> bool>,
 }
 
 impl Registry {
     pub fn register(&mut self, extractor: impl Extractor) {
         self.extractors.push(Box::new(extractor));
+    }
+
+    /// Sets the test for a program that is a product by its name alone. It runs
+    /// before any file is read and decides `FileInput::root_has_product`.
+    pub fn product_test(&mut self, test: fn(&FileInput) -> bool) {
+        self.product = Some(test);
+    }
+
+    /// True as well when no test is set.
+    pub(crate) fn is_product(&self, file: &FileInput) -> bool {
+        self.product.is_none_or(|test| test(file))
     }
 
     pub(crate) fn extractors(&self) -> &[Box<dyn Erased>] {
