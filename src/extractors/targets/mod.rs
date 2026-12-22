@@ -17,11 +17,13 @@ use super::role::role_of;
 use crate::extract::{Extractor, Failure, FileInput, FileKey, Scan, Version};
 use crate::report::{
     ApplicationEvidence as E, ApplicationKind as K, ApplicationTarget, ApplicationVersion as V,
-    CodeRole, Origin, Sections,
+    CodeRole, Origin, Sections, WorkerHandler,
 };
 
 mod apple;
+mod flutter;
 mod packages;
+mod worker;
 
 pub struct TargetsExtractor;
 
@@ -55,6 +57,14 @@ pub struct Partial {
     package: Option<apple::SwiftPackage>,
     /// A SwiftUI `App` whose platform only a `Package.swift` can tell.
     unplaced_app: bool,
+    pages: packages::Pages,
+    /// This Next.js config, when it writes the pages as files.
+    exports_pages: Option<FileKey>,
+    /// A Wrangler config with `main`, and its entry file when it exists.
+    worker: Option<Option<FileKey>>,
+    /// The handlers this file exports, when it can be a Worker's entry.
+    handlers: Option<(FileKey, BTreeSet<WorkerHandler>)>,
+    flutter: flutter::Signs,
 }
 
 /// The files that can show an application, by name. Source files qualify only
@@ -86,6 +96,9 @@ fn is_candidate(file: &FileInput, text: &str) -> bool {
         | "main.cpp"
         | "main.swift" => return true,
         _ => {}
+    }
+    if name.starts_with("next.config.") || flutter::wants(file, text) || worker::wants(file, text) {
+        return true;
     }
     name.ends_with("info.plist")
         || is_extension_manifest(&name)
@@ -167,6 +180,11 @@ impl Extractor for TargetsExtractor {
             android_library: None,
             package: None,
             unplaced_app: false,
+            pages: packages::Pages::default(),
+            exports_pages: None,
+            worker: None,
+            handlers: worker::handlers(file, text).map(|handlers| (file.key(), handlers)),
+            flutter: flutter::read(file, text),
         };
         let found = &mut partial.found;
         let name = file.name_lowercase();
@@ -190,11 +208,11 @@ impl Extractor for TargetsExtractor {
             }
             "project.pbxproj" => apple::xcode_project(text, found),
             "package.swift" => partial.package = apple::swift_package(text),
-            "package.json" => packages::package_json(file, text, found),
+            "package.json" => partial.pages = packages::package_json(file, text, found),
             "app.json" => packages::app_json(text, found),
             "tauri.conf.json" => found.shows(K::DesktopApp, E::Tauri),
             "wrangler.toml" | "wrangler.json" | "wrangler.jsonc" => {
-                packages::wrangler(file, text, found);
+                partial.worker = packages::wrangler(file, text);
             }
             "cargo.toml" => packages::cargo(file, text, found),
             "pyproject.toml" => packages::pyproject(text, found),
@@ -220,6 +238,9 @@ impl Extractor for TargetsExtractor {
             {
                 found.shows(K::WindowsDesktop, E::FlutterRunner);
             }
+            _ if name.starts_with("next.config.") => {
+                partial.exports_pages = packages::exports_pages(text).then(|| file.key());
+            }
             _ if name.ends_with("info.plist") => apple::info_plist(text, found),
             _ if is_extension_manifest(&name) => packages::extension_manifest(text, found),
             _ if name.ends_with("proj") => packages::dotnet_project(text, found),
@@ -238,15 +259,52 @@ impl Extractor for TargetsExtractor {
     }
 
     fn finish(&self, partials: Vec<Partial>, _: &Scan, report: &mut Sections) {
+        let handlers = &mut report.inventory.worker_handlers;
+        for handler in WorkerHandler::ALL {
+            handlers.entry(handler).or_default();
+        }
+        for (_, exported) in entries(&partials) {
+            for handler in exported {
+                *handlers.entry(*handler).or_default() += 1;
+            }
+        }
         fold(partials, &mut report.inventory.application_targets);
     }
 }
 
-fn fold(partials: Vec<Partial>, targets: &mut BTreeMap<K, ApplicationTarget>) {
+/// The entry files that Wrangler configs name, with the handlers they export.
+fn entries(partials: &[Partial]) -> HashMap<FileKey, &BTreeSet<WorkerHandler>> {
+    let named: BTreeSet<FileKey> = partials.iter().filter_map(|p| p.worker?).collect();
+    partials
+        .iter()
+        .filter_map(|p| p.handlers.as_ref())
+        .filter(|(key, _)| named.contains(key))
+        .map(|(key, handlers)| (*key, handlers))
+        .collect()
+}
+
+fn fold(mut partials: Vec<Partial>, targets: &mut BTreeMap<K, ApplicationTarget>) {
     for kind in K::ALL {
         targets.entry(kind).or_default();
     }
+    let answers: HashMap<FileKey, bool> = entries(&partials)
+        .into_iter()
+        .map(|(key, handlers)| (key, handlers.contains(&WorkerHandler::Fetch)))
+        .collect();
+    for partial in &mut partials {
+        if let Some(entry) = partial.worker {
+            let answers = entry.and_then(|key| answers.get(&key)).unwrap_or(&true);
+            let kind = if *answers {
+                K::WebService
+            } else {
+                K::EventWorker
+            };
+            partial.found.shows(kind, E::WorkerConfig);
+        }
+    }
     let libraries: BTreeSet<FileKey> = partials.iter().filter_map(|p| p.android_library).collect();
+    let exports: BTreeSet<FileKey> = partials.iter().filter_map(|p| p.exports_pages).collect();
+    let templates = flutter::Templates::of(partials.iter().map(|p| (p.root, &p.flutter)));
     let mut packages: HashMap<usize, apple::SwiftPackage> = HashMap::new();
     for partial in &partials {
         if let Some(package) = &partial.package {
@@ -266,10 +324,31 @@ fn fold(partials: Vec<Partial>, targets: &mut BTreeMap<K, ApplicationTarget>) {
                 _ => {}
             }
         }
+        if templates.is_unused(partial.root, &partial.flutter) {
+            let kinds: BTreeSet<K> = partial
+                .found
+                .evidence
+                .keys()
+                .map(|(kind, _)| *kind)
+                .collect();
+            for kind in kinds {
+                targets.entry(kind).or_default().possible_files += 1;
+            }
+            continue;
+        }
+        let serves_files = match &partial.pages {
+            packages::Pages::Unknown => false,
+            packages::Pages::Static => true,
+            packages::Pages::Next(configs) => configs.iter().any(|key| exports.contains(key)),
+        };
         let mut last = None;
         for ((kind, evidence), n) in partial.found.evidence {
             let target = targets.entry(kind).or_default();
-            target.files += u64::from(last != Some(kind));
+            if last != Some(kind) {
+                target.files += 1;
+                let is_static = evidence == E::StaticPage || serves_files;
+                target.static_files += u64::from(kind == K::WebApp && is_static);
+            }
             last = Some(kind);
             *target.evidence.entry(evidence).or_default() += n;
         }

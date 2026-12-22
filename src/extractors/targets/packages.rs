@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 use super::Found;
-use crate::extract::FileInput;
+use crate::extract::{FileInput, FileKey};
 use crate::extractors::parse::syntax_tree;
 use crate::extractors::{jsonc::strip_jsonc, manifests::xml};
 use crate::report::{ApplicationEvidence as E, ApplicationKind as K};
@@ -21,6 +21,31 @@ const WEB_PACKAGES: &[&str] = &[
     "@tanstack/react-start",
 ];
 
+/// Packages that make a framework answer requests. Without one it writes
+/// static files.
+const SERVER_ADAPTERS: &[&str] = &[
+    "@astrojs/node",
+    "@astrojs/cloudflare",
+    "@astrojs/vercel",
+    "@astrojs/netlify",
+    "@sveltejs/adapter-auto",
+    "@sveltejs/adapter-node",
+    "@sveltejs/adapter-cloudflare",
+    "@sveltejs/adapter-cloudflare-workers",
+    "@sveltejs/adapter-vercel",
+    "@sveltejs/adapter-netlify",
+    "@angular/ssr",
+    "@angular/platform-server",
+    "@nguniversal/express-engine",
+];
+
+const NEXT_CONFIGS: &[&str] = &[
+    "next.config.js",
+    "next.config.mjs",
+    "next.config.cjs",
+    "next.config.ts",
+];
+
 const SERVER_PACKAGES: &[&str] = &[
     "express",
     "fastify",
@@ -31,9 +56,19 @@ const SERVER_PACKAGES: &[&str] = &[
     "@nestjs/core",
 ];
 
-pub(super) fn package_json(file: &FileInput, text: &str, found: &mut Found) {
+/// Whether the pages of a `package.json` need a server.
+#[derive(Default)]
+pub(super) enum Pages {
+    #[default]
+    Unknown,
+    Static,
+    /// Static when one of these Next.js configs exports.
+    Next(Vec<FileKey>),
+}
+
+pub(super) fn package_json(file: &FileInput, text: &str, found: &mut Found) -> Pages {
     let Ok(package) = serde_json::from_str::<Value>(text) else {
-        return;
+        return Pages::Unknown;
     };
     let has = |section: &str, name: &str| package.get(section).and_then(|s| s.get(name)).is_some();
     let any = |names: &[&str]| names.iter().any(|name| has("dependencies", name));
@@ -60,6 +95,29 @@ pub(super) fn package_json(file: &FileInput, text: &str, found: &mut Found) {
     if either("vite") && file.resolve_relative("index.html").is_some() {
         found.shows(K::WebApp, E::BundledPage);
     }
+    let needs_server = |name: &str| match name {
+        "next" | "nuxt" | "@remix-run/react" | "@tanstack/react-start" => true,
+        "@sveltejs/kit" => !either("@sveltejs/adapter-static"),
+        _ => false,
+    };
+    if SERVER_ADAPTERS.iter().any(|name| either(name)) {
+        Pages::Unknown
+    } else if either("next") {
+        let configs = NEXT_CONFIGS.iter();
+        Pages::Next(configs.filter_map(|c| file.resolve_relative(c)).collect())
+    } else if WEB_PACKAGES.iter().any(|n| either(n) && needs_server(n)) {
+        Pages::Unknown
+    } else {
+        Pages::Static
+    }
+}
+
+/// A Next.js config that writes the pages as files.
+pub(super) fn exports_pages(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line: String = line.split_whitespace().collect();
+        line.contains("output:\"export\"") || line.contains("output:'export'")
+    })
 }
 
 /// An Expo `app.json`. Expo builds both platforms unless `platforms` says
@@ -90,16 +148,17 @@ pub(super) fn extension_manifest(text: &str, found: &mut Found) {
     }
 }
 
-pub(super) fn wrangler(file: &FileInput, text: &str, found: &mut Found) {
-    let has_main = if file.has_extension("toml") {
-        toml::from_str::<toml::Table>(text).is_ok_and(|config| config.contains_key("main"))
+/// The entry file of a Wrangler config with `main`, when the tree holds it.
+/// What kind of process it is waits for `fold`, which knows what it exports.
+pub(super) fn wrangler(file: &FileInput, text: &str) -> Option<Option<FileKey>> {
+    let main = if file.has_extension("toml") {
+        let config = toml::from_str::<toml::Table>(text).ok()?;
+        config.get("main")?.as_str().unwrap_or("").to_string()
     } else {
-        serde_json::from_str::<Value>(&strip_jsonc(text))
-            .is_ok_and(|config| config.get("main").is_some())
+        let config = serde_json::from_str::<Value>(&strip_jsonc(text)).ok()?;
+        config.get("main")?.as_str().unwrap_or("").to_string()
     };
-    if has_main {
-        found.shows(K::WebService, E::WorkerConfig);
-    }
+    Some(file.resolve_relative(&main))
 }
 
 pub(super) fn cargo(file: &FileInput, text: &str, found: &mut Found) {

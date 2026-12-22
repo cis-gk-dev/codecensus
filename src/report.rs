@@ -65,7 +65,9 @@ mod targets;
 mod touchpoints;
 mod verification;
 
-pub use targets::{ApplicationEvidence, ApplicationKind, ApplicationTarget, ApplicationVersion};
+pub use targets::{
+    ApplicationEvidence, ApplicationKind, ApplicationTarget, ApplicationVersion, WorkerHandler,
+};
 pub use touchpoints::{
     AppServer, AuthKind, BaseImageFamily, BrowserToolKind, CiRunner, CiSystem, CloudKind,
     CloudflareBindingKind, ConfigKey, DatabaseKind, DeploymentKind, DeviceCapability,
@@ -538,10 +540,16 @@ pub struct Inventory {
     pub roles: BTreeMap<CodeRole, RoleLines>,
     /// What the tree builds, by kind: `android_app`, `ios_app`, `macos_app`,
     /// `windows_desktop`, `desktop_app`, `browser_extension`,
-    /// `command_line_tool`, `web_app` and `web_service`. Every kind is present; one
-    /// with zero `files` was looked for and not found. Test, vendored,
+    /// `command_line_tool`, `web_app`, `web_service` and `event_worker`. Every kind
+    /// is present; one with zero `files` was looked for and not found. Test, vendored,
     /// generated and ignored files are not evidence.
     pub application_targets: BTreeMap<ApplicationKind, ApplicationTarget>,
+    /// Entry files of Cloudflare Workers by the handler they export (`fetch`,
+    /// `email`, `scheduled`, `queue`, `tail`): the file that `main` of a Wrangler
+    /// file names. Every handler is present. An entry whose default export is
+    /// not an object or a class in the file itself, such as a framework's
+    /// application, is not counted.
+    pub worker_handlers: BTreeMap<WorkerHandler, u64>,
     /// The code inside component files (Vue, Svelte, Astro and HTML), keyed by
     /// the component's language. A format with no files is absent. MDX, Razor,
     /// JSP, Blade and other templates are not read as components.
