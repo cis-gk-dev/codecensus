@@ -1594,6 +1594,7 @@ expression: report
       "blobs_skipped": 0,
       "bytes": 0,
       "commits": 0,
+      "commits_unreadable": 0,
       "kinds": {},
       "path_classes": {},
       "placeholders": 0,

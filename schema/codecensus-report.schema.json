@@ -353,7 +353,7 @@
         },
         {
           "const": "authorization_header",
-          "description": "Server code that reads the `Authorization` header.",
+          "description": "Server code that reads the `Authorization` header. The script of an\nHTML, Vue, Svelte or Astro page is not server code; Astro frontmatter\nis.",
           "type": "string"
         }
       ]
@@ -3080,7 +3080,7 @@
           "type": "integer"
         },
         "submodules_missing": {
-          "description": "Submodules whose directory is missing or empty: their code is not in\nthe scan. A subset of `submodules`. Does not make a scan partial.",
+          "description": "Submodules whose directory is missing, empty or a symbolic link: their\ncode is not in the scan. A subset of `submodules`. Does not make a scan\npartial.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4116,7 +4116,7 @@
           "type": "integer"
         },
         "unreadable_indexes": {
-          "description": "Repositories whose index exists and could not be read. For these,\ntracked files that a `.gitignore` matches are skipped as `gitignored`,\nand nested repositories and submodules are not recognized.",
+          "description": "Repositories whose index exists and was not read: it is damaged or in an\nunknown format, another directory with the same git directory was read\nbefore, submodules are over 16 deep, or the indexes of the root are over\n512 MiB together. For these, tracked files that a `.gitignore` matches\nare skipped as `gitignored`, and nested repositories and submodules are\nnot recognized.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -4395,7 +4395,7 @@
           "type": "array"
         },
         "locked_packages": {
-          "description": "Packages lockfiles pin to a resolved version, and exact literal legacy\n`packages.config` entries, in file order of the lockfiles. A public\nregistry package is named in clear in its `purl`; private, workspace\nand path packages are salted identifiers in `hashed` and named only in\n`plain`. A package whose version does not parse as a `Version` is\nomitted, and counted in `summary.locked_naming` as\n`version_unreadable`. In `aggregate` only packages named in clear are\nlisted.",
+          "description": "Packages lockfiles pin to a resolved version, and exact literal legacy\n`packages.config` entries, in file order of the lockfiles. A package\nwhose name is in `public_catalog` is named in clear in its `purl`;\nothers are salted identifiers in `hashed` and named only in `plain`.\n`summary.locked_naming` states the rule for a public name from another\nsource, which differs by lockfile. A package whose version does not parse as a `Version` is\nomitted, and counted in `summary.locked_naming` as\n`version_unreadable`. In `aggregate` only packages named in clear are\nlisted.",
           "items": {
             "$ref": "#/$defs/LockedPackage"
           },
@@ -5621,7 +5621,7 @@
         },
         {
           "const": "unreadable",
-          "description": "A repository was found but none could be read.",
+          "description": "A repository was found but none could be read: it is damaged, or it uses\nSHA-256 object ids or the reftable ref storage, which are not supported.",
           "type": "string"
         },
         {
@@ -10794,7 +10794,7 @@
       "type": "object"
     },
     "LockedNaming": {
-      "description": "Why each lockfile entry of one package system is or is not named. Every\nentry read from a lockfile or a `packages.config` is in exactly one field.",
+      "description": "Why each lockfile entry of one package system is or is not named. Every\nentry read from a lockfile or a `packages.config` is in exactly one field.\n\nA name in `public_catalog` can come from somewhere else than the public\nregistry. Whether it is still named depends on the lockfile:\n\n- Another registry (`other_registry`): npm, Yarn, Bun, Composer, Cargo,\n  Pipenv and pub entries are named in clear, as `public`, since the name is\n  public wherever the copy is kept. Poetry and uv entries are hashed, as\n  `other_source`.\n- Git, a URL, a path or a workspace: hashed, as `other_source`.\n- SwiftPM: every package is a git repository. One on github.com is named\n  in clear when its `owner/repo` is in the list; one elsewhere is looked up\n  by its repository name alone, which is no row of the list.\n- pnpm, NuGet, Gradle and requirements lockfiles and `packages.config` do\n  not state the registry of an entry, so the name alone decides.\n\nSo a clear name says that the name is public, not that the package came\nfrom the public registry: `LockedPackage.source` says that.",
       "properties": {
         "declared_in_scan": {
           "description": "A project of the scan declares the name. Hashed in `hashed`.",
@@ -10815,7 +10815,7 @@
           "type": "integer"
         },
         "public": {
-          "description": "Named in clear at every privacy level: a row of `public_catalog`.",
+          "description": "Named in clear at every privacy level: a row of `public_catalog`. The\npackage can still be from another registry.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -11188,7 +11188,7 @@
       "description": "Where the scanned `HEAD` stands against the mainline: the branch that\n`refs/remotes/<remote>/HEAD` names, or when that is missing or dangling,\n`main` and then `master` of that remote. `origin` is asked first, then the\nother remotes in the local config by name. Read from local refs, so it is as\nold as the last fetch. No branch or remote name is recorded.",
       "properties": {
         "ahead": {
-          "description": "Commits reachable from `HEAD` and not from the mainline, merges\nincluded. Present when `status` is `compared`. In a shallow clone both\ncounts stop at the boundary.",
+          "description": "Commits reachable from `HEAD` and not from the mainline, merges\nincluded. Present when `status` is `compared`.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -11205,6 +11205,17 @@
             "null"
           ]
         },
+        "default_branch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MainlineBranch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the mainline was found. Absent when `status` is\n`no_remote_default`."
+        },
         "status": {
           "$ref": "#/$defs/MainlineStatus",
           "description": "Whether the two could be compared."
@@ -11214,6 +11225,21 @@
         "status"
       ],
       "type": "object"
+    },
+    "MainlineBranch": {
+      "description": "How the mainline branch was found.",
+      "oneOf": [
+        {
+          "const": "remote_head",
+          "description": "`refs/remotes/<remote>/HEAD` names it: the default branch of the remote\nwhen it was cloned, or when that ref was last set.",
+          "type": "string"
+        },
+        {
+          "const": "guessed_from_name",
+          "description": "That ref is missing or names no commit, so the remote's `main`, else its\n`master`, was taken. The remote may work on another branch and this one\nmay be stale: read `ahead` and `behind` as a guess.",
+          "type": "string"
+        }
+      ]
     },
     "MainlineStatus": {
       "description": "Whether `HEAD` was compared with the mainline.",
@@ -11231,6 +11257,11 @@
         {
           "const": "limit_hit",
           "description": "`--git-timeout` or `--git-max-commits` ended the history walk, or the\nmainline has over 100,000 commits.",
+          "type": "string"
+        },
+        {
+          "const": "history_incomplete",
+          "description": "The history of `HEAD` or of the mainline is not all there: it ends at\nthe boundary of a shallow clone or at a commit that could not be read.\nCounts would be wrong, so there are none. When both are the same commit\nthe status is `compared` all the same.",
           "type": "string"
         }
       ]
@@ -14806,7 +14837,7 @@
         },
         {
           "const": "recurring_timer",
-          "description": "A recurring in-process timer in code that is neither test nor UI code:\n`setInterval` in JavaScript, `scheduleAtFixedRate` and\n`scheduleWithFixedDelay` in Java and Kotlin, `PeriodicTimer` in C#,\n`tokio::time::interval` in Rust, `@tasks.loop` in Python. A JavaScript\nfile is server code when it imports a Node module, reads `process`, sits\nin a server directory, or shows no UI marker in a scan whose\n`package.json` files declare no UI framework.",
+          "description": "A recurring in-process timer in code that is neither test nor UI code:\n`setInterval` in JavaScript, `scheduleAtFixedRate` and\n`scheduleWithFixedDelay` in Java and Kotlin, `PeriodicTimer` in C#,\n`tokio::time::interval` in Rust, `@tasks.loop` in Python. A JavaScript\nfile is server code when it imports a Node module, reads `process`, sits\nin a server directory, or shows no UI marker in a scan whose\n`package.json` files declare no UI framework. A `<script>` of an HTML,\nVue, Svelte or Astro file is UI code whatever it reads, and Astro\nfrontmatter and markup expressions are server code.",
           "type": "string"
         },
         {
@@ -14987,7 +15018,7 @@
       "type": "object"
     },
     "SecretHistory": {
-      "description": "Likely secrets in git history: values that a commit reachable from `HEAD`\nadded and that no scanned file holds any more. The same rules as for the\nfiles read each version of a first-party text file that a non-merge commit\nadded, changed or removed and that the working tree no longer has, deleted\nfiles included. Paths left out by `--include` / `--exclude` and vendored or\ngenerated files are not read. Counts only: no value, path or commit is\nkept. The same at every privacy level.\n\nThe cost is bounded: text over 1 MiB in one version is not searched, and the\nsearch ends after 512 MiB of file versions or a quarter of\n`--git-timeout`. `blobs_skipped` and `stopped` say when that left something\nout. History outside `HEAD` (other branches, a shallow clone's missing\npart) is not searched.",
+      "description": "Likely secrets in git history: values that a commit reachable from `HEAD`\nadded and that no scanned file holds any more. The same rules as for the\nfiles read each version of a first-party text file that a non-merge commit\nadded, changed or removed and that the working tree no longer has, deleted\nfiles included. Paths left out by `--include` / `--exclude` and vendored or\ngenerated files are not read. Counts only: no value, path or commit is\nkept. The same at every privacy level.\n\nThe cost is bounded: text over 1 MiB in one version is not searched, and the\nsearch ends after 512 MiB of file versions or a quarter of\n`--git-timeout`. `blobs_skipped` and `stopped` say when that left something\nout, and `commits_unreadable` when the repository itself lacks a part. History outside `HEAD` (other branches, a shallow clone's missing\npart) is not searched.",
       "properties": {
         "blobs": {
           "description": "Distinct file versions read as text and searched.",
@@ -15009,6 +15040,12 @@
         },
         "commits": {
           "description": "Non-merge commits whose changes were given to the search.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commits_unreadable": {
+          "description": "Commits whose changes are unknown because the commit, its parent or one\nof their trees could not be read: a damaged repository or a partial\nclone without trees. Their file versions are in no other count here, and\nwhat comes before an unreadable commit is not known at all. The boundary\nof a shallow clone is not counted; `coverage.git.shallow_repositories`\nsays that there is one.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -15062,6 +15099,7 @@
       "required": [
         "scanned",
         "commits",
+        "commits_unreadable",
         "blobs",
         "bytes",
         "blobs_skipped",
@@ -15342,7 +15380,7 @@
       "description": "The commit and working-tree state a scan read, from the first scan root\n(in root order) that holds a repository. Read from local data only: no\nfetch, no network.",
       "properties": {
         "commits_behind_upstream": {
-          "description": "Commits the remote-tracking ref of the branch has that `HEAD` does\nnot, as of the last fetch. Absent when there is no upstream ref.",
+          "description": "Commits the remote-tracking ref of the branch has that `HEAD` does\nnot, as of the last fetch. Absent when there is no upstream ref, when a\nlimit ended the count, and when a shallow clone or an unreadable commit\nhides history that the count needs.",
           "format": "uint64",
           "minimum": 0,
           "type": [
