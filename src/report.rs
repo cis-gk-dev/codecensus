@@ -397,12 +397,16 @@ pub struct Coverage {
     /// submodules included. The files of a checked-out submodule are read as
     /// part of the repository that pins it; its own history is not.
     pub submodules: u64,
-    /// Submodules whose directory is missing or empty: their code is not in
-    /// the scan. A subset of `submodules`. Does not make a scan partial.
+    /// Submodules whose directory is missing, empty or a symbolic link: their
+    /// code is not in the scan. A subset of `submodules`. Does not make a scan
+    /// partial.
     pub submodules_missing: u64,
-    /// Repositories whose index exists and could not be read. For these,
-    /// tracked files that a `.gitignore` matches are skipped as `gitignored`,
-    /// and nested repositories and submodules are not recognized.
+    /// Repositories whose index exists and was not read: it is damaged or in an
+    /// unknown format, another directory with the same git directory was read
+    /// before, submodules are over 16 deep, or the indexes of the root are over
+    /// 512 MiB together. For these, tracked files that a `.gitignore` matches
+    /// are skipped as `gitignored`, and nested repositories and submodules are
+    /// not recognized.
     pub unreadable_indexes: u64,
     /// First-party readable text files with no recognized language, by
     /// extension or by name and shebang for extensionless files. Ignored,

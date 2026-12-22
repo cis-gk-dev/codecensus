@@ -238,3 +238,29 @@ impl Repo {
         self.odb.write(&Tree { entries }).unwrap()
     }
 }
+
+/// What `git init --object-format=sha256` and a commit of `ignored.py` leave
+/// behind, without the objects. A `.gitignore` matches the file.
+pub fn sha256_repository(root: &Path) {
+    let git = root.join(".git");
+    fs::create_dir_all(git.join("objects")).unwrap();
+    fs::create_dir_all(git.join("refs/heads")).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(git.join("refs/heads/main"), "ab".repeat(32) + "\n").unwrap();
+    fs::write(
+        git.join("config"),
+        "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectFormat = sha256\n",
+    )
+    .unwrap();
+    fs::write(root.join(".gitignore"), "ignored.py\n").unwrap();
+    fs::write(root.join("ignored.py"), "print(1)\n").unwrap();
+    let mut index = b"DIRC\0\0\0\x02\0\0\0\x01".to_vec();
+    for value in [0u32, 0, 0, 0, 0, 0, 0o100644, 0, 0, 9] {
+        index.extend_from_slice(&value.to_be_bytes());
+    }
+    index.extend_from_slice(&[0xab; 32]);
+    index.extend_from_slice(&10u16.to_be_bytes());
+    index.extend_from_slice(b"ignored.py\0\0\0\0");
+    index.extend_from_slice(&[0; 32]);
+    fs::write(git.join("index"), index).unwrap();
+}

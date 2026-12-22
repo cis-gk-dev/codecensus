@@ -310,6 +310,98 @@ fn submodules_are_counted_and_their_checked_out_files_are_read() {
 }
 
 #[test]
+fn an_index_in_a_format_the_scan_does_not_know_is_unreadable() {
+    let tmp = tempfile::tempdir().unwrap();
+    support::sha256_repository(tmp.path());
+    let report = scan(tmp.path(), &[]);
+    assert_eq!(report["coverage"]["unreadable_indexes"], 1);
+    assert_eq!(state(&report, "ignored.py"), "gitignored");
+}
+
+/// Submodules that lead back to their own repository. Without a memory of what
+/// was read, six of them at sixteen levels are 6^16 indexes.
+#[test]
+#[cfg(unix)]
+fn submodules_that_lead_in_a_circle_are_read_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let id = gix_hash::ObjectId::null(gix_hash::Kind::Sha1);
+    let names = ["a", "b", "c", "d", "e", "f"];
+    let mut repo = Repo::init(tmp.path());
+    repo.put("src/main.py", "print(1)\n");
+    for name in names {
+        repo.put_submodule(name, id);
+    }
+    commit(&repo);
+
+    // Links back to the repository itself.
+    for name in names {
+        fs::remove_dir(tmp.path().join(name)).unwrap();
+        std::os::unix::fs::symlink(".", tmp.path().join(name)).unwrap();
+    }
+    for extra in [&[][..], &["--no-git"][..]] {
+        let report = scan(tmp.path(), extra);
+        assert_eq!(report["coverage"]["submodules"], 6);
+        // A link is never followed: nothing under it is in the scan.
+        assert_eq!(report["coverage"]["submodules_missing"], 6);
+        assert_eq!(report["coverage"]["unreadable_indexes"], 0);
+    }
+
+    // The same with directories, each of which names the outer repository.
+    for name in names {
+        fs::remove_file(tmp.path().join(name)).unwrap();
+        for inner in names {
+            let git = format!("{name}/{inner}/.git");
+            write(tmp.path(), &git, "gitdir: ../../.git\n");
+        }
+        write(tmp.path(), &format!("{name}/.git"), "gitdir: ../.git\n");
+        write(tmp.path(), &format!("{name}/kept.py"), "x = 1\n");
+    }
+    let report = scan(tmp.path(), &[]);
+    assert_eq!(report["coverage"]["submodules"], 6);
+    assert_eq!(report["coverage"]["submodules_missing"], 0);
+    assert_eq!(report["coverage"]["unreadable_indexes"], 6);
+    assert_eq!(state(&report, "a/kept.py"), "parsed");
+}
+
+#[test]
+fn submodules_too_deep_to_follow_are_said() {
+    let tmp = tempfile::tempdir().unwrap();
+    let id = gix_hash::ObjectId::null(gix_hash::Kind::Sha1);
+    // The repository, and 17 submodules inside each other: one too many.
+    for depth in 0..=17 {
+        let mut repo = Repo::init(&tmp.path().join("s/".repeat(depth)));
+        repo.put("a.py", "x = 1\n");
+        if depth < 17 {
+            repo.put_submodule("s", id);
+        }
+        repo.write_index();
+    }
+    let report = scan(tmp.path(), &["--no-git"]);
+    assert_eq!(report["coverage"]["submodules"], 17);
+    assert_eq!(report["coverage"]["submodules_missing"], 0);
+    assert_eq!(report["coverage"]["unreadable_indexes"], 1);
+}
+
+#[test]
+fn a_submodule_path_that_leaves_the_repository_is_not_followed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut outside = Repo::init(&tmp.path().join("outside"));
+    outside.put_submodule("inner", gix_hash::ObjectId::null(gix_hash::Kind::Sha1));
+    commit(&outside);
+    let root = tmp.path().join("root");
+    let mut repo = Repo::init(&root);
+    repo.put("src/main.py", "print(1)\n");
+    repo.gitlinks.insert(
+        "../outside".to_string(),
+        gix_hash::ObjectId::null(gix_hash::Kind::Sha1),
+    );
+    repo.write_index();
+    let report = scan(&root, &[]);
+    assert_eq!(report["coverage"]["submodules"], 1);
+    assert_eq!(report["coverage"]["submodules_missing"], 1);
+}
+
+#[test]
 fn a_large_binary_is_no_gap_and_large_text_is_named_by_extension() {
     let tmp = tempfile::tempdir().unwrap();
     write(tmp.path(), "main.py", "print(1)\n");

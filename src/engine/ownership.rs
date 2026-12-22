@@ -12,14 +12,16 @@
 //! worktree and a submodule. It is read with `--no-git` too: it decides which
 //! files are measured, like `.git/info/exclude`, and is not history.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use super::git::{common_dir_of, git_dir_of};
 
 /// How deep submodules inside submodules are followed.
 const MAX_SUBMODULE_DEPTH: usize = 16;
+/// Most bytes of indexes read under one root, about four million paths.
+const MAX_INDEX_BYTES: u64 = 512 * 1024 * 1024;
 
 /// What the indexes say about the files under one scan root. Paths are
 /// relative to the root, with forward slashes.
@@ -34,9 +36,15 @@ pub(super) struct Ownership {
     pub nested_repositories: u64,
     pub ignored_nested_repositories: u64,
     pub submodules: u64,
-    /// Submodules whose directory is missing or empty.
+    /// Submodules with no files of their own in the tree.
     pub submodules_missing: u64,
+    /// Indexes that exist and were not used: damaged, or over a limit here.
     pub unreadable_indexes: u64,
+    /// Git directories whose index was read. A second directory that names one
+    /// of them does not read it again, so repositories that lead back to each
+    /// other end.
+    read: HashSet<PathBuf>,
+    index_bytes: u64,
 }
 
 /// A repository whose index names at least one path.
@@ -86,7 +94,9 @@ impl Ownership {
             .gitlinks
             .iter()
             .filter(|dir| {
-                fs::read_dir(root.join(dir)).map_or(true, |mut entries| entries.next().is_none())
+                !is_directory_below(root, dir)
+                    || fs::read_dir(root.join(dir))
+                        .map_or(true, |mut entries| entries.next().is_none())
             })
             .count() as u64;
         out
@@ -125,15 +135,8 @@ impl Ownership {
     ) -> Option<Owner> {
         let git_dir = git_dir_of(repository)?;
         let path = git_dir.join("index");
-        if !path.is_file() {
-            return None;
-        }
-        let Ok(index) = gix_index::File::at(
-            path,
-            gix_hash::Kind::Sha1,
-            true,
-            gix_index::decode::Options::default(),
-        ) else {
+        let bytes = fs::metadata(&path).ok().filter(|m| m.is_file())?.len();
+        let Some(index) = self.read_index(&git_dir, path, bytes, depth) else {
             self.unreadable_indexes += 1;
             return None;
         };
@@ -157,8 +160,8 @@ impl Ownership {
                 self.tracked.insert(path);
             }
         }
-        if depth < MAX_SUBMODULE_DEPTH {
-            for dir in submodules {
+        for dir in submodules {
+            if is_directory_below(root, &dir) {
                 let _ = self.load(root, &root.join(&dir), "", &dir, depth + 1);
             }
         }
@@ -167,6 +170,40 @@ impl Ownership {
             common_dir: common_dir_of(&git_dir).and_then(|dir| dir.canonicalize().ok()),
         })
     }
+
+    /// `None` when the index is damaged, was read before or is over a limit.
+    fn read_index(
+        &mut self,
+        git_dir: &Path,
+        path: PathBuf,
+        bytes: u64,
+        depth: usize,
+    ) -> Option<gix_index::File> {
+        let git_dir = git_dir.canonicalize().ok()?;
+        let total = self.index_bytes.saturating_add(bytes);
+        if depth > MAX_SUBMODULE_DEPTH || total > MAX_INDEX_BYTES || !self.read.insert(git_dir) {
+            return None;
+        }
+        self.index_bytes = total;
+        gix_index::File::at(
+            path,
+            gix_hash::Kind::Sha1,
+            true,
+            gix_index::decode::Options::default(),
+        )
+        .ok()
+    }
+}
+
+/// Whether `dir`, a path from an index, is a directory inside `root` with no
+/// symbolic link on the way: the only kind the walk lists files of.
+fn is_directory_below(root: &Path, dir: &str) -> bool {
+    let mut path = root.to_path_buf();
+    Path::new(dir).components().all(|part| {
+        path.push(part);
+        matches!(part, Component::Normal(_))
+            && fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir())
+    })
 }
 
 fn join(dir: &str, path: &str) -> String {
