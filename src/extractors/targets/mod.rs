@@ -60,6 +60,9 @@ pub struct Partial {
     pages: packages::Pages,
     /// This Next.js config, when it writes the pages as files.
     exports_pages: Option<FileKey>,
+    /// The Wrangler configs beside this `package.json`.
+    beside: Vec<FileKey>,
+    key: FileKey,
     /// A Wrangler config with `main`, and its entry file when it exists.
     worker: Option<Option<FileKey>>,
     /// The handlers this file exports, when it can be a Worker's entry.
@@ -182,6 +185,8 @@ impl Extractor for TargetsExtractor {
             unplaced_app: false,
             pages: packages::Pages::default(),
             exports_pages: None,
+            beside: Vec::new(),
+            key: file.key(),
             worker: None,
             handlers: worker::handlers(file, text).map(|handlers| (file.key(), handlers)),
             flutter: flutter::read(file, text),
@@ -208,7 +213,13 @@ impl Extractor for TargetsExtractor {
             }
             "project.pbxproj" => apple::xcode_project(text, found),
             "package.swift" => partial.package = apple::swift_package(text),
-            "package.json" => partial.pages = packages::package_json(file, text, found),
+            "package.json" => {
+                partial.pages = packages::package_json(file, text, found);
+                partial.beside = ["wrangler.toml", "wrangler.json", "wrangler.jsonc"]
+                    .iter()
+                    .filter_map(|config| file.resolve_relative(config))
+                    .collect();
+            }
             "app.json" => packages::app_json(text, found),
             "tauri.conf.json" => found.shows(K::DesktopApp, E::Tauri),
             "wrangler.toml" | "wrangler.json" | "wrangler.jsonc" => {
@@ -239,7 +250,7 @@ impl Extractor for TargetsExtractor {
                 found.shows(K::WindowsDesktop, E::FlutterRunner);
             }
             _ if name.starts_with("next.config.") => {
-                partial.exports_pages = packages::exports_pages(text).then(|| file.key());
+                partial.exports_pages = packages::exports_pages(file, text).then(|| file.key());
             }
             _ if name.ends_with("info.plist") => apple::info_plist(text, found),
             _ if is_extension_manifest(&name) => packages::extension_manifest(text, found),
@@ -291,10 +302,12 @@ fn fold(mut partials: Vec<Partial>, targets: &mut BTreeMap<K, ApplicationTarget>
         .into_iter()
         .map(|(key, handlers)| (key, handlers.contains(&WorkerHandler::Fetch)))
         .collect();
+    let mut servers = BTreeSet::new();
     for partial in &mut partials {
         if let Some(entry) = partial.worker {
             let answers = entry.and_then(|key| answers.get(&key)).unwrap_or(&true);
             let kind = if *answers {
+                servers.insert(partial.key);
                 K::WebService
             } else {
                 K::EventWorker
@@ -338,6 +351,7 @@ fn fold(mut partials: Vec<Partial>, targets: &mut BTreeMap<K, ApplicationTarget>
         }
         let serves_files = match &partial.pages {
             packages::Pages::Unknown => false,
+            _ if partial.beside.iter().any(|key| servers.contains(key)) => false,
             packages::Pages::Static => true,
             packages::Pages::Next(configs) => configs.iter().any(|key| exports.contains(key)),
         };

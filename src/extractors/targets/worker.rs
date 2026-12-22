@@ -42,9 +42,13 @@ fn unwrap(mut node: Node<'_>) -> Node<'_> {
     node
 }
 
+/// A class that adds no handler to what extends it.
+const EMPTY_BASE: &str = "WorkerEntrypoint";
+
 /// The handlers of the default export: an object or a class of this file.
 /// `None` when the file has no such export, or when a part of it comes from
-/// elsewhere, so that a missing `fetch` would prove nothing.
+/// elsewhere or gets its name at run time, so that a missing `fetch` would
+/// prove nothing.
 pub(super) fn handlers(file: &FileInput, text: &str) -> Option<BTreeSet<H>> {
     if !wants(file, text) {
         return None;
@@ -69,6 +73,14 @@ pub(super) fn handlers(file: &FileInput, text: &str) -> Option<BTreeSet<H>> {
     );
     if value.kind() == "identifier" {
         let name = of(value);
+        // A handler can be added after the object is made.
+        if ["fetch", "["].iter().any(|added| {
+            let dot = if *added == "[" { "" } else { "." };
+            text.contains(&format!("{name}{dot}{added}"))
+        }) || text.contains(&format!("assign({name}"))
+        {
+            return None;
+        }
         value = statements
             .iter()
             .filter(|node| node.kind() == "lexical_declaration")
@@ -83,7 +95,16 @@ pub(super) fn handlers(file: &FileInput, text: &str) -> Option<BTreeSet<H>> {
     }
     let members = match value.kind() {
         "object" => value,
-        "class" | "class_declaration" => value.child_by_field_name("body")?,
+        "class" | "class_declaration" => {
+            let mut cursor = value.walk();
+            let base = value
+                .named_children(&mut cursor)
+                .find(|child| child.kind() == "class_heritage");
+            if base.is_some_and(|base| !of(base).contains(EMPTY_BASE)) {
+                return None;
+            }
+            value.child_by_field_name("body")?
+        }
         _ => return None,
     };
     let mut found = BTreeSet::new();
@@ -92,11 +113,16 @@ pub(super) fn handlers(file: &FileInput, text: &str) -> Option<BTreeSet<H>> {
         let name = match member.kind() {
             "method_definition" => member.child_by_field_name("name"),
             "pair" => member.child_by_field_name("key"),
+            "public_field_definition" => member.child_by_field_name("name"),
+            "field_definition" => member.child_by_field_name("property"),
             "shorthand_property_identifier" => Some(member),
             "spread_element" => return None,
             _ => None,
         };
-        let name = name.map_or("", of);
+        if name.is_some_and(|name| name.kind() == "computed_property_name") {
+            return None;
+        }
+        let name = name.map_or("", of).trim_matches(['"', '\'']);
         found.extend(HANDLERS.iter().filter(|(row, _)| *row == name).map(|h| h.1));
     }
     (!found.is_empty()).then_some(found)

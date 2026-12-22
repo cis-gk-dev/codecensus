@@ -1,6 +1,7 @@
 //! What a package manifest, a project file or an application object shows.
 
 use serde_json::Value;
+use tree_sitter::Node;
 
 use super::Found;
 use crate::extract::{FileInput, FileKey};
@@ -56,6 +57,28 @@ const SERVER_PACKAGES: &[&str] = &[
     "@nestjs/core",
 ];
 
+/// Packages that answer requests and are not evidence of a service by
+/// themselves: with one of them, pages are not all there is.
+const OTHER_SERVERS: &[&str] = &[
+    "@apollo/server",
+    "@fastify/static",
+    "@hono/node-server",
+    "@koa/router",
+    "@nestjs/platform-express",
+    "@trpc/server",
+    "graphql-yoga",
+    "h3",
+    "nitropack",
+    "polka",
+    "restify",
+    "serverless-http",
+    "socket.io",
+    "ws",
+];
+
+/// Programs that run a file of the package itself.
+const RUNTIMES: &[&str] = &["node", "nodemon", "tsx", "ts-node", "bun", "deno"];
+
 /// Whether the pages of a `package.json` need a server.
 #[derive(Default)]
 pub(super) enum Pages {
@@ -100,7 +123,16 @@ pub(super) fn package_json(file: &FileInput, text: &str, found: &mut Found) -> P
         "@sveltejs/kit" => !either("@sveltejs/adapter-static"),
         _ => false,
     };
-    if SERVER_ADAPTERS.iter().any(|name| either(name)) {
+    let starts_server = package
+        .get("scripts")
+        .and_then(|scripts| scripts.get("start"))
+        .and_then(Value::as_str)
+        .and_then(|command| command.split_whitespace().next())
+        .is_some_and(|program| RUNTIMES.contains(&program));
+    let mut servers = [SERVER_ADAPTERS, SERVER_PACKAGES, OTHER_SERVERS]
+        .into_iter()
+        .flatten();
+    if starts_server || servers.any(|name| either(name)) {
         Pages::Unknown
     } else if either("next") {
         let configs = NEXT_CONFIGS.iter();
@@ -112,12 +144,41 @@ pub(super) fn package_json(file: &FileInput, text: &str, found: &mut Found) -> P
     }
 }
 
-/// A Next.js config that writes the pages as files.
-pub(super) fn exports_pages(text: &str) -> bool {
-    text.lines().any(|line| {
-        let line: String = line.split_whitespace().collect();
-        line.contains("output:\"export\"") || line.contains("output:'export'")
-    })
+/// A Next.js config that writes the pages as files, whatever the environment:
+/// `output` is `export` with no condition around it.
+pub(super) fn exports_pages(file: &FileInput, text: &str) -> bool {
+    let grammar = if file.has_extension("ts") || file.has_extension("mts") {
+        tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
+    } else {
+        tree_sitter_javascript::LANGUAGE.into()
+    };
+    let Some(tree) = syntax_tree(file, &grammar) else {
+        return false;
+    };
+    // `'export' as const` is the same text.
+    let of = |node: Node<'_>| {
+        let text = &text[node.byte_range()];
+        let text = text.strip_suffix(" as const").unwrap_or(text);
+        text.trim_matches(['"', '\''])
+    };
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        let (name, value) = match node.kind() {
+            "comment" | "ternary_expression" | "binary_expression" | "if_statement"
+            | "switch_statement" | "spread_element" => continue,
+            "pair" => ("key", "value"),
+            "assignment_expression" => ("left", "right"),
+            _ => ("", ""),
+        };
+        let field = |name| node.child_by_field_name(name).map_or("", of);
+        let name = field(name);
+        if (name == "output" || name.ends_with(".output")) && field(value) == "export" {
+            return true;
+        }
+        let mut cursor = node.walk();
+        stack.extend(node.children(&mut cursor));
+    }
+    false
 }
 
 /// An Expo `app.json`. Expo builds both platforms unless `platforms` says

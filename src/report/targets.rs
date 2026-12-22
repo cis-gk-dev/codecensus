@@ -16,9 +16,12 @@ pub struct ApplicationTarget {
     /// Of `files`, those that show pages with no server of their own: a
     /// `bundled_page`, a `static_page`, or a `web_framework` that is set to
     /// write static files (Astro and SvelteKit with no server adapter, Next.js
-    /// with `output: "export"`, Gatsby, Create React App, Angular without its
-    /// server package). When it equals `files`, nothing here answers a request;
-    /// a static host still serves the pages. 0 for every kind but `web_app`.
+    /// with `output: "export"` and no condition around it, Gatsby, Create React
+    /// App, Angular without its server package). A package that also has a server
+    /// library (Express, Hono, `ws`), a `start` script that runs a file, or a
+    /// Wrangler config of a Worker that answers requests beside it is not one. A
+    /// server in another package, or in functions that a host finds by their
+    /// folder, does not change this count. 0 for every kind but `web_app`.
     pub without_backend_files: u64,
     /// Count of files that show it only as the desktop part of a Flutter
     /// project's template: no CI file or script of the root builds that
