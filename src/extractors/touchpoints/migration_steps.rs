@@ -143,6 +143,9 @@ struct Source {
     plain: String,
     /// Each string with its place in `plain`. Strings that are joined are one.
     strings: Vec<(usize, String)>,
+    /// The part of `plain` that is known to only join the last string to the
+    /// next one ends here.
+    joined: usize,
 }
 
 impl Source {
@@ -151,18 +154,20 @@ impl Source {
             self.plain.push_str(value);
             return;
         }
-        if let Some((at, last)) = self.strings.last_mut() {
-            let between = self.plain.get(*at + 2..).unwrap_or("");
+        if let Some((_, last)) = self.strings.last_mut() {
+            let between = self.plain.get(self.joined..).unwrap_or("");
             if between
                 .chars()
                 .all(|c| c.is_whitespace() || matches!(c, '+' | '.'))
             {
                 last.push_str(value);
+                self.joined = self.plain.len();
                 return;
             }
         }
         self.strings.push((self.plain.len(), value.to_string()));
         self.plain.push_str("\"\"");
+        self.joined = self.plain.len();
     }
 
     fn of(text: &str, style: Style) -> Self {

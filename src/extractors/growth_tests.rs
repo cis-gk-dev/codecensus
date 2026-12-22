@@ -314,6 +314,23 @@ fn unbroken_text_in_migrations_in_code() {
 }
 
 #[test]
+fn joined_strings_in_a_migration() {
+    assert_linear("migrations/1.ts", 10_000, |n| {
+        format!(
+            "export const up = (q) => q(\n{}\"\");\n",
+            "\"a\" +\n".repeat(n)
+        )
+    });
+}
+
+#[test]
+fn quotes_that_never_close_in_sql() {
+    assert_linear("db/a.sql", 10_000, |n| {
+        format!("SELECT {}'a", "'\\' x', ".repeat(n))
+    });
+}
+
+#[test]
 fn unbroken_text_in_source() {
     assert_unbroken(
         &[

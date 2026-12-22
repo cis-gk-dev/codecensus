@@ -173,3 +173,51 @@ fn prose_temporary_and_built_names_are_not_created_tables() {
         assert!(names(text).is_empty(), "{text}");
     }
 }
+
+/// Every file here changes `t` and drops `d` after a part that is hard to
+/// read. Nothing in that part may hide it.
+#[test]
+fn the_rest_of_a_file_is_read_after_the_hard_part() {
+    for hard in [
+        // MySQL without a quoted name: the backslash escapes.
+        r"INSERT INTO log VALUES ('He said \'yes\', then left');",
+        "CREATE TABLE a (id INT AUTO_INCREMENT) ENGINE=InnoDB;\nINSERT INTO a VALUES ('\\'', 'x\\\\');",
+        "CREATE TABLE a (id INT) ENGINE = InnoDB;\nINSERT INTO a VALUES ('\\'', 'x');",
+        // Nothing says MySQL, but the other reading never closes the string.
+        r"INSERT INTO posts VALUES (1, 'The users\' guide');",
+        // PostgreSQL, SQLite and T-SQL: the backslash is itself.
+        r"INSERT INTO `log` VALUES ('C:\temp\');",
+        r"CREATE TABLE car (engine TEXT); INSERT INTO car VALUES ('C:\temp\', 'x');",
+        r"INSERT INTO log VALUES ('C:\temp\', 'x');",
+        "CREATE PROCEDURE p() LANGUAGE SQL EXECUTE AS CALLER AS $$ BEGIN DELETE FROM x; END $$;",
+        "CREATE PROCEDURE p WITH EXECUTE AS OWNER AS BEGIN DELETE FROM x; END\nGO",
+        "CREATE PROCEDURE p AS DELETE FROM x\nGO 1",
+        "CREATE PROCEDURE p AS DELETE FROM x\nGO;",
+        "DELIMITER $$ -- the body\nCREATE TRIGGER g AFTER INSERT ON x FOR EACH ROW BEGIN DELETE FROM y; END$$\nDELIMITER ;",
+        "CREATE TRIGGER g AFTER INSERT ON x FOR EACH ROW SET @a = b IS NULL;",
+        "CREATE TRIGGER g AFTER INSERT ON x FOR EACH ROW SET @a = b IS NOT NULL;",
+        "REM don't run this twice",
+        "-- ROLLBACK;",
+        "--rollback",
+    ] {
+        let text = format!("{hard}\nALTER TABLE t ADD c INT;\nDROP TABLE d;\n");
+        let found = acts(&text, Place::File);
+        for act in [Act::Alter("t".into()), Act::DropTable("d".into())] {
+            assert!(found.contains(&act), "{hard}: {found:?}");
+        }
+    }
+}
+
+#[test]
+fn a_part_that_takes_the_change_back_is_left_out() {
+    for mark in ["-- Down", "-- rollback", "-- migrate:down"] {
+        let text = format!("ALTER TABLE t ADD c INT;\n{mark}\nDROP TABLE d;\n");
+        assert_eq!(acts(&text, Place::File), [Act::Alter("t".into())], "{mark}");
+    }
+}
+
+#[test]
+fn a_column_named_rem_is_a_column() {
+    let text = "CREATE TABLE a (\nrem INT);\nDROP TABLE d;\n";
+    assert!(acts(text, Place::File).contains(&Act::DropTable("d".into())));
+}

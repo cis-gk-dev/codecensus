@@ -53,8 +53,13 @@ struct Lexer {
     last: Option<usize>,
     line_start: bool,
     executable_depth: usize,
-    /// A MySQL name was quoted, so a backslash in a string escapes.
+    /// The text is MySQL, so a backslash in a string escapes: a name was
+    /// quoted, a table has an engine, or a string only reads that way.
     mysql: bool,
+    /// `mysql` was given and does not change.
+    fixed: bool,
+    /// A string or a quoted name runs to the end of the text.
+    unclosed: bool,
     /// The end of a statement that `DELIMITER` set.
     delimiter: Option<String>,
     /// Inside `COPY ... FROM stdin`, whose rows follow the statement.
@@ -131,6 +136,26 @@ impl Lexer {
             .map_or(b.len(), |close| open + 2 + close + 2)
     }
 
+    /// The end of the string or name that opens at `open`.
+    fn quote_end(&mut self, b: &[u8], open: usize, escapes: bool) -> usize {
+        let quoted = quote_end(b, open, self.mysql || escapes);
+        self.unclosed |= !quoted.closed;
+        if quoted.escaped && !escapes {
+            self.is_mysql();
+        }
+        quoted.end
+    }
+
+    fn is_mysql(&mut self) {
+        self.mysql |= !self.fixed;
+    }
+
+    /// True when the next token is the first of a statement.
+    fn between_statements(&self) -> bool {
+        self.last
+            .is_none_or(|at| matches!(self.out[at].tok, Tok::Sym(';' | '/')))
+    }
+
     fn ends_statement(&self, rest: &str) -> Option<usize> {
         match &self.delimiter {
             Some(delimiter) if rest.starts_with(delimiter.as_str()) => Some(delimiter.len()),
@@ -161,10 +186,27 @@ const BEFORE_TEMP_NAME: &[&str] = &[
     "TRIGGER",
 ];
 
+/// A backslash before a quote has two readings. When the first one leaves a
+/// string open to the end of the text, the reading that closes it is right.
 pub(super) fn tokens(text: &str) -> Vec<Token> {
+    let first = lex(text, None);
+    if !first.unclosed || !text.contains('\\') {
+        return first.out;
+    }
+    [true, false]
+        .into_iter()
+        .map(|mysql| lex(text, Some(mysql)))
+        .find(|other| !other.unclosed)
+        .unwrap_or(first)
+        .out
+}
+
+fn lex(text: &str, mysql: Option<bool>) -> Lexer {
     let b = text.as_bytes();
     let mut lexer = Lexer {
         line_start: true,
+        mysql: mysql.unwrap_or(false),
+        fixed: mysql.is_some(),
         ..Lexer::default()
     };
     let line_end = |from: usize| {
@@ -212,17 +254,19 @@ pub(super) fn tokens(text: &str) -> Vec<Token> {
             i = line_end(i);
             Tok::Comment
         } else if c == b'\'' {
-            i = quote_end(b, i, lexer.mysql);
+            i = lexer.quote_end(b, i, false);
             Tok::Str
         } else if !prev_word && matches!(c, b'E' | b'e' | b'N' | b'n') && next == Some(&b'\'') {
-            i = quote_end(b, i + 1, lexer.mysql || c.eq_ignore_ascii_case(&b'E'));
+            i = lexer.quote_end(b, i + 1, c.eq_ignore_ascii_case(&b'E'));
             Tok::Str
         } else if c == b'"' {
-            i = quote_end(b, i, lexer.mysql);
+            i = lexer.quote_end(b, i, false);
             Tok::Quoted
         } else if c == b'`' {
-            i = quote_end(b, i, false);
-            lexer.mysql = true;
+            let quoted = quote_end(b, i, false);
+            i = quoted.end;
+            lexer.unclosed |= !quoted.closed;
+            lexer.is_mysql();
             Tok::Backtick
         } else if c == b'[' && !prev_word {
             match b[i..].iter().take(130).position(|&x| x == b']') {
@@ -275,13 +319,34 @@ pub(super) fn tokens(text: &str) -> Vec<Token> {
         match &tok {
             Tok::Word(word) if word == "DELIMITER" && lexer.line_start => {
                 let end = line_end(i);
-                let set = text[i..end].trim();
+                // The client takes the first word and leaves the rest.
+                let set = text[i..end].split_whitespace().next().unwrap_or("");
                 let custom = !matches!(set, "" | ";") && set.len() <= 16;
                 lexer.delimiter = custom.then(|| set.to_string());
                 lexer.push(tok, start, i);
                 lexer.push(Tok::Sym(';'), end, end);
                 i = end;
                 continue;
+            }
+            // A remark of SQL*Plus.
+            Tok::Word(word)
+                if matches!(word.as_str(), "REM" | "REMARK")
+                    && lexer.line_start
+                    && lexer.between_statements() =>
+            {
+                i = line_end(i);
+                lexer.push(Tok::Comment, start, i);
+                continue;
+            }
+            Tok::Word(word) if word == "AUTO_INCREMENT" => lexer.is_mysql(),
+            // A column can be named `engine` too.
+            Tok::Word(word)
+                if matches!(word.as_str(), "INNODB" | "MYISAM")
+                    && lexer
+                        .last
+                        .is_some_and(|at| lexer.out[at].tok == Tok::Sym('=')) =>
+            {
+                lexer.is_mysql();
             }
             Tok::Word(word) if word == "COPY" => lexer.copy = Rows::Started,
             Tok::Word(word) if word == "STDIN" && lexer.copy == Rows::Started => {
@@ -296,7 +361,7 @@ pub(super) fn tokens(text: &str) -> Vec<Token> {
         }
         lexer.push(tok, start, i);
     }
-    lexer.out
+    lexer
 }
 
 /// The length of the `/*!`, `/*!NNNNN` or `/*M!NNNNN` opener at the start of
@@ -316,30 +381,52 @@ fn executable_comment_opener(b: &[u8]) -> Option<usize> {
     Some(i)
 }
 
-/// The index after the closing quote. A doubled quote is an escaped one. After
-/// a backslash it is one in MySQL and in an `E'...'`; elsewhere a backslash is
-/// itself, unless the string would then end inside a word (`'it\'s'`) or never.
-fn quote_end(b: &[u8], open: usize, backslash: bool) -> usize {
+struct QuoteEnd {
+    /// The index after the closing quote, or the end of the text.
+    end: usize,
+    closed: bool,
+    /// A backslash escaped a quote.
+    escaped: bool,
+}
+
+/// Finds the closing quote. A doubled quote is an escaped one. After a backslash
+/// it is one in MySQL and in an `E'...'`; elsewhere a backslash is itself, unless
+/// the string would then end inside a word (`'it\'s'`). That word shows how the
+/// rest is written.
+fn quote_end(b: &[u8], open: usize, mut backslash: bool) -> QuoteEnd {
     let quote = b[open];
     let mut i = open + 1;
+    let mut escaped = false;
     while i < b.len() {
         if b[i] == b'\\' && quote != b'`' {
-            let escapes = backslash
-                || b.get(i + 1) != Some(&quote)
-                || b.get(i + 2)
-                    .is_some_and(|c| c.is_ascii_alphanumeric() || *c == quote);
-            i += if escapes { 2 } else { 1 };
+            if b.get(i + 1) == Some(&quote) {
+                let in_word = b.get(i + 2).is_some_and(u8::is_ascii_alphanumeric);
+                backslash |= in_word;
+                escaped |= in_word;
+                let doubled = b.get(i + 2) == Some(&quote);
+                i += if backslash || doubled { 2 } else { 1 };
+            } else {
+                i += 2;
+            }
         } else if b[i] == quote {
             if b.get(i + 1) == Some(&quote) {
                 i += 2;
                 continue;
             }
-            return i + 1;
+            return QuoteEnd {
+                end: i + 1,
+                closed: true,
+                escaped,
+            };
         } else {
             i += 1;
         }
     }
-    b.len()
+    QuoteEnd {
+        end: b.len(),
+        closed: false,
+        escaped,
+    }
 }
 
 /// The length of a `$tag$` opener at the start of `b`, if it is one. A tag is a
@@ -454,6 +541,11 @@ fn unescaped(literal: &str) -> Cow<'_, str> {
 /// The direction a comment sets, in the marks of goose, sql-migrate, dbmate and
 /// the tools that write the word alone.
 fn direction(comment: &str) -> Option<bool> {
+    // `-- ROLLBACK;` is a statement that is commented out, and `--rollback` in
+    // Liquibase says that one change has no way back.
+    if comment.contains(';') || comment.trim_end().eq_ignore_ascii_case("--rollback") {
+        return None;
+    }
     // A mark is a line of its own, not the end of a long text.
     let comment = comment.get(..200).unwrap_or(comment).to_ascii_lowercase();
     let any = |marks: &[&str]| marks.iter().any(|mark| comment.contains(mark));
@@ -539,6 +631,7 @@ impl Routine {
     fn ends(&mut self, tokens: &[Token], at: usize, last_separator: Option<usize>) -> bool {
         let next = tokens.get(at + 1);
         let next_word = next.filter(|next| !next.line_start).and_then(word);
+        let previous = at.checked_sub(1).and_then(|at| word(&tokens[at]));
         match &tokens[at].tok {
             Tok::Sym('(') => self.parens += 1,
             Tok::Sym(')') => self.parens = self.parens.saturating_sub(1),
@@ -549,6 +642,9 @@ impl Routine {
             Tok::Sym(';') => return self.blocks == 0,
             Tok::Word(word) => match word.as_str() {
                 "REFERENCING" => self.referencing = true,
+                // Who runs it (`EXECUTE AS CALLER`), and a test for a value.
+                "AS" if matches!(previous, Some("EXECUTE" | "EXEC")) => {}
+                "IS" if matches!(next_word, Some("NULL" | "NOT" | "TRUE" | "FALSE")) => {}
                 "AS" | "IS" if self.parens == 0 && !self.began && !self.referencing => {
                     self.batch |= next.and_then(|next| self::word(next)).is_some();
                 }
@@ -568,11 +664,19 @@ impl Routine {
     }
 }
 
-/// `GO` or `/` alone on a line: the end of a batch in T-SQL and in Oracle.
+/// `GO` or `/` alone on a line: the end of a batch in T-SQL and in Oracle. `GO`
+/// can have a count or a `;`.
 fn is_separator(tokens: &[Token], at: usize) -> bool {
     let token = &tokens[at];
     let mark = token.tok == Tok::Sym('/') || word(token) == Some("GO");
-    mark && token.line_start && tokens.get(at + 1).is_none_or(|next| next.line_start)
+    let ends_line = |at: usize| tokens.get(at).is_none_or(|next| next.line_start);
+    let counted = word(token) == Some("GO")
+        && tokens.get(at + 1).is_some_and(|next| {
+            next.tok == Tok::Sym(';')
+                || word(next).is_some_and(|n| n.bytes().all(|c| c.is_ascii_digit()))
+        })
+        && ends_line(at + 2);
+    mark && token.line_start && (ends_line(at + 1) || counted)
 }
 
 /// True when a statement that needs no `;` before it starts at a token. The
