@@ -11,11 +11,13 @@ use super::registry;
 use crate::extract::FileInput;
 
 /// The best of three runs, the one other work on the machine disturbed least.
-/// Every run gets a new file, so none finds a tree already parsed.
+/// Every run gets a new file, so no extractor finds what another one kept.
 fn times(path: &str, text: &str) -> Vec<Option<Duration>> {
     let mut best = Vec::new();
     for _ in 0..3 {
         let file = FileInput::for_test(path, text);
+        // The parser has a time limit of its own.
+        let _ = super::parse::source_trees(&file);
         for (at, extractor) in registry().extractors().iter().enumerate() {
             let took = extractor.wants(&file).then(|| {
                 let started = Instant::now();
@@ -213,4 +215,121 @@ fn path_comparisons_of_a_middleware() {
             .map(|i| format!("if (pathname === '/a{i}') fetch(hooks.webhookUrl);\n"))
             .collect()
     });
+}
+
+/// Text with nothing to split it at: no space, no line end, no quote that
+/// closes. A rule that reads up to the next separator reads the whole rest.
+const UNBROKEN: &[&str] = &[
+    "$c",
+    "$c$",
+    "create $c$",
+    "https://",
+    "a.",
+    "a,",
+    "a:",
+    "/*",
+    "--",
+    "#",
+    "'",
+    "\"",
+    "`",
+    "\\'",
+    "(",
+    "[",
+    "{",
+    "<",
+    "<a",
+    "<!--",
+    "${",
+    "`${",
+    "E'",
+    "$$",
+];
+
+fn assert_unbroken(paths: &[&str], n: usize) {
+    for path in paths {
+        for piece in UNBROKEN {
+            assert_linear(path, n, |n| piece.repeat(n));
+        }
+    }
+}
+
+#[test]
+fn a_long_word_after_a_word_of_a_rule() {
+    for (path, start, piece) in [
+        ("migrations/1.sql", "create ", "$c"),
+        ("migrations/1.sql", "create table ", "a."),
+        ("Dockerfile", "RUN gh ", "https://"),
+        ("Dockerfile", "RUN gh ", "http://https://"),
+        ("src/a.ts", "x = 'create ", "$c"),
+    ] {
+        assert_linear(path, 40_000, |n| format!("{start}{}", piece.repeat(n)));
+    }
+}
+
+#[test]
+fn strings_inside_strings() {
+    for open in ["`a ${", "f(`a ${", "`create table ${a ? "] {
+        assert_linear("src/a.ts", 1_000, |n| {
+            let close = if open.starts_with('f') { "}`)" } else { "}`" };
+            let close = if open.ends_with("? ") {
+                " : ''}`"
+            } else {
+                close
+            };
+            format!("x = {}b{};\n", open.repeat(n), close.repeat(n))
+        });
+    }
+}
+
+#[test]
+fn unbroken_text_in_sql_and_settings() {
+    assert_unbroken(
+        &[
+            "migrations/1.sql",
+            "Dockerfile",
+            ".env",
+            "config/a.properties",
+            "config/a.yaml",
+            "scripts/a.sh",
+            "Makefile",
+            "index.html",
+            "docs/a.md",
+        ],
+        3_000,
+    );
+}
+
+#[test]
+fn unbroken_text_in_migrations_in_code() {
+    assert_unbroken(
+        &[
+            "db/migrate/1.rb",
+            "migrations/1.go",
+            "migrations/1.xml",
+            "db/changelog/a.yaml",
+        ],
+        3_000,
+    );
+}
+
+#[test]
+fn unbroken_text_in_source() {
+    assert_unbroken(
+        &[
+            "src/a.ts",
+            "src/worker.js",
+            "src/a.vue",
+            "src/a.rs",
+            "src/a.java",
+            "src/a.kt",
+            "src/a.dart",
+            "migrations/1.py",
+            "database/migrations/1.php",
+            "next.config.js",
+            "wrangler.jsonc",
+            "db/a.sql",
+        ],
+        300,
+    );
 }

@@ -2,39 +2,11 @@
 //! in, the report out. Each part has a tree that shows the fact and one that
 //! only looks like it, and nothing of a tree's own names leaves in `hashed`.
 
-use std::fs;
+#[path = "support/tree.rs"]
+mod tree;
 
-use assert_cmd::prelude::*;
 use serde_json::{json, Value};
-use std::process::Command;
-
-fn scan(files: &[(&str, &str)], privacy: &str) -> Value {
-    let tree = tempfile::tempdir().unwrap();
-    for (path, text) in files {
-        let path = tree.path().join(path);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    }
-    let out = tempfile::tempdir().unwrap();
-    let mut command = Command::cargo_bin("codecensus").unwrap();
-    command
-        .arg("scan")
-        .arg(tree.path())
-        .arg("--out")
-        .arg(out.path())
-        .args(["--fixed-clock", "2026-01-01T00:00:00Z"])
-        .args(["--fixed-salt", "takeover-test", "--privacy", privacy]);
-    if privacy == "plain" {
-        command.arg("--confirm-plain");
-    }
-    command.assert().success();
-    let bytes = fs::read(out.path().join("codecensus-report.json")).unwrap();
-    serde_json::from_slice(&bytes).unwrap()
-}
-
-fn plain(files: &[(&str, &str)]) -> Value {
-    scan(files, "plain")
-}
+use tree::plain;
 
 fn product_code(report: &Value) -> &Value {
     &report["inventory"]["roles"]["product"]["kinds"]["programming"]["code"]
