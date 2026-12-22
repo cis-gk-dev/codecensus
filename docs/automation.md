@@ -185,6 +185,8 @@ score or grade. The thresholds in it are scan settings it records, such as
 
 `secrets.tracking` counts pattern matches by Git path membership at `HEAD` (`present_at_head`, `absent_at_head`, `unknown`). It is a path check only and makes no claim that a matched value was committed.
 
+`touchpoints.providers_by_category` counts the recognized providers per category and holds a zero for each category with none. `touchpoints.external_hosts`, `touchpoints.runtime_dependencies` and `touchpoints.environment_variables` count what the scanner saw, including what no table names: a high `unrecognized` or `unclassified` means that `providers` is incomplete for this repository. `external_hosts.unrecognized_names` is written in `plain` only. `touchpoints.http_surface` counts routes by framework convention, so routes that a framework builds at run time are missing from it.
+
 `touchpoints.providers` and `touchpoints.browser_automation` separate service SDK or API evidence from browser automation tooling. Release-related file observations in `infra.deployment` (Cloudflare Wrangler configs and Durable Objects markers, Windows project types and installers) and `infra.node_versions` (Docker stages and version files) are paths and counts, not proof of deployments or builds.
 
 ## Findings with line ranges
