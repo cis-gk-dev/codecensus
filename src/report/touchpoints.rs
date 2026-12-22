@@ -780,6 +780,15 @@ pub struct Infra {
     pub release_channels: BTreeMap<ReleaseChannel, u64>,
     /// Signing, packaging and deploy commands in build scripts.
     pub scripts: ScriptFacts,
+    /// Database migration tools in use, by tool: the number of files that show
+    /// it. A file shows a tool by its name or place (`prisma.config.ts`,
+    /// `migration_lock.toml`, `drizzle.config.ts`, `V1__a.sql`, `alembic.ini`),
+    /// by what a migration of the tool always holds (`MigrationInterface`,
+    /// `down_revision`, `ActiveRecord::Migration`), or by its command (`prisma
+    /// migrate`, `wrangler d1 migrations`) in a manifest, script, CI or compose
+    /// file. SQL files in a `migrations` directory beside a Wrangler file are
+    /// `cloudflare_d1`, unless they are another tool's. Empty when none is found.
+    pub migration_tools: BTreeMap<MigrationTool, u64>,
     /// Operations and build facts: observability, migrations, signing, lint
     /// and format configs, toolchain pins, image pinning and CI test commands.
     pub ops: OpsFacts,
@@ -861,6 +870,31 @@ pub struct ObservabilityFacts {
     pub config_files: u64,
 }
 
+/// A tool that changes the structure of a database in steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MigrationTool {
+    Prisma,
+    Drizzle,
+    Knex,
+    Typeorm,
+    Sequelize,
+    CloudflareD1,
+    Supabase,
+    Flyway,
+    Liquibase,
+    EntityFramework,
+    Alembic,
+    Django,
+    Rails,
+    Laravel,
+    Doctrine,
+    Goose,
+    GolangMigrate,
+    Diesel,
+    Sqlx,
+}
+
 /// Database migration evidence. `tools` reads the same places as
 /// `ObservabilityFacts`, by the same word rule.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
@@ -868,12 +902,29 @@ pub struct MigrationFacts {
     /// Migration tool evidence: flyway, liquibase, alembic, prisma migrate,
     /// knex, typeorm, sequelize, django migrations, diesel_migrations,
     /// sqlx migrate, refinery, goose, golang-migrate, entityframeworkcore
-    /// migrations, activerecord migrations, doctrine migrations.
+    /// migrations, activerecord migrations, doctrine migrations. A file that
+    /// shows a tool of `migration_tools` and holds none of these words adds one.
     pub tools: u64,
-    /// Migration files: a file under a `migrations`, `migrate` or `migration`
-    /// directory, a Flyway `V<number>__` name, or a Liquibase changelog under
-    /// `db/changelog`.
+    /// Migration files: a file under a `migrations`, `Migrations`, `migrate` or
+    /// `migration` directory, a Flyway `V<number>__` or `R__` name, a Liquibase
+    /// changelog, an Alembic revision under `versions`, or a SQL file beside
+    /// Drizzle's `meta/_journal.json`. Snapshots and journals in those
+    /// directories count.
     pub files: u64,
+    /// Of `files`, those that hold a change: SQL, code or a changelog, without
+    /// snapshots, journals, lock files and designer files.
+    pub scripts: u64,
+    /// Of `scripts`, those that change a table that exists: add, alter or rename
+    /// a column or table. A script counts in each of the three groups it fits.
+    /// The part or file that takes a change back (`down`) is not read, and SQLite's
+    /// copy into a new table that then takes the old name is an alteration, not
+    /// a drop or a data change.
+    pub altering: u64,
+    /// Of `scripts`, those that drop a table or a column.
+    pub dropping: u64,
+    /// Of `scripts`, those that write rows: insert, update, delete, truncate, or
+    /// a data step of the tool (`RunPython`, `InsertData`).
+    pub changing_data: u64,
 }
 
 /// Signing and store upload evidence in build files, build scripts and CI.
@@ -921,6 +972,10 @@ impl OpsFacts {
         self.observability.config_files += other.observability.config_files;
         self.migrations.tools += other.migrations.tools;
         self.migrations.files += other.migrations.files;
+        self.migrations.scripts += other.migrations.scripts;
+        self.migrations.altering += other.migrations.altering;
+        self.migrations.dropping += other.migrations.dropping;
+        self.migrations.changing_data += other.migrations.changing_data;
         self.signing.android_signing_configs += other.signing.android_signing_configs;
         self.signing.ios_export_options += other.signing.ios_export_options;
         self.signing.fastlane_configs += other.signing.fastlane_configs;

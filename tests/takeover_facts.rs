@@ -689,3 +689,156 @@ fn tables_that_code_creates_are_counted_by_name() {
         json!({"in_code": 3, "in_sql_files": 2, "in_both": 1})
     );
 }
+
+fn migrations(files: &[(&str, &str)]) -> (Value, Value) {
+    let infra = plain(files)["infra"].clone();
+    (
+        infra["migration_tools"].clone(),
+        infra["ops"]["migrations"].clone(),
+    )
+}
+
+#[test]
+fn every_migration_tool_is_recognized_by_its_own_files() {
+    let ef = "using Microsoft.EntityFrameworkCore.Migrations;\nclass A : Migration {\n\
+              protected override void Up(MigrationBuilder migrationBuilder) { migrationBuilder.CreateTable(name: \"a\"); }\n}\n";
+    for (tool, path, text) in [
+        (
+            "prisma",
+            "prisma/migrations/1_a/migration.sql",
+            "CREATE TABLE a (x int);\n",
+        ),
+        (
+            "prisma",
+            "compose.yaml",
+            "services:\n  m:\n    command: [\"pnpm\", \"prisma\", \"migrate\", \"deploy\"]\n",
+        ),
+        (
+            "drizzle",
+            "drizzle/meta/_journal.json",
+            "{\"entries\": []}\n",
+        ),
+        (
+            "knex",
+            "migrations/1_a.js",
+            "exports.up = (knex) => knex.schema.createTable('a');\n",
+        ),
+        (
+            "typeorm",
+            "src/migrations/1.ts",
+            "export class A implements MigrationInterface {}\n",
+        ),
+        (
+            "sequelize",
+            "migrations/1.js",
+            "module.exports = { up: (queryInterface) => {} };\n",
+        ),
+        ("flyway", "db/V1__a.sql", "CREATE TABLE a (x int);\n"),
+        (
+            "liquibase",
+            "db/changelog/a.yaml",
+            "databaseChangeLog:\n  - changeSet:\n      id: 1\n",
+        ),
+        ("entity_framework", "Data/Migrations/1_A.cs", ef),
+        (
+            "alembic",
+            "alembic/versions/1_a.py",
+            "from alembic import op\ndown_revision = None\n",
+        ),
+        (
+            "django",
+            "shop/migrations/0001_initial.py",
+            "from django.db import migrations\nclass Migration(migrations.Migration):\n    pass\n",
+        ),
+        (
+            "rails",
+            "db/migrate/1_a.rb",
+            "class A < ActiveRecord::Migration[7.1]\nend\n",
+        ),
+        (
+            "laravel",
+            "database/migrations/1_a.php",
+            "<?php\nuse Illuminate\\Database\\Migrations\\Migration;\n",
+        ),
+        (
+            "supabase",
+            "supabase/migrations/1_a.sql",
+            "CREATE TABLE a (x int);\n",
+        ),
+        (
+            "golang_migrate",
+            "migrations/1_a.up.sql",
+            "CREATE TABLE a (x int);\n",
+        ),
+        (
+            "goose",
+            "migrations/1_a.sql",
+            "-- +goose Up\nCREATE TABLE a (x int);\n",
+        ),
+    ] {
+        let (tools, facts) = migrations(&[(path, text)]);
+        assert_eq!(tools[tool], 1, "{tool}: {tools}");
+        assert!(facts["tools"].as_u64() > Some(0), "{tool}");
+    }
+    let (tools, facts) = migrations(&[
+        (
+            "wrangler.toml",
+            "name = \"a\"\n[[d1_databases]]\nbinding = \"DB\"\n",
+        ),
+        ("migrations/0001.sql", "CREATE TABLE a (x int);\n"),
+    ]);
+    assert_eq!(tools, json!({"cloudflare_d1": 1}));
+    assert_eq!(facts["files"], 1);
+    let (tools, facts) = migrations(&[
+        ("src/a.ts", "const note = 'prisma and knex';\n"),
+        ("data/versions/a.py", "x = 1\n"),
+        ("README.md", "prisma migrate deploy\n"),
+    ]);
+    assert_eq!((tools, facts["files"].clone()), (json!({}), json!(0)));
+}
+
+#[test]
+fn migrations_that_alter_drop_or_change_data() {
+    let (_, facts) = migrations(&[
+        ("drizzle/meta/_journal.json", "{}\n"),
+        ("drizzle/0000.sql", "CREATE TABLE a (x int REFERENCES b ON DELETE CASCADE ON UPDATE CASCADE);\n"),
+        ("drizzle/0001.sql", "ALTER TABLE a ADD COLUMN y int;\nUPDATE a SET y = 1;\n"),
+        (
+            "drizzle/0002.sql",
+            "CREATE TABLE `__new_a` (x int);\nINSERT INTO `__new_a` SELECT x FROM a;\nDROP TABLE `a`;\nALTER TABLE `__new_a` RENAME TO `a`;\n",
+        ),
+        ("drizzle/0003.sql", "-- DROP TABLE kept;\nDROP TABLE gone;\n"),
+        (
+            "drizzle/0004.sql",
+            "CREATE TRIGGER t AFTER INSERT ON a BEGIN\n  UPDATE a SET x = 1;\n  DELETE FROM b;\nEND;\n",
+        ),
+    ]);
+    assert_eq!(facts["files"], 5);
+    assert_eq!(facts["scripts"], 5);
+    assert_eq!(facts["altering"], 2);
+    assert_eq!(facts["dropping"], 1);
+    assert_eq!(facts["changing_data"], 1);
+
+    let (_, code) = migrations(&[
+        (
+            "alembic/versions/1.py",
+            "down_revision = None\ndef upgrade():\n    op.create_table('a')\ndef downgrade():\n    op.drop_table('a')\n",
+        ),
+        (
+            "alembic/versions/2.py",
+            "down_revision = '1'\ndef upgrade():\n    op.drop_column('a', 'x')\n    op.execute(\"DELETE FROM a\")\n",
+        ),
+        ("migrations/1.down.sql", "DROP TABLE a;\n"),
+        (
+            "Data/Migrations/1_A.cs",
+            "class A : Migration {\n  protected override void Up(MigrationBuilder m) {\n    m.AddColumn<int>(\"x\");\n  }\n\
+             \x20 protected override void Down(MigrationBuilder m) {\n    m.DropColumn(\"x\");\n  }\n}\n",
+        ),
+        ("Data/Migrations/1_A.Designer.cs", "partial class A { void f() { m.DropColumn(\"x\"); } }\n"),
+        ("Data/Migrations/AppContextModelSnapshot.cs", "class S { void f() { m.DropColumn(\"x\"); } }\n"),
+    ]);
+    assert_eq!(code["scripts"], 4);
+    assert_eq!(code["altering"], 1);
+    assert_eq!(code["dropping"], 1);
+    assert_eq!(code["changing_data"], 1);
+}

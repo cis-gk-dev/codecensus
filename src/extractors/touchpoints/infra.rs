@@ -13,11 +13,12 @@ use crate::extract::FileInput;
 use crate::extractors::manifests::{gradle, xml};
 use crate::report::{
     AppServer, BaseImageFamily as F, CiSystem, CloudKind, DeploymentKind, IacKind, Infra,
-    KubernetesKind as K, OpsFacts, QueueKind, ScheduleKind, TerraformProvider, TerraformService,
+    KubernetesKind as K, MigrationTool, OpsFacts, QueueKind, ScheduleKind, TerraformProvider,
+    TerraformService,
 };
 
 use super::names::Hit;
-use super::{commands, delivery, devices, ops, wrangler, Seen};
+use super::{commands, delivery, devices, migrations, ops, wrangler, Seen};
 use crate::extractors::yaml;
 
 #[derive(Default)]
@@ -38,6 +39,7 @@ pub(super) struct Found {
     terraform_services: BTreeMap<TerraformService, u64>,
     ci_deploy_jobs: u64,
     ops: OpsFacts,
+    migration_tools: BTreeMap<MigrationTool, u64>,
     node_versions: BTreeMap<String, u64>,
     delivery: delivery::Found,
     pub(super) bindings: wrangler::Bindings,
@@ -67,6 +69,7 @@ impl Found {
         merge(&mut infra.terraform_services, self.terraform_services);
         infra.ci_deploy_jobs += self.ci_deploy_jobs;
         infra.ops.add(&self.ops);
+        merge(&mut infra.migration_tools, self.migration_tools);
         merge(&mut infra.node_versions, self.node_versions);
         merge(&mut infra.ci_runners, self.delivery.runners);
         merge(&mut infra.release_channels, self.delivery.channels);
@@ -212,6 +215,7 @@ pub(super) fn wants_text(file: &FileInput) -> bool {
         || is_windows_project_name(&name)
         || is_node_version_name(&name)
         || ops::wants(file)
+        || migrations::wants(file)
         || delivery::is_script(file)
         || devices::wants(file)
 }
@@ -269,6 +273,10 @@ pub(super) fn read(file: &FileInput, text: &str, found: &mut Found, seen: &mut S
         bump(&mut found.deployment, DeploymentKind::ApifyActor, 1);
     }
     ops::read(file, text, ci.is_some(), &mut found.ops);
+    let tools = migrations::read(file, text, &mut found.ops.migrations);
+    for tool in tools {
+        bump(&mut found.migration_tools, tool, 1);
+    }
     if is_dockerfile(file) {
         found.dockerfiles += 1;
         dockerfile(text, found);

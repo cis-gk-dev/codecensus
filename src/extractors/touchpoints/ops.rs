@@ -12,7 +12,7 @@ use crate::extract::FileInput;
 use crate::extractors::manifests;
 use crate::report::OpsFacts;
 
-use super::{code, config, delivery, scope};
+use super::{code, config, delivery, migrations, scope};
 
 /// Observability library tokens per category, lowercase, matched as whole
 /// words.
@@ -362,7 +362,9 @@ fn reading(file: &FileInput, name: &str, text: &str, is_ci: bool) -> Reading {
     if LOCK_NAMES.contains(&name) {
         return Reading::Nothing;
     }
-    if is_ci || matches!(name, "build.gradle" | "build.gradle.kts") || is_migration_file(file, name)
+    if is_ci
+        || matches!(name, "build.gradle" | "build.gradle.kts")
+        || migrations::is_migration(file, name, text)
     {
         return Reading::Whole;
     }
@@ -402,7 +404,7 @@ fn reading(file: &FileInput, name: &str, text: &str, is_ci: bool) -> Reading {
     Reading::Nothing
 }
 
-fn is_comment(line: &str) -> bool {
+pub(super) fn is_comment(line: &str) -> bool {
     ["//", "#", "*", "/*", "<!--"]
         .iter()
         .any(|start| line.starts_with(start))
@@ -449,30 +451,11 @@ fn evidence_lines<'a>(file: &FileInput, text: &'a str, reading: &Reading) -> Vec
 }
 
 /// Whether a file is documentation that would only mention libraries in prose.
-fn is_prose(name: &str) -> bool {
+pub(super) fn is_prose(name: &str) -> bool {
     name.ends_with(".md")
         || name.ends_with(".rst")
         || name.ends_with(".adoc")
         || name.ends_with(".txt") && !name.starts_with("requirements")
-}
-
-/// Whether a file is a database migration script.
-fn is_migration_file(file: &FileInput, name: &str) -> bool {
-    if matches!(
-        name,
-        "__init__.py" | ".gitkeep" | ".keep" | "alembic.ini" | "readme.md"
-    ) || name.starts_with("readme")
-    {
-        return false;
-    }
-    let flyway = name
-        .strip_prefix('v')
-        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()) && rest.contains("__"));
-    flyway
-        || file.in_dir("migrations")
-        || file.in_dir("migrate")
-        || file.in_dir("migration")
-        || (file.in_dir("changelog") && file.in_dir("db"))
 }
 
 /// Whether a lint or format config sits in this file's name or text.
@@ -583,9 +566,6 @@ pub(super) fn read(file: &FileInput, text: &str, is_ci: bool, ops: &mut OpsFacts
     read_observability(&lines, &name, ops);
 
     ops.migrations.tools += count_tokens(&lines, MIGRATION_TOOLS);
-    if is_migration_file(file, &name) {
-        ops.migrations.files += 1;
-    }
 
     read_signing(file, &name, text, is_ci, ops);
 

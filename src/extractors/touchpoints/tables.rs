@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 /// The next word of a statement, and what follows it. A quoted name is one word.
-fn word(text: &str) -> (&str, &str) {
+pub(super) fn word(text: &str) -> (&str, &str) {
     let text = text.trim_start();
     let close = match text.chars().next() {
         Some('"') => '"',
@@ -30,7 +30,7 @@ fn word(text: &str) -> (&str, &str) {
 }
 
 /// A name with its schema: the last part, in lower case.
-fn name(mut text: &str) -> (String, &str) {
+pub(super) fn name(mut text: &str) -> (String, &str) {
     // A template literal in source escapes the quotes of its SQL.
     loop {
         let (part, rest) = word(text.trim_start().trim_start_matches('\\'));
@@ -42,7 +42,7 @@ fn name(mut text: &str) -> (String, &str) {
     }
 }
 
-fn is(word: &str, expected: &[&str]) -> bool {
+pub(super) fn is(word: &str, expected: &[&str]) -> bool {
     expected.iter().any(|e| word.eq_ignore_ascii_case(e))
 }
 

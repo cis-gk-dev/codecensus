@@ -72,11 +72,11 @@ pub use touchpoints::{
     AppServer, AuthKind, BaseImageFamily, BrowserToolKind, CiRunner, CiSystem, CloudKind,
     CloudflareBindingKind, ConfigKey, DatabaseKind, DeploymentKind, DeviceCapability,
     EnvironmentVariables, EvidenceRole, ExternalHosts, HttpClientKind, HttpSurface, IacKind,
-    ImagePinning, Infra, KubernetesKind, MigrationFacts, ObservabilityFacts, OpsFacts,
-    ProtocolKind, ProviderCategory, ProviderKind, QueueKind, ReleaseChannel, RouteFramework,
-    RuntimeDependencies, ScheduleKind, ScriptFacts, SessionReplay, SigningFacts, StorageKind,
-    TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget, Touchpoints,
-    WebScrapingKind, WebServiceKind,
+    ImagePinning, Infra, KubernetesKind, MigrationFacts, MigrationTool, ObservabilityFacts,
+    OpsFacts, ProtocolKind, ProviderCategory, ProviderKind, QueueKind, ReleaseChannel,
+    RouteFramework, RuntimeDependencies, ScheduleKind, ScriptFacts, SessionReplay, SigningFacts,
+    StorageKind, TerraformProvider, TerraformService, TouchpointFinding, TouchpointTarget,
+    Touchpoints, WebScrapingKind, WebServiceKind,
 };
 
 pub use crate::engine::coords::{

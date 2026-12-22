@@ -160,6 +160,7 @@ mod tests {
         "Infra/properties/compose_images",
         "Infra/properties/iac",
         "Infra/properties/kubernetes_kinds",
+        "Infra/properties/migration_tools",
         "Inventory/properties/application_targets",
         "Inventory/properties/components",
         "Inventory/properties/domain_files",

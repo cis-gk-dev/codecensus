@@ -57,6 +57,7 @@ mod json;
 mod lines;
 mod manifest;
 mod markup;
+mod migrations;
 mod names;
 mod ops;
 mod own;
