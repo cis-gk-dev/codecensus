@@ -152,6 +152,35 @@ fn a_value_edited_out_of_the_working_tree_only_is_searched_at_head() {
 }
 
 #[test]
+fn a_value_replaced_by_one_of_the_same_length_is_searched_at_head() {
+    let tmp = tempfile::tempdir().unwrap();
+    let [committed, edited, _] = values();
+    let edited = &edited[..committed.len()];
+    let mut repo = Repo::init(tmp.path());
+    repo.put("prod.env", &password(&committed));
+    commit(&repo, 0, None);
+    let unchanged = history(tmp.path(), &[]);
+    assert_eq!(unchanged["blobs"], 0, "the scan itself reads this version");
+    assert_eq!(unchanged["total"], 0);
+    fs::write(tmp.path().join("prod.env"), password(edited)).unwrap();
+    assert_eq!(history(tmp.path(), &[])["total"], 1);
+}
+
+#[test]
+fn a_file_that_git_was_just_told_to_ignore_is_searched_at_head() {
+    let tmp = tempfile::tempdir().unwrap();
+    let [value, ..] = values();
+    let mut repo = Repo::init(tmp.path());
+    repo.put(".env", &password(&value));
+    commit(&repo, 0, None);
+    // `git rm --cached .env`, not committed: on disk, unread, still at `HEAD`.
+    repo.files.remove(".env");
+    repo.put(".gitignore", ".env\n");
+    repo.write_index();
+    assert_eq!(history(tmp.path(), &[])["total"], 1);
+}
+
+#[test]
 fn commits_whose_changes_cannot_be_read_are_counted() {
     let build = |root: &Path| {
         let mut repo = Repo::init(root);

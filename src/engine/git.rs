@@ -26,6 +26,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -34,6 +35,7 @@ use gix_diff::tree::recorder::Change;
 use gix_hash::ObjectId;
 use gix_object::{FindExt, FindHeader};
 use gix_ref::file::ReferenceExt;
+use rayon::prelude::*;
 use time::OffsetDateTime;
 
 use super::history_secrets::BlobSearch;
@@ -218,6 +220,8 @@ pub(super) struct ScannedFile {
     pub root_index: usize,
     pub rel: String,
     pub size: u64,
+    /// The scan opens it: a regular file that is the repository's own.
+    pub read: bool,
 }
 
 /// `HEAD` tree membership by scan root, for the secret-tracking join.
@@ -256,6 +260,8 @@ pub(super) fn apply_secret_tracking(
 struct FileAcc {
     /// Size on disk.
     size: u64,
+    /// See `ScannedFile::read`.
+    read: bool,
     commits: u64,
     added: u64,
     removed: u64,
@@ -377,6 +383,7 @@ pub(super) fn collect(
         acc.file_ids.push(ids.file(file.root_index, &file.rel));
         acc.files.push(FileAcc {
             size: file.size,
+            read: file.read,
             ..FileAcc::default()
         });
     }
@@ -576,17 +583,25 @@ fn read_repository(
     };
     let head = read_commit(&odb, &tip, &mut Vec::new()).ok_or(Unreadable)?;
     let head_tree = head_tree_files(&odb, head.tree, deadline);
+    // The extractors read the version at `HEAD` when they read the file and
+    // the file on disk is that version. A deleted or edited file is not.
+    let same_size: Vec<_> = head_tree
+        .iter()
+        .flatten()
+        .filter(|(path, id)| {
+            let path = String::from_utf8_lossy(path).into_owned();
+            acc.index.get(&(root_index, path)).is_some_and(|&file| {
+                let file = &acc.files[file];
+                file.read && matches!(odb.try_header(id), Ok(Some(h)) if h.size == file.size)
+            })
+        })
+        .collect();
     acc.secrets.repository(
-        head_tree
-            .iter()
-            .flatten()
+        same_size
+            .into_par_iter()
             .filter(|(path, id)| {
-                // The extractors read the version at `HEAD` when the file on
-                // disk is that version. A deleted or edited file is not.
-                let path = String::from_utf8_lossy(path).into_owned();
-                acc.index.get(&(root_index, path)).is_some_and(|&file| {
-                    matches!(odb.try_header(id), Ok(Some(h)) if h.size == acc.files[file].size)
-                })
+                Instant::now() < deadline
+                    && blob_id_of(&root.join(path_from_bytes(path))).as_ref() == Some(*id)
             })
             .map(|(_, id)| *id)
             .collect(),
@@ -738,6 +753,25 @@ fn has_known_format(common: &Path) -> bool {
             _ => true,
         }
     })
+}
+
+/// The id git gives the content of a regular file. `None` when it cannot be
+/// read.
+fn blob_id_of(path: &Path) -> Option<ObjectId> {
+    let meta = fs::symlink_metadata(path).ok().filter(|m| m.is_file())?;
+    let mut file = fs::File::open(path).ok()?;
+    let mut hasher = gix_hash::hasher(gix_hash::Kind::Sha1);
+    hasher.update(&gix_object::encode::loose_header(
+        gix_object::Kind::Blob,
+        meta.len(),
+    ));
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        match file.read(&mut buffer).ok()? {
+            0 => return hasher.try_finalize().ok(),
+            read => hasher.update(&buffer[..read]),
+        }
+    }
 }
 
 /// The commit `HEAD` points at. `Ok(None)` for an unborn branch (no commits).

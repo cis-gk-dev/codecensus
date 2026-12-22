@@ -138,6 +138,7 @@ pub(crate) fn run(
             root_index: e.root_index,
             rel: e.rel(),
             size: e.size,
+            read: e.kind == Kind::File && !e.gitignored && !e.nested,
         })
         .collect();
     let lookup = ScanLookup {
