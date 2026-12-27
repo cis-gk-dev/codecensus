@@ -986,6 +986,23 @@ pre code {
   line-height: 1.55;
 }
 
+.handover-note {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline);
+}
+
+.handover-note h3 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.handover-note p {
+  max-width: var(--measure);
+  margin-block: 10px 14px;
+  color: var(--sumi-soft);
+}
+
 /* CTA band */
 
 .cta-band {

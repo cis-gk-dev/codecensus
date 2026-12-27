@@ -1,0 +1,153 @@
+/* The example is a local preview of three privacy levels. No file input or script. */
+body {
+  line-break: strict;
+  word-break: auto-phrase;
+}
+.hero h1 {
+  font-size: clamp(1.8rem, 3.2vw, 2.65rem);
+  line-height: 1.4;
+  letter-spacing: -.045em;
+}
+.hero .lead { line-height: 1.95; }
+.example {
+  min-width: 0;
+  padding: clamp(20px, 3vw, 36px);
+  background: var(--answer-tint);
+  border-top: 4px solid var(--spot-blue);
+}
+.example figcaption {
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.example p { margin: 6px 0 0; }
+.example .file-name { margin: 28px 0 24px; }
+.file-name span, .example-value span, .example legend {
+  display: block;
+  margin-bottom: 6px;
+  font-size: .875rem;
+  color: var(--sumi-soft);
+  font-weight: 600;
+}
+.example code {
+  font-size: clamp(1.06rem, 1.45vw, 1.3rem);
+  font-weight: 600;
+  color: var(--sumi);
+  background: transparent;
+  padding: 0;
+}
+.example fieldset {
+  position: relative;
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr .8fr;
+}
+.example legend { padding: 0; }
+.example input {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.example label {
+  border: 1px solid #94abc2;
+  color: var(--spot-blue-deep);
+  text-align: center;
+  font-size: clamp(.875rem, 1.1vw, 1rem);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 12px 3px;
+}
+.example label + input + label { border-left: none; }
+.example label:hover { background: var(--paper); }
+.example input:checked + label {
+  color: var(--paper);
+  background: var(--spot-blue);
+  border-color: var(--spot-blue);
+}
+.example input:focus-visible + label {
+  outline: 3px solid var(--sumi);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.example-output {
+  grid-column: 1 / -1;
+  display: grid;
+  padding: 20px;
+  background: var(--paper);
+  border: 1px solid #94abc2;
+  border-top: none;
+}
+.example-output > div {
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+#hashed:checked ~ .example-output .mode-hashed,
+#aggregate:checked ~ .example-output .mode-aggregate,
+#plain:checked ~ .example-output .mode-plain {
+  visibility: visible;
+}
+.print-mode { display: none; }
+.example .example-value { margin: 0 0 14px; }
+.example-value code { color: var(--spot-blue); }
+.example .example-note {
+  margin-top: 18px;
+  font-size: .9rem;
+  line-height: 1.75;
+  color: var(--sumi-soft);
+}
+.guide-spread {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 32px clamp(44px, 8vw, 108px);
+}
+.guide-spread h2, .cta-band h2 {
+  font-size: clamp(1.6rem, 2.7vw, 2.1rem);
+  line-height: 1.5;
+  letter-spacing: -.03em;
+}
+.guide-spread p, .guide-spread .step p, .cta-band p {
+  margin: 12px 0 0;
+  line-height: 1.9;
+}
+.guide-spread h3, .guide-spread .step h3 {
+  font-size: 1.17rem;
+  line-height: 1.55;
+}
+.guide-spread .arrow-link { margin-top: 20px; }
+.file-review dl { margin: 24px 0 32px; }
+.file-review dl > div {
+  border-top: 1px solid var(--hairline);
+  padding-block: 18px;
+}
+.file-review dl > div:last-child { border-bottom: 1px solid var(--hairline); }
+.file-review dd { margin: 10px 0 0; color: var(--sumi-soft); }
+.cta-band p { max-width: 42em; }
+.site-footer { padding-block: 28px; }
+.site-footer .footer-base { border: 0; padding: 0; margin: 0; }
+@media (max-width: 1000px) {
+  .hero-grid, .guide-spread { max-width: 740px; grid-template-columns: 1fr; }
+  .hero .lead { max-width: none; }
+}
+@media (max-width: 470px) {
+  .hero h1 { font-size: clamp(1.25rem, 6.8vw, 1.85rem); }
+  .hero .lead { font-size: 1rem; }
+  .example { margin-inline: -6px; padding: 16px; }
+  .example label { font-size: .84rem; }
+  .example-output { padding: 16px; }
+  .example code { font-size: 1rem; }
+  .site-nav a { padding-inline: 5px; }
+  .guide-spread .step { gap: 12px; }
+}
+@media (forced-colors: active) {
+  .example input:checked + label { outline: 2px solid Highlight; outline-offset: -4px; }
+}
+@media print {
+  .example label, .example legend { display: none; }
+  .print-mode { display: block; }
+  .example-output > div { visibility: visible; grid-area: auto; padding-bottom: 12px; }
+}
